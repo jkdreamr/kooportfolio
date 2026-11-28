@@ -19,7 +19,8 @@ export type GameModeId =
   | "math"
   | "gym"
   | "photo-booth"
-  | "banner-rush";
+  | "banner-rush"
+  | "football";
 type ActiveGame = {
   id: GameModeId;
   scene: Scene;
@@ -46,6 +47,7 @@ const rooms: Record<GameModeId, Scene> = {
   gym: "gym",
   "photo-booth": "hub",
   "banner-rush": "townhall",
+  football: "stadium",
 };
 function clearInput() {
   keys.clear();

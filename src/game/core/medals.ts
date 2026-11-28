@@ -54,7 +54,8 @@ export type MedalGame =
   | "kitchen"
   | "gym"
   | "pong"
-  | "blackjack";
+  | "blackjack"
+  | "football";
 
 const atLeast = (key: string, n: number, need: string): MedalTierSpec => ({ when: { key, atLeast: n }, need });
 const atMost = (key: string, n: number, need: string): MedalTierSpec => ({ when: { key, atMost: n }, need });
@@ -202,6 +203,18 @@ export const MEDALS: Readonly<Record<MedalGame, MedalSpec>> = {
       atLeast("blackjack.stack", 250, "A stack of 250"),
       atLeast("blackjack.stack", 400, "A stack of 400"),
       atLeast("blackjack.stack", 800, "A stack of 800"),
+    ],
+  },
+  // Written by Lantern League (scenes/football): wins per rival, the
+  // season (all six beaten) and the stars summed over the six rivals.
+  football: {
+    name: "Football",
+    top: "Dynasty",
+    tiers: [
+      atLeast("football.wins.*", 1, "Win a game"),
+      atLeast("football.wins.coyotes", 1, "Beat the Coyotes"),
+      atLeast("football.season", 1, "Beat all six rivals"),
+      atLeast("football.stars-total", 18, "Three stars against every rival"),
     ],
   },
 };

@@ -97,6 +97,7 @@ export const DAILY_POOL: Readonly<Record<DailyWorld, readonly DailyTask[]>> = {
   home: [
     { id: "home.kick-daily", world: "home", label: "Field Goals Daily: score 150", done: (r) => r.game === "stadium" && !!r.result.daily && r.result.score >= 150 },
     { id: "home.banner-daily", world: "home", label: "Banner Rush: today's challenge", done: (r) => (r.game as string) === "banner-rush" && !!r.result.daily },
+    { id: "home.football-daily", world: "home", label: "Football Daily: score 14", done: (r) => r.game === "football" && !!r.result.daily && r.result.score >= 14 },
     { id: "home.beat-day", world: "home", label: "Beat Lab: a take on the day's beat", done: (r, d) => r.game === "music" && stat(r, "beat") === d % 8 },
     { id: "home.kitchen-rush", world: "home", label: "Kitchen: a two-star lunch rush", done: (r) => r.game === "kitchen" && Number(stat(r, "stars") ?? 0) >= 2 },
   ],

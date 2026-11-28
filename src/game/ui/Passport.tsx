@@ -31,6 +31,7 @@ const STAMP_GAME: Readonly<Record<string, MedalGame>> = {
   "home.kitchen": "kitchen",
   "home.go": "go",
   "home.kick": "stadium",
+  "home.touchdown": "football",
   "home.beat": "music",
   "stanford.hoops": "basketball",
   "stanford.shuttle": "badminton",
