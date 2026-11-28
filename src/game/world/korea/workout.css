@@ -12,8 +12,7 @@
   font: 600 var(--text-sm, 14px) / 1.35 var(--font-ui, system-ui, sans-serif);
   pointer-events: none;
 }
-.workout-top,
-.workout-bottom {
+.workout-top {
   pointer-events: auto;
   border: var(--glass-edge, 1px solid #e6f0ff45);
   border-radius: 16px;
@@ -33,6 +32,9 @@
 .workout-top strong {
   display: block;
   font: 700 var(--text-lg, 18px) / 1.2 var(--font-ui, system-ui, sans-serif);
+}
+.workout-top b {
+  font-size: var(--text-lg, 18px);
 }
 .workout-top span {
   color: var(--hud-muted, #edf2f8);
@@ -56,86 +58,35 @@
   padding: 0 16px;
   white-space: nowrap;
 }
-.workout-bottom {
-  display: grid;
-  gap: 10px;
-  align-self: center;
-  width: min(520px, 100%);
-  padding: 12px;
-}
-.workout-score {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: baseline;
-  gap: 8px;
-  font-variant-numeric: tabular-nums;
-}
-.workout-score > :last-child {
-  text-align: right;
-}
-.workout-score b {
-  font-size: var(--text-xl, 22px);
-}
-.workout-judgment {
-  text-align: center;
-  animation: workout-pop 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.workout-judgment[data-judgment="Perfect"] {
-  color: #ffe08a;
-}
-.workout-judgment[data-judgment="Miss"] {
-  color: #ffb4a8;
-}
-@keyframes workout-pop {
-  from {
-    transform: scale(1.18);
-  }
+.workout-foot {
+  display: flex;
+  justify-content: center;
 }
 .workout-game .workout-tap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 76px;
-  background: var(--glass-selected, #ffffff2e);
+  pointer-events: auto;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--glass-panel-fill, #101b29d9);
+  backdrop-filter: var(--glass-panel-blur, blur(20px));
+  box-shadow: var(--hud-shadow, 0 8px 28px #06101e2e);
+  font: 700 var(--text-md, 16px) / 1.2 var(--font-ui, system-ui, sans-serif);
   user-select: none;
   -webkit-user-select: none;
 }
-.workout-target {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  border: 3px solid #ffe08a;
-  border-radius: 50%;
-}
-.workout-ring {
-  position: absolute;
-  inset: -3px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  will-change: transform, opacity;
-}
-.workout-tap-label {
-  font: 700 var(--text-md, 16px) / 1.2 var(--font-ui, system-ui, sans-serif);
-}
-.workout-switch {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-.workout-game .workout-switch button {
-  padding: 0 8px;
-}
-@media (max-width: 480px) {
-  .workout-switch {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-.workout-game .workout-switch button[aria-pressed="true"] {
+.workout-game .workout-tap:active {
   background: var(--glass-selected, #ffffff2e);
 }
-@media (prefers-reduced-motion: reduce) {
-  .workout-judgment {
-    animation: none;
+.workout-tap kbd {
+  padding: 1px 6px;
+  border: 1px solid #ffffff55;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85em;
+}
+@media (pointer: coarse) {
+  .workout-game .workout-tap {
+    min-height: 64px;
+    min-width: 180px;
   }
 }

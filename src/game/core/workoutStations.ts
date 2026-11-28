@@ -1,6 +1,6 @@
 /**
  * Where the Korea workout yard's stations stand (the scenery builds them;
- * core/workout.ts has the game). Small and always loaded.
+ * core/workout.ts has the rep logic). Small and always loaded.
  */
 import { KOREA_EXERCISE_YARD } from "./regionalActivities";
 
@@ -8,8 +8,8 @@ export type ExerciseId = "pullup" | "dip" | "pushup" | "situp";
 export type Exercise = {
   id: ExerciseId;
   name: string;
-  /** Milliseconds between beats: bigger moves get a slower tempo. */
-  beatMs: number;
+  /** How long one rep's motion takes: bigger moves are slower. */
+  repMs: number;
   /** Where the avatar does the exercise (world x, z) and which way it faces. */
   spot: readonly [number, number];
   heading: number;
@@ -23,12 +23,12 @@ export const WORKOUT_ROW_Z = yardZ + 0.4;
 const station = (
   id: ExerciseId,
   name: string,
-  beatMs: number,
+  repMs: number,
   dx: number,
 ): Exercise => ({
   id,
   name,
-  beatMs,
+  repMs,
   spot: [yardX + dx, WORKOUT_ROW_Z],
   // Everyone faces +z, toward the path and the camera.
   heading: 0,

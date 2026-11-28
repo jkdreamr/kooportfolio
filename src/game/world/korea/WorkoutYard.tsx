@@ -8,16 +8,10 @@ import { sound } from "../../core/sound";
 import {
   EXERCISES,
   STAMP_REPS,
-  beatPhase,
+  doRep,
   exercise,
   repLift,
-  secondsLeft,
-  setElapsed,
-  setOver,
   startSet,
-  tapSet,
-  tickSet,
-  workoutBestKey,
   workoutStationAt,
   type Exercise,
   type ExerciseId,
@@ -25,7 +19,6 @@ import {
 } from "../../core/workout";
 import type { Pose } from "../character/locomotion";
 import { playerPose } from "../character/playerPose";
-import { ResultCard } from "../../ui/ResultCard";
 import { screenOverlayNoOcclude } from "../screenOverlay";
 import { ModeCamera } from "./modeCamera";
 import { beam, WorldSceneryParts, type SceneryPart } from "../WorldSceneryParts";
@@ -33,21 +26,11 @@ import * as THREE from "three";
 import { exposeQa } from "../../../stage/qa";
 import "./workout.css";
 
-/** Count-in before the first beat (ms). */
-const LEAD_MS = 1800;
-type Result = {
-  id: ExerciseId;
-  reps: number;
-  score: number;
-  bestCombo: number;
-  best: boolean;
-};
 export const useWorkout = create<{
   set: WorkoutSet | null;
-  result: Result | null;
   /** When the current mode began (pose blend-in). */
   since: number;
-}>(() => ({ set: null, result: null, since: 0 }));
+}>(() => ({ set: null, since: 0 }));
 
 /** QA builds: pin the rep height for stills (slow software renderers). */
 const workoutQa = { lift: null as number | null };
@@ -63,49 +46,31 @@ function begin(id: ExerciseId) {
   runtime.z = e.spot[1];
   runtime.heading = e.heading;
   useWorkout.setState({
-    set: startSet(id, now + LEAD_MS),
-    result: null,
+    set: startSet(id),
     since: moved || !useWorkout.getState().set ? now : useWorkout.getState().since,
   });
   playerPose.override = workoutPose;
-  sound("whistle", { gain: 0.35 });
 }
 
 function stop() {
   playerPose.override = null;
-  useWorkout.setState({ set: null, result: null });
+  useWorkout.setState({ set: null });
   if (workoutActive()) endGameMode();
 }
 
-function tap() {
-  const { set, result } = useWorkout.getState();
-  if (!set || result || !workoutActive()) return;
-  const now = performance.now();
-  if (setElapsed(set, now) < 0) return;
-  const next = tapSet(tickSet(set, now), now);
+/** One press, one rep: as many as you like. */
+function rep() {
+  const { set } = useWorkout.getState();
+  if (!set || !workoutActive()) return;
+  const next = doRep(set, performance.now());
   if (next === set) return;
   useWorkout.setState({ set: next });
-  if (next.judgment === "Miss") sound("miss", { gain: 0.5 });
-  else if (next.judgment === "Perfect")
-    sound("perfect", { gain: 0.55, intensity: Math.min(1, next.combo / 10) });
-  else sound("score", { gain: 0.45 });
+  sound("score", { gain: 0.3 });
+  if (next.reps === STAMP_REPS) useGame.getState().earnStamp("korea.workout");
 }
 
-function finish(set: WorkoutSet) {
-  const g = useGame.getState();
-  const best = g.recordBest(workoutBestKey(set.id), set.score);
-  if (set.reps >= STAMP_REPS) g.earnStamp("korea.workout");
-  useWorkout.setState({
-    result: {
-      id: set.id,
-      reps: set.reps,
-      score: set.score,
-      bestCombo: set.bestCombo,
-      best: best.improved && set.score > 0,
-    },
-  });
-  sound(best.improved && set.score > 0 ? "win" : "chime", { gain: 0.5 });
-}
+/** Walking keys leave the station (walk off to stop). */
+const WALK_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"]);
 
 // --- Poses (character units: hip at 0.8, the player drawn at 0.65) ---------
 const SCALE = 0.65,
@@ -260,53 +225,30 @@ function available() {
 
 function WorkoutHud() {
   const set = useWorkout((s) => s.set);
-  const result = useWorkout((s) => s.result);
   const hidden = useGame((s) => s.paused || s.panel !== "none");
   const gl = useThree((s) => s.gl);
   const portal = useMemo(() => ({ current: gl.domElement.parentElement! }), [gl]);
-  const ring = useRef<HTMLSpanElement>(null);
-  const [left, setLeft] = useState(0);
-  const [counting, setCounting] = useState(true);
   const [touch, setTouch] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches,
   );
-  useFrame(() => {
-    const s = useWorkout.getState().set;
-    if (!s || useWorkout.getState().result) return;
-    const now = performance.now();
-    const ticked = tickSet(s, now);
-    if (ticked !== s) useWorkout.setState({ set: ticked });
-    if (setOver(ticked, now)) return finish(ticked);
-    const secs = secondsLeft(ticked, now);
-    if (secs !== left) setLeft(secs);
-    const lead = setElapsed(ticked, now) < 0;
-    if (lead !== counting) setCounting(lead);
-    if (ring.current) {
-      // The ring closes onto the target on each beat.
-      const phase = lead ? 0 : beatPhase(ticked, now);
-      const toBeat = 1 - phase;
-      ring.current.style.transform = `scale(${(1 + toBeat * 1.4).toFixed(3)})`;
-      ring.current.style.opacity = (lead ? 0.25 : 0.35 + 0.65 * phase).toFixed(2);
-    }
-  });
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!workoutActive() || e.repeat) return;
-      setTouch(false);
+      if (!workoutActive() || e.isComposing) return;
       const k = e.key.toLowerCase();
-      if (k !== " " && k !== "e") return;
+      if (WALK_KEYS.has(k)) return stop();
+      if (e.repeat || (k !== " " && k !== "e")) return;
       if (e.target instanceof HTMLElement && e.target.closest("button,input,textarea,select,a"))
         return;
+      setTouch(false);
       e.preventDefault();
       e.stopImmediatePropagation();
-      tap();
+      rep();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
   }, []);
   if (!set || hidden) return null;
   const e = exercise(set.id);
-  const best = useGame.getState().save.bests?.[workoutBestKey(set.id)];
   return (
     <Html
       onOcclude={screenOverlayNoOcclude}
@@ -327,69 +269,34 @@ function WorkoutHud() {
         <header className="workout-top">
           <div>
             <strong>{e.name}</strong>
-            <span>
-              {result ? "Set done" : counting ? "Get ready" : `${left}s left`}
-              {typeof best === "number" ? ` · Best ${best}` : ""}
+            <span role="status">
+              <b>{set.reps}</b> {set.reps === 1 ? "rep" : "reps"}
             </span>
           </div>
           <button className="workout-close" onClick={stop}>
             Done
           </button>
         </header>
-        {result ? (
-          <div className="workout-bottom workout-result">
-            <nav className="workout-switch" aria-label="Pick an exercise">
-              {EXERCISES.map((x) => (
-                <button key={x.id} aria-pressed={x.id === result.id} onClick={() => begin(x.id)}>
-                  {x.name}
-                </button>
-              ))}
-            </nav>
-            <ResultCard
-              score={result.score}
-              unit="points"
-              best={result.best}
-              detail={`${result.reps} reps · best combo ${result.bestCombo}${result.reps >= STAMP_REPS ? "" : ` · ${STAMP_REPS} reps for the stamp`}`}
-              onReplay={() => begin(result.id)}
-              onBack={stop}
-              backLabel="Done"
-            />
-          </div>
-        ) : (
-          <div className="workout-bottom">
-            <div className="workout-score" role="status">
-              <span>
-                <b>{set.reps}</b> reps
-              </span>
-              <span className="workout-judgment" data-judgment={set.judgment} key={`${set.reps}:${set.misses}`}>
-                {counting ? "Tap on the beat" : set.judgment || "Tap on the beat"}
-                {set.combo > 1 && ` · ${set.combo} combo`}
-              </span>
-              <span>
-                <b>{set.score}</b> pts
-              </span>
-            </div>
-            <button
-              className="workout-tap"
-              aria-label="Rep on the beat"
-              onPointerDown={(ev) => {
-                ev.preventDefault();
-                tap();
-              }}
-              onClick={(ev) => {
-                // Keyboard activation only; pointers already tapped.
-                if (ev.detail === 0) tap();
-              }}
-            >
-              <span className="workout-target" aria-hidden="true">
-                <span className="workout-ring" ref={ring} />
-              </span>
-              <span className="workout-tap-label">
-                {touch ? "Tap on the beat" : "Space / E on the beat"}
-              </span>
-            </button>
-          </div>
-        )}
+        <div className="workout-foot">
+          <button
+            className="workout-tap"
+            aria-label="Do a rep"
+            onPointerDown={(ev) => {
+              ev.preventDefault();
+              rep();
+            }}
+            onClick={(ev) => {
+              // Keyboard activation only; pointers already counted.
+              if (ev.detail === 0) rep();
+            }}
+          >
+            {touch ? "Tap for a rep" : (
+              <>
+                <kbd>Space</kbd> rep · walk off or <kbd>Esc</kbd> to stop
+              </>
+            )}
+          </button>
+        </div>
       </section>
     </Html>
   );
@@ -397,7 +304,7 @@ function WorkoutHud() {
 
 /**
  * The Korea workout yard: walk up to a station, press E (or the prompt) and
- * do a 20-second rhythm set there; the avatar works the real apparatus.
+ * do as many reps as you like there; the avatar works the real apparatus.
  */
 export function WorkoutYard() {
   const active = useGameMode((s) => s.active?.id === "workout");
@@ -433,7 +340,7 @@ export function WorkoutYard() {
         if (s.active?.id === "workout") return;
         if (useWorkout.getState().set || playerPose.override === workoutPose) {
           playerPose.override = null;
-          useWorkout.setState({ set: null, result: null });
+          useWorkout.setState({ set: null });
         }
       }),
     [],
