@@ -689,7 +689,7 @@ function Fourth({ fg, onPick }: { fg: number | null; onPick: (n: number) => void
 function PauseMenu({ onResume, onRestart, onTutorial, onTable, onLeave }: { onResume: () => void; onRestart: () => void; onTutorial: () => void; onTable: () => void; onLeave: () => void }) {
   const first = useCallback((b: HTMLButtonElement | null) => b?.focus({ preventScroll: true }), []);
   return (
-    <div className="fb-menu">
+    <div className="fb-menu" role="dialog" aria-label="Paused">
       <button type="button" ref={first} onClick={onResume}>
         Resume
       </button>

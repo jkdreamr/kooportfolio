@@ -358,6 +358,8 @@ async function playLaunchers(page, scene, world, shots) {
         await frames(page, 2);
         if (await page.evaluate(() => window.__qa.game.getState().paused))
           await domClick(page, ".game-modal button", "Leave game");
+        // Games with their own pause card (football, kitchen) leave from it.
+        else await domClick(page, '[role="dialog"] button', "Leave the");
         const left = await waitForState(
           page,
           () => window.__qa.useGameMode.getState().active === null && !window.__qa.game.getState().paused,
