@@ -1,3 +1,4 @@
+import { PICNIC_SEATS, PICNIC_SEAT_Y } from "./koreaRiverSpots";
 import type { Villager } from "./npcs";
 
 // Small authored errands: actual storefronts, garden lanes and bench approaches.
@@ -191,17 +192,21 @@ export const extraLocals: Villager[] = [
     hat: false,
     place: "photo",
     lines: ["It's cooler by the water.", "Taking the long way home."],
+    // Along the south bank, then a long sit on a picnic mat (core/hanRiver).
     route: [
-      [16, 19],
-      [4, 19],
-      [-9, 19],
-      [-15, 19],
-      [-4, 18],
-      [8, 18],
+      [PICNIC_SEATS[0][0], PICNIC_SEATS[0][1] + 1.1],
+      [10, 48.6],
+      [16, 45.6],
+      [-6, 45.6],
+      [-10, 48.6],
     ],
     stops: {
-      0: { duration: 12, heading: 0 },
-      2: { duration: 9, heading: 0 },
+      0: {
+        duration: 24,
+        heading: Math.PI,
+        seat: { position: [...PICNIC_SEATS[0]], height: PICNIC_SEAT_Y },
+      },
+      3: { duration: 8, heading: Math.PI },
     },
   },
   {
@@ -286,13 +291,20 @@ export const extraLocals: Villager[] = [
     hat: true,
     place: "bridge",
     lines: ["Taking a breather. Good spot for it, isn't it?"],
+    // A breather on a picnic mat by the south-bank cycle lane.
     route: [
-      [25, 21],
-      [23, 15],
-      [27, 13],
-      [32, 16],
-      [31, 21],
+      [PICNIC_SEATS[1][0], PICNIC_SEATS[1][1] + 1.1],
+      [28, 48.8],
+      [33, 45.6],
+      [24, 45.6],
+      [17, 48.6],
     ],
-    stops: { 0: { duration: 12, heading: 0 } },
+    stops: {
+      0: {
+        duration: 24,
+        heading: Math.PI,
+        seat: { position: [...PICNIC_SEATS[1]], height: PICNIC_SEAT_Y },
+      },
+    },
   },
 ];

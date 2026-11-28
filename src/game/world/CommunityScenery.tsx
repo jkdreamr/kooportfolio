@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { KOREA_MARKET, KOREA_PICNIC } from "../core/koreaDistrict";
 import { KOREA_EXERCISE_YARD } from "../core/regionalActivities";
+import { WORKOUT_SOLIDS } from "../core/workoutStations";
 import { beam, WorldSceneryParts, type SceneryPart } from "./WorldSceneryParts";
 import { Glazing, type Pane } from "./ArchitectureDetail";
 
@@ -302,27 +303,9 @@ const [yardX, yardZ, yardWidth, yardDepth] = KOREA_EXERCISE_YARD;
 part(korea, yardX, 0.2, yardZ, yardWidth, 0.1, yardDepth, "#718986");
 part(korea, -43, 0.26, 3, 13, 0.025, 7.7, "#81958e");
 part(korea, -43, 0.19, 10, 3, 0.05, 4, "#aaa99e");
-for (const [x, z, h] of [
-  [-48, 1, 3.8],
-  [-44, 1, 3.8],
-  [-40, 1, 2.9],
-  [-36, 1, 2.9],
-]) {
-  part(korea, x, h / 2 + 0.25, z, 0.18, h, 0.18, "#516b64");
-  part(korea, x, 0.3, z, 0.6, 0.15, 0.6, "#b8b9a6");
-  koreaSolids.push([x, z, 0.24, 0.24]);
-}
-rod(korea, [-48, 4, 1], [-44, 4, 1], 0.16, "#b2b9a5");
-rod(korea, [-44, 3, 1], [-40, 3, 1], 0.16, "#b2b9a5");
-rod(korea, [-40, 3, 1], [-36, 3, 1], 0.16, "#b2b9a5");
-for (const x of [-46, -40]) {
-  for (const dz of [-1.1, 1.1]) {
-    rod(korea, [x - 1, 0.3, 6 + dz], [x - 1, 1.7, 6 + dz], 0.12, "#5f7870");
-    rod(korea, [x + 1, 0.3, 6 + dz], [x + 1, 1.7, 6 + dz], 0.12, "#5f7870");
-    rod(korea, [x - 1, 1.7, 6 + dz], [x + 1, 1.7, 6 + dz], 0.13, "#b3bba9");
-  }
-  koreaSolids.push([x, 6, 1.2, 1.35]);
-}
+// The apparatus itself is drawn by world/korea/WorkoutYard.tsx (its own
+// chunk); only its collision lives here.
+koreaSolids.push(...WORKOUT_SOLIDS);
 
 const [deckX, deckZ] = KOREA_PICNIC;
 part(korea, deckX, 0.22, deckZ, 14, 0.15, 15, "#a69371");

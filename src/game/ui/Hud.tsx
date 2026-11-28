@@ -1,6 +1,7 @@
 import {
   createContext,
   Suspense,
+  lazy,
   useContext,
   useEffect,
   useId,
@@ -57,6 +58,8 @@ import { DailyChip } from "./DailyChip";
 import { CarryHud } from "./CarryHud";
 import { InteractPrompt, RoomFinds } from "./InteractPrompt";
 import { exposeQa, qaEnabled } from "../../stage/qa";
+import { useLandmarkReading } from "../core/landmarkReading";
+const LandmarkCard = lazy(() => import("./LandmarkCard"));
 
 /** QA builds only: how often the HUD commits (C11 measures it). */
 let hudCommits = 0;
@@ -85,6 +88,14 @@ function Presence({ show, children }: { show: boolean; children: ReactNode }) {
     </PresencePhase.Provider>
   );
 }
+/** The Cognition office desk: exactly these four (owner, round 3). */
+const DESK_LINKS = [
+  ["Cognition", "https://cognition.ai"],
+  ["Open positions", "https://cognition.ai/careers"],
+  ["Josh on X", "https://x.com/joshuaykoo"],
+  ["Email Josh", "mailto:joskoo@stanford.edu"],
+] as const;
+
 function Modal({
   title,
   eyebrow,
@@ -690,6 +701,7 @@ export function Hud({ interact }: { interact: () => void }) {
     game = g.scene === "rowing" || g.scene === "basketball";
   useDockClearance(hub);
   const closePanel = () => useGame.setState({ panel: "none" });
+  const reading = useLandmarkReading((s) => s.id);
   // A quiet glass tick when a panel opens or closes (silent while muted).
   const lastPanel = useRef(g.panel);
   useEffect(() => {
@@ -1187,18 +1199,28 @@ export function Hud({ interact }: { interact: () => void }) {
       <Presence show={g.panel === "desk"}>
         <Modal title="Desk" close={closePanel}>
           <div className="study-links">
-            <a
-              href="https://github.com/jkdreamr"
-              target="_blank"
-              rel="noreferrer"
-            >
-              GitHub <span>↗</span>
-            </a>
-            <a href="/work" target="_blank" rel="noreferrer">
-              Work <span>↗</span>
-            </a>
+            {DESK_LINKS.map(([label, href]) => {
+              const external = href.startsWith("https:");
+              return (
+                <a
+                  key={href}
+                  href={href}
+                  target={external ? "_blank" : undefined}
+                  rel={external ? "noopener" : undefined}
+                >
+                  {label} <span>↗</span>
+                </a>
+              );
+            })}
           </div>
         </Modal>
+      </Presence>
+      <Presence show={g.panel === "history" && !!reading}>
+        {reading && (
+          <Suspense fallback={null}>
+            <LandmarkCard id={reading} Modal={Modal} close={closePanel} />
+          </Suspense>
+        )}
       </Presence>
       <Presence show={g.paused}>
         <Modal

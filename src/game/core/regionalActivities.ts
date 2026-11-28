@@ -1,6 +1,7 @@
 import type { WorldId } from "./worlds";
 import { KOREA_PICNIC_GUEST, KOREA_RAMEN_COUNTER } from "./koreaDistrict";
 import { HOME_DESTINATION_CENTERS } from "./homeLayout";
+import { RAMEN_COOKER_SPOT } from "./koreaRiverSpots";
 
 export const GARDEN_REGROW_SECONDS = 35;
 export const PICNIC_MEAL_SECONDS = 30;
@@ -46,6 +47,7 @@ export type RegionalAction =
   | Indexed<"harvest", 0 | 1 | 2 | 3>
   | "produce"
   | "ramen"
+  | "ramen-1"
   | "picnic"
   | "postbox"
   | Indexed<"parcel", 0 | 1 | 2 | 3>
@@ -104,6 +106,8 @@ export const activitySpots: readonly {
     world: "korea",
     p: [KOREA_RAMEN_COUNTER[0], KOREA_RAMEN_COUNTER[1] + 2.4],
   },
+  // The convenience store's instant-ramen cooker: the same bowl, nearer the river.
+  { id: "ramen-1", world: "korea", p: RAMEN_COOKER_SPOT },
   {
     id: "picnic",
     world: "korea",
@@ -155,7 +159,8 @@ export function regionalActionLabel(
   }
   if (id === "produce")
     return s.basket ? `Deliver ${s.basket}` : "Bring produce";
-  if (id === "ramen") return s.bowl ? "Bowl in hand" : "Take ramen";
+  if (id === "ramen" || id === "ramen-1")
+    return s.bowl ? "Bowl in hand" : "Take ramen";
   if (id === "picnic") {
     if (s.guestFedUntil > now) return "Eating";
     return s.bowl ? "Serve ramen" : "Bring ramen";
@@ -196,7 +201,8 @@ export function stepRegionalActivity(
     return s.basket
       ? { ...s, basket: 0, produceCrates: s.produceCrates + s.basket }
       : s;
-  if (id === "ramen") return s.bowl ? s : { ...s, bowl: true };
+  if (id === "ramen" || id === "ramen-1")
+    return s.bowl ? s : { ...s, bowl: true };
   if (id === "picnic") {
     if (!s.bowl || s.guestFedUntil > now) return s;
     return {

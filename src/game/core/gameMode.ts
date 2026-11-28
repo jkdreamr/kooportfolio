@@ -20,7 +20,9 @@ export type GameModeId =
   | "gym"
   | "photo-booth"
   | "banner-rush"
-  | "football";
+  | "football"
+  | "workout"
+  | "ferry";
 type ActiveGame = {
   id: GameModeId;
   scene: Scene;
@@ -48,7 +50,13 @@ const rooms: Record<GameModeId, Scene> = {
   "photo-booth": "hub",
   "banner-rush": "townhall",
   football: "stadium",
+  workout: "hub",
+  ferry: "hub",
 };
+/** Hub modes that keep the player's avatar on screen (the Walker places it
+ * at runtime.x/z/heading instead of hiding it). */
+export const avatarMode = (id: GameModeId | undefined) =>
+  id === "workout" || id === "ferry";
 function clearInput() {
   keys.clear();
   touch.x = touch.z = 0;

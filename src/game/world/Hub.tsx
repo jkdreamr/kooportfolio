@@ -29,6 +29,17 @@ import { Environment } from "./env";
 import { StaticBatch } from "./StaticBatch";
 import { GlazedPanel } from "./GlazedPanel";
 import { RegionalActivities, useActivities } from "./RegionalActivities";
+// Own chunk (engine budget), and mounted here, not in KoreaWorldEnvironment:
+// core/world imports that file. Same material program as the scenery parts.
+const HanRiverLife = lazy(() =>
+  import("./korea/HanRiverLife").then((m) => ({ default: m.HanRiverLife })),
+);
+const LandmarkHistory = lazy(() =>
+  import("./LandmarkHistory").then((m) => ({ default: m.LandmarkHistory })),
+);
+const WorkoutYard = lazy(() =>
+  import("./korea/WorkoutYard").then((m) => ({ default: m.WorkoutYard })),
+);
 import { carriedIn } from "../core/carry";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -63,7 +74,7 @@ import { HomeBuildingArt } from "./HomeBuildingArt";
 import { KoreaWorldEnvironment } from "./KoreaWorldEnvironment";
 import { Bulletin } from "./Bulletin";
 import { roomFor } from "../core/room";
-import { useGameMode } from "../core/gameMode";
+import { avatarMode, useGameMode } from "../core/gameMode";
 import {
   orbit,
   orbitReset,
@@ -207,7 +218,7 @@ export function Walker({
     hat = useGame((s) => s.save.hat);
   // False while the hub is parked behind an interior: no movement, no camera.
   const active = useWorldActive();
-  const playing = useGameMode((s) => !!s.active);
+  const playing = useGameMode((s) => !!s.active && !avatarMode(s.active.id));
   const { camera, size } = useThree();
   const follow = useRef(new THREE.Vector3()),
     desired = useRef(new THREE.Vector3()),
@@ -285,6 +296,11 @@ export function Walker({
           avatar.current.position.set(runtime.x, 0.18, runtime.z);
           avatar.current.rotation.y = runtime.heading;
         }
+      }
+      // Workout and ferry: the mode moves runtime; the avatar follows it.
+      if (!locked && avatar.current && avatarMode(useGameMode.getState().active?.id)) {
+        avatar.current.position.set(runtime.x, 0.18, runtime.z);
+        avatar.current.rotation.y = runtime.heading;
       }
       return;
     }
@@ -713,6 +729,9 @@ export function Hub() {
       <IslandUnderside world={world} detail={quality === "high"} />
       <VillageGardens world={world} />
       <RegionalActivities world={world} />
+      <Suspense fallback={null}>
+        <LandmarkHistory world={world} />
+      </Suspense>
       <Environment world={world} />
       {world === "home" && <HomeWorldEnvironment />}
       {world === "korea" && (
@@ -751,6 +770,10 @@ export function Hub() {
         <>
           <PhotoBooth />
           <PhotoBoothView />
+          <Suspense fallback={null}>
+            <HanRiverLife />
+            <WorkoutYard />
+          </Suspense>
         </>
       )}
       {world !== "korea" && (

@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { daylightClock } from "../core/timeOfDay";
 import { sampleDaylight } from "../core/daylight";
+import { showTarget } from "../core/fountainShow";
 import { WorldSceneryParts, type SceneryPart } from "./WorldSceneryParts";
 
 const parts: SceneryPart[] = [];
@@ -104,7 +105,7 @@ function RainbowFountains() {
   const ref = useRef<THREE.InstancedMesh>(null);
   const material = useRef<THREE.MeshStandardMaterial>(null);
   const uniforms = useMemo(
-    () => ({ uTime: { value: 0 }, uNight: { value: 0 } }),
+    () => ({ uTime: { value: 0 }, uNight: { value: 0 }, uShow: { value: 0 } }),
     [],
   );
   useLayoutEffect(() => {
@@ -125,14 +126,18 @@ function RainbowFountains() {
     ref.current!.computeBoundingSphere();
   }, []);
   const worldActive = useWorldActive();
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, delta) => {
     if (!worldActive) return;
     const shader = material.current?.userData.fountainShader as
       | { uniforms: typeof uniforms }
       | undefined;
     if (shader) {
+      const night = sampleDaylight(daylightClock.hour).night;
       shader.uniforms.uTime.value = clock.elapsedTime;
-      shader.uniforms.uNight.value = sampleDaylight(daylightClock.hour).night;
+      shader.uniforms.uNight.value = night;
+      // The show swells in and settles out over about a second.
+      const show = shader.uniforms.uShow;
+      show.value += (showTarget(clock.elapsedTime, night) - show.value) * Math.min(1, delta * 1.6);
     }
   });
   return (
@@ -152,29 +157,35 @@ function RainbowFountains() {
           shader.vertexShader = shader.vertexShader
             .replace(
               "#include <common>",
-              "#include <common>\nuniform float uTime; varying float vJetHeight;",
+              "#include <common>\nuniform float uTime; uniform float uShow; varying float vJetHeight;",
             )
             .replace(
               "#include <begin_vertex>",
               `#include <begin_vertex>
         float spread = (position.z - 31.98) / 8.5;
         transformed.z += sin(uTime * .8 + instanceMatrix[3].x * .11) * spread * .4;
+        float wave = .5 + .5 * sin(uTime * 2.3 - instanceMatrix[3].x * .32);
+        float reach = uShow * (wave * 1.25 - .35);
+        transformed.z += spread * 8.5 * reach * .35;
+        transformed.y += sin(spread * 3.14159) * reach * 1.6;
         vJetHeight = spread;`,
             );
           shader.fragmentShader = shader.fragmentShader
             .replace(
               "#include <common>",
-              "#include <common>\nuniform float uNight; uniform float uTime; varying float vJetHeight;",
+              "#include <common>\nuniform float uNight; uniform float uTime; uniform float uShow; varying float vJetHeight;",
             )
             .replace(
               "#include <color_fragment>",
               `#include <color_fragment>
-        diffuseColor.rgb = mix(vec3(.64,.80,.79), diffuseColor.rgb, uNight);
-        diffuseColor.a *= .68 + .28 * sin(vJetHeight * 68.0 - uTime * 6.0);`,
+        float lit = max(uNight, uShow * .85);
+        vec3 cycle = clamp(abs(fract(uTime * .1 + vJetHeight * .35 + vec3(0.0, .6667, .3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        diffuseColor.rgb = mix(vec3(.64,.80,.79), mix(diffuseColor.rgb, cycle, uShow * .45), lit);
+        diffuseColor.a *= .68 + .28 * sin(vJetHeight * 68.0 - uTime * (6.0 + uShow * 4.0));`,
             )
             .replace(
               "#include <emissivemap_fragment>",
-              "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uNight * 1.8;",
+              "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (uNight * 1.8 + uShow * .35 * (1.0 - uNight));",
             );
         }}
       />

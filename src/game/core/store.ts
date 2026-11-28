@@ -122,6 +122,7 @@ type State = {
     | "npc"
     | "telescope"
     | "desk"
+    | "history"
     | "welcome";
   near: string;
   notice: string;
