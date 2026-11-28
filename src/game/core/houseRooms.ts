@@ -117,23 +117,36 @@ export type FloorSolid = { x: number; z: number; hw: number; hd: number; turn: n
 type Padded = { x: number; z: number; hw: number; hd: number; c: number; s: number };
 let solidScene = "";
 let solidBoxes: Padded[] = [];
+let baseBoxes: Padded[] = [];
+const extraBoxes = new Map<string, Padded[]>();
+const padded = (solid: FloorSolid): Padded => ({
+  x: solid.x,
+  z: solid.z,
+  hw: solid.hw + AVATAR_RADIUS,
+  hd: solid.hd + AVATAR_RADIUS,
+  c: Math.cos(solid.turn),
+  s: Math.sin(solid.turn),
+});
+const refreshSolids = () => (solidBoxes = [...baseBoxes, ...(extraBoxes.get(solidScene) ?? [])]);
 export function setRoomSolids(scene: string, solids: readonly FloorSolid[] | null) {
   if (!solids) {
     if (solidScene === scene) {
       solidScene = "";
-      solidBoxes = [];
+      baseBoxes = [];
+      refreshSolids();
     }
     return;
   }
   solidScene = scene;
-  solidBoxes = solids.map((solid) => ({
-    x: solid.x,
-    z: solid.z,
-    hw: solid.hw + AVATAR_RADIUS,
-    hd: solid.hd + AVATAR_RADIUS,
-    c: Math.cos(solid.turn),
-    s: Math.sin(solid.turn),
-  }));
+  baseBoxes = solids.map(padded);
+  refreshSolids();
+}
+/** More footprints for a room from a lazily loaded layer (the rooms' own
+ * furniture, scenes/roomFurniture.ts); kept across kit rebuilds. */
+export function setRoomExtraSolids(scene: string, solids: readonly FloorSolid[] | null) {
+  if (solids) extraBoxes.set(scene, solids.map(padded));
+  else extraBoxes.delete(scene);
+  refreshSolids();
 }
 /** How deep (x, z) is inside a padded footprint; <= 0 is outside. */
 function depthIn(box: Padded, x: number, z: number) {

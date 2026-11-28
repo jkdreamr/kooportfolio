@@ -2,6 +2,7 @@ import { StaticBatch } from "./StaticBatch";
 import { sampleDaylight } from "../core/daylight";
 import { useTimeOfDay } from "../core/timeOfDay";
 import { Ball, Bench, Box, Cylinder, Ring, Sign } from "./Models";
+import { HILL_PARTS, hillStep } from "../core/walkFloors";
 
 /** Local-origin landmark. The world owns placement, collision and the Look action. */
 export function StargazingHill({
@@ -27,15 +28,19 @@ export function StargazingHill({
         </mesh>
         <Cylinder p={[0, 2.37, -0.1]} s={[2.3, 0.14, 2.3]} c="#b8ad8d" />
         <Ring p={[0, 2.46, -0.1]} radius={2.12} tube={0.045} c="#7f755f" />
-        {/* A broad stairway reads from the southern foot without requiring vertical physics. */}
-        {Array.from({ length: 8 }, (_, i) => (
-          <Box
-            key={i}
-            p={[0, 0.18 + i * 0.29, 6.3 - i * 0.59]}
-            s={[2.25, 0.35, 0.73]}
-            c={i % 2 ? "#b6ad94" : "#a39d87"}
-          />
-        ))}
+        {/* A broad stairway up the southern slope; the walker climbs it
+            (core/walkSurfaces: the same steps). */}
+        {Array.from({ length: HILL_PARTS.steps }, (_, i) => {
+          const step = hillStep(i);
+          return (
+            <Box
+              key={i}
+              p={[0, step.top / 2, step.z]}
+              s={[HILL_PARTS.stepWidth, step.top, step.depth]}
+              c={i % 2 ? "#b6ad94" : "#a39d87"}
+            />
+          );
+        })}
         <group position={[0, 2.47, -0.1]}>
           {/* Heavy hardwood tripod, metal shoes and bracing. */}
           {[0, (Math.PI * 2) / 3, (Math.PI * 4) / 3].map((angle) => (

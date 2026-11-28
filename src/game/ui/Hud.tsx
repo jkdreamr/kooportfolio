@@ -890,7 +890,7 @@ export function Hud({ interact }: { interact: () => void }) {
                 <Icon name="arrow" size={17} />
               </button>
             </div>
-            {interior && <InteractPrompt near={g.near} />}
+            {(interior || hub) && <InteractPrompt near={g.near} />}
             {g.panel === "none" && !g.overlayLocked && !g.traveling && (
               <Joystick />
             )}

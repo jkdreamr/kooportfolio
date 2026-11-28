@@ -31,6 +31,7 @@ import { type Board, type Kit, type Piece, type Prop, type Shape } from "./kit";
 import { buildRoomLife } from "./rooms";
 import { closeCard, showCard } from "./lifeStore";
 import { startTune, stopTune, tunePlaying } from "./tunes";
+import { playerSeat } from "../../core/seats";
 
 /**
  * Draws a room's life (see kit.ts): its static dressing as instanced pieces
@@ -598,6 +599,8 @@ export function RoomLifeLive({ kit, roomId }: { kit: Kit; roomId: string }) {
     }
     seatLift.on = !!seated.current;
     seatLift.y = seated.current && seated.current.prop.action.type === "sit" ? seated.current.prop.action.seat[1] : 0;
+    // The sit pose (OutdoorLife's IndoorSeats) reads which seat this is.
+    playerSeat.kitSeat = seated.current && { id: seated.current.prop.id, scale: seated.current.prop.scale, lift: seatLift.y };
 
     // Moving parts.
     let touched = 0;
@@ -733,6 +736,7 @@ export function SeatLift() {
     () => () => {
       seatLift.y = 0;
       seatLift.on = false;
+      playerSeat.kitSeat = null;
     },
     [],
   );

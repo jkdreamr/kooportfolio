@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useLayoutEffect, useRef, useState } from "react";
 import { gameInputEnabled, useStage } from "../../stage/contract";
 import { aimCamera, viewZoom } from "../engine/camera";
 import {
@@ -38,7 +38,6 @@ import {
   Bench,
   Character,
   Cylinder,
-  Flowers,
   House,
   Ring,
 } from "./Models";
@@ -46,11 +45,14 @@ import { runtime, useGame, walkTo } from "../core/store";
 import { keys, movement, movementSpeed } from "../core/input";
 import { footstep } from "../core/sound";
 import {
-  canWalk,
+  canStand,
   doorsInWorld,
   landmarkActionAt,
   moveWorld,
+  walkHeightAt,
 } from "../core/world";
+import { HILL, easeFloor, hillCentre } from "../core/walkSurfaces";
+import { playerSeat, seatedRootY, stepSeatBlend } from "../core/seats";
 import { LabelProjection } from "./Labels";
 import { Landscape } from "./Landscape";
 import { IslandUnderside } from "./IslandUnderside";
@@ -77,6 +79,11 @@ import {
   ISLAND_CAMERA_OFFSET,
 } from "../core/islandCamera";
 import { NpcCrowd } from "./VillageNpcs";
+// Sitting, the garden's life: its own chunk (the engine is at budget).
+const OutdoorLife = lazy(() =>
+  import("./OutdoorLife").then((m) => ({ default: m.OutdoorLife })),
+);
+import { useInteractables } from "../core/interactables";
 import { applyQaCamera } from "./qaCamera";
 import { nearbyNpcId, talkFocus } from "../core/npcState";
 import { BadmintonPavilion } from "../scenes/BadmintonCourt";
@@ -91,11 +98,7 @@ import { PhotoBooth } from "./PhotoBooth";
 import { PhotoBoothView } from "./PhotoBoothView";
 import { isNearPhotoBooth } from "../core/photoBoothLayout";
 import { allCrowns, crownVersion } from "./env/foliage";
-import { StargazingHill } from "./StargazingHill";
-import {
-  STANFORD_BULLETIN,
-  STANFORD_TELESCOPE,
-} from "../../shared/stanford-transport";
+import { STANFORD_BULLETIN } from "../../shared/stanford-transport";
 import { SkateParkBuilding } from "../scenes/SkateParkBuilding";
 import { BeatLabShell, MathLabShell } from "./LabBuildings";
 import { GoShell } from "./GoShell";
@@ -182,6 +185,11 @@ function boomBlocked(x: number, z: number, y: number) {
     if (y < top && Math.abs(x - cx) < hx && Math.abs(z - cz) < hz) return true;
   }
   if (treeBlocked(treeGrid, x, z, y, boomOrigin.x, boomOrigin.z)) return true;
+  // The stargazing hill's mound (three stacked tiers): the boom stays out.
+  const [hx, hz] = hillCentre(boomWorld);
+  const r = Math.hypot(x - hx, z - hz - HILL.footZ);
+  if (r < HILL.footRadius && y < (r < HILL.topRadius ? HILL.padY : r < 5.3 ? 2.05 : 1.3) + 0.1)
+    return true;
   return terrainHeightAt(x, z, boomWorld) > y - 0.6;
 }
 
@@ -209,7 +217,9 @@ export function Walker({
     look = useRef(new THREE.Vector3()),
     // Scene and world the follow camera last framed (compared field by
     // field: no per-frame key string).
-    cameraScene = useRef({ scene: "", world: "" });
+    cameraScene = useRef({ scene: "", world: "" }),
+    // The drawn lift above the lawn (stairs, the hill's summit, a seat).
+    lift = useRef({ floor: 0, seatTop: 0, own: false });
   // Second view (explore): poses, raw toggle progress, damped boom.
   const views = useRef({
     diorama: makeViewPose(),
@@ -313,6 +323,21 @@ export function Walker({
         dz = (tz - runtime.z) / distance;
       }
     }
+    // Seated: hold the seat; any step or tap stands back up first.
+    const seat = playerSeat.seat;
+    if (seat) {
+      if (Math.hypot(dx, dz) > 0.1) {
+        [runtime.x, runtime.z] = playerSeat.stand?.() ?? [seat.x, seat.z];
+        playerSeat.seat = null;
+      } else {
+        runtime.x = seat.x;
+        runtime.z = seat.z;
+        runtime.heading = seat.face;
+      }
+      lift.current.seatTop = seat.top;
+      lift.current.own = true;
+      dx = dz = 0;
+    }
     runtime.moving =
       !state.paused &&
       !state.overlayLocked &&
@@ -341,8 +366,20 @@ export function Walker({
       if (Math.hypot(runtime.x - px, runtime.z - pz) > 0.0001) footstep();
       runtime.heading = Math.atan2(dx, dz);
     }
+    // Stairs and the hill's summit: ease the avatar onto each tread.
+    const l = lift.current;
+    l.floor = easeFloor(
+      l.floor,
+      interior ? 0 : walkHeightAt(runtime.x, runtime.z, state.world),
+      dt,
+    );
+    const sat = stepSeatBlend(dt);
+    if (sat === 0) l.own = false;
+    let avatarY = 0.18 + l.floor;
+    // (A room kit's seat is lifted by its SeatLift instead.)
+    if (l.own && sat > 0) avatarY += (seatedRootY(l.seatTop) - avatarY) * sat;
     if (avatar.current) {
-      avatar.current.position.set(runtime.x, 0.18, runtime.z);
+      avatar.current.position.set(runtime.x, avatarY, runtime.z);
       avatar.current.rotation.y = THREE.MathUtils.damp(
         avatar.current.rotation.y,
         runtime.heading,
@@ -437,6 +474,8 @@ export function Walker({
       // A screen-down pan: it turns with the look-around.
       desired.current.x += yawX(shiftX, shiftZ, orbit.yaw) * overview;
       desired.current.y += shiftY * overview;
+      // Up the hill's stairs the view rises with the player.
+      desired.current.y += l.floor * playerFollow;
       desired.current.z += yawZ(shiftX, shiftZ, orbit.yaw) * overview;
     }
     const changedScene =
@@ -465,7 +504,12 @@ export function Walker({
         ? Number(
             keys.has("q") &&
               !carriedIn(state.world, useActivities.getState().play),
-          ) - Number(keys.has("e") && state.near === "")
+          ) -
+          Number(
+            keys.has("e") &&
+              state.near === "" &&
+              !useInteractables.getState().focus,
+          )
         : 0;
       stepOrbit(dt, key, !!reducedMotion?.matches);
       const [ox, oy, oz] = ISLAND_CAMERA_OFFSET;
@@ -492,10 +536,11 @@ export function Walker({
     // diorama's own zoom instead.
     const fromZoom =
       !interior && (v.progress > 0 || v.ownsLens) ? v.dioramaZoom : viewZoom(camera);
+    // Sitting down eases the view a touch closer.
     const nextZoom =
       changedScene || wholeIsland
         ? targetZoom * zoom
-        : THREE.MathUtils.damp(fromZoom, targetZoom * zoom, 5, dt);
+        : THREE.MathUtils.damp(fromZoom, targetZoom * zoom * (1 + 0.1 * sat), 5, dt);
     v.dioramaZoom = nextZoom;
     look.current.set(
       follow.current.x,
@@ -544,7 +589,7 @@ export function Walker({
     const lens = exploreLens(size.width, size.height);
     const reach =
       useWorldView.getState().exploreDistance * lens.distanceScale;
-    v.feet.set(px, 0.18, pz);
+    v.feet.set(px, 0.18 + l.floor, pz);
     const snap = wasIdle || changedScene || v.resumed;
     v.resumed = false;
     if (snap) v.focus.copy(v.feet);
@@ -650,54 +695,6 @@ function CourtPavilion() {
   );
 }
 
-function Garden({ level }: { level: number }) {
-  return (
-    <group>
-      <Cylinder p={[0, 0.28, 0]} s={[1.7, 0.4, 1.7]} c="#c7b58c" />
-      <Cylinder p={[0, 0.53, 0]} s={[1.35, 0.16, 1.35]} c="#5caa9b" />
-      <Cylinder p={[0, 0.85, 0]} s={[0.28, 0.75, 0.28]} c="#ddc99c" />
-      <Ball p={[0, 1.4, 0]} s={[0.5, 0.4, 0.5]} c="#e2c785" />
-      {Array.from({ length: level > 1 ? 12 : 6 }, (_, i) => (
-        <Flowers
-          key={i}
-          p={[
-            Math.sin((i * Math.PI) / (level > 1 ? 6 : 3)) * 2.05,
-            0.15,
-            Math.cos((i * Math.PI) / (level > 1 ? 6 : 3)) * 2.05,
-          ]}
-          color={i % 2 ? "#e8b443" : "#cc614a"}
-        />
-      ))}
-      {level > 1 && (
-        <>
-          {[-2.7, 2.7].map((x) => (
-            <Box key={x} p={[x, 1.5, 0]} s={[0.15, 3, 0.15]} c="#aa874d" />
-          ))}
-          <Box p={[0, 3, 0]} s={[5.7, 0.2, 1]} c="#c3a56b" />
-          {[-2, -1, 0, 1, 2].map((x) => (
-            <GlazedPanel
-              key={`glass-${x}`}
-              position={[x, 3.14, 0.85]}
-              size={[0.95, 1.2, 0.045]}
-              rotation={[-Math.PI / 2, 0, 0]}
-            />
-          ))}
-          {[-2, -1, 0, 1, 2].map((x) => (
-            <Ball key={x} p={[x, 3.05, 0]} s={[0.6, 0.27, 0.8]} c="#4d813c" />
-          ))}
-        </>
-      )}
-      {level > 2 && (
-        <>
-          <Bench p={[-3, 0.15, 1.8]} rotation={0.4} />
-          <Bench p={[3, 0.15, 1.8]} rotation={-0.4} />
-          <Cylinder p={[0, 2.25, 0]} s={[0.5, 0.2, 0.5]} c="#e5c15d" />
-        </>
-      )}
-    </group>
-  );
-}
-
 const updateTravel = (traveling: boolean) => useGame.setState({ traveling });
 
 export function Hub() {
@@ -756,13 +753,6 @@ export function Hub() {
           <PhotoBoothView />
         </>
       )}
-      <StargazingHill
-        position={
-          world === "stanford"
-            ? [STANFORD_TELESCOPE[0], 0, STANFORD_TELESCOPE[1]]
-            : [-19, 0, -38]
-        }
-      />
       {world !== "korea" && (
         <IslandTrain
           key={world}
@@ -784,7 +774,7 @@ export function Hub() {
         position={[0, 0.24, WORLD_ELLIPSE.centerZ]}
         onPointerDown={(e) => {
           e.stopPropagation();
-          if (!traveling && canWalk(e.point.x, e.point.z, world))
+          if (!traveling && canStand(e.point.x, e.point.z, world))
             walkTo(e.point.x, e.point.z);
         }}
       >
@@ -824,12 +814,10 @@ export function Hub() {
           {world === "home" && <HomeBuildingArt id={door.id} />}
         </group>
       ))}
-      {world === "home" && (
-        <StaticBatch id="home-garden">
-          <Garden level={3} />
-        </StaticBatch>
-      )}
       <NpcCrowd />
+      <Suspense fallback={null}>
+        <OutdoorLife world={world} />
+      </Suspense>
       <Walker locked={trainRiding || traveling} />
       <LabelProjection active={active} />
     </group>

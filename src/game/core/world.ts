@@ -44,6 +44,7 @@ import {
   islandForWorld,
 } from "./homeIsland";
 import { journeyGate } from "./journey";
+import { GROUND_Y, HILL, MAX_STEP, hillCentre } from "./walkSurfaces";
 import { railForWorld } from "./islandRail";
 import { STANFORD_BUILDINGS, isStanfordTreeSite } from "./stanfordLayout";
 import {
@@ -364,6 +365,9 @@ const interactionLandmarks = new Map<
 
 /** Resolve static Places once per region, not again in every animation frame. */
 export function landmarkActionAt(x: number, z: number, world: WorldId) {
+  // Up on the summit, beside the telescope itself.
+  if (atTelescope(x, z, world) && walkHeightAt(x, z, world) > 1)
+    return "stargazing";
   let places = interactionLandmarks.get(world);
   if (!places) {
     places = destinationsInWorld(world).filter(
@@ -391,12 +395,11 @@ const sharedObstacles: ReadonlyArray<readonly number[]> = [
   [POND.x, POND.z, POND.radiusX, POND.radiusZ],
   [0, -6.6, 2.1, 0.4],
   [0, 0, 1.5, 1.5],
-  [-19, -38, 6, 6],
 ];
 const obstaclesFor = (world?: WorldId): ReadonlyArray<readonly number[]> => [
   ...(world === "home"
     ? [
-        ...sharedObstacles.slice(1, 4),
+        ...sharedObstacles.slice(1, 3),
         [HOME_AIRPORT_GATE[0], HOME_AIRPORT_GATE[1] - 9, 5, 3.8],
       ]
     : [
@@ -405,7 +408,6 @@ const obstaclesFor = (world?: WorldId): ReadonlyArray<readonly number[]> => [
               sharedObstacles[0],
               sharedObstacles[2],
               [...STANFORD_BULLETIN, 2.1, 0.4],
-              [...STANFORD_TELESCOPE, 6, 6],
             ]
           : sharedObstacles),
         // Korea keeps its south-bank walk behind the full-size terminal.
@@ -443,7 +445,8 @@ const regionalObstacles = {
   korea: obstaclesFor("korea"),
   all: obstaclesFor(),
 };
-export function canWalk(x: number, z: number, world?: WorldId) {
+/** Walkable floor, ignoring the stargazing hill (see canWalk / canStand). */
+function onFloor(x: number, z: number, world?: WorldId) {
   const island = islandForWorld(world);
   if (
     (world === "stanford" && !onStanfordLand(x, z, STANFORD_SHORE_CLEARANCE)) ||
@@ -465,6 +468,50 @@ export function canWalk(x: number, z: number, world?: WorldId) {
       Math.abs(x - cx) < w + 0.3 && Math.abs(z - cz) < d + 0.3,
   );
 }
+/** Inside the stargazing hill's old solid square: scenery, NPC posts and
+ * planting treat the whole hill as solid. */
+function onHill(x: number, z: number, world?: WorldId) {
+  const [cx, cz] = hillCentre(world);
+  return Math.abs(x - cx) < 6.3 && Math.abs(z - cz) < 6.3;
+}
+/** Ground-level walkable land (scenery, planting and NPC posts use this:
+ * the hill, its stairs and its summit count as solid). */
+export function canWalk(x: number, z: number, world?: WorldId) {
+  return onFloor(x, z, world) && !onHill(x, z, world);
+}
+/** Raised floors (core/walkFloors installs them): floor top at a point,
+ * NaN on a wall, undefined on plain lawn. */
+type FloorAt = (x: number, z: number, world?: WorldId) => number | undefined;
+let floorAt: FloorAt = () => undefined;
+export function setWalkFloors(floors: FloorAt) {
+  floorAt = floors;
+}
+/** Where the player can stand: canWalk plus the hill's stairway and summit. */
+export function canStand(x: number, z: number, world?: WorldId) {
+  if (!onFloor(x, z, world)) return false;
+  const floor = floorAt(x, z, world);
+  return floor === undefined ? !onHill(x, z, world) : !Number.isNaN(floor);
+}
+/** Floor top under a standable point, as a lift above the lawn (0 on the
+ * ground; up to ~2.3 on the hill's summit). */
+export function walkHeightAt(x: number, z: number, world?: WorldId) {
+  const floor = floorAt(x, z, world);
+  return floor === undefined || Number.isNaN(floor) ? 0 : floor - GROUND_Y;
+}
+/** One move from (x, z) to (nx, nz) is allowed: standable, and no riser
+ * taller than MAX_STEP (the hill's slopes are walls, its stairs are not). */
+function stepOk(x: number, z: number, nx: number, nz: number, world?: WorldId) {
+  return (
+    canStand(nx, nz, world) &&
+    Math.abs(walkHeightAt(nx, nz, world) - walkHeightAt(x, z, world)) <=
+      MAX_STEP
+  );
+}
+/** On the hill's summit close enough to the telescope to look through it. */
+export function atTelescope(x: number, z: number, world?: WorldId) {
+  const [cx, cz] = hillCentre(world);
+  return Math.hypot(x - cx, z - cz - HILL.padZ) < HILL.padRadius + 0.6;
+}
 export function moveWorld(
   x: number,
   z: number,
@@ -475,8 +522,8 @@ export function moveWorld(
   // Small substeps prevent tunnelling even after a long frame.
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15));
   for (let i = 0; i < steps; i++) {
-    if (canWalk(x + dx / steps, z, world)) x += dx / steps;
-    if (canWalk(x, z + dz / steps, world)) z += dz / steps;
+    if (stepOk(x, z, x + dx / steps, z, world)) x += dx / steps;
+    if (stepOk(x, z, x, z + dz / steps, world)) z += dz / steps;
   }
   return [x, z];
 }
@@ -496,7 +543,7 @@ export function findPath(
       dz = z1 - z0;
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.05));
     for (let step = 1; step <= steps; step++)
-      if (!canWalk(x0 + (dx * step) / steps, z0 + (dz * step) / steps, world))
+      if (!canStand(x0 + (dx * step) / steps, z0 + (dz * step) / steps, world))
         return false;
     return true;
   };
@@ -619,7 +666,7 @@ export function findPath(
         k = key(x, z),
         cost = cur.cost + 1;
       if (
-        !canWalk(x * grid, z * grid, world) ||
+        !canStand(x * grid, z * grid, world) ||
         (seen.get(k) ?? Infinity) <= cost
       )
         continue;

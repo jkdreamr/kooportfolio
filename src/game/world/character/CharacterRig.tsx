@@ -6,7 +6,8 @@ import { useWorldActive } from "../../engine/active";
 import { PlayerMarker } from "../PlayerMarker";
 import { exposeQa, qaEnabled } from "../../../stage/qa";
 import { useStage } from "../../../stage/contract";
-import { createGait, stepGait, type Gait, type Pose } from "./locomotion";
+import { createGait, seatPose, stepGait, type Gait, type Pose } from "./locomotion";
+import { playerSeat } from "../../core/seats";
 import {
   DEFAULT_PALETTE,
   KINDS,
@@ -257,6 +258,8 @@ export function Character({
       forceWalk: forced === true || (npc && walking === undefined),
       still: forced === false,
     });
+    // The player sitting down (core/seats): fold the legs onto the seat.
+    if (player && playerSeat.blend > 0) seatPose(pose, playerSeat.blend);
     scaled.makeScale(1, 1, 1);
     if (sculpt) {
       sculpt.write(pal.hasHat ? 0 : 1, pose, scaled);

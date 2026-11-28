@@ -28,7 +28,7 @@ import {
   StadiumInterior,
 } from "./lazyModes";
 import type { PlaceId } from "../core/world";
-import { Suspense, useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { BadmintonCourt } from "./BadmintonCourt";
 import { WritingInterior } from "./WritingInterior";
 import { MovieTheaterInterior, useTheater } from "./MovieTheater";
@@ -41,6 +41,9 @@ import {
   SeatLift,
   useRoomLifeKit,
 } from "./life/RoomLife";
+const IndoorSeats = lazy(() =>
+  import("../world/OutdoorLife").then((m) => ({ default: m.IndoorSeats })),
+);
 
 export function Interior() {
   const world = useGame((s) => s.world);
@@ -273,6 +276,9 @@ export function Interior() {
         <Walker interior locked={theater && theaterSeated} />
       )}
       <SeatLift />
+      <Suspense fallback={null}>
+        <IndoorSeats scene={scene} world={world} kit={!!life.kit} />
+      </Suspense>
     </group>
   );
 }

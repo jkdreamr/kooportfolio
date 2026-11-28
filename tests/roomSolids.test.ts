@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { HOUSE_PARTITIONS, findInteriorPath, freeNear, inFurniture, moveInterior, setRoomSolids } from "../src/game/core/houseRooms";
+import { HOUSE_PARTITIONS, findInteriorPath, freeNear, inFurniture, moveInterior, setRoomExtraSolids, setRoomSolids } from "../src/game/core/houseRooms";
 import { DEFAULT_REACH } from "../src/game/core/interactables";
 import { roomFor } from "../src/game/core/room";
 import { ROOM_LIFE, buildRoomLife } from "../src/game/scenes/life/rooms";
 import { roomDressingSolids } from "../src/game/scenes/RoomDressing";
+import { roomFurnitureSolids } from "../src/game/scenes/roomFurniture";
 
 /** What RoomLife registers for a room: its kit plus the older dressing. */
-const solidsOf = (id: string) => [...buildRoomLife(id)!.solids, ...roomDressingSolids(sceneOf(id))];
+const solidsOf = (id: string) => [
+  ...buildRoomLife(id)!.solids,
+  ...roomDressingSolids(sceneOf(id)),
+  // Added by the interior's lazily loaded layer (setRoomExtraSolids).
+  ...roomFurnitureSolids(sceneOf(id)),
+];
 
 const sceneOf = (roomId: string) => (roomId === "theater-korea" ? "theater" : roomId);
 const ROOMS = Object.keys(ROOM_LIFE);
@@ -60,7 +66,9 @@ describe("furniture is solid", () => {
     expect(unreachable).toEqual([]);
     // The exit doorway is clear, and so is the interior spot (0, -2).
     expect(near(0, room.doorZ - 0.6, 0.6)).toBe(true);
-    if (scene !== "secret") expect(near(0, -2, 1.2)).toBe(true);
+    // (The Go table and the bench press stand on that spot; their prompts
+    // reach 2.5 m from it.)
+    if (scene !== "secret") expect(near(0, -2, scene === "go" || scene === "gym" ? 2.4 : 1.2)).toBe(true);
     // No reachable cell is inside a footprint.
     expect(cells.filter(([x, z]) => inFurniture(scene, x, z))).toEqual([]);
   });
@@ -191,5 +199,42 @@ describe("floor coverings never share a plane", () => {
         if (Math.abs(a.x - b.x) < a.ex + b.ex - 0.02 && Math.abs(a.z - b.z) < a.ez + b.ez - 0.02) overlaps.push(`${a.what} / ${b.what}`);
       }
     expect(overlaps).toEqual([]);
+  });
+});
+
+describe("the rooms' own furniture", () => {
+  const OWN = ["kitchen", "go", "writing", "theater", "secret", "music", "math", "gym"];
+  it.each(OWN)("%s: the furniture its component draws has footprints", (scene) => {
+    expect(roomFurnitureSolids(scene).length).toBeGreaterThan(1);
+    // Added as extras, they block on top of whatever the kit registered.
+    const [first] = roomFurnitureSolids(scene);
+    setRoomSolids(scene, []);
+    expect(inFurniture(scene, first.x, first.z)).toBe(false);
+    setRoomExtraSolids(scene, roomFurnitureSolids(scene));
+    expect(inFurniture(scene, first.x, first.z)).toBe(true);
+    setRoomSolids(scene, []);
+    expect(inFurniture(scene, first.x, first.z)).toBe(true);
+    setRoomExtraSolids(scene, null);
+  });
+  it.each([
+    ["kitchen", 0, 2.4, "the long service counter"],
+    ["kitchen", -1.8, -4, "the prep island"],
+    ["go", -1.5, -3, "the board table"],
+    ["writing", 0, -4, "the writing desk"],
+    ["theater", -5.8, -1.5, "a row of seats"],
+    ["theater", 0, -9.7, "the stage"],
+    ["secret", -6.2, -6, "the platinum display"],
+    ["music", -7.7, -8, "a stage speaker"],
+    ["math", 14, -16.2, "a proof machine"],
+    ["gym", 0, -2.5, "the bench press"],
+  ] as const)("%s: (%d, %d) is solid: %s", (scene, x, z, what) => {
+    const id = Object.keys(ROOM_LIFE).find((room) => sceneOf(room) === scene)!;
+    setRoomSolids(scene, solidsOf(id));
+    expect(inFurniture(scene, x, z), what).toBe(true);
+    const room = roomFor(scene);
+    // Walking straight at it from the front stops outside it.
+    const [, stop] = moveInterior(scene, x, Math.min(room.maxZ, z + 6), 0, -6);
+    expect(inFurniture(scene, x, stop)).toBe(false);
+    expect(stop).toBeGreaterThan(z);
   });
 });

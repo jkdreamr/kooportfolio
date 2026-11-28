@@ -57,12 +57,13 @@ export const HOME_NPC_WALKS: Record<string, [number, number][]> = {
     [10, -3],
     [5, -3],
   ],
+  // The allotments, then a long stop tending the fountain garden's pots.
   gardener: [
     [-13, -4],
     [-13, 0],
+    [3.1, -0.9],
     [-13, 3.5],
     [-13, 9],
-    [-13, 3.5],
   ],
   reader: [
     [10, 4.4],
