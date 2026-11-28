@@ -9,8 +9,8 @@ import { draw, deriveSeed } from "./rng";
 import { mirX, mirY } from "./state";
 import { EV_DEPLOY, EV_SPAWN, type DeployInput, type MatchState, type Side } from "./types";
 
-export type BotMemory = { rng: Int32Array; next: number; lane: number; lead: number; leadGen: number; lastEnemy: number; lastEnemyX: number; lastEnemyCard: number; lastEnemySlot: number };
-export const botMemory = (seed: number): BotMemory => ({ rng: new Int32Array([deriveSeed(seed, 77)]), next: 0, lane: -1, lead: -1, leadGen: 0, lastEnemy: -1000, lastEnemyX: 8, lastEnemyCard: -1, lastEnemySlot: -1 });
+export type BotMemory = { rng: Int32Array; next: number; lane: number; lead: number; leadGen: number; lastEnemy: number; lastEnemyX: number; lastEnemyCard: number; lastEnemySlot: number; due: number; slot: number; px: number; py: number };
+export const botMemory = (seed: number): BotMemory => ({ rng: new Int32Array([deriveSeed(seed, 77)]), next: 0, lane: -1, lead: -1, leadGen: 0, lastEnemy: -1000, lastEnemyX: 8, lastEnemyCard: -1, lastEnemySlot: -1, due: -1, slot: -1, px: 0, py: 0 });
 export type Bot = (s: MatchState, side: Side, m: BotMemory) => DeployInput | null;
 
 const card = (s: MatchState, side: number, k: number) => CARDS[CARD_IDS[s.cards[side * 8 + k]]];
@@ -145,5 +145,88 @@ export const pusherBot: Bot = (s, side, m) => {
   return null;
 };
 
-export const BOTS = { random: randomBot, cheapLeft: cheapLeftBot, mirror: mirrorBot, pusher: pusherBot } as const;
+
+/**
+ * A scripted casual player (side-agnostic, through the same inputs a human
+ * sends): looks at the board about once a second, reacts after 0.7–1.4 s,
+ * answers a troop on its half with a card that can hit it in front of the
+ * lane's Lookout, otherwise saves to 8 and drops its biggest troop at a
+ * bridge, and throws a spell at a clump. No Glow counting, no counters table,
+ * no double-Glow timing; 15% of its decisions are a random card.
+ */
+export const casualBot: Bot = (s, side, m) => {
+  if (m.due >= 0) {
+    if (s.tick < m.due) return null;
+    m.due = -1;
+    const out = play(s, side, m.slot, m.px, m.py) ?? play(s, side, m.slot, m.px, Math.max(15.5, m.py + 1));
+    if (out) m.next = s.tick + 24;
+    return out;
+  }
+  if (s.tick < m.next) return null;
+  m.next = s.tick + 20;
+  const g = glow(s, side);
+  const schedule = (slot: number, px: number, py: number) => {
+    if (draw(m.rng, 0) < 0.15) {
+      slot = Math.floor(draw(m.rng, 0) * 4);
+      px = 0.5 + Math.floor(draw(m.rng, 0) * 16);
+      py = 15.5 + Math.floor(draw(m.rng, 0) * 12);
+      if (card(s, side, slot).type === "spell") py -= 6;
+    }
+    if (g < card(s, side, slot).cost) return null;
+    m.slot = slot;
+    m.px = px;
+    m.py = py;
+    m.due = s.tick + 14 + Math.floor(draw(m.rng, 0) * 15);
+    return null;
+  };
+  // The most advanced enemy troop on my half, and whether it flies.
+  const enemy = 1 - side;
+  let lead = -1,
+    leadY = -1,
+    clump = 0,
+    cx = 0,
+    cy = 0;
+  for (let i = 6; i < MAX_ENTS; i++) {
+    if (!s.alive[i] || s.side[i] !== enemy || UNIT_SPECS[s.kind[i]].building) continue;
+    const y = mirY(side, s.y[i]);
+    if (y < 12) continue;
+    clump++;
+    cx += mirX(side, s.x[i]);
+    cy += y;
+    if (y > leadY) {
+      leadY = y;
+      lead = i;
+    }
+  }
+  if (lead >= 0) {
+    const air = UNIT_SPECS[s.kind[lead]].air;
+    const lx = mirX(side, s.x[lead]);
+    if (clump >= 2) {
+      for (let k = 0; k < 4; k++) if (card(s, side, k).type === "spell" && card(s, side, k).cost <= g) return schedule(k, cx / clump, cy / clump);
+    }
+    let best = -1;
+    for (let k = 0; k < 4; k++) {
+      const c = card(s, side, k);
+      if (c.type === "spell" || c.cost > g) continue;
+      const u = c.unit >= 0 ? UNIT_SPECS[c.unit] : null;
+      if (!u || u.targets === T_BUILDINGS || (air && u.targets !== T_ALL)) continue;
+      if (best < 0 || c.cost < card(s, side, best).cost) best = k;
+    }
+    if (best >= 0) return schedule(best, lx < 8 ? 3 : 13, 18.5);
+    return null;
+  }
+  if (g < 8) return null;
+  if (m.lane < 0) m.lane = draw(m.rng, 0) < 0.5 ? 0 : 1;
+  let best = -1;
+  for (let k = 0; k < 4; k++) {
+    const c = card(s, side, k);
+    if (c.type !== "troop" || c.cost > g) continue;
+    if (best < 0 || c.cost > card(s, side, best).cost) best = k;
+  }
+  if (best < 0) return null;
+  if (draw(m.rng, 0) < 0.3) m.lane = 1 - m.lane;
+  return schedule(best, m.lane === 0 ? 3 : 13, 17.5);
+};
+
+export const BOTS = { random: randomBot, cheapLeft: cheapLeftBot, mirror: mirrorBot, pusher: pusherBot, casual: casualBot } as const;
 export type BotName = keyof typeof BOTS;

@@ -20,6 +20,8 @@ export type ResultInfo = {
   daily: { score: number; best: number; attempts: number } | null;
   stamp: boolean;
   newBest: boolean;
+  /** The ladder rung this win unlocked: opponent name and tier label. */
+  rung: { name: string; tier: string } | null;
 };
 
 export type HudState = {
@@ -46,7 +48,7 @@ export type HudState = {
   /** Tutorial prompt and highlight. */
   prompt: string;
   hint: string;
-  vs: { name: string; tier: string; ground: string } | null;
+  vs: { name: string; tier: string; ground: string; rung?: string } | null;
   rush: number;
   dealt: number;
 };

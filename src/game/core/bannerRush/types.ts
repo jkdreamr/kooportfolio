@@ -1,8 +1,9 @@
 import type { CardId, UnitKind } from "./cards";
 
 export type Side = 0 | 1;
-export type AiTier = "sprout" | "villager" | "captain" | "maxed";
-export const AI_TIERS: readonly AiTier[] = ["sprout", "villager", "captain", "maxed"];
+/** Opponent brains, weakest first (the ladder's order; see ai/tuning.ts). */
+export type AiTier = "sprout" | "sapling" | "villager" | "ranger" | "captain" | "warden" | "maxed" | "legend";
+export const AI_TIERS: readonly AiTier[] = ["sprout", "sapling", "villager", "ranger", "captain", "warden", "maxed", "legend"];
 
 export type DeployInput = { side: Side; slot: number; x: number; y: number };
 export type DeployReason = "ok" | "phase" | "slot" | "glow" | "zone" | "blocked" | "cap" | "busy";
@@ -93,6 +94,8 @@ export type AiMemory = {
   /** Tick of the opponent's last ≥ 5-cost play at its back (−1 none). */
   backSpend: number;
   emote: number;
+  /** Foresight chose to wait: no new defence idea before this tick. */
+  foreUntil: number;
   decisions: number;
   mistakes: number;
 };

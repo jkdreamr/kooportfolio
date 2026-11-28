@@ -132,7 +132,13 @@ export function step(s: MatchState, inputs: readonly DeployInput[]): MatchState 
   }
   for (let side = 0; side < 2; side++) {
     if (!s.ai[side].enabled) continue;
-    if (aiStep(s, side)) tryInput(s, side, s.aiOut[side * 4], s.aiOut[side * 4 + 1], s.aiOut[side * 4 + 2]);
+    // aiStep may run Foresight's nested steps, which reuse `accepted`.
+    const a0 = accepted[0],
+      a1 = accepted[1];
+    const wrote = aiStep(s, side);
+    accepted[0] = a0;
+    accepted[1] = a1;
+    if (wrote) tryInput(s, side, s.aiOut[side * 4], s.aiOut[side * 4 + 1], s.aiOut[side * 4 + 2]);
   }
   // 3. Glow.
   const mult = glowMult(s);

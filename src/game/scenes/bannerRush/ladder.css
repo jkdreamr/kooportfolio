@@ -1,0 +1,54 @@
+/* The opponent ladder (Battle tab). Tokens come from banner-rush.css. */
+.br-ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(40vh, 340px);
+  overflow-y: auto;
+  padding: 2px;
+}
+.br-lobby .br-rung {
+  display: grid;
+  grid-template-columns: 32px 1fr 24px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  text-align: left;
+  border-radius: 10px;
+}
+.br-rung-no {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  background: var(--card);
+  border: 2px solid var(--timber);
+}
+.br-rung-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.br-rung-text b { font-size: 15px; }
+.br-rung-text small { font-size: 12px; font-weight: 600; opacity: 0.8; }
+.br-rung-mark svg { width: 18px; height: 18px; display: block; }
+.br-rung.beaten .br-rung-no { background: var(--brass); }
+.br-lobby .br-rung.locked {
+  opacity: 0.55;
+  border-style: dashed;
+  background: transparent;
+  cursor: not-allowed;
+}
+.br-lobby .br-rung[aria-checked="true"] {
+  background: linear-gradient(#ffe39a, var(--glow));
+  border-color: #8a5a1c;
+}
+.br-unlock-rung {
+  font-weight: 700;
+}
+@media (min-height: 860px) {
+  .br-ladder { max-height: 400px; }
+}

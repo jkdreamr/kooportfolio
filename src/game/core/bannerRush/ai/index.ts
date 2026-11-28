@@ -70,9 +70,9 @@ export function aiStep(s: MatchState, side: number): boolean {
   // The tier's mistake roll.
   if (draw(s.rng, rng) < t.mistake) {
     mem.mistakes++;
-    if (mem.tier === 0) {
+    if (t.mistakeKind === 0) {
       if (!randomAction(s, side, rng)) return false;
-    } else if (mem.tier === 1 && draw(s.rng, rng) < 0.5) {
+    } else if (t.mistakeKind === 1 && draw(s.rng, rng) < 0.5) {
       choice.x = 16 - choice.x; // right card, wrong lane
     } else if (second.slot >= 0) Object.assign(choice, second);
   }

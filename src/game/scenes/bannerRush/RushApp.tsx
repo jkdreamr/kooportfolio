@@ -11,7 +11,9 @@ import {
   dailyConfig,
   dailyScore,
   freshProfile,
+  applyLadder,
   groundFor,
+  LADDER,
   MODIFIER_TEXT,
   nextUnlock,
   OPPONENTS,
@@ -28,6 +30,7 @@ import {
   type Profile,
 } from "../../core/bannerRush/meta";
 import { awardStamp } from "../../core/bannerRush/stamps";
+import { controllers } from "../../core/bannerRush/controller";
 import type { AiTier, MatchConfig, Modifier } from "../../core/bannerRush/types";
 import { rivalColour } from "../../core/bannerRush/viewModel";
 import { engine } from "./engineApi";
@@ -44,6 +47,7 @@ import { callout, useRushHud, type ResultInfo } from "./store";
 import { commanderLook, rivalCommanderLook } from "./troopLooks";
 import { RushView, type Tier } from "./view";
 import { screenOut, tileToScreen } from "./camera";
+import { Ladder, RungNote } from "./Ladder";
 import "./banner-rush.css";
 
 type Match = {
@@ -55,6 +59,8 @@ type Match = {
   opponent: Opponent;
   ground: Ground;
   tier: AiTier;
+  /** Ladder rung (null: tutorial, daily or a QA tier). */
+  rung: number | null;
   tutorial: boolean;
   daily: number | null;
 };
@@ -119,13 +125,15 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
 
   /** Build a match (runtime, view, director) for a config. */
   const start = useCallback(
-    (opts: { opponent?: Opponent; tier?: AiTier; ground?: Ground; tutorial?: boolean; daily?: boolean; seed?: number; deck?: CardId[] }) => {
+    (opts: { opponent?: Opponent; tier?: AiTier; rung?: number; ground?: Ground; tutorial?: boolean; daily?: boolean; seed?: number; deck?: CardId[] }) => {
       const p = profile;
       const daily = opts.daily ? dailyConfig(engine().dayNumber(new Date())) : null;
-      const t = opts.tutorial ? "sprout" : daily ? "captain" : (opts.tier ?? tierFor(p.ribbons, p.lossStreak));
+      // Ladder matches: the picked rung (never above the highest unlocked), else the highest unlocked.
+      const rung = opts.tutorial || daily || opts.tier ? null : LADDER[Math.min(opts.rung ?? p.ladder, p.ladder)];
+      const t = opts.tutorial ? "sprout" : daily ? "captain" : (rung?.tier ?? opts.tier ?? tierFor(p.ribbons, p.lossStreak));
       const opponent = opts.tutorial
         ? { id: "neighbor", name: "Training post", tier: "sprout" as AiTier, deck: [...STARTER_DECKS.lawnRush.cards] }
-        : (daily?.opponent ?? opts.opponent ?? pickOpponent(t, p.seedCounter * 7919, p.lastOpponent));
+        : (daily?.opponent ?? rung?.opponent ?? opts.opponent ?? pickOpponent(t, p.seedCounter * 7919, p.lastOpponent));
       const ground = opts.tutorial ? "home" : (daily?.ground ?? opts.ground ?? groundFor(p.ribbons));
       const deck = opts.deck ?? daily?.deck ?? (validDeck(p.decks[p.activeDeck], ownedCards(p.wins)) ? p.decks[p.activeDeck] : [...STARTER_DECKS.lawnRush.cards]);
       const modifiers: Modifier[] = opts.tutorial
@@ -136,9 +144,10 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
             { kind: "towerHp", hp: [0, 0, 0, 700, 700, 900] },
             { kind: "unbreakable", side: 0 },
           ]
-        : (daily?.modifiers ?? []);
+        : (daily?.modifiers ?? rung?.modifiers ?? []);
       const seed = opts.seed ?? (daily ? daily.seed : (p.seedCounter * 2654435761) | 0);
-      const config: MatchConfig = { seed, decks: [deck, opponent.deck], ai: [null, opts.tutorial ? null : t], modifiers };
+      // Side 0 is driven by this device's inputs, side 1 by the AI brain (core/bannerRush/controller.ts).
+      const config: MatchConfig = { seed, decks: [deck, opponent.deck], ai: controllers({ kind: "inputs" }, opts.tutorial ? { kind: "inputs" } : { kind: "ai", tier: t }), modifiers };
       const rt = new RushRuntime(config);
       rt.relaxed = p.settings.relaxed;
       const npc = engine().villagers.find((v) => v.id === opponent.id) ?? engine().villagers[0];
@@ -157,7 +166,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
       director.hints.cap = p.matches >= 3;
       director.hints.air = p.matches >= 3;
       if (!opts.tutorial) update((q) => ({ ...q, seedCounter: q.seedCounter + 1, lastOpponent: opponent.id }));
-      setMatch((m) => ({ key: (m?.key ?? 0) + 1, rt, view, director, a11y, opponent, ground, tier: t, tutorial: !!opts.tutorial, daily: daily ? daily.day : null }));
+      setMatch((m) => ({ key: (m?.key ?? 0) + 1, rt, view, director, a11y, opponent, ground, tier: t, rung: rung ? rung.index : null, tutorial: !!opts.tutorial, daily: daily ? daily.day : null }));
       tutorialBeat.current = 0;
       useRushHud.setState({
         screen: opts.tutorial ? "tutorial" : "versus",
@@ -166,7 +175,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
         paused: false,
         banners: [0, 0],
         prompt: opts.tutorial ? TUTORIAL_BEATS[0] : "",
-        vs: { name: opponent.name, tier: TIER_NAMES[t], ground: GROUND_NAMES[ground] },
+        vs: { name: opponent.name, tier: TIER_NAMES[t], ground: GROUND_NAMES[ground], rung: rung ? `Rung ${rung.index + 1} of ${LADDER.length}` : undefined },
         dealt: 0,
         towers: Array.from(rt.state.hp.subarray(0, 6)),
         towerMax: Array.from(rt.state.maxHp.subarray(0, 6)),
@@ -394,7 +403,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
     const rib = applyRibbons(before.ribbons, before.bestRibbons, delta);
     const myHp = [0, 1, 2].reduce((a, t) => a + (m.rt.state.alive[t] ? m.rt.state.hp[t] : 0), 0);
     let dailyInfo: ResultInfo["daily"] = null;
-    const after: Profile = {
+    let after: Profile = {
       ...before,
       ribbons: rib.ribbons,
       bestRibbons: rib.best,
@@ -427,7 +436,14 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
     kit.recordBest("banner-rush.ribbons", after.ribbons, "max");
     let stamp = false;
     for (const id of stampsFor(before, after, { won, banners: end.banners[0], daily })) stamp = (kit.stamp ? kit.stamp(id) : awardStamp(id)) || stamp;
-    update(() => after);
+    let rungUnlocked: ResultInfo["rung"] = null;
+    if (m.rung !== null && !daily) {
+      const lad = applyLadder(after, m.rung, won);
+      after = lad.profile;
+      if (lad.unlocked) rungUnlocked = { name: lad.unlocked.opponent.name, tier: TIER_NAMES[lad.unlocked.tier] };
+    }
+    const saved = after;
+    update(() => saved);
     const unlocked = unlockedBy(before.wins, after.wins);
     const tip = lost
       ? end.lowestTheirs > 0 && end.lowestTheirs < 400
@@ -451,6 +467,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
             daily: dailyInfo,
             stamp,
             newBest,
+            rung: rungUnlocked,
           },
         }),
       reduced() ? 600 : won ? 3400 : 2600,
@@ -555,7 +572,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
           {(screen === "match" || screen === "tutorial") && match && <CardInfoSheet key={match.key} />}
           {screen === "versus" && match && <Versus match={match} avatarColor={team[0]} />}
           {screen === "lobby" && <Lobby profile={profile} ground={lobbyGround} setGround={setLobbyGround} update={update} onBattle={(o) => start(o)} onTutorial={() => start({ tutorial: true })} onExit={onExit} />}
-          {screen === "result" && <Result kit={kit} onReplay={() => start(match?.tutorial ? {} : { opponent: match?.opponent, tier: match?.tier, ground: match?.ground, daily: match?.daily !== null })} onNew={() => start({})} onLobby={() => useRushHud.setState({ screen: "lobby" })} onExit={onExit} />}
+          {screen === "result" && <Result kit={kit} onReplay={() => start(match?.tutorial ? {} : again(match))} onNew={() => start({})} onLobby={() => useRushHud.setState({ screen: "lobby" })} onExit={onExit} />}
           <PauseDialog match={match} profile={profile} update={update} onResume={() => togglePause(false)} onLeave={() => leave()} onRestart={() => restart()} />
           <Countdown />
         </div>
@@ -575,15 +592,19 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
   }
   function restart() {
     useRushHud.setState({ paused: false });
-    if (match) start({ opponent: match.opponent, tier: match.tier, ground: match.ground, tutorial: match.tutorial });
+    if (match) start(match.tutorial ? { tutorial: true } : again(match));
   }
 }
+
+/** Start options for the same opponent again (a ladder rung, the daily, or a QA tier). */
+const again = (m: Match | null) =>
+  m?.rung !== null && m?.rung !== undefined ? { rung: m.rung, ground: m.ground } : { opponent: m?.opponent, tier: m?.tier, ground: m?.ground, daily: m?.daily !== null && m?.daily !== undefined };
 
 const applyRibbonsLoss = (p: Profile, tier: AiTier) => {
   const r = applyRibbons(p.ribbons, p.bestRibbons, ribbonDelta("loss", 0, tier));
   return { ribbons: r.ribbons, bestRibbons: r.best };
 };
-const tutorialResult = (): ResultInfo => ({ winner: 0, reason: "tutorial", banners: [0, 0], seconds: 0, ribbonsBefore: 0, ribbonsAfter: 0, unlocked: null, tip: "", tutorial: true, daily: null, stamp: false, newBest: false });
+const tutorialResult = (): ResultInfo => ({ winner: 0, reason: "tutorial", banners: [0, 0], seconds: 0, ribbonsBefore: 0, ribbonsAfter: 0, unlocked: null, tip: "", tutorial: true, daily: null, stamp: false, newBest: false, rung: null });
 
 const TIPS = [
   "Kites flew over your ground troops? Slingers, Hoop Shooters and Beekeepers can reach them.",
@@ -616,6 +637,7 @@ function Versus({ match, avatarColor }: { match: Match; avatarColor: string }) {
         <span className="br-vs-chip theirs">{vs.name.slice(0, 1)}</span>
         <b>{vs.name}</b>
         <small>{vs.tier} tier</small>
+        {vs.rung && <small>{vs.rung}</small>}
       </div>
       <Rush />
       {match.tutorial && null}
@@ -649,7 +671,7 @@ function Lobby({
   ground: Ground;
   setGround: (g: Ground) => void;
   update: (fn: (p: Profile) => Profile) => void;
-  onBattle: (o: { daily?: boolean; ground?: Ground }) => void;
+  onBattle: (o: { daily?: boolean; ground?: Ground; rung?: number }) => void;
   onTutorial: () => void;
   onExit: () => void;
 }) {
@@ -670,7 +692,8 @@ function Lobby({
     };
   }, [onExit]);
   const owned = ownedCards(profile.wins);
-  const tierName = TIER_NAMES[tierFor(profile.ribbons, profile.lossStreak)];
+  const [rung, setRung] = useState(profile.ladder);
+  const top = LADDER[profile.ladder];
   const next = nextUnlock(profile.wins);
   const deck = profile.decks[profile.activeDeck];
   const today = dailyConfig(engine().dayNumber(new Date()));
@@ -694,9 +717,8 @@ function Lobby({
       <div className="br-lobby-body">
         {tab === "battle" && (
           <>
-            <p className="br-lead">
-              Next opponent: a <b>{tierName}</b> on <b>{GROUND_NAMES[ground]}</b>.
-            </p>
+            <Ladder profile={profile} selected={rung} onSelect={setRung} />
+            <RungNote rung={rung} />
             <div className="br-deck-row" aria-label="Your deck">
               {deck.map((c) => (
                 <span key={c} className="br-mini" title={CARDS[c].name}>
@@ -714,8 +736,8 @@ function Lobby({
                 ))}
               </div>
             )}
-            <button ref={battle} className="br-primary" onClick={() => onBattle({ ground })}>
-              Battle
+            <button ref={battle} className="br-primary" onClick={() => onBattle({ ground, rung })}>
+              Battle {LADDER[rung].opponent.name} on {GROUND_NAMES[ground]}
             </button>
             <div className="br-row">
               <button onClick={onTutorial}>How to play</button>
@@ -733,7 +755,9 @@ function Lobby({
               </div>
             ))}
             <p>{next ? `${next.wins - profile.wins} more win${next.wins - profile.wins === 1 ? "" : "s"}: ${CARDS[next.card].name}` : "Every card unlocked."}</p>
-            <p>You will face: {tierName} tier.</p>
+            <p>
+              Ladder: rung {profile.ladder + 1} of {LADDER.length}, {top.opponent.name} ({TIER_NAMES[top.tier]}).
+            </p>
           </div>
         )}
         {tab === "daily" && (
@@ -1045,11 +1069,16 @@ function Result({ kit, onReplay, onNew, onLobby, onExit }: { kit: RushKit; onRep
           </span>
         </div>
       )}
+      {r.rung && (
+        <div className="br-unlock br-unlock-rung" role="status">
+          Next rung unlocked: <b>{r.rung.name}</b> ({r.rung.tier})
+        </div>
+      )}
       {r.stamp && <div className="br-stamp">Stamp earned</div>}
       {!r.tutorial && (
         <div className="br-row">
-          <button onClick={onNew}>New opponent</button>
-          <button onClick={onLobby}>Edit deck</button>
+          {r.rung && <button onClick={onNew}>Face {r.rung.name}</button>}
+          <button onClick={onLobby}>Ladder and deck</button>
         </div>
       )}
     </div>

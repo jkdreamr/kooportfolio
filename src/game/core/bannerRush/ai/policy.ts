@@ -18,6 +18,7 @@ import { checkDeploy, deployOut as deployOutRef, R_OK } from "../field";
 import { draw } from "../rng";
 import { mirX, mirY, towerSlot } from "../state";
 import type { AiMemory, MatchState } from "../types";
+import { foresee } from "./foresight";
 import { obs, ox, oy, UNIT_VALUE } from "./observe";
 import type { TierParams } from "./tuning";
 
@@ -171,6 +172,76 @@ function spellValue(s: MatchState, side: number, c: number, onlyOwnHalf: boolean
   return best;
 }
 
+/** Hand slots held back as the only answer to a shown air or swarm card (bit k = slot k). */
+let reserved = 0;
+const AIR_CARDS = [CARD_IDS.indexOf("kites"), CARD_IDS.indexOf("balloon")];
+const SWARM_CARDS = [CARD_IDS.indexOf("runners"), CARD_IDS.indexOf("kites"), CARD_IDS.indexOf("stall")];
+function reserve(s: MatchState, side: number, mem: AiMemory) {
+  reserved = 0;
+  const base = side * 8;
+  const air = mem.seen[AIR_CARDS[0]] || mem.seen[AIR_CARDS[1]];
+  const swarm = mem.seen[SWARM_CARDS[0]] || mem.seen[SWARM_CARDS[1]] || mem.seen[SWARM_CARDS[2]];
+  let airN = 0,
+    airK = -1,
+    splashN = 0,
+    splashK = -1;
+  for (let k = 0; k < 4; k++) {
+    const c = s.cards[base + k];
+    const type = typeOf(c);
+    if (type !== "spell" && unitOf(c).targets === T_ALL && TAG(c, "antiAir")) {
+      airN++;
+      airK = k;
+    }
+    if (TAG(c, "splash")) {
+      splashN++;
+      splashK = k;
+    }
+  }
+  if (air && airN === 1) reserved |= 1 << airK;
+  if (swarm && splashN === 1) reserved |= 1 << splashK;
+}
+const held = (k: number, glow: number) => (reserved >> k) & 1 && glow < 9;
+
+/** Did the opponent play an answer to card c within its last two plays (so it is cycling out)? */
+function answerCycled(c: number, mem: AiMemory): boolean {
+  const kind = UNIT_KINDS[CARDS[CARD_IDS[c]].unit];
+  const table = kind ? COUNTERS[kind] : undefined;
+  if (!table || mem.playCount < 4) return false;
+  let shown = false;
+  for (const id in table) if (mem.seen[CARD_IDS.indexOf(id as CardId)]) shown = true;
+  if (!shown) return false;
+  for (let k = 0; k < 2; k++) {
+    const p = mem.lastPlays[k];
+    if (p >= 0 && table[CARD_IDS[p]]) return true;
+  }
+  return false;
+}
+
+/** Defence candidates kept for Foresight (heuristic utility, slot, own-frame x/y, lane, net). */
+const CAND = 8;
+const candU = new Float64Array(CAND),
+  candK = new Int8Array(CAND),
+  candX = new Float64Array(CAND),
+  candY = new Float64Array(CAND),
+  candL = new Int8Array(CAND),
+  candN = new Float64Array(CAND);
+let candCount = 0;
+function keep(u: number, k: number, x: number, y: number, lane: number, net: number) {
+  let at = candCount;
+  if (candCount < CAND) candCount++;
+  else {
+    at = 0;
+    for (let i = 1; i < CAND; i++) if (candU[i] < candU[at]) at = i;
+    if (candU[at] >= u) return;
+  }
+  candU[at] = u;
+  candK[at] = k;
+  candX[at] = x;
+  candY[at] = y;
+  candL[at] = lane;
+  candN[at] = net;
+}
+
 /** Score candidates for `side`; returns true if `choice` holds an action. */
 export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory, rngIndex: number): boolean {
   choice.u = 0;
@@ -187,6 +258,9 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
   if (t.saveForDouble && tick >= s.doubleAt - 200 && tick < s.doubleAt) pushAt = 9.5;
   if (t.saveForDouble && tick >= s.doubleAt) pushAt -= 2;
   const enemy = 1 - side;
+  if (t.saveAnswers) reserve(s, side, mem);
+  else reserved = 0;
+  const enemyLow = t.readGlow && mem.enemyGlow <= GLOW_UNIT && glow >= 7;
 
   // 5. Finish a tower with a spell.
   for (let k = 0; k < 4; k++) {
@@ -206,7 +280,12 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
   // 1. Defend.
   for (let lane = 0; lane < 2; lane++) {
     const net = obs.net[lane];
-    if (net <= defendAt) continue;
+    let at = defendAt;
+    if (t.guardTowers) {
+      const look = towerSlot(side, lane === 0 ? 0 : 1);
+      if (!s.alive[look] || s.hp[look] < s.maxHp[look] * 0.4) at = Math.min(at, 0.4);
+    }
+    if (net <= at) continue;
     const threat = obs.threat[lane];
     const lead = obs.lead[lane];
     if (lead < 0 && threat <= 0) continue;
@@ -268,8 +347,31 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
       const value = cc;
       const over = Math.max(0, cc - threat - 1.5);
       const u = counterScore(t, c, lane, s) + Math.min(threat, value) - over + extra;
-      if (u > 0) consider(u + net * 0.2, k, px, py, P_DEFEND, lane, net);
+      if (u <= 0) continue;
+      if (t.foresight > 0) keep(u + net * 0.2, k, px, py, lane, net);
+      else consider(u + net * 0.2, k, px, py, P_DEFEND, lane, net);
     }
+  }
+  if (t.foresight > 0 && candCount > 0 && tick < mem.foreUntil) candCount = 0;
+  if (t.foresight > 0 && candCount > 0) {
+    // Picture the next seconds for the best few ideas and for waiting.
+    const wait = foresee(s, side, -1, 0, 0, t.foresight);
+    let best = -1,
+      bestGain = 0.25;
+    for (let n = 0; n < t.foreseeIdeas && n < candCount; n++) {
+      let top = -1;
+      for (let i = 0; i < candCount; i++) if (candU[i] > -1e8 && (top < 0 || candU[i] > candU[top])) top = i;
+      if (top < 0) break;
+      const gain = foresee(s, side, candK[top], candX[top], candY[top], t.foresight) - wait;
+      if (gain > bestGain) {
+        bestGain = gain;
+        best = top;
+      }
+      candU[top] = -1e9 + gain;
+    }
+    if (best < 0) mem.foreUntil = tick + 16;
+    else consider(1 + Math.min(4, bestGain) + candN[best] * 0.2, candK[best], candX[best], candY[best], P_DEFEND, candL[best], candN[best]);
+    candCount = 0;
   }
   // 2. Counter-push after a defence.
   for (let lane = 0; lane < 2; lane++) {
@@ -312,7 +414,7 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
       bestCost = -1;
     for (let k = 0; k < 4; k++) {
       const c = s.cards[base + k];
-      if (typeOf(c) !== "troop" || glow < cost(c)) continue;
+      if (typeOf(c) !== "troop" || glow < cost(c) || held(k, glow)) continue;
       if ((TAG(c, "tank") || TAG(c, "winCondition")) && cost(c) > bestCost) {
         best = k;
         bestCost = cost(c);
@@ -321,7 +423,7 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
     if (best < 0)
       for (let k = 0; k < 4; k++) {
         const c = s.cards[base + k];
-        if (typeOf(c) === "troop" && TAG(c, "cycle") && glow >= cost(c)) {
+        if (typeOf(c) === "troop" && TAG(c, "cycle") && glow >= cost(c) && !held(k, glow)) {
           best = k;
           break;
         }
@@ -342,14 +444,42 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
         const lx = ox(s, side, l);
         for (let k = 0; k < 4; k++) {
           const c = s.cards[base + k];
-          if (typeOf(c) !== "troop" || glow < cost(c)) continue;
+          if (typeOf(c) !== "troop" || glow < cost(c) || held(k, glow)) continue;
           if (!(TAG(c, "ranged") || TAG(c, "support") || TAG(c, "swarm") || TAG(c, "splash"))) continue;
           consider(1.4, k, lx, Math.max(15.5, ly + 2), P_FOLLOW, lx < 8 ? 0 : 1, 0);
         }
       }
     }
   }
-  // Late spells on the lowest tower (Captain and Maxed).
+  // Glow lead / rotation: the opponent is low, or its answer just cycled out: go now.
+  if (!protect && (enemyLow || t.rotation) && obs.net[0] <= defendAt && obs.net[1] <= defendAt && !opening) {
+    const lane = obs.weak[0] > obs.weak[1] ? 0 : obs.weak[1] > obs.weak[0] ? 1 : obs.threat[0] > obs.threat[1] ? 1 : 0;
+    for (let k = 0; k < 4; k++) {
+      const c = s.cards[base + k];
+      if (typeOf(c) !== "troop" || glow < cost(c) || !TAG(c, "winCondition") || held(k, glow)) continue;
+      const rot = t.rotation && answerCycled(c, mem);
+      if (!rot && !enemyLow) continue;
+      const atBridge = CARD_IDS[c] === "rowers";
+      consider(rot ? 2.4 : 2.0, k, atBridge ? (lane === 0 ? 3 : 13) : lane === 0 ? 3 : 13, atBridge ? 18.5 : 16.5, P_PUNISH, lane, 0);
+    }
+  }
+  // Split: in double Glow, while the push lane is being defended, open the other lane.
+  if (t.split && !protect && tick >= s.doubleAt && glow >= 4 && mem.leadSlot >= 0) {
+    const l = mem.leadSlot;
+    if (s.alive[l] && s.gen[l] === mem.leadGen && s.side[l] === side && oy(s, side, l) < 14) {
+      const lane = ox(s, side, l) < 8 ? 0 : 1;
+      const other = 1 - lane;
+      if (obs.enemyDef[lane] >= 2 && obs.net[other] <= defendAt) {
+        for (let k = 0; k < 4; k++) {
+          const c = s.cards[base + k];
+          if (typeOf(c) !== "troop" || glow < cost(c) || held(k, glow) || cost(c) > 4) continue;
+          if (!(TAG(c, "winCondition") || TAG(c, "cycle"))) continue;
+          consider(1.6, k, other === 0 ? 3 : 13, 16.5, P_PUNISH, other, 0);
+        }
+      }
+    }
+  }
+  // Late spells on the lowest tower (Captain and up).
   if (t.punish && (s.phase >= 2 || (tick >= s.regEnd - 600 && !ahead)) && glow >= 6) {
     let low = -1;
     for (let w = 0; w < 3; w++) {
@@ -380,7 +510,7 @@ export function decide(s: MatchState, side: number, t: TierParams, mem: AiMemory
     for (let k = 0; k < 4; k++) {
       const c = s.cards[base + k];
       if (typeOf(c) !== "troop") continue;
-      const cc = cost(c) - (TAG(c, "cycle") ? 0.5 : 0);
+      const cc = cost(c) - (TAG(c, "cycle") ? 0.5 : 0) + ((reserved >> k) & 1 ? 5 : 0);
       if (cc < bestCost) {
         bestCost = cc;
         best = k;

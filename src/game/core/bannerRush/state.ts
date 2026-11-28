@@ -52,6 +52,7 @@ function aiMemory(tier: number): AiMemory {
     defendEnd: -1,
     backSpend: -1,
     emote: 0,
+    foreUntil: -1,
     decisions: 0,
     mistakes: 0,
   };
