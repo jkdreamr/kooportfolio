@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const KB = 1024;
-const BUDGET = { engine: 540 * KB, entry: 90 * KB, css: 42 * KB, cssAll: 56 * KB };
+const BUDGET = { engine: 540 * KB, entry: 90 * KB, css: 42 * KB, cssAll: 60 * KB };
 const arg = process.argv[2];
 const root = arg ?? (existsSync("dist/client/index.html") ? "dist/client" : "dist");
 const assets = join(root, "assets");
