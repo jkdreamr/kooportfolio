@@ -415,10 +415,6 @@ export function WorldZoomControls() {
             <circle cx="12" cy="12" r="2.2" />
           </svg>
           Drag to look
-          <span className="keyboard-hint">
-            {" "}
-            · <kbd>Q</kbd> <kbd>E</kbd>
-          </span>
         </p>
       )}
       <div className="world-zoom" role="group" aria-label="World zoom">

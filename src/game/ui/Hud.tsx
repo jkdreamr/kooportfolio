@@ -1091,13 +1091,13 @@ export function Hud({ interact }: { interact: () => void }) {
             </p>
             <b>Look</b>
             <p>
-              Drag to look: in the village view, drag the world to turn it;
-              in the walk view, drag the scene to look around you (it eases
-              back behind you as you walk)
+              Drag to look. In the village view, drag the world to turn it
               <span className="keyboard-hint">
-                . Or hold <kbd>Q</kbd> / <kbd>E</kbd>
+                {" "}
+                or hold <kbd>Q</kbd> / <kbd>E</kbd>
               </span>
-              . Scroll or pinch to zoom.
+              ; in the walk view, drag the scene to look around you (it eases
+              back behind you as you walk). Scroll or pinch to zoom.
               <span className="keyboard-hint">
                 {" "}
                 <kbd>V</kbd> switches to the walk view.

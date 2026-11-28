@@ -85,6 +85,7 @@ import {
   stepOrbit,
   stepWalkLook,
   useWorldView,
+  WALK_LOOK_KEYS,
   viewRuntime,
   walkLook,
   walkLookReset,
@@ -525,7 +526,7 @@ export function Walker({
       const lookable =
         enabled && !state.paused && !state.overlayLocked && state.panel === "none";
       const villageView = lookable && useWorldView.getState().view === "diorama";
-      const key = lookable
+      const key = villageView
         ? Number(
             keys.has("q") &&
               !carriedIn(state.world, useActivities.getState().play),
@@ -536,9 +537,15 @@ export function Walker({
               !useInteractables.getState().focus,
           )
         : 0;
-      // The same keys turn whichever view is up.
-      stepOrbit(dt, villageView ? key : 0, !!reducedMotion?.matches);
-      stepWalkLook(dt, villageView ? 0 : key, runtime.moving);
+      stepOrbit(dt, key, !!reducedMotion?.matches);
+      // Walk view: drags turn it; keys only through WALK_LOOK_KEYS (unbound
+      // until the key remap gives them a home).
+      const walkKey =
+        lookable && !villageView
+          ? Number(WALK_LOOK_KEYS.left.some((k) => keys.has(k))) -
+            Number(WALK_LOOK_KEYS.right.some((k) => keys.has(k)))
+          : 0;
+      stepWalkLook(dt, walkKey, runtime.moving);
       const [ox, oy, oz] = ISLAND_CAMERA_OFFSET;
       const flat = Math.hypot(ox, oz),
         reach = Math.hypot(flat, oy),

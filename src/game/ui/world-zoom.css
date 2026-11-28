@@ -186,13 +186,6 @@
   transform: translateX(-50%);
   animation: world-look-hint 0.4s ease backwards;
 }
-.world-look-hint kbd {
-  padding: 2px 5px;
-  border: 1px solid rgb(255 255 255 / 0.28);
-  border-radius: 5px;
-  font-family: inherit;
-  font-size: var(--text-xs);
-}
 @keyframes world-look-hint {
   from { opacity: 0; }
 }
