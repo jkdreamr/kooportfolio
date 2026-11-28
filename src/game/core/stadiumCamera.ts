@@ -22,7 +22,10 @@ export function stadiumCameraFrame(
   ball: V3,
   portrait: boolean,
   spot: StadiumSpot = { x: 0, z: FIELD_GOAL.startZ },
+  blimp = false,
 ): { position: V3; target: V3 } {
+  // The football mode's pixel field is up: a still blimp shot behind it.
+  if (blimp && !playing) return { position: [0, 46, 14], target: [0, 0, -4] };
   if (!playing) {
     // On the outer west concourse, view from outside the suite tower instead
     // of putting its opaque wall between the camera and the walking avatar.

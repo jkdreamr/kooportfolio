@@ -1,5 +1,5 @@
 import { StaticBatch } from "../world/StaticBatch";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Ball, Box, Cylinder } from "../world/Models";
@@ -36,6 +36,9 @@ import { StadiumArchitecture } from "./StadiumArchitecture";
 import { StadiumView } from "./StadiumView";
 import { StadiumGameHud, type StadiumOutcome, type StadiumPhase } from "./StadiumGameHud";
 import { claimEscape, startGameMode, endGameMode, useGameMode } from "../core/gameMode";
+import { attemptFor } from "../core/stadiumChallenge";
+import { FootballGame, loadFootball } from "./lazyModes";
+import type { KickSpec } from "./football/FootballApp";
 import "./stadium.css";
 
 export { StadiumBuilding } from "./StadiumArchitecture";
@@ -145,13 +148,35 @@ type Flight = {
   slowed: boolean;
 };
 
+/** One football kick handed to the 3D kicker (PAT, field goal, tie-break). */
+type KickJob = { attempt: Attempt; label: string; resolve: (result: string) => void };
+
 /** Complete room-sized outdoor stadium. Mount instead of the generic room shell. */
 export function StadiumInterior() {
   const nearExit = useGame((state) => state.near === "exit");
-  const playing = useGameMode((state) => state.active?.id === "stadium");
+  const fieldGoals = useGameMode((state) => state.active?.id === "stadium");
+  const football = useGameMode((state) => state.active?.id === "football");
+  const hidePanels = useGame((state) => state.paused || state.panel !== "none");
+  const [kickJob, setKickJob] = useState<KickJob | null>(null);
+  const kickJobRef = useRef<KickJob | null>(null);
+  const [footballBoard, setFootballBoard] = useState("");
+  // The kick code runs for field goals, and for one football kick at a time.
+  const playing = fieldGoals || (football && kickJob !== null);
+  const busy = fieldGoals || football;
   const hosted = useLauncherHosted("stadium");
-  useLauncher("stadium", "stadium", "Drive", () => play("drive"), { enabled: !playing, hint: "Enter" });
-  useLauncher("stadium", "stadium-daily", "Daily", () => play("daily"), { enabled: !playing });
+  useLauncher("stadium", "football", "Play football", () => playFootball(), { enabled: !busy, hint: "Enter" });
+  useLauncher("stadium", "stadium", "Field goals", () => play("drive"), { enabled: !busy });
+  useLauncher("stadium", "stadium-daily", "Daily kicks", () => play("daily"), { enabled: !busy });
+  // Preload the football chunk when the stadium is idle.
+  useEffect(() => {
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => void loadFootball());
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => void loadFootball(), 1500);
+    return () => clearTimeout(t);
+  }, []);
   const drive = useRef<Drive>(newDrive("drive", 1));
   const [attempt, setAttempt] = useState<Attempt>(() => currentAttempt(drive.current));
   const [phase, setPhase] = useState<StadiumPhase>("power");
@@ -271,6 +296,7 @@ export function StadiumInterior() {
       if (elapsed > swingWindow(attempt.rung)) return;
       kick(resolveAttempt(attempt, powerT.current, elapsed));
     } else if (p === "result") {
+      if (kickJobRef.current) return;
       if (drive.current.over) begin(drive.current.mode);
       else snap(currentAttempt(drive.current));
     }
@@ -301,6 +327,34 @@ export function StadiumInterior() {
   function play(mode: DriveMode = "drive") {
     if (startGameMode("stadium")) begin(mode);
   }
+
+  function playFootball() {
+    startGameMode("football");
+  }
+  /** Football asks for one kick: the kick code runs it, then hands the result back. */
+  const requestKick = useCallback((spec: KickSpec, label: string) => {
+    return new Promise<string>((resolve) => {
+      const job: KickJob = { attempt: attemptFor(spec.seed, spec.rung, spec.kickNo, spec.yards), label, resolve };
+      kickJobRef.current = job;
+      setKickJob(job);
+    });
+  }, []);
+  function endKickJob(result: string) {
+    const job = kickJobRef.current;
+    if (!job) return;
+    kickJobRef.current = null;
+    flight.current = null;
+    setKickJob(null);
+    job.resolve(result);
+  }
+  // A job starts the kick: snap its attempt once the kick code is live.
+  useEffect(() => {
+    if (kickJob) snap(kickJob.attempt);
+  }, [kickJob]);
+  // Leaving football mid-kick resolves it as blocked.
+  useEffect(() => {
+    if (!football && kickJobRef.current) endKickJob("Blocked");
+  });
 
   function cancelFlight() {
     if (!playing) return;
@@ -364,7 +418,7 @@ export function StadiumInterior() {
           // "lock" at a time into the current bar (s); default = now.
           else if (name === "lock") actRef.current(typeof value === "number" ? value : undefined);
           else if (name === "perfect") {
-            const t = perfectTimes(currentAttempt(drive.current));
+            const t = perfectTimes(kickJobRef.current?.attempt ?? currentAttempt(drive.current));
             actRef.current(phaseRef.current === "power" ? t.powerT : t.aimT);
           } else if (name === "next") actRef.current();
           else if (name === "land" && flight.current) flight.current.time = 99;
@@ -376,7 +430,9 @@ export function StadiumInterior() {
   function finishKick(f: Flight) {
     const result = f.result;
     const d = drive.current;
-    const points = recordKick(d, attempt, result);
+    const job = kickJobRef.current;
+    // A football kick scores nothing here: its result goes back to the game.
+    const points = job ? 0 : recordKick(d, attempt, result);
     if (result === "Good") {
       sound(attempt.gameWinner ? "win" : "cheer");
       fx.banner(f.hit ? "Doink… it's good!" : attempt.gameWinner ? "Game-winner!" : "It's good!", "great");
@@ -397,6 +453,14 @@ export function StadiumInterior() {
       fx.banner(result === "Doink" ? "Doink! No good" : result, "miss");
     }
     setLast({ result, hit: f.hit, points, overswing: !!last?.overswing });
+    if (job) {
+      moveTo("result");
+      flight.current = null;
+      setTimeout(() => {
+        if (kickJobRef.current === job) endKickJob(result);
+      }, 1200);
+      return;
+    }
     if (d.over) {
       const g = useGame.getState();
       const yards = d.longest > 0 ? g.recordBest("stadium.yards", d.longest) : null;
@@ -518,7 +582,7 @@ export function StadiumInterior() {
   });
 
   const made = phase === "result" && last?.result === "Good";
-  const board = playing ? `${attempt.yards}-YARD ATTEMPT` : "";
+  const board = kickJob ? kickJob.label : football ? footballBoard : playing ? `${attempt.yards}-YARD ATTEMPT` : "";
   return (
     <StaticBatch id="StadiumInterior">
       <group>
@@ -550,11 +614,11 @@ export function StadiumInterior() {
             <FootballPlayer p={[side * 7.5, 0.17, -8]} />
           </group>
         ))}
-        <Walker interior locked={playing} followCamera={false} />
-        <StadiumView ballRef={ball} playing={playing} controlsRef={controls} spot={spot} />
+        <Walker interior locked={busy} followCamera={false} />
+        <StadiumView ballRef={ball} playing={playing} controlsRef={controls} spot={spot} blimp={football} />
         <group ref={controls}>
-          {!nearExit && !playing && !hosted && (
-            <GameControls name="49ers field goals" position={[0, 0, 0]}>
+          {!nearExit && !busy && !hosted && (
+            <GameControls name="Football" position={[0, 0, 0]}>
               <button
                 ref={(button) => {
                   if (button && returnFocus.current) {
@@ -564,15 +628,22 @@ export function StadiumInterior() {
                 }}
                 className="stadium-play"
                 type="button"
-                onClick={() => play("drive")}
+                aria-label="Play football"
+                onClick={() => playFootball()}
               >
-                Play
+                Play football
               </button>
             </GameControls>
           )}
         </group>
+        {football && (
+          <Suspense fallback={null}>
+            <FootballGame onExit={close} requestKick={requestKick} hidden={hidePanels} setBoard={setFootballBoard} />
+          </Suspense>
+        )}
         {playing && (
           <StadiumGameHud
+            context={kickJob?.label}
             attempt={attempt}
             drive={drive.current}
             phase={phase}
@@ -585,7 +656,7 @@ export function StadiumInterior() {
             clockBar={bindClock}
             readElapsed={() => clock.current}
             onAction={act}
-            onClose={close}
+            onClose={kickJob ? () => endKickJob("Blocked") : close}
           />
         )}
       </group>

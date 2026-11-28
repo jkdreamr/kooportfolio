@@ -19,6 +19,10 @@ export const loadStadium = () => (stadium ??= import("./Stadium"));
 let goRoom: Promise<typeof import("./GoInterior")> | null = null;
 export const loadGo = () => (goRoom ??= import("./GoInterior"));
 export const loadRowing = () => (rowing ??= import("./rowingMode"));
+// Football is not in sceneChunk: entering the stadium never waits for it.
+// The stadium preloads it when idle, so the first "Play football" is instant.
+let football: Promise<typeof import("./football/FootballApp")> | null = null;
+export const loadFootball = () => (football ??= import("./football/FootballApp"));
 
 /** The chunk a scene needs before it can mount, if any. */
 export function sceneChunk(scene: string): Promise<unknown> | null {
@@ -58,6 +62,7 @@ export const SkateParkInterior = lazy(() =>
 export const StadiumInterior = lazy(() =>
   loadStadium().then((m) => ({ default: m.StadiumInterior })),
 );
+export const FootballGame = lazy(() => loadFootball());
 export const GoInterior = lazy(() =>
   loadGo().then((m) => ({ default: m.GoInterior })),
 );

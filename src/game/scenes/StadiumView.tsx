@@ -35,8 +35,11 @@ export function StadiumView({
   ballRef,
   controlsRef,
   spot,
+  blimp = false,
 }: {
   playing: boolean;
+  /** Football's pixel field is up: hold the blimp pose. */
+  blimp?: boolean;
   /** The attempt's spot in world units; the game camera sits behind it. */
   spot?: { x: number; z: number };
   ballRef: React.RefObject<THREE.Group | null>;
@@ -82,6 +85,7 @@ export function StadiumView({
       ballRef.current ? (ballRef.current.position.toArray(ballAt) as [number, number, number]) : ballAt,
       portrait,
       spot,
+      blimp,
     );
     camera.position.set(...frame.position);
     nextTarget.set(...frame.target);

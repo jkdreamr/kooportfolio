@@ -60,7 +60,10 @@ export function StadiumGameHud({
   readElapsed,
   onAction,
   onClose,
+  context,
 }: {
+  /** Football's single kick: the title ("EXTRA POINT"); hides the drive's score line and result card. */
+  context?: string;
   attempt: Attempt;
   drive: Drive;
   phase: StadiumPhase;
@@ -101,7 +104,7 @@ export function StadiumGameHud({
           : `${outcome}${last && last.points ? ` · +${last.points}` : ""}`;
   const action = phase === "power" ? "Set power" : phase === "aim" ? "Kick" : drive.over ? "Play again" : "Next kick";
   const missesLeft = MISSES_ALLOWED - drive.misses;
-  const over = phase === "result" && drive.over && summary;
+  const over = !context && phase === "result" && drive.over && summary;
   return hidden ? null : (
     <Html
       onOcclude={screenOverlayNoOcclude}
@@ -120,11 +123,11 @@ export function StadiumGameHud({
         }}
       >
         <div className="stadium-game-score">
-          <strong>{attempt.gameWinner ? "0:03 · GAME-WINNER" : `${attempt.yards}-YARD ATTEMPT`}</strong>
-          <small>
+          <strong>{context ?? (attempt.gameWinner ? "0:03 · GAME-WINNER" : `${attempt.yards}-YARD ATTEMPT`)}</strong>
+          {!context && <small>
             {drive.score} pts · {drive.mode === "daily" ? `kick ${Math.min(drive.kicks + 1, DAILY_DISTANCES.length)}/${DAILY_DISTANCES.length}` : `misses left ${"●".repeat(Math.max(0, missesLeft))}${"○".repeat(MISSES_ALLOWED - Math.max(0, missesLeft))}`}
             {record > 0 && <> · {drive.score > record ? <b className="stadium-game-record">new best</b> : `best ${record}`}</>}
-          </small>
+          </small>}
         </div>
         <button className="stadium-game-close" type="button" onClick={onClose} aria-label="Close field goals">
           Close
@@ -169,7 +172,7 @@ export function StadiumGameHud({
                 />
                 <TimingBar label="Aim" active={phase === "aim"} window={phase !== "power" ? aimWindow : undefined} cursor={phase === "aim" ? cursor : undefined} />
               </div>
-              {phase !== "flight" && (
+              {phase !== "flight" && !(context && phase === "result") && (
                 <button
                   type="button"
                   className="stadium-game-action"

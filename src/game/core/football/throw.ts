@@ -230,7 +230,7 @@ export function resolveArrival(s: GameState) {
     return incomplete(s);
   }
   const o = dd - dr;
-  const c = Math.max(0, Math.min(1, (OPEN_SAFE - o) / 3));
+  const c = s.mode === "tutorial" ? 0 : Math.max(0, Math.min(1, (OPEN_SAFE - o) / 3));
   const r = draw(s.rng, 0);
   const pInt = PICK_K * hawk * c * c,
     pDef = BREAKUP_K * c;
