@@ -456,8 +456,8 @@ export function Walker({
     // Talking: frame the villager and the player, a little up-screen of the
     // dialogue box, closer in (eases both ways; none under reduced motion).
     const talk = !interior && talkFocus.active && worldZoom > 1 && !reducedMotion?.matches;
-    const [ox, , oz] = ISLAND_CAMERA_OFFSET, lift = talk ? 1.6 / Math.hypot(ox, oz) : 0;
-    const px = talk ? talkFocus.x + ox * lift : runtime.x, pz = talk ? talkFocus.z + oz * lift : runtime.z;
+    const [ox, , oz] = ISLAND_CAMERA_OFFSET, talkLift = talk ? 1.6 / Math.hypot(ox, oz) : 0;
+    const px = talk ? talkFocus.x + ox * talkLift : runtime.x, pz = talk ? talkFocus.z + oz * talkLift : runtime.z;
     desired.current.set(
       interior
         ? runtime.x * 0.9
