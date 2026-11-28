@@ -3,7 +3,8 @@
  * points of the stargazing hill are tread, summit or wall, and the village
  * houses' front steps. `installWalkFloors` hands them to core/world, whose
  * canStand / walkHeightAt / moveWorld then climb them; until it runs the
- * hill is simply solid. Loaded with the hub's outdoor life (its own chunk).
+ * hill is simply solid. Installed by Hub at engine load (a few hundred
+ * bytes), so the stairs climb before the hill's art chunk arrives.
  */
 import { doors, doorsInWorld, setWalkFloors } from "./world";
 import { HILL, hillCentre } from "./walkSurfaces";

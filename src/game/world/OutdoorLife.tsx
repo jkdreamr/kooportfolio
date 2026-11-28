@@ -14,7 +14,6 @@ import {
   type Interactable,
 } from "../core/interactables";
 import { indoorSeats, outdoorSeats, seatBeat, standSpot } from "../core/seatPlaces";
-import { installWalkFloors } from "../core/walkFloors";
 import { roomFurnitureSolids } from "../scenes/roomFurniture";
 import {
   playerSeat,
@@ -52,9 +51,6 @@ import type { FountainSpec } from "../core/fountain";
  * material (its program is already linked by the menagerie), posed on the
  * CPU each frame without allocation; the water is the shared fountain.
  */
-
-// The hill's stairs and the house steps become climbable once this loads.
-installWalkFloors();
 
 /** Hub's Garden at Home's origin: the mushroom fountain's water, as drawn
  * (basin water r 1.35 at y .61; cap r .5 around y 1.4). */
