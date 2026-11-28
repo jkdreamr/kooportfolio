@@ -274,6 +274,8 @@ export function clearBoom(
   azimuth: number,
   distance: number,
   blocked: (x: number, z: number, y: number) => boolean,
+  /** The boom's resting pitch (the walk look-around tilts it). */
+  base = EXPLORE_ELEVATION,
 ) {
   // Called every frame: while nothing that decides the answer has moved (a
   // player standing still), reuse it instead of sampling the world again.
@@ -285,6 +287,7 @@ export function clearBoom(
     memo.blocked === blocked &&
     memo.obstacles === boomObstacles &&
     memo.azimuth === azimuth &&
+    memo.base === base &&
     memo.distance === distance &&
     Math.abs(memo.x - target.x) < 1e-4 &&
     Math.abs(memo.y - target.y) < 1e-4 &&
@@ -294,8 +297,9 @@ export function clearBoom(
     out.elevation = memo.outElevation;
     return out;
   }
-  searchBoom(out, target, azimuth, distance, blocked);
+  searchBoom(out, target, azimuth, distance, blocked, base);
   memo.age = 0;
+  memo.base = base;
   memo.blocked = blocked;
   memo.obstacles = boomObstacles;
   memo.azimuth = azimuth;
@@ -313,6 +317,7 @@ const boomMemo = {
   blocked: null as ((x: number, z: number, y: number) => boolean) | null,
   obstacles: boomObstacles,
   azimuth: NaN,
+  base: NaN,
   distance: NaN,
   x: NaN,
   y: NaN,
@@ -331,19 +336,21 @@ function searchBoom(
   azimuth: number,
   distance: number,
   blocked: (x: number, z: number, y: number) => boolean,
+  base: number,
 ) {
+  base = Math.min(BOOM_MAX_ELEVATION, base);
   const span = Math.max(0, distance - BOOM_MIN_DISTANCE);
   for (let step = 0; step < BOOM_STEPS.length; step++) {
     const length = BOOM_MIN_DISTANCE + span * BOOM_STEPS[step];
-    if (boomClear(target, azimuth, length, EXPLORE_ELEVATION, blocked)) {
+    if (boomClear(target, azimuth, length, base, blocked)) {
       out.distance = length;
-      out.elevation = EXPLORE_ELEVATION;
+      out.elevation = base;
       return out;
     }
   }
   out.distance = BOOM_MIN_DISTANCE;
   for (const rise of BOOM_RISE_STEPS) {
-    const elevation = EXPLORE_ELEVATION + (BOOM_MAX_ELEVATION - EXPLORE_ELEVATION) * rise;
+    const elevation = base + (BOOM_MAX_ELEVATION - base) * rise;
     out.elevation = elevation;
     if (boomClear(target, azimuth, BOOM_MIN_DISTANCE, elevation, blocked)) return out;
   }

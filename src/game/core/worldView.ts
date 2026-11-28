@@ -181,3 +181,58 @@ export function stepOrbit(dt: number, key: number, reduced: boolean) {
   orbit.velocity *= Math.exp(-dt * ORBIT_FRICTION);
   if (Math.abs(orbit.velocity) < 0.01) orbit.velocity = 0;
 }
+
+/**
+ * Walk-view look-around: a yaw and a small pitch on top of the walk camera's
+ * fixed heading. Drags (WorldZoomInput) and Q/E (Hub) write it; after
+ * WALK_LOOK_RETURN_SECONDS of walking it eases back behind the player. Keys
+ * and the stick keep the unrotated heading, so the controls never change
+ * under the player; the camera comes back to them instead.
+ */
+export const walkLook = {
+  yaw: 0,
+  pitch: 0,
+  dragging: false,
+  /** Seconds walked since the last hand turn. */
+  walked: 0,
+  /** This frame's turn is the ease back, not the visitor's hand. */
+  easing: false,
+};
+export const WALK_LOOK_PITCH_MIN = -0.08;
+export const WALK_LOOK_PITCH_MAX = 0.22;
+export const WALK_LOOK_RETURN_SECONDS = 1.5;
+
+export function walkLookDrag(dx: number, dy: number) {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+  walkLook.yaw = wrap(walkLook.yaw - dx * ORBIT_YAW_PER_PIXEL);
+  walkLook.pitch = Math.max(
+    WALK_LOOK_PITCH_MIN,
+    Math.min(WALK_LOOK_PITCH_MAX, walkLook.pitch + dy * ORBIT_PITCH_PER_PIXEL),
+  );
+  walkLook.walked = 0;
+}
+
+/** One frame: keys (-1..1, + turns the view right), and the ease back. */
+export function stepWalkLook(dt: number, key: number, moving: boolean) {
+  walkLook.easing = false;
+  if (key !== 0) {
+    walkLook.yaw = wrap(walkLook.yaw - key * ORBIT_KEY_SPEED * dt);
+    walkLook.walked = 0;
+    return;
+  }
+  if (walkLook.dragging) return;
+  walkLook.walked = moving ? walkLook.walked + dt : 0;
+  if (walkLook.walked < WALK_LOOK_RETURN_SECONDS) return;
+  if (walkLook.yaw === 0 && walkLook.pitch === 0) return;
+  walkLook.easing = true;
+  const k = 1 - Math.exp(-dt * 3);
+  walkLook.yaw *= 1 - k;
+  walkLook.pitch *= 1 - k;
+  if (Math.abs(walkLook.yaw) < 1e-3 && Math.abs(walkLook.pitch) < 1e-3)
+    walkLook.yaw = walkLook.pitch = 0;
+}
+
+export function walkLookReset() {
+  walkLook.yaw = walkLook.pitch = walkLook.walked = 0;
+  walkLook.dragging = walkLook.easing = false;
+}

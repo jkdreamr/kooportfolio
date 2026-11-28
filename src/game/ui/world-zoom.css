@@ -162,7 +162,42 @@
     visibility: hidden;
   }
 }
+/* Walk view: "Drag to look", centred under the header for a few seconds. */
+.world-look-hint {
+  position: absolute;
+  z-index: 23;
+  top: calc(env(safe-area-inset-top) + 84px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--glass-ink, #f6f5ec);
+  background: var(--glass-bg-solid, #1d3440);
+  border: 1px solid var(--glass-border, #4d646d);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: world-look-hint 0.4s ease backwards;
+}
+.world-look-hint kbd {
+  padding: 2px 5px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: var(--text-xs);
+}
+@keyframes world-look-hint {
+  from { opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .world-view-toggle { transition: none; }
-  .world-view-coach { animation: none; }
+  .world-view-coach,
+  .world-look-hint { animation: none; }
 }

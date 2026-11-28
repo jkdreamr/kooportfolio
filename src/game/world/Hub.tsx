@@ -63,6 +63,10 @@ import {
   walkHeightAt,
 } from "../core/world";
 import { HILL, easeFloor, hillCentre } from "../core/walkSurfaces";
+import { installWalkFloors } from "../core/walkFloors";
+// The hill's stairs and the house steps are climbable from the first frame
+// (the walk data is tiny; the hill's art still loads with OutdoorLife).
+installWalkFloors();
 import { playerSeat, seatedRootY, stepSeatBlend } from "../core/seats";
 import { LabelProjection } from "./Labels";
 import { Landscape } from "./Landscape";
@@ -79,8 +83,11 @@ import {
   orbit,
   orbitReset,
   stepOrbit,
+  stepWalkLook,
   useWorldView,
   viewRuntime,
+  walkLook,
+  walkLookReset,
 } from "../core/worldView";
 import {
   islandCenter,
@@ -225,6 +232,8 @@ export function Walker({
     offset = useRef(new THREE.Vector3()),
     // The village view's offset: the overview turned by the look-around.
     orbitOffset = useRef(new THREE.Vector3()),
+    // The walk view's offset: the fixed heading turned by its look-around.
+    walkOffset = useRef(new THREE.Vector3()),
     look = useRef(new THREE.Vector3()),
     // Scene and world the follow camera last framed (compared field by
     // field: no per-frame key string).
@@ -250,6 +259,9 @@ export function Walker({
      * returns goes straight to the saved view instead of ramping up from
      * the far diorama pose. */
     handedOff: false,
+    /** The walk look-around as last framed (a hand turn this frame?). */
+    lookYaw: 0,
+    lookPitch: 0,
   });
   // The first frame faces the landing heading (a hero spot's, B14) instead
   // of turning to it.
@@ -510,13 +522,10 @@ export function Walker({
     else {
       // Village view look-around: Q/E turn it unless they have a job here
       // (E uses what is near, Q drops what is carried).
-      const villageView =
-        enabled &&
-        useWorldView.getState().view === "diorama" &&
-        !state.paused &&
-        !state.overlayLocked &&
-        state.panel === "none";
-      const key = villageView
+      const lookable =
+        enabled && !state.paused && !state.overlayLocked && state.panel === "none";
+      const villageView = lookable && useWorldView.getState().view === "diorama";
+      const key = lookable
         ? Number(
             keys.has("q") &&
               !carriedIn(state.world, useActivities.getState().play),
@@ -527,7 +536,9 @@ export function Walker({
               !useInteractables.getState().focus,
           )
         : 0;
-      stepOrbit(dt, key, !!reducedMotion?.matches);
+      // The same keys turn whichever view is up.
+      stepOrbit(dt, villageView ? key : 0, !!reducedMotion?.matches);
+      stepWalkLook(dt, villageView ? 0 : key, runtime.moving);
       const [ox, oy, oz] = ISLAND_CAMERA_OFFSET;
       const flat = Math.hypot(ox, oz),
         reach = Math.hypot(flat, oy),
@@ -608,14 +619,21 @@ export function Walker({
     v.feet.set(px, 0.18 + l.floor, pz);
     const snap = wasIdle || changedScene || v.resumed;
     v.resumed = false;
+    if (changedScene) walkLookReset();
     if (snap) v.focus.copy(v.feet);
     else v.focus.lerp(v.feet, 1 - Math.exp(-dt * 10));
     boomWorld = state.world;
     boomOrigin.x = v.focus.x;
     boomOrigin.z = v.focus.z;
     refreshTreeGrid();
-    explorePose(v.explore, v.focus, offset.current, reach, lens.fov);
-    clearBoom(v.safe, v.explore.target, azimuthOf(offset.current), reach, boomBlocked);
+    const walk = walkOffset.current.set(
+      yawX(offset.current.x, offset.current.z, walkLook.yaw),
+      offset.current.y,
+      yawZ(offset.current.x, offset.current.z, walkLook.yaw),
+    );
+    const restPitch = EXPLORE_ELEVATION + walkLook.pitch;
+    explorePose(v.explore, v.focus, walk, reach, lens.fov);
+    clearBoom(v.safe, v.explore.target, azimuthOf(walk), reach, boomBlocked, restPitch);
     if (snap) {
       // Only where nothing of the explore pose is on screen yet (blend
       // starting from the diorama, a new scene under the rig's blend).
@@ -627,11 +645,23 @@ export function Walker({
       // or out over BOOM_SPRING_SECONDS, from rest: never a cut, never a jerk.
       stepSpring(v.boomDistance, v.safe.distance, dt);
       stepSpring(v.boomElevation, v.safe.elevation, dt);
+      // Turning by hand swings the boom across solids faster than the
+      // spring follows: never let it lag inside one.
+      if (
+        !walkLook.easing &&
+        (walkLook.yaw !== v.lookYaw || walkLook.pitch !== v.lookPitch)
+      ) {
+        v.boomDistance.value = v.safe.distance;
+        v.boomElevation.value = v.safe.elevation;
+        v.boomDistance.velocity = v.boomElevation.velocity = 0;
+      }
     }
+    v.lookYaw = walkLook.yaw;
+    v.lookPitch = walkLook.pitch;
     explorePose(
       v.explore,
       v.focus,
-      offset.current,
+      walk,
       v.boomDistance.value,
       lens.fov,
       v.boomElevation.value,
@@ -649,6 +679,7 @@ export function Walker({
     v.progress = 0;
     v.ownsLens = false;
     v.handedOff = true;
+    walkLookReset();
     viewRuntime.blend = 0;
     viewRuntime.effective = "diorama";
     const perspective = camera as THREE.PerspectiveCamera;

@@ -18,6 +18,8 @@ import {
   orbitRelease,
   setView,
   toggleView,
+  walkLook,
+  walkLookDrag,
 } from "../core/worldView";
 import "./world-zoom.css";
 
@@ -54,13 +56,20 @@ const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.isContentEditable || target.matches("input,textarea,select"));
 
-/** Village view (not walk view) with the world taking input: drags turn it. */
+/** Either view with the world taking input: drags turn it (the village
+ * around the island, the walk view around the player). */
 function canOrbit() {
-  return (
-    canZoom() &&
-    useWorldView.getState().view === "diorama" &&
-    gameInputEnabled(useStage.getState())
-  );
+  return canZoom() && gameInputEnabled(useStage.getState());
+}
+const walking = () => useWorldView.getState().view === "explore";
+
+function grab() {
+  if (walking()) walkLook.dragging = true;
+  else orbitGrab();
+}
+function release(reduced: boolean, idleMs = 0) {
+  walkLook.dragging = false;
+  orbitRelease(reduced, idleMs);
 }
 
 /** CSS pixels a press may wander and still count as a tap. */
@@ -74,7 +83,7 @@ const replayed = new WeakSet<Event>();
 
 /** Native input is scoped to the canvas; menus keep ordinary scrolling.
  *
- * In the village view a press on the canvas is held back from the scene
+ * In either view a press on the canvas is held back from the scene
  * (whose tap-to-walk and tap-to-use fire on pointerdown) until it is known:
  * released within TAP_SLOP it is replayed as the original press, so taps
  * behave as before; moved further it turns the view (yaw with inertia, a
@@ -99,13 +108,23 @@ export function WorldZoomInput() {
     const drop = () => {
       press.id = -1;
       press.init = null;
-      if (press.dragging) orbitRelease(true);
+      if (press.dragging) release(true);
       press.dragging = false;
       canvas.style.cursor = "";
     };
     const wheel = (event: WheelEvent) => {
       if (!canZoom()) return;
       event.preventDefault();
+      // Walk view: a sideways two-finger swipe (trackpad) looks around.
+      if (
+        walking() &&
+        !event.ctrlKey &&
+        event.deltaMode === 0 &&
+        Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      ) {
+        if (gameInputEnabled(useStage.getState())) walkLookDrag(-event.deltaX, 0);
+        return;
+      }
       const pixels =
         event.deltaY *
         (event.deltaMode === 1
@@ -187,13 +206,16 @@ export function WorldZoomInput() {
           return;
         press.dragging = true;
         canvas.style.cursor = "grabbing";
-        orbitGrab();
+        grab();
       }
-      orbitDrag(
-        event.clientX - press.lastX,
-        event.clientY - press.lastY,
-        Math.max(0, (event.timeStamp - press.lastT) / 1000),
-      );
+      if (walking())
+        walkLookDrag(event.clientX - press.lastX, event.clientY - press.lastY);
+      else
+        orbitDrag(
+          event.clientX - press.lastX,
+          event.clientY - press.lastY,
+          Math.max(0, (event.timeStamp - press.lastT) / 1000),
+        );
       press.lastX = event.clientX;
       press.lastY = event.clientY;
       press.lastT = event.timeStamp;
@@ -204,10 +226,7 @@ export function WorldZoomInput() {
       if (event.pointerId !== press.id) return;
       const init = press.init;
       if (press.dragging) {
-        orbitRelease(
-          !!reducedMotion?.matches,
-          event.timeStamp - press.lastT,
-        );
+        release(!!reducedMotion?.matches, event.timeStamp - press.lastT);
         swallowClick = true;
         press.dragging = false;
         press.id = -1;
@@ -228,7 +247,7 @@ export function WorldZoomInput() {
       previousDistance = 0;
       // Released off the canvas (or cancelled): no tap.
       if (event.pointerId === press.id) {
-        if (press.dragging) orbitRelease(!!reducedMotion?.matches, event.timeStamp - press.lastT);
+        if (press.dragging) release(!!reducedMotion?.matches, event.timeStamp - press.lastT);
         press.dragging = false;
         canvas.style.cursor = "";
         press.id = -1;
@@ -272,7 +291,7 @@ export function WorldZoomInput() {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      if (press.dragging) orbitRelease(true);
+      if (press.dragging) release(true);
     };
   }, [canvas]);
   return null;
@@ -303,12 +322,32 @@ function useViewCoach(view: string) {
   return fresh && shown && live && view === "diorama";
 }
 
+/** The walk view's look hint: the first few seconds of each session's
+ * first walk view, on every input type. */
+let lookHintDone = false;
+function useLookHint(explore: boolean) {
+  const live = useStage((state) => state.hudRevealed && state.ready);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!explore || !live || lookHintDone) return;
+    lookHintDone = true;
+    setShown(true);
+    const timer = window.setTimeout(() => setShown(false), 5000);
+    return () => {
+      window.clearTimeout(timer);
+      setShown(false);
+    };
+  }, [explore, live]);
+  return shown && explore;
+}
+
 export function WorldZoomControls() {
   const zoom = useWorldView((state) => state.zoom),
     view = useWorldView((state) => state.view),
     distance = useWorldView((state) => state.exploreDistance);
   const explore = view === "explore";
   const coach = useViewCoach(view);
+  const lookHint = useLookHint(explore);
   const visible = useGame(
     (state) =>
       state.scene === "hub" &&
@@ -357,6 +396,29 @@ export function WorldZoomControls() {
       {coach && (
         <p className="world-view-coach" role="status">
           <kbd>V</kbd> walk view
+        </p>
+      )}
+      {lookHint && (
+        <p className="world-look-hint" role="status">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 12h16M4 12l3-3M4 12l3 3M20 12l-3-3M20 12l-3 3" />
+            <circle cx="12" cy="12" r="2.2" />
+          </svg>
+          Drag to look
+          <span className="keyboard-hint">
+            {" "}
+            · <kbd>Q</kbd> <kbd>E</kbd>
+          </span>
         </p>
       )}
       <div className="world-zoom" role="group" aria-label="World zoom">
