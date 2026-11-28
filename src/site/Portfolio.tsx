@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ComponentProps, type MouseEvent } from "react";
+import { ABOUT } from "../content/about";
 import { profile } from "../content/profile";
 import { peephole, usePeephole } from "../stage/peephole/controller";
 
@@ -120,14 +121,9 @@ export function Portfolio({ path, year }: { path: string; year: number }) {
         {path === "/about" && (
           <section className="editorial-content">
             <h2>About</h2>
-            <p>
-              I’m Joshua. I study CS + math at Stanford, cox, and am an
-              investment intern at CRV.
-            </p>
-            <p>
-              This is my personal corner of the internet. You can also explore
-              an original little game world — no account needed.
-            </p>
+            {ABOUT.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
           </section>
         )}
         {path === "/work" && (
