@@ -591,6 +591,11 @@ export default function FootballApp({ onExit, requestKick, hidden, setBoard }: F
                 </button>
               </div>
             )}
+            {showHud && (
+              <button type="button" className="fb-pause-btn" style={{ top: boardBottom + 30 }} aria-label="Pause" onClick={() => setPaused(true)}>
+                <span aria-hidden="true">II</span>
+              </button>
+            )}
             {showHud && phase === "fourth" && ui && <Fourth fg={ui.fg} onPick={(n) => ctl.queuePick(n)} />}
             {showHud && phase === "rival" && (
               <button type="button" className="fb-skip" onClick={() => ctl.queueSnap()}>
@@ -609,11 +614,12 @@ export default function FootballApp({ onExit, requestKick, hidden, setBoard }: F
               }}
               onRestart={() => start({ ...options.current, seed: options.current.mode === "daily" ? options.current.seed : undefined })}
               onTutorial={() => start({ seed: TUTORIAL_SEED, rival: 0, mode: "tutorial" })}
-              onLeave={() => {
+              onTable={() => {
                 game.current = null;
                 setPaused(false);
                 setScreen("table");
               }}
+              onLeave={onExit}
             />
           </div>
         )}
@@ -638,9 +644,11 @@ export default function FootballApp({ onExit, requestKick, hidden, setBoard }: F
             )}
           </div>
         )}
-        <button type="button" className="fb-close" onClick={onExit} aria-label="Leave football">
-          Leave
-        </button>
+        {screen !== "game" && (
+          <button type="button" className="fb-close" onClick={onExit} aria-label="Leave football">
+            Leave
+          </button>
+        )}
       </section>
     </Html>
   );
@@ -678,7 +686,7 @@ function Fourth({ fg, onPick }: { fg: number | null; onPick: (n: number) => void
   );
 }
 
-function PauseMenu({ onResume, onRestart, onTutorial, onLeave }: { onResume: () => void; onRestart: () => void; onTutorial: () => void; onLeave: () => void }) {
+function PauseMenu({ onResume, onRestart, onTutorial, onTable, onLeave }: { onResume: () => void; onRestart: () => void; onTutorial: () => void; onTable: () => void; onLeave: () => void }) {
   const first = useCallback((b: HTMLButtonElement | null) => b?.focus({ preventScroll: true }), []);
   return (
     <div className="fb-menu">
@@ -691,8 +699,11 @@ function PauseMenu({ onResume, onRestart, onTutorial, onLeave }: { onResume: () 
       <button type="button" onClick={onTutorial}>
         Tutorial
       </button>
-      <button type="button" onClick={onLeave}>
+      <button type="button" onClick={onTable}>
         League table
+      </button>
+      <button type="button" onClick={onLeave}>
+        Leave the field
       </button>
     </div>
   );
