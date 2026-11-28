@@ -17,4 +17,4 @@ export function clearArrival(serial: number) {
 }
 
 /** Total time on screen, fades included (the CSS animation matches). */
-export const ARRIVAL_CARD_MS = 1500;
+export const ARRIVAL_CARD_MS = 2600;

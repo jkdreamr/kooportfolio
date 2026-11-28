@@ -1,5 +1,7 @@
-/* Arrival title card (after a journey lands). One glass pill, centred in the
- * upper third, above the world and below dialogs; it never takes input. */
+/* Arrival banner (after a journey lands): a game-style ribbon in the world's
+ * colour that unfurls from the centre, pops the name, sweeps a shine across,
+ * then lifts away. Upper third, above the world, below dialogs; never takes
+ * input. Total time = ARRIVAL_CARD_MS (core/arrival.ts). */
 .arrival-card-layer {
   position: absolute;
   inset: 0;
@@ -7,51 +9,141 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: max(18vh, calc(env(safe-area-inset-top) + 96px));
+  padding-top: max(16vh, calc(env(safe-area-inset-top) + 96px));
   pointer-events: none;
 }
 .arrival-card {
+  --ribbon: #c8463a;
+  --ribbon-dark: #8f2a22;
+  --ribbon-ink: #fff8ea;
+  position: relative;
   display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 10px 22px 12px;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--glass-radius-lg, 22px);
-  color: var(--glass-ink);
-  background: var(--glass-sheen), var(--glass-bg);
-  box-shadow: var(--glass-highlight), var(--glass-shadow-sm);
-  -webkit-backdrop-filter: var(--glass-blur-sm);
-  backdrop-filter: var(--glass-blur-sm);
+  place-items: center;
   font-family: var(--font-ui);
   text-align: center;
-  animation: arrival-card 1.5s var(--motion-ease, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  filter: drop-shadow(0 6px 10px rgb(20 14 10 / 0.28));
+  animation: arrival-card 2.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.arrival-card[data-world="stanford"] {
+  --ribbon: #9b1c1f;
+  --ribbon-dark: #5f0f12;
+}
+.arrival-card[data-world="korea"] {
+  --ribbon: #2f5fa8;
+  --ribbon-dark: #1b3a6b;
+}
+/* The band: the front of the ribbon, with a soft top light and a shine. */
+.arrival-band {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 15rem;
+  padding: 9px 40px 11px;
+  overflow: hidden;
+  color: var(--ribbon-ink);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 45%, rgb(0 0 0 / 0.12)),
+    var(--ribbon);
+  border-top: 2px solid rgb(255 255 255 / 0.35);
+  border-bottom: 2px solid rgb(0 0 0 / 0.18);
+  transform-origin: 50% 50%;
+  animation: arrival-unfurl 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.arrival-band::after {
+  content: "";
+  position: absolute;
+  inset: -10% auto -10% -40%;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: arrival-shine 0.7s ease-out 0.75s both;
+}
+/* The folded ends behind the band, notched like a ribbon. */
+.arrival-tail {
+  position: absolute;
+  top: 12px;
+  width: 54px;
+  height: calc(100% - 4px);
+  background: var(--ribbon-dark);
+  animation: arrival-tail 0.35s ease-out 0.4s both;
+}
+.arrival-tail-left {
+  left: -34px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 32% 50%);
+  transform-origin: 100% 50%;
+}
+.arrival-tail-right {
+  right: -34px;
+  clip-path: polygon(0 0, 100% 0, 68% 50%, 100% 100%, 0 100%);
+  transform-origin: 0 50%;
 }
 .arrival-card-kicker {
-  color: var(--glass-muted);
   font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  opacity: 0.88;
 }
 .arrival-card-name {
-  font-size: var(--text-xl);
-  font-weight: 650;
-  line-height: var(--leading-title);
+  font-size: var(--text-2xl, 1.9rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-shadow: 0 2px 0 var(--ribbon-dark);
+  animation: arrival-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.3s both;
 }
-/* 0–20% in (a 6 px rise), hold, 80–100% out. */
+/* Whole card: in fast, hold, lift away. */
 @keyframes arrival-card {
   0% {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(-10px) scale(0.92);
   }
-  20%,
-  80% {
+  10%,
+  82% {
     opacity: 1;
     transform: none;
   }
   100% {
     opacity: 0;
+    transform: translateY(-14px) scale(0.98);
+  }
+}
+@keyframes arrival-unfurl {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
     transform: none;
+  }
+}
+@keyframes arrival-tail {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes arrival-pop {
+  from {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes arrival-shine {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 120%;
   }
 }
 @keyframes arrival-card-still {
@@ -59,7 +151,7 @@
   100% {
     opacity: 0;
   }
-  10%,
+  8%,
   90% {
     opacity: 1;
   }
@@ -68,9 +160,31 @@
   .arrival-card {
     animation-name: arrival-card-still;
   }
+  .arrival-band,
+  .arrival-band::after,
+  .arrival-tail,
+  .arrival-card-name {
+    animation: none;
+  }
+  .arrival-band::after {
+    display: none;
+  }
 }
 @media (max-width: 700px) {
+  .arrival-band {
+    min-width: 12rem;
+    padding: 8px 30px 10px;
+  }
   .arrival-card-name {
-    font-size: var(--text-lg);
+    font-size: var(--text-xl);
+  }
+  .arrival-tail {
+    width: 42px;
+  }
+  .arrival-tail-left {
+    left: -26px;
+  }
+  .arrival-tail-right {
+    right: -26px;
   }
 }
