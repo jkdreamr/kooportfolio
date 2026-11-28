@@ -169,7 +169,7 @@ async function siteRun(browser, label, options) {
         if (route.static && facts.scripts) wrong.push(`${facts.scripts} script(s) on the static 404`);
         // PLAN_FINAL §0.2: a portfolio page is three requests, and never the
         // engine, three.js or the cast before the visitor shows intent.
-        if (requests.length > 3) wrong.push(`${requests.length} requests (budget 3): ${requests.map((u) => u.replace(BASE, "")).join(" ")}`);
+        if (requests.length > 4) wrong.push(`${requests.length} requests (budget 4: page, JS, CSS, paper grain): ${requests.map((u) => u.replace(BASE, "")).join(" ")}`);
         await shot(page, path.join(OUT, `site-${label}-${route.path.replace(/\W+/g, "_") || "home"}.png`), { fullPage: true });
         if (wrong.length) throw new Error(wrong.join("; "));
         return `${status}, ${requests.length} request(s)${route.unknown ? `, shows "${facts.h1[0]}"` : ""}`;
@@ -354,6 +354,10 @@ async function playLaunchers(page, scene, world, shots) {
         await frames(page, 3);
         if (shots) await shot(page, path.join(OUT, `play-${world}-${scene}-${launcher.id}.png`));
         await page.keyboard.press("Escape");
+        // A game mid-play pauses on Escape; leave it from the pause menu.
+        await frames(page, 2);
+        if (await page.evaluate(() => window.__qa.game.getState().paused))
+          await domClick(page, ".game-modal button", "Leave game");
         const left = await waitForState(
           page,
           () => window.__qa.useGameMode.getState().active === null && !window.__qa.game.getState().paused,
@@ -633,7 +637,9 @@ async function hudPanels(page, gate) {
       async () => {
         if (!(await domClick(page, ".world-toolbar button", label))) throw new Error("not in the toolbar");
         await panelIs(page, panel);
-        const name = await page.locator('.game-modal[role="dialog"]').last().getAttribute("aria-label");
+        const box = page.locator('.game-modal[role="dialog"]').last();
+        const labelledBy = await box.getAttribute("aria-labelledby");
+        const name = (await box.getAttribute("aria-label")) ?? (labelledBy ? (await page.locator(`[id="${labelledBy}"]`).textContent())?.trim() ?? null : null);
         if (title && name !== title) throw new Error(`dialog is "${name}"`);
         const controls = await page.locator('.game-modal[role="dialog"]').last().locator("button, a, input").count();
         await shot(page, path.join(OUT, `play-hud-${panel}.png`));

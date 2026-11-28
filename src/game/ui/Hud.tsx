@@ -26,7 +26,7 @@ import { profile } from "../../content/profile";
 import { ownerLinkGroups } from "../../content/links";
 import { WorldLabels } from "../world/Labels";
 import { roomFor } from "../core/room";
-import { useGameMode } from "../core/gameMode";
+import { endGameMode, useGameMode } from "../core/gameMode";
 import { SKATE_EXIT } from "../core/skate";
 import { RoomStory } from "./RoomStory";
 import { exitWalkStarted, requestExit, useExitIntent } from "../core/doorway";
@@ -1234,6 +1234,18 @@ export function Hud({ interact }: { interact: () => void }) {
           >
             Keep playing <Icon name="arrow" size={17} />
           </button>
+          {gameMode && (
+            <button
+              className="quiet-button"
+              onClick={() => {
+                window.dispatchEvent(new Event("interior-game-close"));
+                endGameMode();
+                useGame.setState({ paused: false });
+              }}
+            >
+              Leave game
+            </button>
+          )}
           {!hub && (
             <button className="quiet-button" onClick={() => g.go("hub")}>
               Return to village
