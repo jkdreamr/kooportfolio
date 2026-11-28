@@ -1,4 +1,6 @@
+import { useEffect, useMemo } from "react";
 import { BuildingDressing } from "./BuildingDressing";
+import { cognitionTexture } from "./cognitionLogo";
 import { StaticBatch } from "./StaticBatch";
 import * as THREE from "three";
 import { Box, Cylinder, Ball, Flowers, Sign, Window } from "./Models";
@@ -138,6 +140,38 @@ export function KappaShell() {
   );
 }
 
+/** The facade sign: the Cognition lockup, in the same material as `Sign`. */
+function CognitionSign({
+  p,
+  size,
+}: {
+  p: [number, number, number];
+  size: [number, number];
+}) {
+  const texture = useMemo(
+    () =>
+      cognitionTexture(
+        "lockup",
+        1024,
+        Math.round((1024 * size[1]) / size[0]),
+        "#2c3937",
+        "#f4efe4",
+        0.5,
+      ),
+    [size[0], size[1]],
+  );
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <group position={p}>
+      <Box s={[size[0] + 0.1, size[1] + 0.1, 0.14]} c="#493d2e" />
+      <mesh position={[0, 0, 0.076]}>
+        <planeGeometry args={size} />
+        <meshStandardMaterial map={texture} roughness={0.75} transparent />
+      </mesh>
+    </group>
+  );
+}
+
 export function CognitionShell() {
   return (
     <StaticBatch id="CognitionShell">
@@ -158,13 +192,7 @@ export function CognitionShell() {
         <Box p={[-1.25, 1.64, 2.12]} s={[3.1, 1.75, 0.15]} c="#b1c7b0" />
         <Door z={2.75} color="#344b47" />
         <Box p={[0, 3.04, 2.9]} s={[2.5, 0.18, 1.2]} c="#c4ab73" />
-        <Sign
-          text="cognition"
-          p={[-0.85, 5.1, 2.29]}
-          size={[3.3, 0.52]}
-          color="#2c3937"
-          ink="#f1e0b9"
-        />
+        <CognitionSign p={[-0.85, 5.1, 2.29]} size={[3.3, 0.52]} />
         <Steps z={3.1} />
         <Box
           p={[-1.25, 5.92, -0.7]}

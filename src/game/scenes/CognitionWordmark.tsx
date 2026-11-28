@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { CanvasTexture, SRGBColorSpace } from "three";
 import { Box } from "../world/Models";
+import { cognitionTexture } from "../world/cognitionLogo";
 
 type MarkProps = {
   p: [number, number, number];
@@ -13,28 +13,18 @@ function CognitionMark({
   variant,
 }: MarkProps & { variant: "wordmark" | "badge" | "screen" }) {
   const texture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = Math.round((1024 * height) / width);
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = variant === "screen" ? "#101b24" : "#263747";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = variant === "screen" ? "#a6b8c9" : "#ffffff";
-    ctx.textAlign = "center";
-    ctx.font = `700 ${Math.round(canvas.height * (variant === "screen" ? 0.28 : 0.8))}px Arial, sans-serif`;
-    const text = variant === "wordmark" ? "Cognition" : "C";
-    const { actualBoundingBoxAscent, actualBoundingBoxDescent } =
-      ctx.measureText(text);
-    ctx.fillText(
-      text,
-      canvas.width / 2,
-      (canvas.height + actualBoundingBoxAscent - actualBoundingBoxDescent) / 2,
-      canvas.width * 0.91,
-    );
-    const map = new CanvasTexture(canvas);
-    map.colorSpace = SRGBColorSpace;
-    map.anisotropy = 4;
-    return map;
+    const px = 1024;
+    const pxHeight = Math.round((px * height) / width);
+    return variant === "screen"
+      ? cognitionTexture("mark", px, pxHeight, "#101b24", "#c9d4de", 0.42)
+      : cognitionTexture(
+          variant === "wordmark" ? "lockup" : "mark",
+          px,
+          pxHeight,
+          "#263747",
+          "#ffffff",
+          variant === "wordmark" ? 0.5 : 0.62,
+        );
   }, [width, height, variant]);
   useEffect(() => () => texture.dispose(), [texture]);
 
