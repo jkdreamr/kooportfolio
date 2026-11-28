@@ -169,7 +169,10 @@ export const TIMELINE = {
 /* --------------------------------------------- clear path through props */
 
 /** Footprint a flight must clear: [centre x, centre z, half x, half z, top y]. */
-export type Obstacle = readonly [cx: number, cz: number, halfX: number, halfZ: number, topY: number];
+/** A trailing bottomY (open roof) is ignored here: flights clear the whole box. */
+export type Obstacle =
+  | readonly [cx: number, cz: number, halfX: number, halfZ: number, topY: number]
+  | readonly [cx: number, cz: number, halfX: number, halfZ: number, topY: number, bottomY: number];
 
 /** Quintic smootherstep: zero velocity and acceleration at both ends. */
 export function smootherstep(t: number) {

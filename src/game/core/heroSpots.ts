@@ -8,7 +8,10 @@ import { DEFAULT_EXPLORE_DISTANCE } from "./worldView";
 export type HeroSpot = { position: [number, number]; heading: number; exploreDistance: number };
 
 /** [centre x, centre z, half extent x, half extent z, top y] */
-export type FlightObstacle = readonly [cx: number, cz: number, halfX: number, halfZ: number, topY: number];
+/** `bottomY` (optional) leaves the space under it open: a roof on posts. */
+export type FlightObstacle =
+  | readonly [cx: number, cz: number, halfX: number, halfZ: number, topY: number]
+  | readonly [cx: number, cz: number, halfX: number, halfZ: number, topY: number, bottomY: number];
 
 /** Facing three-quarters away from the explore camera (which looks from
  * +x/+z), so the first frame shows the player's back and the street ahead. */
@@ -27,8 +30,9 @@ const FLAG: FlightObstacle = [2.4, -4.3, 0.35, 0.35, 4.9];
  * columns, statues and towers. Doors are added by the flight itself. */
 export const FLIGHT_OBSTACLES: Record<WorldId, readonly FlightObstacle[]> = {
   home: [
-    // The reading pergola (posts at ±5.3, ±4.3; beams to 4.83).
-    [10, 2, 5.5, 4.5, 4.85],
+    // The reading pergola (posts at ±5.3, ±4.3; beams to 4.83). Only the roof
+    // and its lanterns (down to ~3.6) block; a seated camera fits beneath.
+    [10, 2, 5.5, 4.5, 4.85, 3.45],
     FLAG,
     // Bulletin board (4.3 wide, roof at 3.8).
     [0, -6.6, 2.3, 0.6, 4.0],

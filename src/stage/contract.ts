@@ -380,7 +380,9 @@ function issue(command: CameraCommand) {
 
 /** [centre x, centre z, half x, half z, top y] of something a camera flight
  * must clear (tall props from heroSpots.ts, building footprints). */
-export type FlightObstacleBox = readonly [number, number, number, number, number];
+export type FlightObstacleBox =
+  | readonly [number, number, number, number, number]
+  | readonly [number, number, number, number, number, number];
 let obstacles: readonly FlightObstacleBox[] = [];
 /** Engine-side: the current world's obstacles (the portfolio chunk cannot
  * import world data, so the engine publishes them here). */

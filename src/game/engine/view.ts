@@ -1,3 +1,4 @@
+import type { FlightObstacleBox } from "../../stage/contract";
 import * as THREE from "three";
 import {
   TELEPHOTO_FOV,
@@ -223,7 +224,7 @@ const boomDirection = new THREE.Vector3();
 /** Tall props and footprints the boom must stay out of, for the current
  * world ([cx, cz, halfX, halfZ, topY]); the engine sets it per world, on top
  * of whatever the caller's `blocked` test knows. */
-let boomObstacles: readonly (readonly [number, number, number, number, number])[] = [];
+let boomObstacles: readonly FlightObstacleBox[] = [];
 export function setBoomObstacles(list: typeof boomObstacles) {
   boomObstacles = list;
 }
@@ -235,7 +236,7 @@ export function obstacleAt(
 ) {
   for (let i = 0; i < list.length; i++) {
     const o = list[i];
-    if (y < o[4] && Math.abs(x - o[0]) < o[2] && Math.abs(z - o[1]) < o[3]) return true;
+    if (y < o[4] && (o.length < 6 || y > o[5]!) && Math.abs(x - o[0]) < o[2] && Math.abs(z - o[1]) < o[3]) return true;
   }
   return false;
 }
