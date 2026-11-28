@@ -219,7 +219,7 @@ void main() {
       if (inCrease) {
         float line = exp(-pow(sd / 0.8, 2.0));
         float lip = exp(-pow((sd - 1.4) / 1.0, 2.0));
-        col *= 1.0 - uCrease * (0.2 * line - 0.06 * lip);
+        col *= 1.0 - uCrease * (0.3 * line - 0.06 * lip);
       }
     }
   }

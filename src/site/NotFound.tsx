@@ -1,3 +1,5 @@
+import { NavDot, NavLink } from "./Portfolio";
+
 /**
  * The 404 page (public 404.html, written by scripts/prerender.mjs). Static:
  * it ships the portfolio stylesheet and no script, so a mistyped link costs a
@@ -15,10 +17,13 @@ export function NotFound() {
         <h1>Nothing here.</h1>
         <p className="bio">That page does not exist, or it moved.</p>
         <nav className="portfolio-nav" aria-label="Portfolio">
-          <a href="/">Home</a>
-          <a href="/about">About</a>
-          <a href="/work">Work</a>
-          <a href="/contact">Contact</a>
+          <NavLink href="/">Home</NavLink>
+          <NavDot />
+          <NavLink href="/about">About</NavLink>
+          <NavDot />
+          <NavLink href="/work">Work</NavLink>
+          <NavDot />
+          <NavLink href="/contact">Contact</NavLink>
         </nav>
       </main>
     </div>

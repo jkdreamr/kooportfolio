@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ComponentProps, type MouseEvent } from "react";
 import { profile } from "../content/profile";
 import { peephole, usePeephole } from "../stage/peephole/controller";
 
 /** The owner's own Buy Me a Coffee page (his site: src/os/data.ts `links.coffee`). */
 const COFFEE_URL = "https://buymeacoffee.com/joshuakoo";
+
+const FIRST_INPUT = ["pointermove", "pointerdown", "touchstart", "keydown"] as const;
 
 const WORK = [
   ["Code & experiments", "Public projects on GitHub", "https://github.com/jkdreamr"],
@@ -11,22 +13,62 @@ const WORK = [
   ["JOSHUA.EXE", "A very unserious, playable small world", "/play"],
 ] as const;
 
+/** One nav link: plain text, with a hairline rule that grows under it on
+ * hover and focus and stays under the current page. A real element, not a
+ * text-decoration or a pseudo-element, so the paper rasteriser draws it. */
+export function NavLink({ href, current, children, ...rest }: ComponentProps<"a"> & { current?: boolean }) {
+  return (
+    <a href={href} aria-current={current ? "page" : undefined} {...rest}>
+      <span className="nav-text">
+        {children}
+        <i className="nav-rule" aria-hidden="true" />
+      </span>
+    </a>
+  );
+}
+/** The middot between nav links (text, so it is on the paper too). */
+export function NavDot() {
+  return (
+    <span className="nav-dot" aria-hidden="true">
+      ·
+    </span>
+  );
+}
+
 /**
  * The portfolio. Quiet on purpose: the only secret is the first "o" of
- * "koo", which is a real <button> in the heading. Its counter is a window onto
- * the world beneath the page once that world is warm; pull it far enough and
- * the page tears open (see src/stage/peephole).
+ * "koo", which is a real <button> in the heading. The page is one sheet of
+ * paper and the "o" is its weak spot: a tap dents and creases it, three taps
+ * crack it, and a pull tears the page open onto the world underneath (see
+ * src/stage/peephole).
  */
 export function Portfolio({ path, year }: { path: string; year: number }) {
   const root = useRef<HTMLDivElement>(null);
   const letter = useRef<HTMLButtonElement>(null);
   const armed = usePeephole((s) => s.armed);
-  const playLabel = usePeephole((s) => s.playLabel);
 
   useEffect(() => {
-    if (!root.current || !letter.current) return;
-    peephole.attach(root.current, letter.current);
-    return () => peephole.detach();
+    const page = root.current;
+    if (!page || !letter.current) return;
+    peephole.attach(page, letter.current);
+    // The paper's small responses (and the "o"'s tap mark) are one small
+    // chunk, fetched on the visitor's first input: an untouched page stays
+    // at its four requests.
+    let stop: (() => void) | undefined;
+    let gone = false;
+    const first = (e: Event) => {
+      for (const type of FIRST_INPUT) window.removeEventListener(type, first, true);
+      void import("./paperTouch").then((m) => {
+        if (!gone) stop = m.startPaperTouch(page, e);
+      });
+    };
+    for (const type of FIRST_INPUT) window.addEventListener(type, first, { capture: true, passive: true });
+    return () => {
+      gone = true;
+      for (const type of FIRST_INPUT) window.removeEventListener(type, first, true);
+      stop?.();
+      peephole.detach();
+    };
   }, []);
 
   return (
@@ -44,42 +86,36 @@ export function Portfolio({ path, year }: { path: string; year: number }) {
             type="button"
             className="loose-letter"
             data-paper-skip=""
-            aria-label="The letter o. Hold Enter or drag it to open the page."
+            aria-label="The letter o. Tap it to crease the paper; hold Enter or drag it to open the page."
             aria-describedby="peephole-hint"
           >
             o
           </button>
+          {/* What taps leave on the paper (src/stage/peephole/mark.ts). */}
+          <canvas className="paper-mark" data-paper-skip="" aria-hidden="true" />
           <span aria-hidden="true">
             o<span className="name-period">.</span>
           </span>
         </h1>
         <p id="peephole-hint" className="sr-only">
-          Something lives under this page. Arrow keys nudge the letter, holding
-          Enter or Space pulls it until the page tears, and Escape lets go.
+          Something lives under this page. A tap or a short press of Enter
+          creases the paper at the letter, and the third cracks it. Arrow keys
+          nudge the letter, holding Enter or Space pulls it until the page
+          tears, and Escape lets go.
         </p>
         <p className="bio">{profile.bio}</p>
         <nav className="portfolio-nav" aria-label="Portfolio">
-          <a href="/about" aria-current={path === "/about" ? "page" : undefined}>
+          <NavLink href="/about" current={path === "/about"}>
             About
-          </a>
-          <a href="/work" aria-current={path === "/work" ? "page" : undefined}>
+          </NavLink>
+          <NavDot />
+          <NavLink href="/work" current={path === "/work"}>
             Work
-          </a>
-          <a href="/contact" aria-current={path === "/contact" ? "page" : undefined}>
+          </NavLink>
+          <NavDot />
+          <NavLink href="/contact" current={path === "/contact"}>
             Contact
-          </a>
-          <a
-            href="/play"
-            onPointerEnter={() => peephole.intent()}
-            onFocus={() => peephole.intent()}
-            onClick={(e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-              if (peephole.playLink()) e.preventDefault();
-            }}
-          >
-            {/* Fixed width: "Play" → "Continue" after hydration never moves the nav. */}
-            <span className="play-label">{playLabel}</span>
-          </a>
+          </NavLink>
         </nav>
         {path === "/about" && (
           <section className="editorial-content">
@@ -100,7 +136,21 @@ export function Portfolio({ path, year }: { path: string; year: number }) {
             <ul className="work-list">
               {WORK.map(([title, note, href]) => (
                 <li key={href}>
-                  <a href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>
+                  <a
+                    href={href}
+                    {...(href.startsWith("http")
+                      ? { target: "_blank", rel: "noreferrer" }
+                      : {
+                          // Into the world: once it is warm the page tears
+                          // open in place; otherwise the link is followed.
+                          onPointerEnter: () => peephole.intent(),
+                          onFocus: () => peephole.intent(),
+                          onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                            if (peephole.playLink()) e.preventDefault();
+                          },
+                        })}
+                  >
                     <b>{title}</b>
                     <small>{note}</small>
                   </a>

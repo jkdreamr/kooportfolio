@@ -7,7 +7,7 @@
 //          DPR 3): status, title, one <h1>, heading order, no sideways
 //          scroll, the request budget (≤ 3 requests, no engine before
 //          intent), then the nav links by real clicks.
-//   play   Enters the game from "/" through the Play link, walks (path and
+//   play   Enters the game from /work through its JOSHUA.EXE link, walks (path and
 //          keyboard), toggles the view, opens every HUD panel (Settings,
 //          the Josh links hub, Listen, Places, Travel, You, Controls,
 //          Pause), then in EVERY world visits every place in the Places
@@ -675,12 +675,12 @@ async function playRun(browser) {
   page.__gate = gate;
   const booted = await step(
     "play",
-    "enter from / by the Play link",
+    "enter from /work by the JOSHUA.EXE link",
     async () => {
-      await page.goto(`${BASE}/`);
+      await page.goto(`${BASE}/work`);
       await page.waitForFunction(() => document.querySelector(".portfolio")?.hasAttribute("data-armed"));
       const t0 = Date.now();
-      await page.locator(".portfolio-nav").getByRole("link", { name: /^(Play|Continue)$/ }).click();
+      await page.locator(".work-list").getByRole("link", { name: /JOSHUA\.EXE/ }).click();
       await waitForGame(page);
       const state = await gameState(page);
       if (state.path !== "/play") throw new Error(`path is ${state.path}`);

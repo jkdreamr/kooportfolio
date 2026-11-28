@@ -3,10 +3,11 @@
  * game. Three-free (it lives in the portfolio entry chunk); the WebGL sheet
  * is a `PaperSink` plugged in once the engine chunk has loaded.
  *
- * Phases: rest (DOM page; the "o" is a spring toy until the world is warm,
- * then its counter is a live window) → peek (the page is a WebGL sheet,
- * deforming) → tearing → flying → game. Everything below the commit is
- * reversible.
+ * Phases: rest (DOM page; the "o" is loose, and a tap dents and creases the
+ * paper there: three taps crack it) → peek (a pull: the page is a WebGL
+ * sheet, deforming) → tearing → flying → game. Everything below the commit
+ * is reversible, except that the paper keeps its tap marks until the visitor
+ * comes back from the world.
  */
 import { create } from "zustand";
 import { useWorldView, type WorldViewMode } from "../../game/core/worldView";
@@ -15,8 +16,10 @@ import { cameraRig, flightObstacles, revealHud, useCameraRig, useStage, type Cam
 import { exposeQa, qaEnabled } from "../qa";
 import { clearFlightPath, flightPoses, peekPose, TIMELINE, type PeekScene } from "./flight";
 import { markEntered, readEnvironment, visitPolicy, type VisitEnvironment, type VisitPolicy } from "./policy";
-import { letterField, rasterizePage, type PageRaster } from "./raster";
+import type { PaperMark } from "./mark";
+import { letterField, rasterizePage, type LetterField, type PageRaster } from "./raster";
 import {
+  CRACK_TAP,
   PeepholeSim,
   clamp,
   loadingProgress,
@@ -31,9 +34,12 @@ import {
   crackFronts,
   curlClearAxis,
   easeOutCubic,
+  tapMark,
   tearFronts,
   toSeamFrame,
+  widerFronts,
   type Seam,
+  type TapMark,
 } from "./tear";
 
 export type PaperFrameOut = {
@@ -95,6 +101,15 @@ const LOADING_ANNOUNCE = "Opening… the world is loading.";
 const NEAR_HEADING = 160;
 /** Seconds after load for the one-time "loose letter" tell. */
 const TELL_DELAY_MS = 2500;
+/** A press let go within this long, having moved less than TAP_TRAVEL, is a
+ * tap; anything else is a pull. Keys decide sooner (there is no travel). */
+const TAP_MS = 400;
+const KEY_TAP_MS = 220;
+const TAP_TRAVEL = 6;
+/** Reduced motion: the pause on the third click's crack before the dissolve. */
+const STILL_OPEN_MS = 650;
+const CREASE_ANNOUNCE = "The paper creases at the letter.";
+const CRACK_ANNOUNCE = "The paper has cracked at the letter. Hold or drag it to tear the page open.";
 
 /** Ask the game's audio for a cue without importing it (core/audio/cues.ts
  * listens for this event). */
@@ -150,6 +165,16 @@ export class PeepholeController {
   private tellTimer = 0;
   private heading: HTMLElement | null = null;
   private headingRect: DOMRect | null = null;
+  /** A press that may still be a tap (pointer: where it began; or its key). */
+  private press: { x: number; y: number; key: string | null; timer: number } | null = null;
+  /** The tap mark's painter (its own chunk, fetched when the page is idle),
+   * and where the counter sits in the heading. */
+  private marker: PaperMark | null = null;
+  private glyph: { x: number; y: number; rim: number; field: LetterField } | null = null;
+  private markDirty = false;
+  private markDent = 0;
+  private markMemo: { seam: Seam | null; taps: number; mark: TapMark | null } = { seam: null, taps: 0, mark: null };
+  private openTimer = 0;
 
   /* ------------------------------------------------------------ lifecycle */
 
@@ -168,6 +193,7 @@ export class PeepholeController {
     window.addEventListener("resize", this.onResize);
     window.addEventListener("keydown", this.onWindowKey, true);
     window.addEventListener("popstate", this.onPopState);
+    window.addEventListener("scroll", this.onScroll, { passive: true });
     this.loop();
   }
 
@@ -189,6 +215,8 @@ export class PeepholeController {
     // Wider intent: the pointer near the heading, a touch on it.
     this.heading = button.closest("h1");
     this.heading?.addEventListener("touchstart", this.wantEngine, { passive: true });
+    this.forgetLayout();
+    if (this.Mark) this.mountMark(this.Mark);
     if (!this.armedFlag && this.loadStartedAt < 0) {
       document.addEventListener("pointermove", this.onNearHeading, { passive: true });
       window.addEventListener("scroll", this.forgetHeadingRect, { passive: true });
@@ -220,9 +248,35 @@ export class PeepholeController {
     this.heading?.removeEventListener("touchstart", this.wantEngine);
     this.stopNearHeading();
     window.clearTimeout(this.tellTimer);
+    window.clearTimeout(this.openTimer);
+    this.dropPress();
+    this.marker?.cut(null, null, null);
+    this.marker = null;
     this.heading = null;
     this.button = null;
     this.root = null;
+  }
+
+  /** The tap mark's painter arrives with the page's paper effects, on the
+   * visitor's first input (src/site/paperTouch.ts): the entry stays small
+   * and an untouched page makes no extra request. */
+  private Mark: typeof PaperMark | null = null;
+  mountMark(Mark: typeof PaperMark) {
+    this.Mark = Mark;
+    const canvas = this.heading?.querySelector<HTMLCanvasElement>("canvas.paper-mark");
+    if (!canvas || !this.heading || !this.root || this.marker) return;
+    this.marker = new Mark(canvas, this.heading, this.root);
+    this.markDirty = true;
+    this.syncCrack();
+  }
+  /** Where the "o" is on screen (the page's paper effects point at it). */
+  letterPoint() {
+    const r = this.button?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height * 0.62 } : null;
+  }
+  /** The letter stirs: something elsewhere on the paper drew the eye to it. */
+  beckon() {
+    if (this.policy?.physical && this.phase === "rest" && !this.sim.held) this.sim.impulse(Math.random() < 0.5 ? -26 : 26, -16);
   }
 
   /** Called when the visitor shows intent (Save-Data: load only then). */
@@ -338,22 +392,19 @@ export class PeepholeController {
       delete this.button.dataset.loading;
       this.button.style.setProperty("--pp-load", "1");
       usePeephole.setState({ armed: true, ...(held ? { announce: "" } : {}) });
-      // No resting window onto the world: the "o" stays paper until a pull
-      // cracks it (owner, 2026-11-28).
-      this.applyCounterMask();
+      // No resting window onto the world: the "o" stays paper until taps or
+      // a pull crack it (owner, 2026-11-28).
+      this.syncCrack();
       this.aimPeek(0);
       if (this.phase === "rest") {
         // Hand the same drag to the sheet: the spring, hand and tension
-        // carry straight on; only the ceiling lifts, gradually (tick).
-        if (held) this.enterPeek();
+        // carry straight on; only the ceiling lifts, gradually (tick). A
+        // press that may still be a tap stays on the page.
+        if (held && !this.press) this.enterPeek();
         else this.restStage();
       }
     };
-    const idle = (cb: () => void) =>
-      typeof window.requestIdleCallback === "function"
-        ? window.requestIdleCallback(cb, { timeout: 600 })
-        : setTimeout(cb, 60);
-    void document.fonts.ready.then(() => idle(go));
+    void document.fonts.ready.then(() => whenIdle(go, 600));
   }
 
   private rebuildRaster() {
@@ -366,23 +417,110 @@ export class PeepholeController {
     this.raster = raster;
     this.rasterScroll = scrollY;
     this.sink?.setRaster(raster);
-    if (this.seam && this.raster.letter) {
+    this.forgetLayout();
+    this.measureGlyph(raster.letter);
+    if (this.seam) {
       this.seam = this.makeSeam(Math.atan2(this.seam.dir.y, this.seam.dir.x), this.seam.seed);
       this.sink?.setSeam(this.seam);
     }
     return true;
   }
 
-  private applyCounterMask() {
-    const L = this.raster?.letter;
-    if (!L || !this.root) return;
-    const r = this.root.getBoundingClientRect();
-    const s = this.root.style;
-    s.setProperty("--pp-mask", `url("${L.counterMask}")`);
-    s.setProperty("--pp-mx", `${L.box.x - r.left}px`);
-    s.setProperty("--pp-my", `${L.box.y - r.top}px`);
-    s.setProperty("--pp-mw", `${L.box.width}px`);
-    s.setProperty("--pp-mh", `${L.box.height}px`);
+  /* ------------------------------------------------------- the tap mark */
+
+  /** What the taps have done to the paper along the current seam. */
+  private get mark() {
+    const m = this.markMemo;
+    if (m.seam !== this.seam || m.taps !== this.sim.taps) {
+      m.seam = this.seam;
+      m.taps = this.sim.taps;
+      m.mark = this.seam ? tapMark(this.seam, this.sim.taps, CRACK_TAP) : null;
+    }
+    return m.mark;
+  }
+
+  private forgetLayout() {
+    this.glyph = null;
+    this.marker?.forget();
+    this.markDirty = true;
+  }
+
+  /** Where the counter of the "o" sits in the heading (cached per layout). */
+  private measureGlyph(field?: LetterField | null) {
+    if (this.glyph && !field) return this.glyph;
+    const b = this.button;
+    const h = this.heading;
+    if (!b || !h) return null;
+    const L = field ?? letterField(b);
+    if (!L) return null;
+    const r = h.getBoundingClientRect();
+    this.glyph = { x: L.center.x - r.left, y: L.center.y - r.top, rim: (L.radius.x + L.radius.y) / 2, field: L };
+    return this.glyph;
+  }
+
+  private paintMark() {
+    const g = this.marker && this.measureGlyph();
+    if (!g) return;
+    this.markDirty = false;
+    this.markDent = this.sim.dent;
+    this.marker!.paint(g, this.seam, this.mark, this.sim.dent);
+  }
+
+  /** Cut the tapped crack out of the page (or close it), and show the world
+   * behind it. */
+  private syncCrack() {
+    const mark = this.mark;
+    const open = this.marker?.cut(mark?.crack ? this.measureGlyph() : null, this.seam, mark);
+    if (open && this.armedFlag && this.phase === "rest" && !this.returning && this.sheetFrames === 0) this.restStage();
+  }
+
+  /** A tap landed: the paper keeps it. */
+  private tapped() {
+    const n = this.sim.tap();
+    if (!this.seam) {
+      // The seam the tear will later follow: the natural down-right tug,
+      // give or take.
+      this.seam = this.makeSeam(AUTO_DIR + (Math.random() - 0.5) * 0.5);
+      this.sink?.setSeam(this.seam);
+    }
+    navigator.vibrate?.(n >= CRACK_TAP ? 12 : 6);
+    this.markDirty = true;
+    this.syncCrack();
+    usePeephole.setState({ announce: n >= CRACK_TAP ? CRACK_ANNOUNCE : CREASE_ANNOUNCE });
+    return n;
+  }
+
+  /** Reduced motion: a click marks the paper with no spring, wobble or pop;
+   * the third click's crack then dissolves into the world. */
+  private tappedStill() {
+    const n = this.tapped();
+    this.sim.angVel = 0;
+    this.sim.dent = this.sim.dentRest;
+    if (n < CRACK_TAP) return;
+    window.clearTimeout(this.openTimer);
+    this.openTimer = window.setTimeout(() => this.activate(), STILL_OPEN_MS);
+  }
+
+  private beginPress(x: number, y: number, key: string | null) {
+    this.dropPress();
+    this.sim.press();
+    this.press = { x, y, key, timer: window.setTimeout(this.beginPull, key === null ? TAP_MS : KEY_TAP_MS) };
+  }
+  /** The press was not a tap after all (it moved, or it is being held). */
+  private beginPull = () => {
+    const p = this.press;
+    if (!p) return;
+    this.dropPress();
+    if (p.key !== null) this.startAutoPull(true, p.key);
+    else {
+      if (!this.armedFlag) this.showLoadingFill();
+      this.enterPeek();
+    }
+  };
+  private dropPress() {
+    if (this.press) window.clearTimeout(this.press.timer);
+    this.press = null;
+    this.sim.lift();
   }
 
   /** The look-down pose that frames the village in the hole. */
@@ -410,14 +548,38 @@ export class PeepholeController {
     return { x: L.box.x, y: L.box.y - scroll, width: L.box.width, height: L.box.height };
   }
 
+  /** The part of the screen the world can show in at rest: the letter, and
+   * a tapped crack where it runs past it. */
+  private restScissor() {
+    const g = this.glyphRect();
+    const L = this.raster?.letter;
+    const crack = this.mark?.crack;
+    if (!g || !L || !crack || !this.seam) return g;
+    const cx = L.center.x;
+    const cy = L.center.y - (scrollY - this.rasterScroll);
+    const d = this.seam.dir;
+    const pad = 10;
+    const x0 = Math.floor(Math.min(g.x, cx + d.x * crack.back - pad, cx + d.x * crack.front - pad));
+    const y0 = Math.floor(Math.min(g.y, cy + d.y * crack.back - pad, cy + d.y * crack.front - pad));
+    const x1 = Math.ceil(Math.max(g.x + g.width, cx + d.x * crack.back + pad, cx + d.x * crack.front + pad));
+    const y1 = Math.ceil(Math.max(g.y + g.height, cy + d.y * crack.back + pad, cy + d.y * crack.front + pad));
+    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+  }
+
   private restStage() {
     const st = useStage.getState();
     st.setMode("site");
     // With an engine hook the counter is pumped on demand (see pump());
     // without one the engine renders continuously while the world shows.
     st.setWorldVisible(!this.invalidate);
-    st.setWorldScissor(this.glyphRect());
+    st.setWorldScissor(this.restScissor());
   }
+
+  /** A tapped crack shows the world: keep its window on the crack. */
+  private onScroll = () => {
+    if (this.armedFlag && this.phase === "rest" && this.mark?.crack && !this.returning)
+      useStage.getState().setWorldScissor(this.restScissor());
+  };
 
   /* ------------------------------------------------------------- input */
 
@@ -426,7 +588,7 @@ export class PeepholeController {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     if (this.phase !== "rest" && this.phase !== "peek") return;
     e.preventDefault();
-    if (this.policy && !this.policy.physical) return; // reduced motion: click activates
+    if (this.policy && !this.policy.physical) return; // reduced motion: see onClick
     try {
       this.button?.setPointerCapture(e.pointerId);
     } catch {
@@ -435,8 +597,10 @@ export class PeepholeController {
     this.pointerId = e.pointerId;
     this.auto = null;
     this.sim.grab(e.clientX, e.clientY);
-    if (!this.armedFlag) this.showLoadingFill();
-    this.enterPeek();
+    // The paper gives under the finger at once. Whether this is a tap (the
+    // page keeps a mark) or a pull (the sheet takes over) is decided by what
+    // the pointer does next.
+    this.beginPress(e.clientX, e.clientY, null);
   };
   private onPointerMove = (e: PointerEvent) => {
     if (e.pointerId !== this.pointerId) return;
@@ -444,6 +608,8 @@ export class PeepholeController {
     const events = e.getCoalescedEvents?.() ?? [];
     const last = events.length ? events[events.length - 1] : e;
     this.sim.drag(last.clientX, last.clientY);
+    const p = this.press;
+    if (p && Math.hypot(last.clientX - p.x, last.clientY - p.y) > TAP_TRAVEL) this.beginPull();
   };
   private onPointerUp = (e: PointerEvent) => {
     if (e.pointerId !== this.pointerId) return;
@@ -454,6 +620,9 @@ export class PeepholeController {
       /* not captured */
     }
     this.sim.release();
+    const tap = !!this.press && e.type === "pointerup";
+    this.dropPress();
+    if (tap) this.tapped();
   };
   private onHover = () => {
     this.wantEngine();
@@ -465,10 +634,13 @@ export class PeepholeController {
   private onClick = (e: MouseEvent) => {
     // Pointer drags are handled by pointer events; keyboard by keydown. A
     // detail-0 click without a key is assistive tech "activate": open it.
-    // Reduced motion: any activation dissolves straight into the world.
+    // Reduced motion: a key or assistive tech dissolves straight into the
+    // world; a pointer click marks the paper, and the third one opens it.
     if (this.policy && !this.policy.physical) {
       e.preventDefault();
-      this.activate();
+      const direct = e.detail === 0 || now() - this.lastKey < 0.5 || this.sim.taps >= CRACK_TAP;
+      if (direct) this.activate();
+      else this.tappedStill();
       return;
     }
     if (e.detail !== 0 || this.auto || now() - this.lastKey < 0.5) return;
@@ -504,17 +676,25 @@ export class PeepholeController {
         this.activate();
         return;
       }
-      this.startAutoPull(true, k);
+      // A short press is a tap; held, it pulls.
+      if (!this.auto) this.beginPress(0, 0, k);
       return;
     }
     if (k === "Escape") {
       e.preventDefault();
       this.auto = null;
+      this.dropPress();
       this.sim.reseal();
     }
   };
   private onKeyUp = (e: KeyboardEvent) => {
     this.lastKey = now();
+    if (this.press && this.press.key === e.key) {
+      e.preventDefault();
+      this.dropPress();
+      this.tapped();
+      return;
+    }
     if (this.auto?.held && this.auto.key === e.key) {
       e.preventDefault();
       this.auto = null;
@@ -535,7 +715,7 @@ export class PeepholeController {
     const b = this.button;
     if (!b) return;
     if (!this.fillReady) {
-      const field = letterField(b);
+      const field = this.measureGlyph()?.field;
       if (field) {
         const prev = b.style.transform;
         b.style.transform = "none";
@@ -561,7 +741,7 @@ export class PeepholeController {
   }
 
   /**
-   * The Play / Continue link. Returns true when it handled the navigation
+   * A link into the world (Work's JOSHUA.EXE). Returns true when it handled the navigation
    * (an auto-tear), false to let the browser follow the link.
    */
   playLink(): boolean {
@@ -640,7 +820,7 @@ export class PeepholeController {
       if (this.phase !== "rest") return;
       this.sheetFrames = 0;
       if (this.button) this.button.style.transform = "";
-      if (this.sim.crease < 0.02) {
+      if (this.sim.crease < 0.02 && this.sim.taps === 0) {
         this.seam = null;
         this.sink?.setSeam(null);
       }
@@ -757,7 +937,10 @@ export class PeepholeController {
     // doubled heading or a white box round the "o". Paper resumes after.
     this.sheetFrames = 0;
     this.returning = true;
+    // The sheet comes back whole: no dent, crease or crack.
     this.resetSim();
+    this.markDirty = true;
+    this.syncCrack();
     this.sim.tune.commitT = this.armedFlag ? 1 : Infinity;
     this.sim.tune.flickT = this.armedFlag ? 0.85 : Infinity;
     document.documentElement.classList.remove("in-game");
@@ -805,10 +988,14 @@ export class PeepholeController {
       this.sim.resize(L);
       if (this.armedFlag && this.phase !== "game") {
         this.rebuildRaster();
-        this.applyCounterMask();
         if (this.phase === "rest" || this.phase === "peek") this.aimPeek(0);
-        if (this.phase === "rest") useStage.getState().setWorldScissor(this.glyphRect());
+        if (this.phase === "rest") useStage.getState().setWorldScissor(this.restScissor());
+      } else if (!this.armedFlag) {
+        this.forgetLayout();
+        this.fillReady = false;
+        if (this.seam) this.seam = this.makeSeam(Math.atan2(this.seam.dir.y, this.seam.dir.x), this.seam.seed);
       }
+      this.syncCrack();
     };
     // Mid-drag the sheet must follow the new layout immediately.
     if (this.phase === "peek") apply();
@@ -817,14 +1004,19 @@ export class PeepholeController {
 
   /* ---------------------------------------------------------------- seam */
 
+  /** A seam through the "o". Before the sheet exists (a tap while the world
+   * loads) it is measured from the live page; arming rebuilds it, same seed. */
   private makeSeam(angle: number, seed = (Math.random() * 1e9) | 0) {
-    const L = this.raster!.letter!;
+    const L = this.raster?.letter;
+    const g = L ? null : this.measureGlyph();
+    const hr = g ? this.heading?.getBoundingClientRect() : null;
+    if (!L && !(g && hr)) return null;
     return buildSeam({
-      origin: L.center,
+      origin: L ? L.center : { x: hr!.left + g!.x, y: hr!.top + g!.y },
       dir: { x: Math.cos(angle), y: Math.sin(angle) },
-      width: this.raster!.width,
-      height: this.raster!.height,
-      rim: (L.radius.x + L.radius.y) / 2,
+      width: this.raster?.width ?? innerWidth,
+      height: this.raster?.height ?? innerHeight,
+      rim: L ? (L.radius.x + L.radius.y) / 2 : g!.rim,
       seed,
       amplitude: clamp(Math.min(innerWidth, innerHeight) * 0.016, 7, 16),
     });
@@ -866,11 +1058,15 @@ export class PeepholeController {
     // While the world loads the DOM letter itself is pulled, drawn exactly
     // as the sheet will draw it (same travel, angle and scale), and it keeps
     // following through a hand-off into the peek until the sheet covers it.
-    if (this.button && ((!this.armedFlag && this.phase === "rest") || this.phase === "peek")) {
+    // At rest (armed or not) the DOM letter is the letter: it sinks under a
+    // press and twists after a tap. The mark canvas follows the dent.
+    if (this.button && (this.phase === "rest" || this.phase === "peek")) {
+      const press = 1 - 0.05 * (sim.dent - sim.dentRest);
       this.button.style.transform = sim.atRest
         ? ""
-        : `translate(${(sim.x * VISUAL).toFixed(2)}px, ${(sim.y * VISUAL).toFixed(2)}px) rotate(${sim.angle.toFixed(4)}rad) scale(${this.letterScale().toFixed(4)})`;
+        : `translate(${(sim.x * VISUAL).toFixed(2)}px, ${(sim.y * VISUAL).toFixed(2)}px) rotate(${sim.angle.toFixed(4)}rad) scale(${(this.letterScale() * press).toFixed(4)})`;
     }
+    if (this.marker && (this.markDirty || Math.abs(sim.dent - this.markDent) > 0.002)) this.paintMark();
     if (!this.armedFlag) this.loadTick();
     // After a hand-off the tension ceiling lifts over ~0.8 s, never at once.
     else if (Number.isFinite(sim.tune.maxT)) sim.setMaxTension(rampTension(sim.tune.maxT, Math.min(dt, 1 / 12)));
@@ -898,7 +1094,7 @@ export class PeepholeController {
     if (sim.crack > 0.012 && this.raster?.letter) {
       const angle = Math.atan2(sim.y, sim.x);
       const stale =
-        this.seam && sim.crack < 0.06 && Math.abs(angleDelta(angle, Math.atan2(this.seam.dir.y, this.seam.dir.x))) > 0.9;
+        this.seam && sim.taps === 0 && sim.crack < 0.06 && Math.abs(angleDelta(angle, Math.atan2(this.seam.dir.y, this.seam.dir.x))) > 0.9;
       if (!this.seam || stale) {
         this.seam = this.makeSeam(angle);
         this.sink?.setSeam(this.seam);
@@ -925,8 +1121,8 @@ export class PeepholeController {
     let y0 = cy - half;
     let x1 = cx + half;
     let y1 = cy + half;
-    if (this.seam && sim.crack > 0.005) {
-      const f = crackFronts(this.seam, sim.crack, sim.L);
+    if (this.seam && (sim.crack > 0.005 || this.mark?.crack)) {
+      const f = widerFronts(crackFronts(this.seam, sim.crack, sim.L), this.mark?.crack);
       for (const s of [f.back, f.front]) {
         // The slit rides on the stretched sheet: pad generously.
         const px = this.seam.origin.x + this.seam.dir.x * s;
@@ -1011,26 +1207,31 @@ export class PeepholeController {
       curlR: this.curl(),
     };
     if (!this.armedFlag || !this.raster) return base;
+    const mark = this.mark;
     if (this.phase === "rest") {
-      if (!this.returning) base.mode = this.sheetFrames > 0 ? "sheet" : "counter";
-      return base;
-    }
-    if (this.phase === "game" || this.paperDone) return base;
+      if (this.returning) return base;
+      // A tapped crack is cut out of the DOM page: only the world is drawn
+      // under it. Otherwise the counter patch keeps the sheet's texture warm.
+      base.mode = this.sheetFrames > 0 ? "sheet" : mark?.crack ? "off" : "counter";
+      if (base.mode !== "sheet") return base;
+    } else if (this.phase === "game" || this.paperDone) return base;
     base.mode = "sheet";
     const seam = this.seam;
     if (seam) {
-      const crack = crackFronts(seam, sim.crack, sim.L);
-      base.creaseFronts = crackFronts(seam, sim.crease, sim.L);
-      base.crease = smoothstep(0, 0.25, sim.crease) * (1 - sim.crack);
-      if (this.phase === "peek") {
-        base.fronts = sim.crack > 0.004 ? crack : { back: 0, front: 0 };
-        base.gap = sim.crack * (1.5 + 5 * sim.crack);
+      // Taps and the pull share the seam: whichever has opened it further.
+      const crack = widerFronts(crackFronts(seam, sim.crack, sim.L), mark?.crack);
+      const gap = Math.max(sim.crack * (1.5 + 5 * sim.crack), mark?.open ?? 0);
+      base.creaseFronts = widerFronts(crackFronts(seam, sim.crease, sim.L), mark?.crease);
+      base.crease = Math.max(smoothstep(0, 0.25, sim.crease), mark?.depth ?? 0) * (1 - sim.crack);
+      if (this.phase === "rest" || this.phase === "peek") {
+        base.fronts = sim.crack > 0.004 || mark?.crack ? crack : { back: 0, front: 0 };
+        base.gap = gap;
       } else {
         const t = this.tearT;
         base.tension = sim.tension * (1 - smoothstep(0.1, 0.8, t));
         const full = tearFronts(seam, clamp(t / TIMELINE.seam, 0, 1));
         base.fronts = { back: Math.min(full.back, crack.back), front: Math.max(full.front, crack.front) };
-        base.gap = sim.crack * (1.5 + 5 * sim.crack) + 12 * easeOutCubic(clamp(t / 0.55, 0, 1));
+        base.gap = gap + 12 * easeOutCubic(clamp(t / 0.55, 0, 1));
         const R = base.curlR;
         const endPlus = curlClearAxis(this.flapReach(1), R) * 1.18;
         const endMinus = curlClearAxis(this.flapReach(-1), R) * 1.18;
@@ -1065,8 +1266,14 @@ export class PeepholeController {
     window.removeEventListener("resize", this.onResize);
     window.removeEventListener("keydown", this.onWindowKey, true);
     window.removeEventListener("popstate", this.onPopState);
+    window.removeEventListener("scroll", this.onScroll);
     this.unsub.forEach((u) => u());
   }
+}
+
+function whenIdle(cb: () => void, timeout: number) {
+  if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout });
+  else setTimeout(cb, 60);
 }
 
 function angleDelta(a: number, b: number) {

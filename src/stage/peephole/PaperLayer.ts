@@ -78,7 +78,7 @@ export class PaperLayer {
       uGlyphBox: { value: new THREE.Vector4(0, 0, 1, 1) },
       uSpread: { value: 24 },
       uInk: { value: new THREE.Color("#232724") },
-      uBack: { value: new THREE.Color("#ecebe6") },
+      uBack: { value: new THREE.Color("#f1f1ef") },
       uSeam: { value: null as THREE.Texture | null },
       uSeed: { value: 0 },
     };
@@ -138,7 +138,7 @@ export class PaperLayer {
       u.uSigmaCore.value = Math.max(L.radius.x * 3.2, L.radius.y * 2.4);
       this.glyphBox = { ...L.box };
     }
-    (u.uBack.value as THREE.Color).setStyle("#e9e8e2");
+    (u.uBack.value as THREE.Color).setStyle("#eeeeec");
     this.buildGrid(raster.width, raster.height);
     // Camera: z = 0 is the viewport at 1 CSS px per unit.
     this.camera.aspect = raster.width / raster.height;

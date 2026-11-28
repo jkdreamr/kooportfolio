@@ -161,7 +161,10 @@ describe("prerendered portfolio", () => {
       expect(a).toContain('class="portfolio"');
       expect(a).toContain(text);
       expect(a).toContain(`© ${year} JOSHUA KOO`);
-      expect(a).toContain('<span class="play-label">Play</span>');
+      // The nav is About, Work, Contact: the way into the world is the "o"
+      // (and the JOSHUA.EXE entry on /work), not a nav link.
+      expect(a).toContain('class="paper-mark"');
+      expect(a.match(/<nav[\s\S]*?<\/nav>/)?.[0]).not.toContain("/play");
       expect(a).toContain('class="stage-root"');
     }
     const contact = renderRoute("/contact");

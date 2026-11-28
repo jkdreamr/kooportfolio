@@ -143,6 +143,18 @@ body {
   margin: 0 0 24px;
   color: var(--ink);
   white-space: nowrap;
+  position: relative;
+}
+/* What taps leave on the paper at the "o": a dimple, a crease, the lips of
+   a crack (drawn by src/stage/peephole/mark.ts, placed by the controller). */
+.paper-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
 }
 /* The peephole: a real button that looks exactly like the letter. */
 .loose-letter {
@@ -200,26 +212,62 @@ body {
   color: var(--ink-soft);
   text-wrap: pretty;
 }
+/* The nav is a line of text: links in ink, middots between them, and a
+   hairline rule that grows under a link on hover and focus and stays under
+   the current page. No boxes. 44 px of touch height comes from padding. */
 .portfolio-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 24px;
-  margin-top: 28px;
+  align-items: baseline;
+  margin-top: 16px;
 }
 .portfolio-nav a {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  padding: 12px 0;
+  line-height: 20px;
   color: var(--ink);
 }
-.portfolio-nav a[aria-current="page"] {
-  color: var(--accent);
+.nav-dot {
+  padding: 0 10px;
+  color: var(--ink-soft);
 }
-/* "Play" becomes "Continue" for returning visitors after hydration; the
-   label box is wide enough for either, so the nav never moves. */
-.play-label {
+.nav-text {
+  position: relative;
   display: inline-block;
-  min-width: 4.6em;
+}
+.nav-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Keyboard focus rings the word, not its 44 px hit area. */
+.portfolio-nav a:focus-visible {
+  outline: none;
+}
+.portfolio-nav a:focus-visible .nav-text {
+  outline: 2px solid #ad7958;
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+.portfolio-nav a[aria-current="page"] .nav-rule,
+.portfolio-nav a:focus-visible .nav-rule {
+  transform: none;
+}
+@media (hover: hover) {
+  .portfolio-nav a:hover .nav-rule {
+    transform: none;
+  }
+}
+@media (max-width: 340px) {
+  .nav-dot {
+    padding: 0 7px;
+  }
 }
 .editorial-content {
   margin-top: 64px;
@@ -274,9 +322,80 @@ body {
   .work-list a:hover b {
     text-decoration-line: underline;
   }
-  .work-list a:hover {
+  .work-list a:hover,
+  .portfolio-nav a:hover {
     text-decoration-line: none;
   }
+}
+/* ------------------------------------------------- the paper responds */
+/* Small and quiet, on every page. A link sinks a pixel under a press; a
+   selection is a pencil shading; and one soft element (src/site/
+   paperTouch.ts) is the hand's pressure on the sheet: it follows the
+   pointer, dimples under a press, and on bare paper leaves a short crease
+   toward the "o". Transforms and opacity only. */
+.wordmark,
+.social-links a,
+.editorial-content p a {
+  display: inline-block;
+}
+.portfolio a {
+  transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.portfolio a:active {
+  transform: translateY(1px) scale(0.985);
+}
+.portfolio ::selection {
+  background: rgb(31 35 33 / 0.16);
+}
+.paper-press {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgb(31 35 33 / 0.05), rgb(31 35 33 / 0.02) 55%, transparent);
+  opacity: 0;
+  transition: opacity 320ms linear;
+}
+.paper-press.on {
+  opacity: 1;
+}
+/* The dimple: shaded on the side toward the light (upper left). */
+.paper-press::before {
+  content: "";
+  position: absolute;
+  inset: 38px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, rgb(31 35 33 / 0.2), transparent 72%);
+  opacity: 0;
+  transform: scale(1.6);
+  transition:
+    opacity 480ms linear,
+    transform 480ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.paper-press.down::before {
+  opacity: 1;
+  transform: none;
+  transition-duration: 70ms;
+}
+/* The crease: starts beside the dimple, points where the script turns it. */
+.paper-press i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 1px;
+  transform-origin: 0 50%;
+  background: linear-gradient(to right, transparent 26%, rgb(31 35 33 / 0.3) 40%, transparent);
+  opacity: 0;
+  transition: opacity 900ms linear;
+}
+.paper-press.fold i {
+  opacity: 1;
+  transition-duration: 60ms;
 }
 .noscript-note {
   margin-bottom: 40px;
@@ -495,8 +614,27 @@ html.play.boot-skip body::after {
 @media (prefers-reduced-motion: no-preference) {
   ::view-transition-old(root),
   ::view-transition-new(root) {
-    animation-duration: 180ms;
+    animation-duration: 200ms;
     animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  /* One sheet slides off, the next slides on: a few pixels, with the fade. */
+  ::view-transition-old(root) {
+    animation-name: sheet-off;
+  }
+  ::view-transition-new(root) {
+    animation-name: sheet-on;
+  }
+}
+@keyframes sheet-off {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes sheet-on {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 @keyframes fade-in {
