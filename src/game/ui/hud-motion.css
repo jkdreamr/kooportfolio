@@ -588,7 +588,7 @@
   --hud-face: rgb(20 33 44 / 0.88);
   --glass-bg: rgb(18 31 42 / 0.88);
   --glass-bg-strong: rgb(18 31 42 / 0.9);
-  --glass-panel-fill: linear-gradient(135deg, #ffffff1f, #ffffff05 40%), rgb(18 30 42 / 0.92);
+  --glass-panel-fill: linear-gradient(135deg, #ffffff14, #ffffff05 40%), #142231;
   --silver-blur: none;
   --glass-blur: none;
   --glass-blur-sm: none;
