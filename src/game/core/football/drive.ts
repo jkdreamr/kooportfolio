@@ -20,6 +20,10 @@ import {
   TD_BASE,
   TD_PER_YARD,
   TIE_YARDS,
+  VS_DRIVES,
+  VS_OT_ROUNDS,
+  VS_OT_START,
+  VS_START,
 } from "./constants";
 import { draw } from "./rng";
 import { RIVALS } from "./season";
@@ -47,6 +51,7 @@ export function newSeries(s: GameState, los: number) {
 export function settle(s: GameState) {
   const st = s.stats;
   st.plays++;
+  if (s.mode === "versus") return settleVersus(s);
   if (s.mode !== "tutorial" && !s.stopped) s.clock = Math.max(0, s.clock - RUNOFF_S);
   s.boardRev++;
   switch (s.end) {
@@ -89,9 +94,65 @@ export function settle(s: GameState) {
   formation(s);
 }
 
+/**
+ * Local versus: no clock, no punts, no rival ticker. A touchdown is 7 (the
+ * extra point is automatic), a safety 2 to the defence; a touchdown, an
+ * interception, downs, a safety or a field-goal attempt ends the drive.
+ */
+function settleVersus(s: GameState) {
+  const st = s.stats;
+  s.boardRev++;
+  if (s.end === "td") {
+    s.score[s.poss] += 7;
+    st.td++;
+    return endDrive(s);
+  }
+  if (s.end === "safety") {
+    s.score[1 - s.poss] += 2;
+    emit(s, EV_SAFETY);
+    return endDrive(s);
+  }
+  if (s.end === "pick") {
+    st.picks++;
+    emit(s, EV_TURNOVER);
+    return endDrive(s);
+  }
+  const gain = s.spot - s.los;
+  st.yards += gain;
+  const first = s.spot >= s.los + s.toGo;
+  s.los = Math.max(1, Math.min(99, s.spot));
+  if (first) {
+    s.down = 1;
+    s.toGo = Math.min(FIRST_DOWN, 100 - s.los);
+    emit(s, EV_FIRST_DOWN);
+  } else {
+    s.down++;
+    s.toGo = Math.max(1, s.toGo - gain);
+    if (s.down > 4) {
+      emit(s, EV_TURNOVER);
+      return endDrive(s);
+    }
+  }
+  formation(s);
+}
+
+/** Versus: the other player's drive, or full time (after each full round once regulation is over). */
+export function endDrive(s: GameState) {
+  s.drive++;
+  s.poss = (s.poss ^ 1) as 0 | 1;
+  s.boardRev++;
+  const reg = 2 * VS_DRIVES;
+  if (s.drive >= reg && s.drive % 2 === 0 && (s.score[0] !== s.score[1] || s.drive >= reg + 2 * VS_OT_ROUNDS)) {
+    s.phase = "over";
+    emit(s, EV_OVER);
+    return;
+  }
+  newSeries(s, s.drive < reg ? VS_START : VS_OT_START);
+}
+
 /** Handles a quarter running out. True when play does not continue with a snap. */
 function clockOut(s: GameState): boolean {
-  if (s.mode === "tutorial" || s.clock > 0) return false;
+  if (s.mode === "tutorial" || s.mode === "versus" || s.clock > 0) return false;
   if (s.mode === "season" && s.quarter < QUARTERS) {
     s.quarter++;
     s.clock = QUARTER_S;
@@ -138,6 +199,10 @@ export function applyKick(s: GameState, result: KickResult) {
   s.stats.kicks++;
   emit(s, good ? EV_KICK_GOOD : EV_KICK_MISS);
   s.boardRev++;
+  if (s.mode === "versus") {
+    if (good) s.score[s.poss] += kind === "pat" ? 1 : 3;
+    return endDrive(s);
+  }
   if (kind === "tie") {
     s.tieWon = good;
     if (good) s.score[0] += 3;

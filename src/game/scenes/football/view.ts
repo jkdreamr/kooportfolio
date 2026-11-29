@@ -4,7 +4,7 @@
  * field window, the crowd band, ≤ 40 sprite blits, the board strip; or the
  * kick screen (kick.ts). Whole pixels, no allocation per frame.
  */
-import { ballZ, flightTime, MAN0, MAX_RANGE, QB, routeEnd, routePos, SLOTS, T1, TARGETS, type GameState, type NflTeam } from "../../core/football";
+import { ballZ, flightTime, MAN0, MAX_RANGE, QB, routeEnd, routePos, SAFETY, SLOTS, T1, TARGETS, type GameState, type NflTeam } from "../../core/football";
 import { C, CROWD_H, CROWD_W, FAR_H, STRIP_H, STRIP_W, stripX, type Atlas } from "./atlas";
 import { BOARD_H, FIELD_TOP, LH, LW, PX_PER_YD, screenX, screenY } from "./camera";
 import { drawBig, drawMicro } from "./font";
@@ -55,6 +55,8 @@ export type ViewState = {
   kick: KickRun | null;
   /** 0…1 column wipe into / out of the kick screen. */
   wipe: number;
+  /** Local versus: the offence's throw keys (receiver tags) and the two players' colours. */
+  vs?: { keys: string[]; colours: readonly [string, string] };
 };
 
 const order = new Int8Array(SLOTS);
@@ -145,8 +147,8 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
       drawMicro(g, DIGITS[Math.min(4, s.down)], x - 1, BOARD_H + FAR_H - 8 + v.shakeY, C.ink);
     }
   }
-  // Pre-snap: the picked play's routes as dotted chalk.
-  if (s.phase === "presnap") {
+  // Pre-snap: the picked play's routes as dotted chalk (never in versus: the pick is secret).
+  if (s.phase === "presnap" && s.mode !== "versus") {
     g.fillStyle = C.chalk;
     for (let i = T1; i < T1 + TARGETS; i++) {
       const end = routeEnd(s.route[i]) + 0.35;
@@ -201,6 +203,7 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
       g.fillRect(x - 1, y - 1, 5, 7);
       drawMicro(g, DIGITS[i], x, y, i === s.selected ? C.ink : C.chalk);
     }
+  if (v.vs && s.mode === "versus") drawVsTags(g, s, v);
   // The ball.
   if (s.phase === "air") {
     const bx = viewX(v, s.ball[1]),
@@ -225,6 +228,27 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
     g.fillStyle = C.night;
     for (let c = 0; c < 16; c++) if (c < cols) g.fillRect(c * 20, BOARD_H, 20, LH - BOARD_H);
   }
+}
+
+/** Versus: each receiver wears its throw key; the QB and the safety wear P1 / P2 in their colours. */
+function drawVsTags(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
+  const vs = v.vs!;
+  const tag = (i: number, text: string, bg: string, fg: string) => {
+    const w = text.length * 6 + 3;
+    const x = viewX(v, s.y[i]) - (w >> 1),
+      y = Math.max(BOARD_H + 1, viewY(v, s.x[i]) - CELL - 9);
+    g.fillStyle = C.ink;
+    g.fillRect(x - 1, y - 1, w + 2, 11);
+    g.fillStyle = bg;
+    g.fillRect(x, y, w, 9);
+    drawBig(g, text, x + 2, y + 1, fg);
+  };
+  const off = s.poss,
+    def = 1 - s.poss;
+  if (s.phase === "presnap" || s.phase === "live")
+    for (let i = T1; i < T1 + TARGETS; i++) tag(i, vs.keys[i - 1] ?? String(i), vs.colours[off], C.ink);
+  if (s.phase !== "run" || s.carrier === QB) tag(QB, off ? "P2" : "P1", vs.colours[off], C.ink);
+  tag(SAFETY, def ? "P2" : "P1", vs.colours[def], C.ink);
 }
 
 function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {

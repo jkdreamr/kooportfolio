@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attemptFor, perfectTimes, resolveAttempt } from "../../src/game/core/stadiumChallenge";
-import { newKick, pressKick, runKick, tickKick, type KickSpec } from "../../src/game/scenes/football/kick";
+import { BAR_SPEED, newKick, pressKick, runKick, tickKick, type KickSpec } from "../../src/game/scenes/football/kick";
 
 const spec = (kind: KickSpec["kind"], yards: number, rung: number, kickNo = 0, seed = 5): KickSpec => ({ kind, yards, rung, kickNo, seed });
 
@@ -44,5 +44,32 @@ describe("in-frame kick", () => {
     expect(calls).toBeGreaterThan(10);
     expect(k.stage).toBe("done");
     expect(k.result).not.toBeNull();
+  });
+  it("difficulty: a human-like press (60 ms noise) makes the PAT ≥ 92% and a 45-yarder 45–70%", () => {
+    let seed = 99;
+    const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296);
+    const gauss = () => Math.sqrt(-2 * Math.log(1 - rnd() * 0.999999)) * Math.cos(2 * Math.PI * rnd());
+    const rate = (sp: (i: number) => KickSpec, n = 1500) => {
+      let good = 0;
+      for (let i = 0; i < n; i++) {
+        const s = sp(i);
+        const k = newKick(s);
+        const p = perfectTimes(k.attempt);
+        const v = BAR_SPEED[s.kind];
+        // Wall-clock press times with noise, then into bar time.
+        const pt = Math.max(0, p.powerT / v + gauss() * 0.06) * v,
+          at = Math.max(0, p.aimT / v + gauss() * 0.06) * v;
+        k.t = pt;
+        pressKick(k);
+        k.t = at;
+        pressKick(k);
+        if (k.result === "Good") good++;
+      }
+      return good / n;
+    };
+    expect(rate((i) => spec("pat", 33, 0, i % 7, 1000 + i))).toBeGreaterThanOrEqual(0.92);
+    const fg = rate((i) => spec("fg", 45, 4 + (i % 4), i % 7, 1000 + i));
+    expect(fg).toBeGreaterThanOrEqual(0.45);
+    expect(fg).toBeLessThanOrEqual(0.7);
   });
 });

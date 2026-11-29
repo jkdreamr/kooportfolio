@@ -35,6 +35,14 @@ export type KickRun = {
   aimTol: number;
 };
 
+/**
+ * Football's bars run at their own speed (the Field Goals game keeps 1):
+ * the PAT bar sweeps slowly so a decent press is nearly always good (≈96%
+ * with 60 ms of timing noise); field goals run a touch faster (45 yd ≈ 67%).
+ * The model only ever sees bar time, so no rule changes.
+ */
+export const BAR_SPEED: Readonly<Record<KickKind, number>> = { pat: 0.55, fg: 1.15, tie: 1.15 };
+
 /** Flight playback: the ball reaches the posts in about this long, then the result holds. */
 export const FLIGHT_S = 0.9;
 export const HOLD_S = 0.8;
@@ -79,7 +87,7 @@ export const flightSpeed = (k: KickRun) => (k.flight ? Math.max(1, k.flight.cros
 export function tickKick(k: KickRun, dt: number, press = false): boolean {
   if (press) pressKick(k);
   if (k.stage === "done") return true;
-  k.t += dt;
+  k.t += k.stage === "flight" ? dt : dt * BAR_SPEED[k.kind];
   if (k.stage === "power") {
     k.power = powerAt(k.t);
     if (k.t > snapClock(k.attempt.rung)) resolve(k);

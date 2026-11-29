@@ -27,9 +27,12 @@ export type BoardData = { us: string; usScore: number; them: string; themScore: 
 export function boardData(s: GameState, teams: readonly [NflTeam, NflTeam]): BoardData {
   const us = teams[0].abbr,
     them = teams[1].abbr;
-  const mid = s.mode === "daily" ? clockText(s.clock) : s.mode === "tutorial" ? "PRACTICE" : `Q${Math.min(4, s.quarter)} ${clockText(s.clock)}`;
+  const vs = s.mode === "versus";
+  const mid = vs ? (s.drive >= 6 ? "OVERTIME" : `DRIVE ${s.drive + 1} OF 6`) : s.mode === "daily" ? clockText(s.clock) : s.mode === "tutorial" ? "PRACTICE" : `Q${Math.min(4, s.quarter)} ${clockText(s.clock)}`;
   let row2: string;
-  let poss: 0 | 1 | -1 = 0;
+  let poss: 0 | 1 | -1 = vs ? s.poss : 0;
+  const off = teams[vs ? s.poss : 0].abbr,
+    def = teams[vs ? 1 - s.poss : 1].abbr;
   if (s.phase === "rival") {
     const what = s.rivalPoints === 7 ? "TOUCHDOWN" : s.rivalPoints === 3 ? "FIELD GOAL" : "PUNT";
     row2 = `${them} DRIVE · ${s.rivalPlays} PLAYS · ${s.rivalYards} YDS · ${what}`;
@@ -38,7 +41,7 @@ export function boardData(s: GameState, teams: readonly [NflTeam, NflTeam]): Boa
   else if (s.phase === "over") {
     row2 = "FINAL";
     poss = -1;
-  } else row2 = `${ORD[s.down]} & ${s.toGo >= 100 - s.los ? "GOAL" : Math.max(1, Math.round(s.toGo))} · ${ballOnText(s.los, us, them)}`;
+  } else row2 = `${ORD[s.down]} & ${s.toGo >= 100 - s.los ? "GOAL" : Math.max(1, Math.round(s.toGo))} · ${ballOnText(s.los, off, def)}`;
   return { us, usScore: s.score[0], them, themScore: s.score[1], mid, row2, poss };
 }
 
@@ -88,7 +91,8 @@ export function paintBoard(canvas: HTMLCanvasElement, d: BoardData, teams: reado
     }
   }
   // Clock in the middle, the gold rule, row 2.
-  drawBig(g, d.mid, Math.round((LW - bigWidth(d.mid, 2)) / 2), 2, C.amber, 2);
+  const ms = bigWidth(d.mid, 2) <= LW - 2 * BLOCK - 8 ? 2 : 1;
+  drawBig(g, d.mid, Math.round((LW - bigWidth(d.mid, ms)) / 2), ms === 2 ? 2 : 6, C.amber, ms);
   g.fillStyle = C.gold;
   g.fillRect(0, 18, LW, 1);
   g.fillStyle = C.night;

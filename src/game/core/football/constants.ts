@@ -111,5 +111,25 @@ export const FG_P = 0.18;
 /** Tutorial: defenders run at this fraction and never tackle. */
 export const TUTORIAL_DEF = 0.55;
 
+/* local versus (two players, one keyboard): drives each, the human safety */
+/** Drives per player before full time; overtime rounds after that, a draw after OT_ROUNDS. */
+export const VS_DRIVES = 3;
+export const VS_OT_ROUNDS = 3;
+export const VS_START = 25;
+export const VS_OT_START = 75;
+/** The scripted defence both players face (a RIVALS row). */
+export const VS_RIVAL = 2;
+/** The safety: speed (yd/s), sprint ×, lunge length, wider tackle radius during it, then down. */
+export const VS_SAFETY_SPEED = 6.4;
+export const VS_SPRINT = 1.2;
+export const VS_LUNGE_YD = 2.5;
+export const VS_LUNGE_S = 0.25;
+export const VS_LUNGE_R = 1.4;
+export const VS_LUNGE_DOWN_S = 0.8;
+/** Pre-snap: the safety lines up this deep past the line; the offence must snap within this. */
+export const VS_BOX_MIN = 5;
+export const VS_BOX_MAX = 30;
+export const VS_SNAP_S = 15;
+
 /** The event buffer's fixed size. */
 export const EVENT_CAP = 32;

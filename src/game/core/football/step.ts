@@ -43,6 +43,15 @@ import {
   TIP_WINDOW,
   TIP_Z,
   TUTORIAL_DEF,
+  VS_BOX_MAX,
+  VS_BOX_MIN,
+  VS_LUNGE_DOWN_S,
+  VS_LUNGE_R,
+  VS_LUNGE_S,
+  VS_LUNGE_YD,
+  VS_SAFETY_SPEED,
+  VS_SNAP_S,
+  VS_SPRINT,
 } from "./constants";
 import { endTicker, fgYards, kickSpec, punt, settle } from "./drive";
 import { draw } from "./rng";
@@ -105,6 +114,7 @@ function cover(s: GameState) {
     const o = routePos(s.route[i], s.side[i], s.t - rv.lag);
     toward(s, m, clampX(s.ax[i] + o[0] + s.side[i] * 0.4), clampY(s.ay[i] + o[1] + CUSHION), v);
   }
+  if (s.mode === "versus") return;
   if (reacted) toward(s, SAFETY, s.ball[5], s.ball[6], SAFETY_SPEED * (s.mode === "tutorial" ? TUTORIAL_DEF : 1));
   else toward(s, SAFETY, (s.x[deep] + MID_X) / 2, Math.min(108, Math.max(s.ay[SAFETY], s.y[deep] + 4)), SAFETY_SPEED * 0.8);
 }
@@ -191,6 +201,7 @@ function pursue(s: GameState) {
   const c = s.carrier;
   const v = PURSUIT_SPEED * RIVALS[s.rival].speed * (s.mode === "tutorial" ? TUTORIAL_DEF : 1);
   for (let k = MAN0; k < SLOTS; k++) {
+    if (k === SAFETY && s.mode === "versus") continue;
     if (s.state[k] === 1) {
       s.timer[k] -= DT;
       if (s.timer[k] <= 0) s.state[k] = 0;
@@ -211,7 +222,8 @@ function tackles(s: GameState) {
   if (s.mode === "tutorial") return;
   for (let k = MAN0; k < SLOTS; k++) {
     if (s.state[k] !== 0) continue;
-    if (Math.hypot(s.x[c] - s.x[k], s.y[c] - s.y[k]) >= TACKLE_R) continue;
+    const r = k === SAFETY && s.defLunge > 0 ? VS_LUNGE_R : TACKLE_R;
+    if (Math.hypot(s.x[c] - s.x[k], s.y[c] - s.y[k]) >= r) continue;
     const p = s.jukeT > 0 ? JUKE_BREAK : BREAK_TACKLE;
     if (draw(s.rng, 0) < p) {
       s.state[k] = 1;
@@ -233,9 +245,68 @@ function dead(s: GameState, end: GameState["end"]) {
   if (end === "td") emit(s, EV_TD);
 }
 
-/** Advances the game one tick. Returns the same state object. */
-export function step(s: GameState, inp: TickInput): GameState {
+/**
+ * Versus: the defending player's free safety. Free before the snap inside
+ * the box past the line; a lunge (A) dives VS_LUNGE_YD with a wider tackle,
+ * then it is down (no tackles) for VS_LUNGE_DOWN_S.
+ */
+function moveSafety(s: GameState, def: TickInput | undefined) {
+  const k = SAFETY;
+  if (s.defDown > 0) {
+    s.defDown -= DT;
+    s.vx[k] = s.vy[k] = 0;
+    if (s.defDown <= 0) s.state[k] = 0;
+    return;
+  }
+  if (s.defLunge > 0) {
+    s.x[k] += s.vx[k] * DT;
+    s.y[k] += s.vy[k] * DT;
+    s.defLunge -= DT;
+    if (s.defLunge <= 0) {
+      s.defDown = VS_LUNGE_DOWN_S;
+      s.state[k] = 2;
+    }
+    return;
+  }
+  const mx = def?.moveX ?? 0,
+    my = def?.moveY ?? 0;
+  const len = Math.hypot(mx, my);
+  const sprint = !!def?.sprint && s.defStamina > 0 && len > 0;
+  if (sprint) s.defStamina = Math.max(0, s.defStamina - DT / STAMINA_S);
+  else if (s.defStamina < 1) s.defStamina = Math.min(1, s.defStamina + DT / (STAMINA_S * 2));
+  const v = VS_SAFETY_SPEED * (sprint ? VS_SPRINT : 1);
+  if (def?.action === 1 && s.phase !== "presnap") {
+    // Lunge: along the stick, else at the ball.
+    let dx = mx,
+      dy = my;
+    if (len < 0.05) {
+      const c = s.carrier >= 0 ? s.carrier : QB;
+      dx = (s.phase === "air" ? s.ball[0] : s.x[c]) - s.x[k];
+      dy = (s.phase === "air" ? s.ball[1] : s.y[c]) - s.y[k];
+    }
+    const d = Math.hypot(dx, dy) || 1;
+    s.vx[k] = (dx / d) * (VS_LUNGE_YD / VS_LUNGE_S);
+    s.vy[k] = (dy / d) * (VS_LUNGE_YD / VS_LUNGE_S);
+    s.defLunge = VS_LUNGE_S;
+    return;
+  }
+  if (len > 0.05) {
+    const q = Math.min(1, len) / len;
+    s.vx[k] = mx * q * v;
+    s.vy[k] = my * q * v;
+    s.x[k] += s.vx[k] * DT;
+    s.y[k] += s.vy[k] * DT;
+    s.anim[k] += v * DT;
+  } else s.vx[k] = s.vy[k] = 0;
+  s.x[k] = Math.max(0.6, Math.min(FIELD_W - 0.6, s.x[k]));
+  s.y[k] = Math.min(109, s.y[k]);
+  if (s.phase === "presnap") s.y[k] = Math.max(s.los + VS_BOX_MIN, Math.min(s.los + VS_BOX_MAX, s.y[k]));
+}
+
+/** Advances the game one tick (`def`: the defending player's safety in versus). Returns the same state object. */
+export function step(s: GameState, inp: TickInput, def?: TickInput): GameState {
   s.eventCount = 0;
+  if (s.mode === "versus" && (s.phase === "presnap" || s.phase === "live" || s.phase === "air" || s.phase === "run")) moveSafety(s, def);
   if (inp.select >= T1 && inp.select < T1 + TARGETS) s.selected = inp.select;
   switch (s.phase) {
     case "presnap":
@@ -244,10 +315,12 @@ export function step(s: GameState, inp: TickInput): GameState {
         setRoutes(s);
         s.boardRev++;
       }
-      if (inp.snap) snap(s);
+      if (s.mode === "versus") s.presnapT += DT;
+      if (inp.snap || (s.mode === "versus" && s.presnapT >= VS_SNAP_S)) snap(s);
       return s;
     case "fourth":
-      if (inp.pick === 1) {
+      // Versus has no punts: a punt call is a "go for it".
+      if (inp.pick === 1 || (inp.pick === 3 && s.mode === "versus")) {
         s.phase = "presnap";
         s.boardRev++;
       } else if (inp.pick === 2 && fgYards(s.los) <= FG_MAX) {
@@ -273,7 +346,7 @@ export function step(s: GameState, inp: TickInput): GameState {
   // Live, air, run.
   s.t += DT;
   s.stats.ticks++;
-  if (s.mode !== "tutorial") s.clock = Math.max(0, s.clock - DT);
+  if (s.mode !== "tutorial" && s.mode !== "versus") s.clock = Math.max(0, s.clock - DT);
   if (s.phase === "air") s.sinceThrow += DT;
   if (s.stamina < 1 && !inp.sprint) s.stamina = Math.min(1, s.stamina + DT / (STAMINA_S * 2));
   runRoutes(s);

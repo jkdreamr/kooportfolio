@@ -3,7 +3,7 @@ export * from "./constants";
 export * from "./types";
 export { createGame, formation, hashGame, type GameOptions } from "./state";
 export { step, DEAD_S } from "./step";
-export { applyKick, endTicker, fgYards, fourthDownOptions, kickSpec, newSeries, punt, simulateDrive } from "./drive";
+export { applyKick, endDrive, endTicker, fgYards, fourthDownOptions, kickSpec, newSeries, punt, simulateDrive } from "./drive";
 export { leadPoint, ballZ, neededPowerFor, pressured } from "./throw";
 export { routePos, routeBreaks, routeEnd, ROUTE_NAMES } from "./routes";
 export { PLAYS, dealPlays, defaultPick } from "./plays";

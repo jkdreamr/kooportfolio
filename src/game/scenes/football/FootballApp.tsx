@@ -40,12 +40,15 @@ import {
   step as stepGame,
   BOT_NAMES,
   KICK_NOISE,
+  VS_RIVAL,
   type BotName,
   type GameState,
   type GameOptions,
   type NflTeam,
 } from "../../core/football";
 import { perfectTimes } from "../../core/stadiumChallenge";
+import { keyboardPlausible, loadVersus, LOCAL_LABEL, versus } from "../../core/localVersus";
+import * as vsPlay from "./versusPlay";
 import { useGame } from "../../core/store";
 import { claimEscape } from "../../core/gameMode";
 import { registerGameQa } from "../../core/gameQa";
@@ -59,7 +62,7 @@ import { buildAtlas, buildCrowd, buildField, type Atlas } from "./atlas";
 import { boardData, boardRows, paintBoard } from "./board";
 import { BOARD_H, camFor, follow, frameToClient, layoutFor, LOS_AT, PX_PER_YD, type Layout } from "./camera";
 import { FootballInput, FULL_DRAG, type LastInput } from "./input";
-import { newKick, tickKick } from "./kick";
+import { BAR_SPEED, newKick, tickKick } from "./kick";
 import { playEvent, reducedMotion } from "./sfx";
 import { drawFrame, receiverAt, type ViewState } from "./view";
 import { Hint, TUTORIAL } from "./hud";
@@ -74,8 +77,8 @@ export type FootballProps = {
 };
 
 type Screen = "home" | "season" | "teams" | "game" | "result";
-type Kind = "season" | "exhibition" | "daily" | "tutorial";
-type StartOptions = { kind: Kind; rival: number; team: string; seed?: number; debug?: GameOptions["debug"] };
+type Kind = "season" | "exhibition" | "daily" | "tutorial" | "versus";
+type StartOptions = { kind: Kind; rival: number; team: string; seed?: number; first?: 0 | 1; debug?: GameOptions["debug"] };
 type Ui = { phase: GameState["phase"]; pick: number; deal: [string, string, string]; fg: number | null; rows: string; plays: number };
 type Result = { us: number; them: number; won: boolean; stars: number; rival: number; kind: Kind; team: string; score: number; best: boolean; unlockedNext: boolean };
 
@@ -111,6 +114,9 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   const kind = useRef<Kind>("season");
   const options = useRef<StartOptions>({ kind: "season", rival: 0, team: "sea" });
   const input = useRef(newInput());
+  const defInput = useRef(newInput());
+  const vsFields = useRef<[HTMLCanvasElement, HTMLCanvasElement] | null>(null);
+  const vsFirst = useRef<0 | 1>(0);
   const bot = useRef<{ name: BotName; mem: ReturnType<typeof botMemory> } | null>(null);
   const demo = useRef<{ s: GameState; mem: ReturnType<typeof botMemory>; view: ViewState } | null>(null);
   const art = useRef(new Map<string, { atlas: Atlas; field: HTMLCanvasElement }>());
@@ -138,14 +144,15 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
 
   const live = () => {
     const st = stateRef.current;
-    return st.screen === "game" && !st.paused && !st.hidden;
+    return st.screen === "game" && !st.paused && !st.hidden && (kind.current !== "versus" || versus.live);
   };
   const ctl = useMemo(
     () =>
       new FootballInput(
         () => game.current,
         () => view.current,
-        () => live(),
+        // Versus reads the two pads instead; the solo devices stay off.
+        () => live() && kind.current !== "versus",
         () => layoutRef.current,
       ),
     [],
@@ -224,9 +231,15 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
       const opts: StartOptions = { ...o, seed: o.seed ?? Math.floor(Math.random() * 1e9) };
       options.current = opts;
       kind.current = o.kind;
-      const s = createGame({ seed: opts.seed!, rival: o.rival, mode: o.kind === "exhibition" ? "season" : o.kind, debug: o.debug });
+      const s = createGame({ seed: opts.seed!, rival: o.rival, mode: o.kind === "exhibition" ? "season" : o.kind, first: o.first, debug: o.debug });
       game.current = s;
       view.current = makeView(s, teamById(o.team));
+      if (o.kind === "versus") {
+        // The strip with the end zones swapped, for P2's drives.
+        const opp = teamById(o.team);
+        vsFields.current = [view.current.field, buildField([opp, HOME])];
+        vsPlay.resetHud();
+      }
       if (demo.current) demo.current.view.kick = null;
       camVel.current.v = 0;
       acc.current = 0;
@@ -243,6 +256,30 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     },
     [ctl, makeView],
   );
+  /** Local versus: the shared setup card, then three drives each. */
+  const startVersus = useCallback(() => {
+    if (!keyboardPlausible()) return;
+    void loadVersus().then((api) =>
+      api.start(
+        vsPlay.card({
+          onGo: () => {
+            const first = vsFirst.current;
+            // A rematch gives the other player the first drive.
+            vsFirst.current = (first ^ 1) as 0 | 1;
+            start({ kind: "versus", rival: VS_RIVAL, team: vsPick.id, first });
+          },
+          onBack: () => toMenu("home"),
+          extra: TeamPick,
+        }),
+      ),
+    );
+  }, [start]);
+  const takeVsKick = () => {
+    const s = game.current;
+    if (!s) return false;
+    vsPlay.fill(s, input.current, defInput.current);
+    return vsPlay.pressed.kick;
+  };
   const startTutorial = useCallback(() => start({ kind: "tutorial", rival: 0, team: TUTORIAL_TEAM, seed: TUTORIAL_SEED }), [start]);
   const tutorialDone = (bests?.["football.tutorial"] ?? 0) >= 1;
   // First launch: straight into the three-prompt tutorial. Every launch: copy an old save's weeks over (max, idempotent).
@@ -257,6 +294,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
 
   const toMenu = useCallback((to: Screen = "home") => {
     game.current = null;
+    kind.current = "season";
     boardKey.current = -1;
     tutorial.current = -1;
     setTutorialStep(-1);
@@ -274,6 +312,13 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     if (!s || stateRef.current.screen !== "game") return;
     const k = kind.current;
     if (k === "tutorial") return finishTutorial();
+    if (k === "versus") {
+      // No bests, stars, medals, stamps or run reports: just the result.
+      const w = s.score[0] > s.score[1] ? 0 : s.score[1] > s.score[0] ? 1 : null;
+      sound("win");
+      versus.api?.result({ winner: w, score: `${s.score[0]}–${s.score[1]}`, detail: `49ers ${s.score[0]} · ${teamById(options.current.team).name} ${s.score[1]}${s.drive > 6 ? " · overtime" : ""}` });
+      return;
+    }
     const store = useGame.getState();
     const before = store.save.bests;
     const team = options.current.team;
@@ -299,7 +344,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     const rawDt = Math.min(delta, 0.1);
     // Menus: a bot plays a quiet game behind the panel.
     if (screen !== "game") {
-      if (!c || hidden) return;
+      // A game just started (its screen state lands next render): never paint the demo over it.
+      if (!c || hidden || game.current) return;
       if (!demo.current) {
         const s = createGame({ seed: 99, rival: 2 });
         demo.current = { s, mem: botMemory(3), view: makeView(s, OPPONENTS[2]) };
@@ -341,9 +387,11 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
         while (acc.current >= DT && n < 30) {
           acc.current -= DT;
           n++;
-          const inp = bot.current ? botInput(bot.current.name, s, bot.current.mem, input.current) : ctl.fill(input.current, s);
+          const vs = s.mode === "versus";
+          if (vs && !bot.current) vsPlay.fill(s, input.current, defInput.current);
+          const inp = bot.current ? botInput(bot.current.name, s, bot.current.mem, input.current) : vs ? input.current : ctl.fill(input.current, s);
           const prev = s.phase;
-          stepGame(s, inp);
+          stepGame(s, inp, vs ? defInput.current : undefined);
           for (let e = 0; e < s.eventCount; e++) {
             const ev = s.events[e];
             const shake = playEvent(ev);
@@ -386,7 +434,14 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     v.shakeY = shakeT.current > 0 ? (Math.floor(shakeT.current * 60) % 2 ? 1 : -1) : 0;
     v.shakeX = 0;
     v.hover = ctl.hover;
-    v.keys = ctl.last === "keys";
+    v.keys = ctl.last === "keys" && s.mode !== "versus";
+    if (s.mode === "versus") {
+      const api = versus.api;
+      if (api) v.vs = { keys: [0, 1, 2, 3].map((i) => api.key(s.poss, "pick", i)), colours: api.colours() };
+      v.poss = s.poss;
+      if (vsFields.current) v.field = vsFields.current[s.poss];
+      vsPlay.hud(s);
+    }
     repaintBoard(s, v, true);
     if (s.boardRev !== uiKey.current) {
       uiKey.current = s.boardRev;
@@ -434,13 +489,13 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
       v.wipe = Math.min(1, v.wipe + rawDt / 0.3);
       return;
     }
-    let press = ctl.takeKickPress();
+    let press = s.mode === "versus" ? takeVsKick() : ctl.takeKickPress();
     const plan = bot.current ? "bot" : kickPlan.current;
     if (plan && (k.stage === "power" || k.stage === "aim")) {
       const p = perfectTimes(k.attempt);
       const noise = plan === "bot" ? KICK_NOISE[bot.current!.name] / 1000 : 0;
       const target = (k.stage === "power" ? p.powerT : p.aimT) + (plan === "miss" ? 0.35 : noise * 0.5);
-      press = k.t + dt >= target;
+      press = k.t + dt * BAR_SPEED[k.kind] >= target;
       // A scripted press lands exactly on its time, however long the frame.
       if (press) {
         k.t = Math.max(k.t, target);
@@ -567,6 +622,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
             toGo: s?.toGo ?? 0,
             ballOn: s?.los ?? 0,
             score: s ? [s.score[0], s.score[1]] : [0, 0],
+            poss: s?.poss ?? 0,
+            drive: s?.drive ?? 0,
             rival: s ? RIVALS[s.rival].id : null,
             selected: s?.selected ?? 0,
             lastInput: ctl.last,
@@ -622,7 +679,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   const phase = ui?.phase ?? "presnap";
   const kickOn = phase === "kick";
   const tutorialPrompt = tutorialStep >= 0 && screen === "game" ? TUTORIAL[Math.min(2, tutorialStep)] : null;
-  const showHud = screen === "game" && !paused;
+  const isVs = kind.current === "versus" && screen === "game";
+  const showHud = screen === "game" && !paused && !isVs;
   const L = layout;
   const px = L.k / L.dpr;
   const frameBottom = L.top + L.cssH;
@@ -803,6 +861,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
                 items={[
                   [<>Season · {weekLabel(bests)}</>, () => setScreen("season")],
                   ["Play any team", () => setScreen("teams")],
+                  [keyboardPlausible() ? LOCAL_LABEL : "2 players · needs a keyboard", startVersus],
                   [<>Daily · Two-Minute Drill{bests?.["football.daily"] ? ` · best ${bests["football.daily"]}` : ""}</>, () => start({ kind: "daily", rival: dayNumber() % 6, team: OPPONENTS[dayNumber() % 31].id, seed: dayNumber() })],
                   ["Tutorial", startTutorial],
                   ["Leave the field", onExit],
@@ -904,6 +963,31 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
         </div>
       </section>
     </Html>
+  );
+}
+
+/** P2's team on the versus card (mouse; the arrow keys belong to P2's key test there). */
+const vsPick = { id: "sea" };
+function TeamPick({ player }: { player: 0 | 1 }) {
+  const [id, setId] = useState(vsPick.id);
+  if (player === 0) return <p className="vs-note">Plays the San Francisco 49ers</p>;
+  return (
+    <label className="vs-note">
+      Plays the{" "}
+      <select
+        value={id}
+        onChange={(e) => {
+          vsPick.id = e.target.value;
+          setId(e.target.value);
+        }}
+      >
+        {OPPONENTS.map((t) => (
+          <option key={t.id} value={t.id}>
+            {fullName(t)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

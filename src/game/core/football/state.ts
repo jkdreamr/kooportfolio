@@ -9,6 +9,8 @@ export type GameOptions = {
   rival?: number;
   mode?: Mode;
   /** QA/tests: start mid-game. */
+  /** Versus: who has the first drive. */
+  first?: 0 | 1;
   debug?: { down?: number; ballOn?: number; toGo?: number; quarter?: number; clock?: number; score?: [number, number] };
 };
 
@@ -84,6 +86,12 @@ export function createGame(o: GameOptions): GameState {
     events: new Int32Array(EVENT_CAP),
     eventCount: 0,
     boardRev: 0,
+    poss: o.first ?? 0,
+    drive: 0,
+    defStamina: 1,
+    defLunge: 0,
+    defDown: 0,
+    presnapT: 0,
   };
   const d = o.debug;
   if (d) {
@@ -148,6 +156,11 @@ export function formation(s: GameState) {
   s.ball[2] = 1;
   s.phase = s.down === 4 ? "fourth" : "presnap";
   s.boardRev++;
+  if (s.mode === "versus") {
+    s.presnapT = 0;
+    s.defLunge = s.defDown = 0;
+    s.defStamina = 1;
+  }
 }
 
 /** Applies the picked concept's routes. */
@@ -170,5 +183,9 @@ export function hashGame(s: GameState): number {
   h = fnvInt(s.down, h);
   h = fnvInt(Math.round(s.los * 1000), h);
   h = fnvInt(s.playIndex, h);
+  if (s.mode === "versus") {
+    h = fnvInt(s.poss, h);
+    h = fnvInt(s.drive, h);
+  }
   return h >>> 0;
 }

@@ -20,7 +20,7 @@ export type Phase =
   /** Full time. */
   | "over";
 
-export type Mode = "season" | "daily" | "tutorial";
+export type Mode = "season" | "daily" | "tutorial" | "versus";
 export type KickKind = "pat" | "fg" | "tie";
 export type KickResult = "Good" | "Wide left" | "Wide right" | "Short" | "Doink" | "Blocked";
 
@@ -207,4 +207,15 @@ export type GameState = {
   eventCount: number;
   /** Bumped whenever something the board shows changes. */
   boardRev: number;
+  /* local versus only (never hashed outside versus) */
+  /** Which player has the ball: score[poss] is theirs. */
+  poss: 0 | 1;
+  /** Completed drives. */
+  drive: number;
+  /** The human safety: sprint stamina, lunge and down timers (s). */
+  defStamina: number;
+  defLunge: number;
+  defDown: number;
+  /** Seconds in pre-snap (versus auto-snaps). */
+  presnapT: number;
 };
