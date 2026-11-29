@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { onStanfordLand } from "../../shared/stanford-ground";
 import {
   forest,
@@ -24,7 +25,26 @@ type Part = {
   c: string;
 };
 const crown = new THREE.IcosahedronGeometry(1, 1);
-const reed = new THREE.ConeGeometry(1, 1, 5);
+/** A grass tuft: five thin blades fanning out from one root, in a unit box
+ * centred like the old cone (y -0.5..0.5), so a tuft reads as grass and not
+ * as a spike. One geometry, one instanced draw, the same material. */
+const tuft = (() => {
+  const blades: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.513 + 0.4,
+      lean = 0.28 + (i % 3) * 0.12,
+      h = 0.72 + ((i * 37) % 5) * 0.07;
+    const blade = new THREE.ConeGeometry(0.16, h, 3);
+    blade.translate(0, h / 2, 0);
+    blade.rotateZ(lean);
+    blade.rotateY(a);
+    blade.translate(Math.cos(a) * 0.12, -0.5, Math.sin(a) * 0.12);
+    blades.push(blade);
+  }
+  const merged = mergeGeometries(blades)!;
+  blades.forEach((blade) => blade.dispose());
+  return merged;
+})();
 const matte = sculptedMaterial({ roughness: 0.92 });
 function Instances({
   parts,
@@ -76,6 +96,9 @@ forest.forEach(({ x, z }, i) => {
       c: i % 2 ? "#8c9380" : "#aaa78c",
     });
 });
+/** Tuft colours, light enough to read as grass against the lawn, not ink. */
+const GREEN_GRASS = ["#6f8f47", "#86a054", "#5f7f3c", "#9aab62"] as const;
+const DRY_GRASS = ["#b59d58", "#9c9452", "#c4ad6a", "#7f8a48"] as const;
 export function GroundGrass({
   avoid,
   world,
@@ -88,14 +111,17 @@ export function GroundGrass({
       grassSites(avoid)
         .filter(({ x, z }) => world !== "home" || isHomeLand(x, z, 1))
         .filter(({ x, z }) => world !== "stanford" || onStanfordLand(x, z, 0.3))
-        .map<Part>(({ x, z, variant }) => ({
-          p: [x, 0.32, z],
-          s: [0.12, 0.35 + (variant % 4) * 0.1, 0.12],
-          c: variant % 3 ? "#638143" : "#8b9c59",
-        })),
+        .map<Part>(({ x, z, variant }) => {
+          const h = 0.26 + (variant % 4) * 0.07;
+          return {
+            p: [x, 0.16 + h / 2, z],
+            s: [0.2 + (variant % 3) * 0.04, h, 0.2 + (variant % 2) * 0.05],
+            c: (world === "stanford" ? DRY_GRASS : GREEN_GRASS)[variant % 4],
+          };
+        }),
     [avoid, world],
   );
-  return <Instances parts={parts} geometry={reed} />;
+  return <Instances parts={parts} geometry={tuft} />;
 }
 const stanfordTrees = trees.filter(({ p }) => isStanfordTreeSite(p[0], p[2]));
 const stanfordRocks = rocks.filter(
