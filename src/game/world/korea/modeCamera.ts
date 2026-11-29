@@ -23,6 +23,24 @@ export class ModeCamera {
   reset() {
     this.fresh = true;
   }
+  /** The eased shot (see `aim`): pass these to `frame`. */
+  visible = 15;
+  lift = 0;
+  /**
+   * Ease toward another shot: the direction the camera stands in from the
+   * subject, how much it shows and the subject's lift. A fresh camera (after
+   * `reset`) takes the shot at once.
+   */
+  aim(direction: THREE.Vector3Tuple, visible: number, lift: number, dt: number) {
+    const k = this.fresh ? 1 : 1 - Math.exp(-dt * 1.2);
+    // Only the direction counts: ease it on a unit sphere.
+    const o = this.offset.normalize(),
+      l = 1 / Math.hypot(direction[0], direction[1], direction[2]);
+    o.set(o.x + (direction[0] * l - o.x) * k, o.y + (direction[1] * l - o.y) * k, o.z + (direction[2] * l - o.z) * k).normalize();
+    this.screenDown.set(o.x, 0, o.z).normalize();
+    this.visible += (visible - this.visible) * k;
+    this.lift += (lift - this.lift) * k;
+  }
   /** `lift`: how far below screen centre the subject sits (world units). */
   frame(
     camera: THREE.Camera,

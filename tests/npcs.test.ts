@@ -292,8 +292,10 @@ describe("NPC interaction boundaries", () => {
   it("opens Bridge lookout after an uninterrupted detour from the Korea promenade", () => {
     useGame.setState({ world: "korea" });
     const id = "bridge-lookout";
-    runtime.x = 25;
-    runtime.z = 19;
+    // From the far south-east: over the mouth's lifting bridge, along the
+    // north bank and out onto the Han bridge, where the lookout stands.
+    runtime.x = 69.8;
+    runtime.z = 62;
     talkToNpc(id);
     expect(useNpcs.getState().pending).toBe(id);
 
@@ -301,7 +303,7 @@ describe("NPC interaction boundaries", () => {
     let frames = 0;
     for (; frames < 1000 && runtime.target; frames++) {
       stepNpcApproach(delta, false);
-      if (frames === 650) {
+      if (frames === 350) {
         expect(useNpcs.getState().pending).toBe(id);
         expect(useGame.getState().panel).toBe("none");
       }
@@ -322,7 +324,7 @@ describe("NPC interaction boundaries", () => {
         );
       }
     }
-    expect(frames * delta).toBeGreaterThan(26);
+    expect(frames * delta).toBeGreaterThan(15);
     expect(useNpcs.getState()).toMatchObject({ pending: null, talking: id });
     expect(useGame.getState().panel).toBe("npc");
   });

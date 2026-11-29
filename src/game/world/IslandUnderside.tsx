@@ -340,7 +340,7 @@ export function IslandUnderside({
       .multiplyScalar(0.34 - 0.2 * light.night);
     cloudMaterial.emissive.copy(bounce.value).multiplyScalar(1.4);
     fallUniforms.uTint.value.copy(dayWater).lerp(nightWater, light.night);
-    fallUniforms.uLanes.value = world === "stanford" ? 9 : world === "korea" ? 2 : 4;
+    fallUniforms.uLanes.value = world === "stanford" ? 9 : world === "korea" ? 5 : 4;
     if (!reduced) {
       const dt = Math.min(delta, 0.1);
       fallUniforms.uTime.value = (fallUniforms.uTime.value + dt) % 1000;

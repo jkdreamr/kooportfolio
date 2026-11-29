@@ -125,12 +125,15 @@ describe("separate worlds", () => {
       }
     },
   );
-  it("blocks Han River water and rails, not the walkable bridge", () => {
+  it("blocks Han River water, not the walkable bridge across it", () => {
     expect(canWalk(45, 26, "korea")).toBe(false);
     expect(canWalk(45, 41, "korea")).toBe(false);
-    expect(canWalk(45, 30.38, "korea")).toBe(false);
-    for (let x = 26; x <= 64; x++)
-      expect(canWalk(x, 34, "korea"), `bridge x=${x}`).toBe(true);
+    expect(canWalk(45, 34, "korea")).toBe(false);
+    // The deck crosses bank to bank at x 7..13; its rails are its edges.
+    for (let z = 19; z <= 47; z++)
+      expect(canWalk(10, z, "korea"), `bridge z=${z}`).toBe(true);
+    expect(canWalk(7.1, 33, "korea")).toBe(false);
+    expect(canWalk(12.9, 33, "korea")).toBe(false);
     // That coordinate is now offshore at Home, not a shared regional lawn.
     expect(canWalk(45, 26, "home")).toBe(false);
   });

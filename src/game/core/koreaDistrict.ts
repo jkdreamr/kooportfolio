@@ -33,6 +33,11 @@ export const KOREA_SHORE = [
   [-56, 14.5],
 ] as const;
 
+/** The Han's mouth: a channel from the river's east end through the bank to
+ * the coast (z span), where the water falls off the island. `bridge` is the
+ * x span of the lifting bridge that carries the promenade across it. */
+export const KOREA_RIVER_MOUTH = { z0: 38, z1: 44, bridge: [68.2, 71.4] } as const;
+
 export const KOREA_MARKET = {
   stalls: [21, 32, 43],
   z: -19.6,

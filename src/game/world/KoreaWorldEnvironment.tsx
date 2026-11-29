@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { waterMaterial } from "./GlossKit";
 import { attachReflection } from "./env/reflection";
 import { KOREA_LANDMARKS } from "../core/koreaLandmarks";
-import { HanRiverBridge } from "./HanRiverBridge";
+import { HanRiverBridge, KOREA_BRIDGE } from "./HanRiverBridge";
 import { KoreaHistoricLandmarks } from "./KoreaHistoricLandmarks";
 import { NamsanTower } from "./NamsanTower";
 import { KoreaPublicGrounds, KOREA_PUBLIC_TREES } from "./KoreaPublicGrounds";
@@ -74,6 +74,9 @@ for (let x = -6; x < 7; x += 1.6)
       shape: "block",
     });
 for (const z of [21.55, 44.45]) slab(25, z, 74.8, 0.55, "#cbc7b7");
+// Bridgeheads: the street and the south promenade meet the deck.
+slab(KOREA_BRIDGE.x, 20.6, KOREA_BRIDGE.half * 2, 0.9);
+slab(KOREA_BRIDGE.x, 45.2, KOREA_BRIDGE.half * 2, 0.5);
 
 /** Paved ground (x, z, width, depth): the environment keeps grass off it. */
 export const KOREA_PAVING_FOOTPRINTS: readonly (readonly [
@@ -145,7 +148,7 @@ for (let i = 0; i < 8; i++) {
 }
 
 // The Han: broad slow ripples, foam along both embankments and, after dark,
-// the bridge's rainbow lights smeared across the near bank.
+// the bridge's rainbow lights smeared across the water either side of it.
 const riverGeometry = new THREE.PlaneGeometry(74, 22);
 /** Exported for the idle prewarm (engine/prewarm.ts, travel arrivals). */
 export const riverMaterial = waterMaterial({
@@ -165,12 +168,16 @@ export const riverMaterial = waterMaterial({
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       `#include <emissivemap_fragment>
-        float bridgeGlow = exp(-pow((vWaterUv.y - .14) * 22.0, 2.0)) * (.6 + .4 * sin(vWaterUv.y * 340.0 + vWaterUv.x * 25.0 - uGlossTime));
-        vec3 bridgeRainbow = .5 + .5 * cos(6.28318 * (vWaterUv.x * .78 + vec3(0.0,.33,.67)));
+        // The bridge's rainbow lights, smeared where its jets land either side
+        // (the east jets stop short of the ferry's lane).
+        float bridgeSide = vWaterUv.x - ${((KOREA_BRIDGE.x + 12) / 74).toFixed(4)};
+        float bridgeGlow = exp(-pow((abs(bridgeSide) - .122) * 37.0, 2.0)) * (.6 + .4 * sin(vWaterUv.x * 1144.0 + vWaterUv.y * 8.0 - uGlossTime))
+          * mix(1.0, smoothstep(.28, .38, vWaterUv.y), step(0.0, bridgeSide));
+        vec3 bridgeRainbow = .5 + .5 * cos(6.28318 * (vWaterUv.y * .78 + vec3(0.0,.33,.67)));
         totalEmissiveRadiance += bridgeRainbow * bridgeGlow * uGlossNight * .25;`,
     );
   };
-  riverMaterial.customProgramCacheKey = () => "gloss-water-han-v2";
+  riverMaterial.customProgramCacheKey = () => "gloss-water-han-v3";
 }
 function HangangWater() {
   return (

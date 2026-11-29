@@ -116,10 +116,11 @@ describe("floating-island undersides", () => {
     expect(stanford.islets.flatMap((i) => i.trees.map((t) => t.species))).toEqual(
       expect.arrayContaining(["redwood", "palm"]),
     );
-    // Stanford's falls are wide sheets; Korea's are thin and tall.
+    // Stanford's falls are wide sheets; Korea's cliff fall is thin and tall
+    // (the Han's mouth, the other, is as wide as its channel).
     expect(Math.min(...stanford.falls.map((f) => f.width))).toBeGreaterThan(4);
-    expect(Math.max(...korea.falls.map((f) => f.width))).toBeLessThan(1.5);
-    expect(Math.max(...korea.falls.map((f) => f.length / f.width))).toBeGreaterThan(30);
+    expect(Math.min(...korea.falls.map((f) => f.width))).toBeLessThan(1.5);
+    expect(Math.max(...korea.falls.map((f) => f.length / f.width))).toBeGreaterThan(20);
   });
 
   it.each(WORLDS)("shares the overview centre with the %s camera", (world) => {

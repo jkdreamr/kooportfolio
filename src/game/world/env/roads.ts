@@ -98,7 +98,9 @@ const KOREA_PROMENADES: readonly RoadRect[] = [
 ];
 /** The Gwanghwamun axis toward the palace: the raised spirit road. */
 export const KOREA_SPIRIT_ROAD: RoadRect = [-23.5, -1.875, 2.6, 25.05];
-const koreaSetts = clipRects([...KOREA_GARDEN_WALKS, ...KOREA_PROMENADES], KOREA_STREETS);
+/** The Han's mouth through the east bank (water; a bridge carries the walk). */
+const KOREA_MOUTH: RoadRect = [70, 41, 20, 6.4];
+const koreaSetts = clipRects([...KOREA_GARDEN_WALKS, ...KOREA_PROMENADES], [...KOREA_STREETS, KOREA_MOUTH]);
 const KOREA_SETTS_NET: RoadNetwork = {
   style: "spirit",
   rects: koreaSetts,

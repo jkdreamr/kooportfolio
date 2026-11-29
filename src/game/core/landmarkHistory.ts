@@ -116,7 +116,7 @@ export const LANDMARK_CARDS: readonly LandmarkCard[] = [
     world: "korea",
     name: "Banpo Bridge rainbow fountain",
     eyebrow: "Inspired by Banpo Bridge · Han River",
-    p: [-10, 34],
+    p: [12.2, 45.3],
   },
   // --- Stanford ----------------------------------------------------------
   {

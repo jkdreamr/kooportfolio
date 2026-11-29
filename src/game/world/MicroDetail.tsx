@@ -426,11 +426,12 @@ function Batch({
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [pieces]);
-  // Halos cost nothing by day: the mesh is simply not drawn.
+  // Halos draw no instances by day. Hidden by count, never by `visible`:
+  // the program then links in warmup, not at the first dusk.
   const active = useWorldActive();
   useFrame(() => {
     if (!active) return;
-    if (night && ref.current) ref.current.visible = gloss.night.value > 0.26;
+    if (night && ref.current) ref.current.count = gloss.night.value > 0.26 ? pieces.length : 0;
   });
   if (!pieces.length) return null;
   return (

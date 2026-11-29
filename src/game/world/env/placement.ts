@@ -65,10 +65,12 @@ export const COAST: Record<WorldId, readonly P2[]> = {
 const STANFORD_ROADS: Rect[] = STANFORD_WALKS.map(([x, z, w, d]) => [x, z, w, d]);
 // The campus district's quad is paved; it is placed rotated by π at `campus`.
 const CAMPUS_RECT: Rect = [campus.x, campus.z - 4, 44, 50];
+/** The Han's mouth: the channel through the east bank and the apron. */
+const HAN_MOUTH: Rect = [70, 41, 20, 7];
 export const PAVED: Record<WorldId, readonly Rect[]> = {
   home: [...HOME_PATH_FOOTPRINTS, ...roadFootprints("home")],
-  // The Han's channel (and the bridge over it) is never lawn.
-  korea: [...KOREA_PAVING_FOOTPRINTS, ...roadFootprints("korea"), [25, 33, 76, 24]],
+  // The Han's channel (and the bridge over it) and its mouth are never lawn.
+  korea: [...KOREA_PAVING_FOOTPRINTS, ...roadFootprints("korea"), [25, 33, 76, 24], HAN_MOUTH],
   stanford: [...STANFORD_ROADS, ...roadFootprints("stanford"), CAMPUS_RECT],
 };
 
@@ -444,6 +446,7 @@ export function rockField(world: WorldId): RockPiece[] {
   const doors = doorAvoid(world);
   const add = (piece: RockPiece) => {
     if (touchesWalkable(piece.x, piece.z, piece.size * 0.8, world)) return;
+    if (world === "korea" && inRect(piece.x, piece.z, HAN_MOUTH, piece.size)) return;
     if (doors.some(([dx, dz]) => Math.hypot(piece.x - dx, piece.z - dz) < 2.5)) return;
     rocks.push(piece);
   };
@@ -657,7 +660,7 @@ export function groveField(world: WorldId): GroveTree[] {
       for (const inset of [1.6, 3.4]) {
         const x = cx - nx * inset + (fhash(cx, cz, inset) - 0.5),
           z = cz - nz * inset + (fhash(cz, cx, inset) - 0.5);
-        if (z > 20 && z < 46 && x > -14 && x < 64) continue; // the Han's cut
+        if ((z > 20 && z < 46 && x > -14 && x < 64) || inRect(x, z, HAN_MOUTH, 1.8)) continue; // the Han's cut
         if (terrainHeightAt(x, z, world) !== 0 || !ok(x, z, 1.6)) continue;
         if (LAND.korea(x, z, 0)) continue; // apron only (outside the streets)
         const maple = fhash(x, z, 7) < 0.22;
@@ -773,7 +776,7 @@ function* placeUnderstory(world: WorldId): Generator<void, UnderstoryClump[]> {
   const doors = doorAvoid(world);
   // Paving under a solid is a building base (planted); only open water
   // footprints (the Han's channel) are excluded outright.
-  const water: readonly Rect[] = world === "korea" ? [[25, 33, 76, 24]] : [];
+  const water: readonly Rect[] = world === "korea" ? [[25, 33, 76, 24], HAN_MOUTH] : [];
   const rails: readonly P2[] =
     world === "home" ? HOME_RAIL_POINTS : world === "stanford" ? STANFORD_RAIL_POINTS : [];
   const pond = pondFor(world);

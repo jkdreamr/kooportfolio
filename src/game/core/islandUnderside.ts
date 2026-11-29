@@ -69,6 +69,8 @@ export type UndersideFall = {
   springY: number;
   length: number;
   width: number;
+  /** Slide the spring along the rim until it faces `at` (a river's mouth). */
+  centred?: boolean;
 };
 export type UndersideSpec = {
   world: WorldId;
@@ -394,7 +396,7 @@ const SPECS: Record<WorldId, UndersideSpec> = {
         prop: "jeongja",
       },
       {
-        screen: [60, -40],
+        screen: [-13, -58],
         topY: -18,
         radius: 5,
         depth: 14,
@@ -415,7 +417,7 @@ const SPECS: Record<WorldId, UndersideSpec> = {
         prop: "cairns",
       },
       {
-        screen: [52, -55],
+        screen: [-58, -46],
         topY: -24,
         radius: 3,
         depth: 10,
@@ -426,7 +428,8 @@ const SPECS: Record<WorldId, UndersideSpec> = {
     ],
     springOffset: 1.15,
     falls: [
-      { at: [71.5, 33], springY: -1.4, length: 46, width: 1.45 },
+      // The Han pours out of its mouth in the east bank.
+      { at: [77, 41], springY: -2.36, length: 38, width: 6.2, centred: true },
       { at: [-23, 53.5], springY: -1.4, length: 24, width: 1.15 },
     ],
     seed: 23,
@@ -968,11 +971,16 @@ export function undersideFalls(world: WorldId): FallMesh {
       if (Math.hypot(x - fall.at[0], z - fall.at[1]) < Math.hypot(bx - fall.at[0], bz - fall.at[1]))
         index = i;
     });
-    const [px, pz] = outline[index];
+    let [px, pz] = outline[index];
     const [ax, az] = outline[(index + n - 1) % n];
     const [cx, cz] = outline[(index + 1) % n];
     const length = Math.hypot(cx - ax, cz - az) || 1;
     const tangent: V2 = [(cx - ax) / length, (cz - az) / length];
+    if (fall.centred) {
+      const slide = (fall.at[0] - px) * tangent[0] + (fall.at[1] - pz) * tangent[1];
+      px += tangent[0] * slide;
+      pz += tangent[1] * slide;
+    }
     const normal: V2 = [tangent[1], -tangent[0]];
     // Furthest rock, along the outward normal, anywhere beside the ribbon.
     let clearance = spec.springOffset;

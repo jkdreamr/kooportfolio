@@ -226,10 +226,10 @@ export const islandLocals: Villager[] = [
     place: "bridge",
     lines: ["I always stop here, even when I'm late."],
     route: [
-      [24, 34],
-      [30, 34],
-      [35, 34],
-      [39, 34],
+      [11.2, 25],
+      [11.2, 30],
+      [11.2, 36],
+      [11.2, 41],
     ],
   },
   {

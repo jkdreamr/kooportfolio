@@ -51,7 +51,6 @@ import { railForWorld } from "./islandRail";
 import { STANFORD_BUILDINGS, isStanfordTreeSite } from "./stanfordLayout";
 import {
   KOREA_WATER_OBSTACLES,
-  KOREA_BRIDGE_RAILS,
 } from "../world/HanRiverBridge";
 import {
   KOREA_PARK_OBSTACLES,
@@ -234,9 +233,9 @@ export const landmarks = [
   {
     id: "bridge",
     name: "Han River",
-    x: 26,
+    x: 10,
     z: 34,
-    anchor: [45, 10, 34] as const,
+    anchor: [10, 6, 33] as const,
   },
   {
     id: "photo",
@@ -454,7 +453,6 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   ["campus", world === undefined || world === "stanford" ? campusObstacles : []],
   ["photoBooth", world === undefined || world === "korea" ? PHOTO_BOOTH_OBSTACLES : []],
   ["koreaWater", world === "korea" ? KOREA_WATER_OBSTACLES : []],
-  ["koreaBridgeRails", world === "korea" ? KOREA_BRIDGE_RAILS : []],
   ["koreaPark", world === "korea" ? KOREA_PARK_OBSTACLES : []],
   ["koreaLandmarks", world === "korea" ? KOREA_LANDMARK_SOLIDS : []],
   ["koreaSights", world === "korea" ? KOREA_SIGHT_SOLIDS : []],
