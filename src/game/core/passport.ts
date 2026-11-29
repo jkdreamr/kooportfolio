@@ -92,6 +92,7 @@ export const STAMPS: readonly Stamp[] = [
   { id: "stanford.coxbox", world: "stanford", name: "Megaphone", how: "Bring the megaphone to the boathouse" },
   { id: "stanford.key", world: "stanford", name: "Hoover Key", how: "Open the Hoover stash", when: { memory: "campus-stash" } },
   { id: "stanford.squirrel", world: "stanford", name: "Acorn", how: "Feed a squirrel an acorn" },
+  { id: "stanford.golf", world: "stanford", name: "The Foothills", how: "Finish a round at The Foothills", when: { any: [{ key: "golf.stanford.round", exists: true }, { key: "golf.stanford.quick", exists: true }] } },
   // Korea
   { id: "korea.photo", world: "korea", name: "Photo Strip", how: "Take a photo strip" },
   { id: "korea.ramen", world: "korea", name: "Lunch by the River", how: "Bring ramen to the picnic" },
@@ -104,6 +105,7 @@ export const STAMPS: readonly Stamp[] = [
   { id: "korea.workout", world: "korea", name: "Yard Workout", how: "Do 10 reps in one go in the workout yard" },
   { id: "korea.ferry", world: "korea", name: "River Cruise", how: "Ride the Han River ferry" },
   { id: "korea.silver-river", world: "korea", name: "Silver River", how: "Stay on the ferry as it sails off the edge of the map" },
+  { id: "korea.golf", world: "korea", name: "Pine Terraces", how: "Finish a round at Pine Terraces", when: { any: [{ key: "golf.korea.round", exists: true }, { key: "golf.korea.quick", exists: true }] } },
   // Village
   { id: "village.train", world: "village", name: "All Aboard", how: "Ride the island train" },
   { id: "village.flight", world: "village", name: "Flyer", how: "Fly to another world" },

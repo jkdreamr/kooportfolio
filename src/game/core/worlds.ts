@@ -16,6 +16,7 @@ const places: Record<WorldId, readonly string[]> = {
     "skate",
     "math",
     "station",
+    "golf",
   ],
   home: [
     "office",
@@ -33,6 +34,7 @@ const places: Record<WorldId, readonly string[]> = {
     "photo",
     "theater",
     "bridge",
+    "golf",
     ...KOREA_LANDMARK_DESTINATIONS.map(({ id }) => id),
   ],
 };

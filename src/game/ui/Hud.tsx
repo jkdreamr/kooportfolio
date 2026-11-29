@@ -17,7 +17,7 @@ import { FirstSteps, useHintLearning, useHints } from "./FirstSteps";
 import { WelcomeCard, useWelcome } from "./WelcomeCard";
 import { DoorTransition } from "./DoorTransition";
 import { useStage } from "../../stage/contract";
-import { BasketballHud, BoathouseRaceSelect, RowingHud } from "../scenes/lazyModes";
+import { BasketballHud, BoathouseRaceSelect, GolfHud, RowingHud } from "../scenes/lazyModes";
 import { Joystick } from "./Joystick";
 import { Icon } from "./Icon";
 import { destinationsInWorld, doors, isInterior } from "../core/world";
@@ -704,7 +704,7 @@ export function Hud({ interact }: { interact: () => void }) {
   }, [g.overlayLocked, g.scene]);
   const hub = g.scene === "hub",
     interior = isInterior(g.scene),
-    game = g.scene === "rowing" || g.scene === "basketball";
+    game = g.scene === "rowing" || g.scene === "basketball" || g.scene === "golf";
   useDockClearance(hub);
   const closePanel = () => useGame.setState({ panel: "none" });
   const reading = useLandmarkReading((s) => s.id);
@@ -826,6 +826,7 @@ export function Hud({ interact }: { interact: () => void }) {
       {interior && <GameSpotLabel />}
       <Suspense fallback={null}>
         {g.scene === "rowing" && <RowingHud />}
+        {g.scene === "golf" && <GolfHud />}
         {g.scene === "basketball" && (
           <BasketballHud hidden={g.paused || g.panel !== "none"} />
         )}
@@ -847,7 +848,11 @@ export function Hud({ interact }: { interact: () => void }) {
                       ? "Hoover Tower"
                       : g.near === "stash"
                         ? "Stash"
-                        : g.near === "photo"
+                        : g.near === "golf"
+                          ? g.world === "korea"
+                            ? "Pine Terraces"
+                            : "The Foothills"
+                          : g.near === "photo"
                           ? "Photo booth"
                           : g.near === "stargazing"
                             ? "Telescope"
@@ -888,7 +893,9 @@ export function Hud({ interact }: { interact: () => void }) {
                     ? "Unlock"
                     : g.near === "stash"
                       ? "Collect"
-                      : g.near === "photo"
+                      : g.near === "golf"
+                        ? "Play golf"
+                        : g.near === "photo"
                         ? "Photo"
                         : g.near === "stargazing"
                           ? "Look"
@@ -1291,7 +1298,9 @@ export function Hud({ interact }: { interact: () => void }) {
             backLabel={
               g.scene === "rowing"
                 ? "Back to the boathouse"
-                : "Back to the village"
+                : g.scene === "golf"
+                  ? "Back to the island"
+                  : "Back to the village"
             }
           />
         </Modal>

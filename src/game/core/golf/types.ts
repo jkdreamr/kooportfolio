@@ -132,6 +132,9 @@ export type Hole = {
   readonly trees: readonly TreeZone[];
   /** Single trees placed by hand (signature oaks). */
   readonly specimens?: readonly { readonly x: number; readonly z: number; readonly species: Species; readonly size: number }[];
+  /** Species for the tree lines framing the hole beyond its bounds
+   * (default: the first zone's). */
+  readonly frame?: readonly Species[];
   readonly green: Green;
   readonly pins: readonly [Vec2, Vec2, Vec2];
   readonly obTee?: Vec2;

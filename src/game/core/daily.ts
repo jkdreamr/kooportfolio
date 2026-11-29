@@ -105,6 +105,7 @@ export const DAILY_POOL: Readonly<Record<DailyWorld, readonly DailyTask[]>> = {
     { id: "stanford.river-daily", world: "stanford", label: "Daily river: top 2", done: (r) => r.game === "rowing" && !!r.result.daily && (r.result.place ?? 9) <= 2 },
     { id: "stanford.shuttle-day", world: "stanford", label: "Badminton: beat the day's opponent", done: (r, d) => r.game === "badminton" && !!r.result.won && stat(r, "opponent") === (d % 2 ? "captain" : "freshman") },
     { id: "stanford.skate-goals", world: "stanford", label: "Skate Daily: 2 of 3 goals", done: (r) => r.game === "skate" && !!r.result.daily && Number(stat(r, "goals") ?? 0) >= 2 },
+    { id: "stanford.golf-daily", world: "stanford", label: "Golf Daily: par or better", done: (r) => r.game === "golf" && !!r.result.daily && !!r.result.won && stat(r, "course") === "stanford" },
   ],
   korea: [
     { id: "korea.fish-two", world: "korea", label: "Catch 2 fish", done: (r) => r.game === "fishing" && r.result.score >= 2 },
@@ -112,6 +113,7 @@ export const DAILY_POOL: Readonly<Record<DailyWorld, readonly DailyTask[]>> = {
     { id: "korea.photo", world: "korea", label: "Take a photo strip", done: (r) => r.game === "photo-booth" },
     { id: "korea.landmark", world: "korea", label: "Visit the day's landmark", done: (r, d) => r.game === "landmark" && stat(r, "id") === DAILY_LANDMARKS[d % 4] },
     { id: "korea.ducks", world: "korea", label: "Feed the ducks a persimmon", done: (r) => r.game === "ducks" && stat(r, "food") === "persimmon" },
+    { id: "korea.golf-daily", world: "korea", label: "Golf Daily: par or better", done: (r) => r.game === "golf" && !!r.result.daily && !!r.result.won && stat(r, "course") === "korea" },
   ],
 };
 const ALL_TASKS = new Map(DAILY_WORLDS.flatMap((w) => DAILY_POOL[w].map((t) => [t.id, t] as const)));

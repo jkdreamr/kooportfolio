@@ -55,7 +55,8 @@ export type MedalGame =
   | "gym"
   | "pong"
   | "blackjack"
-  | "football";
+  | "football"
+  | "golf";
 
 const atLeast = (key: string, n: number, need: string): MedalTierSpec => ({ when: { key, atLeast: n }, need });
 const atMost = (key: string, n: number, need: string): MedalTierSpec => ({ when: { key, atMost: n }, need });
@@ -216,6 +217,19 @@ export const MEDALS: Readonly<Record<MedalGame, MedalSpec>> = {
       atLeast("football.wins.coyotes", 1, "Beat the Coyotes"),
       atLeast("football.season", 1, "Beat all six rivals"),
       atLeast("football.stars-total", 18, "Three stars against every rival"),
+    ],
+  },
+  // Written by golf (scenes/golf/finish.ts): the best full round per
+  // course, `golf.<course>.round` (strokes; par 23).
+  golf: {
+    name: "Golf",
+    top: "Club Champion",
+    variants: ["stanford", "korea"],
+    tiers: [
+      atMost("golf.{v}.round", 31, "A round of 31 or better"),
+      atMost("golf.{v}.round", 26, "A round of 26 or better"),
+      atMost("golf.{v}.round", 23, "A round at par or better"),
+      atMost("golf.{v}.round", 20, "A round of 20 or better"),
     ],
   },
 };

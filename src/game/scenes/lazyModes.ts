@@ -21,6 +21,8 @@ export const loadGo = () => (goRoom ??= import("./GoInterior"));
 export const loadRowing = () => (rowing ??= import("./rowingMode"));
 let gym: Promise<typeof import("./gym/GymFloor")> | null = null;
 export const loadGym = () => (gym ??= import("./gym/GymFloor"));
+let golf: Promise<typeof import("./golfMode")> | null = null;
+export const loadGolf = () => (golf ??= import("./golfMode"));
 // Football is not in sceneChunk: entering the stadium never waits for it.
 // The stadium preloads it when idle, so the first "Play football" is instant.
 let football: Promise<typeof import("./football/FootballApp")> | null = null;
@@ -30,6 +32,7 @@ export const loadFootball = () => (football ??= import("./football/FootballApp")
 export function sceneChunk(scene: string): Promise<unknown> | null {
   if (scene === "basketball") return loadBasketball();
   if (scene === "rowing") return loadRowing();
+  if (scene === "golf") return loadGolf();
   if (scene === "music" || scene === "math") return loadLabs();
   if (scene === "skate") return loadSkate();
   if (scene === "stadium") return loadStadium();
@@ -50,6 +53,8 @@ export const Rowing = lazy(() =>
 export const RowingHud = lazy(() =>
   loadRowing().then((m) => ({ default: m.RowingHud })),
 );
+export const Golf = lazy(() => loadGolf().then((m) => ({ default: m.Golf })));
+export const GolfHud = lazy(() => loadGolf().then((m) => ({ default: m.GolfHud })));
 export const BoathouseRaceSelect = lazy(() =>
   loadRowing().then((m) => ({ default: m.BoathouseRaceSelect })),
 );

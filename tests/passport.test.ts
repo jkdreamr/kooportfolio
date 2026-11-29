@@ -88,12 +88,12 @@ describe("save: memories, daily and kit (J0)", () => {
 });
 
 describe("passport stamps (J0 skeleton)", () => {
-  it("has the 46 stamps of §3.2 (with Banner Rush's keep and ground, the gym's circuit, the Silver River), unique ids, four worlds", () => {
-    expect(STAMPS).toHaveLength(46);
-    expect(new Set(STAMP_IDS).size).toBe(46);
+  it("has the 48 stamps of §3.2 (with Banner Rush's keep and ground, the gym's circuit, the Silver River, the two golf courses), unique ids, four worlds", () => {
+    expect(STAMPS).toHaveLength(48);
+    expect(new Set(STAMP_IDS).size).toBe(48);
     expect(STAMPS.filter((s) => s.world === "home")).toHaveLength(16);
-    expect(STAMPS.filter((s) => s.world === "stanford")).toHaveLength(13);
-    expect(STAMPS.filter((s) => s.world === "korea")).toHaveLength(11);
+    expect(STAMPS.filter((s) => s.world === "stanford")).toHaveLength(14);
+    expect(STAMPS.filter((s) => s.world === "korea")).toHaveLength(12);
     expect(STAMPS.filter((s) => s.world === "village")).toHaveLength(6);
     for (const s of STAMPS) {
       expect(s.id.startsWith(`${s.world}.`)).toBe(true);
@@ -106,7 +106,7 @@ describe("passport stamps (J0 skeleton)", () => {
   });
   it("a fresh save has none; every stamp can be earned by its memory flag", () => {
     expect(stampsEarned(save()).size).toBe(0);
-    expect(stampsEarned(save({ memories: STAMP_IDS.map(stampMemory) })).size).toBe(46);
+    expect(stampsEarned(save({ memories: STAMP_IDS.map(stampMemory) })).size).toBe(48);
   });
   it("derived stamps: true and false cases", () => {
     const cases: [string, PassportSave, PassportSave][] = [
@@ -171,8 +171,8 @@ describe("passport stamps (J0 skeleton)", () => {
 });
 
 describe("medals (J0 skeleton)", () => {
-  it("covers the thirteen games of §3.3 with four tiers each", () => {
-    expect(MEDAL_GAMES).toHaveLength(14);
+  it("covers the games of §3.3 (golf included) with four tiers each", () => {
+    expect(MEDAL_GAMES).toHaveLength(15);
     for (const g of MEDAL_GAMES) expect(MEDALS[g].tiers).toHaveLength(4);
   });
   it("threshold tables are monotonic (max rising, min falling)", () => {

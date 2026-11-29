@@ -39,7 +39,8 @@ import { setBoomObstacles } from "./engine/view";
 import { Hub } from "./world/Hub";
 import { Interior } from "./scenes/Interior";
 import { StudyPaperToss } from "./scenes/StudyPaperToss";
-import { Basketball, Rowing, SkateParkInterior, sceneChunk } from "./scenes/lazyModes";
+import { Basketball, Golf, Rowing, SkateParkInterior, sceneChunk } from "./scenes/lazyModes";
+import { golfView } from "./core/golfSites";
 import { Hud } from "./ui/Hud";
 import { leaveRoom, throughDoorway } from "./core/doorway";
 import { TimeOfDayLighting } from "./world/TimeOfDayLighting";
@@ -252,10 +253,11 @@ function Sun({ tier }: { tier: Tier }) {
   useFrame(({ camera, scene: root }, delta) => {
     const { world, quality, paused } = useGame.getState();
     const scene = usePresented.getState().scene;
-    const race = scene === "rowing";
+    const golf = scene === "golf";
+    const race = scene === "rowing" || golf;
     const hub = scene === "hub";
-    let x = race ? camera.position.x : hub ? runtime.x : 0;
-    let z = race ? camera.position.z - 18 : hub ? runtime.z : 0;
+    let x = golf ? golfView.x : race ? camera.position.x : hub ? runtime.x : 0;
+    let z = golf ? golfView.z : race ? camera.position.z - 18 : hub ? runtime.z : 0;
     // At the overview the whole island is on screen, so the whole island is
     // shadowed; walking views shrink back to a crisp player-sized frustum.
     const follow = hub ? islandFollow(useWorldView.getState().zoom) : 1;
@@ -498,7 +500,8 @@ function World({ tier }: { tier: Tier }) {
   );
   const { incoming, presented } = useIncomingScene(scene, tier);
   const hubShown = presented === "hub";
-  const backdrop = presented === "rowing" ? "#d5e0ce" : "#dce5c7";
+  const open = presented === "rowing" || presented === "golf";
+  const backdrop = open ? "#d5e0ce" : "#dce5c7";
   return (
     <>
       <PerspectiveCamera
@@ -515,8 +518,8 @@ function World({ tier }: { tier: Tier }) {
         attach="fog"
         args={[
           backdrop,
-          presented === "hub" ? 300 : 65,
-          presented === "hub" ? 500 : presented === "rowing" ? 120 : 160,
+          presented === "hub" ? 300 : presented === "golf" ? 320 : 65,
+          presented === "hub" ? 500 : presented === "golf" ? 1900 : presented === "rowing" ? 120 : 160,
         ]}
       />
       <hemisphereLight
@@ -536,7 +539,7 @@ function World({ tier }: { tier: Tier }) {
       <WorldZoomInput />
       {/* Islands float in open sky: a mid-air catcher would print shadows on
           nothing and clip transparent falls beneath it. */}
-      {presented !== "rowing" && presented !== "hub" && (
+      {!open && presented !== "hub" && (
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, -2.2, 0]}
@@ -566,6 +569,7 @@ function World({ tier }: { tier: Tier }) {
           {scene === "skate" && <SkateParkInterior key={`skate-${run}`} />}
           {scene === "skate" && <GameSpotMarker scene="skate" />}
           {scene === "rowing" && <Rowing key={`race-${run}`} />}
+          {scene === "golf" && <Golf key={`golf-${run}`} />}
           {scene === "basketball" && <Basketball key={`basket-${run}`} />}
         </Suspense>
       </group>
@@ -725,6 +729,7 @@ export default function Game({ autoEnter = true }: { autoEnter?: boolean } = {})
       g.go("rowing");
     } else if (g.near === "read") useGame.setState({ panel: "profile" });
     else if (g.near === "photo") openPhotoBooth();
+    else if (g.near === "golf") g.go("golf");
     else if (g.near === "stargazing") useGame.setState({ panel: "telescope" });
     else if (g.near === "desk") useGame.setState({ panel: "desk" });
     else if (g.near.startsWith("gym:")) gymHooks.begin?.(g.near.slice(4));

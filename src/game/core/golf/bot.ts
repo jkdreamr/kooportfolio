@@ -21,8 +21,8 @@ export const POLICIES: readonly Policy[] = ["sensible", "steady", "beginner"];
  * with no third press, and alignment σ (degrees; a human's aim steps and
  * set-up are not perfect either). */
 const NOISE: Record<Policy, { power: number; contact: number; miss: number; aim: number; putt: number; puttAim: number }> = {
-  sensible: { power: 0.05, contact: 0.22, miss: 0, aim: 2, putt: 0.05, puttAim: 1.6 },
-  steady: { power: 0.045, contact: 0.4, miss: 0, aim: 2, putt: 0.06, puttAim: 2 },
+  sensible: { power: 0.055, contact: 0.22, miss: 0, aim: 2.3, putt: 0.05, puttAim: 1.7 },
+  steady: { power: 0.06, contact: 0.52, miss: 0, aim: 2.8, putt: 0.07, puttAim: 2.3 },
   beginner: { power: 0.08, contact: 0.65, miss: 0.06, aim: 2.5, putt: 0.07, puttAim: 2 },
 };
 
@@ -170,9 +170,9 @@ function sensibleShot(r: Round): Plan {
     const pa = playsAs(hole, from, target);
     // Up to three clubs that reach without forcing: power 0.8–1.0.
     const picks = options
-      .filter((o) => o.carry >= pa.playsAs * (going ? 0.97 : 0.9) || o.carry === longest)
+      .filter((o) => o.carry >= pa.playsAs * (going ? 0.9 : 0.85) || o.carry === longest)
       .sort((a, b) => a.carry - b.carry)
-      .slice(0, 2);
+      .slice(0, 3);
     for (const o of picks) {
       let aim = aimTo(from, target);
       let power = Math.min(1, pa.playsAs / Math.max(1, o.carry));

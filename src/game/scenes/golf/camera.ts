@@ -1,0 +1,151 @@
+/**
+ * Golf camera poses (PLAN_GOLF §4.8): pure functions of the phase and the
+ * shot data. The scene applies them in one useFrame. Cuts, not long
+ * blends; no camera roll.
+ */
+export type Pose = { px: number; py: number; pz: number; tx: number; ty: number; tz: number };
+export const pose = (): Pose => ({ px: 0, py: 0, pz: 0, tx: 0, ty: 0, tz: 0 });
+type H = (x: number, z: number) => number;
+
+const ease = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+/** Behind the ball looking down the aim line; higher and further back in
+ * portrait; rises with the club's reach so the carry ring stays in frame. */
+export function address(out: Pose, h: H, x: number, z: number, aim: number, reach: number, portrait: boolean, putt: boolean, pinX: number, pinZ: number) {
+  const dx = Math.sin(aim),
+    dz = -Math.cos(aim);
+  const y = h(x, z);
+  if (putt) {
+    const d = Math.hypot(pinX - x, pinZ - z);
+    const back = portrait ? 4.2 : 3.2;
+    const up = (portrait ? 1.9 : 1.35) + Math.min(2.5, d * 0.06);
+    out.px = x - dx * back;
+    out.pz = z - dz * back;
+    out.py = Math.max(y, h(out.px, out.pz)) + up;
+    // Look past the hole along the aim line, low.
+    const look = Math.min(d * 0.75, 14);
+    out.tx = x + dx * look;
+    out.tz = z + dz * look;
+    out.ty = h(out.tx, out.tz) + 0.1;
+    return out;
+  }
+  // Behind and a little above the ball, pitched down so the ball sits in
+  // the lower third (above the meter) and the hole runs up to the horizon.
+  void reach;
+  const back = portrait ? 5.6 : 5.1;
+  const up = portrait ? 2 : 1.65;
+  const pitch = (portrait ? 12.5 : 8.5) * (Math.PI / 180);
+  out.px = x - dx * back;
+  out.pz = z - dz * back;
+  out.py = Math.max(y + up, h(out.px, out.pz) + 1.2);
+  const far = 60;
+  out.tx = out.px + dx * Math.cos(pitch) * far;
+  out.tz = out.pz + dz * Math.cos(pitch) * far;
+  out.ty = out.py - Math.sin(pitch) * far;
+  return out;
+}
+
+/** The fly-over: from above the green back down the hole to the address. */
+/** Segment lengths of a hole's centreline (computed once per hole). */
+export function segments(line: readonly (readonly [number, number])[]) {
+  const seg = new Float64Array(line.length - 1);
+  for (let i = 0; i + 1 < line.length; i++) seg[i] = Math.hypot(line[i + 1][0] - line[i][0], line[i + 1][1] - line[i][1]);
+  return seg;
+}
+
+export function intro(out: Pose, h: H, u: number, line: readonly (readonly [number, number])[], seg: Float64Array, end: Pose) {
+  const n = line.length - 1;
+  const [gx, gz] = line[n];
+  const [tx, tz] = line[0];
+  const k = ease(u);
+  // A point travelling green → tee along the centreline.
+  let len = 0;
+  for (let i = 0; i < n; i++) len += seg[i];
+  let s = len * (1 - k) + 20 * (1 - k);
+  let cx = gx,
+    cz = gz;
+  for (let i = 0; i < n; i++) {
+    if (s <= seg[i] || i === n - 1) {
+      const f = Math.min(1, s / seg[i]);
+      cx = line[i][0] + (line[i + 1][0] - line[i][0]) * f;
+      cz = line[i][1] + (line[i + 1][1] - line[i][1]) * f;
+      break;
+    }
+    s -= seg[i];
+  }
+  const height = 46 * (1 - k) + 8;
+  const fx = out;
+  fx.px = cx + (tx - gx) * 0.08;
+  fx.pz = cz + (tz - gz) * 0.08;
+  fx.py = h(cx, cz) + height;
+  // Look at the green early, then down the hole as it backs away.
+  fx.tx = gx + (cx - gx) * 0.25;
+  fx.tz = gz + (cz - gz) * 0.25;
+  fx.ty = h(gx, gz);
+  // Settle into the address pose over the last 25%.
+  const m = ease((u - 0.75) / 0.25);
+  if (m > 0) {
+    fx.px += (end.px - fx.px) * m;
+    fx.py += (end.py - fx.py) * m;
+    fx.pz += (end.pz - fx.pz) * m;
+    fx.tx += (end.tx - fx.tx) * m;
+    fx.ty += (end.ty - fx.ty) * m;
+    fx.tz += (end.tz - fx.tz) * m;
+  }
+  return out;
+}
+
+/** A side-on landing camera 12 m from the predicted landing point,
+ * looking back up the line at the incoming ball. */
+export function landing(out: Pose, h: H, lx: number, lz: number, fromX: number, fromZ: number, side: number) {
+  let dx = lx - fromX,
+    dz = lz - fromZ;
+  const l = Math.hypot(dx, dz) || 1;
+  dx /= l;
+  dz /= l;
+  const rx = -dz * side,
+    rz = dx * side;
+  out.px = lx + rx * 12 + dx * 6;
+  out.pz = lz + rz * 12 + dz * 6;
+  out.py = Math.max(h(out.px, out.pz), h(lx, lz)) + 3.2;
+  out.tx = lx;
+  out.tz = lz;
+  out.ty = h(lx, lz) + 1;
+  return out;
+}
+
+/** High plan view down the hole (V). */
+export function overview(out: Pose, h: H, ballX: number, ballZ: number, pinX: number, pinZ: number, portrait: boolean) {
+  const mx = (ballX + pinX) / 2,
+    mz = (ballZ + pinZ) / 2;
+  const d = Math.hypot(pinX - ballX, pinZ - ballZ);
+  const dx = (pinX - ballX) / (d || 1),
+    dz = (pinZ - ballZ) / (d || 1);
+  const up = Math.max(60, d * (portrait ? 1.5 : 0.95));
+  out.px = mx - dx * up * 0.35;
+  out.pz = mz - dz * up * 0.35;
+  out.py = h(mx, mz) + up;
+  out.tx = mx + dx * up * 0.05;
+  out.tz = mz + dz * up * 0.05;
+  out.ty = h(mx, mz);
+  return out;
+}
+
+export function lerpPose(out: Pose, a: Pose, k: number) {
+  out.px += (a.px - out.px) * k;
+  out.py += (a.py - out.py) * k;
+  out.pz += (a.pz - out.pz) * k;
+  out.tx += (a.tx - out.tx) * k;
+  out.ty += (a.ty - out.ty) * k;
+  out.tz += (a.tz - out.tz) * k;
+  return out;
+}
+export function copyPose(out: Pose, a: Pose) {
+  out.px = a.px;
+  out.py = a.py;
+  out.pz = a.pz;
+  out.tx = a.tx;
+  out.ty = a.ty;
+  out.tz = a.tz;
+  return out;
+}

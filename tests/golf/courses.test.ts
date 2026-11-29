@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COURSES } from "../../src/game/core/golf/courses";
-import { fairwayHalf, heightAt, holeBounds, holeLength, stationOf, surfaceAt, treesOf } from "../../src/game/core/golf/terrain";
+import { fairwayHalf, heightAt, holeBounds, holeLength, stationOf, surfaceAt, TERRACE_RAMP, treesOf } from "../../src/game/core/golf/terrain";
 import { surfaceFeel } from "../../src/game/core/golf/ground";
 import type { Course, Hole } from "../../src/game/core/golf/types";
 
@@ -26,7 +26,11 @@ const inTransition = (hole: Hole, x: number, z: number) => {
   const { s, d } = stationOf(hole, x, z);
   for (const sh of hole.shapes) {
     if (sh.k === "step" && Math.abs(s - sh.s) < sh.w / 2 + 2) return true;
-    if (sh.k === "side" && s > sh.s0 - 12 && s < sh.s1 + 12 && Math.abs(Math.abs(d) - Math.abs(sh.d)) < sh.w / 2 + 2) return true;
+    if (sh.k === "side" && s > sh.s0 - TERRACE_RAMP - 2 && s < sh.s1 + TERRACE_RAMP + 2) {
+      if (Math.abs(Math.abs(d) - Math.abs(sh.d)) < sh.w / 2 + 2) return true;
+      // The ramps at each end of the raised side.
+      if ((s < sh.s0 + 2 || s > sh.s1 - 2) && Math.sign(d) === Math.sign(sh.d) && Math.abs(d) > Math.abs(sh.d) - sh.w) return true;
+    }
   }
   return false;
 };
@@ -84,7 +88,10 @@ function validate(course: Course, hole: Hole) {
         fw[i * nz + j] = 1;
         if (inTransition(hole, x, z)) continue;
         const sl = slope(hole, x, z);
-        if (sl > 0.2) steep++;
+        if (sl > 0.2) {
+          steep++;
+          if (process.env.GOLF_DEBUG) console.log(hole.id, 'steep', x.toFixed(0), z.toFixed(0), (sl * 100).toFixed(1));
+        }
         if (sl * 9.81 > feel.fairway.roll) {
           rolls++;
           if (process.env.GOLF_DEBUG) console.log(hole.id, 'roll', x.toFixed(0), z.toFixed(0), (sl * 100).toFixed(1));

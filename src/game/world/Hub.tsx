@@ -1,3 +1,4 @@
+import { GOLF_SITES } from "../core/golfSites";
 import { Suspense, lazy, useLayoutEffect, useRef, useState } from "react";
 import { gameInputEnabled, useStage } from "../../stage/contract";
 import { aimCamera, viewZoom } from "../engine/camera";
@@ -37,6 +38,8 @@ const HanRiverLife = lazy(() =>
 const LandmarkHistory = lazy(() =>
   import("./LandmarkHistory").then((m) => ({ default: m.LandmarkHistory })),
 );
+// The golf starter's pavilions: their own chunk (engine budget).
+const GolfPavilion = lazy(() => import("./GolfPavilion").then((m) => ({ default: m.GolfPavilion })));
 const WorkoutYard = lazy(() =>
   import("./korea/WorkoutYard").then((m) => ({ default: m.WorkoutYard })),
 );
@@ -448,6 +451,10 @@ export function Walker({
           (d) => Math.hypot(d.x - runtime.x, d.z - runtime.z) < 1.9,
         )?.id ?? "";
       if (!near) near = landmarkActionAt(runtime.x, runtime.z, state.world);
+      if (!near && state.world !== "home") {
+        const [gx, gz] = GOLF_SITES[state.world].prompt;
+        if (Math.hypot(runtime.x - gx, runtime.z - gz) < 1.9) near = "golf";
+      }
       if (
         !near &&
         state.world === "korea" &&
@@ -881,6 +888,7 @@ export function Hub() {
       <NpcCrowd />
       <Suspense fallback={null}>
         <OutdoorLife world={world} />
+        {world !== "home" && <GolfPavilion key={world} world={world} />}
       </Suspense>
       <Walker locked={trainRiding || traveling} />
       <LabelProjection active={active} />

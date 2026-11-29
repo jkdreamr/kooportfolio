@@ -15,7 +15,7 @@ import { exposeQa, qaEnabled } from "../../stage/qa";
 import type { GameModeId } from "./gameMode";
 
 /** Game modes, plus the rowing race (a scene of its own, not a game mode). */
-export type GameQaId = GameModeId | "rowing";
+export type GameQaId = GameModeId | "rowing" | "golf";
 
 export type GameQaApi = {
   /** A small JSON-serialisable snapshot of the game's state. */

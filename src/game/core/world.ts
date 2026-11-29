@@ -1,3 +1,4 @@
+import { GOLF_SITES } from "./golfSites";
 import { WORLD_BOUNDS } from "../../shared/world-bounds";
 import { exposeQa, qaEnabled } from "../../stage/qa";
 import { terrainHeightAt } from "./terrain";
@@ -266,6 +267,13 @@ export const landmarks = [
     anchor: [20, 16, 50] as const,
   },
   {
+    id: "golf",
+    name: "Golf",
+    x: GOLF_SITES.stanford.prompt[0],
+    z: GOLF_SITES.stanford.prompt[1],
+    anchor: [GOLF_SITES.stanford.pavilion[0], 4.5, GOLF_SITES.stanford.pavilion[1]] as const,
+  },
+  {
     id: "station",
     name: "Train station",
     x: -76,
@@ -340,6 +348,10 @@ export const destinationsInWorld = (world: WorldId) => [
           };
         }
         return place;
+      }
+      if (world === "korea" && place.id === "golf") {
+        const [x, z] = GOLF_SITES.korea.prompt;
+        return { ...place, x, z, anchor: [GOLF_SITES.korea.pavilion[0], 4.5, GOLF_SITES.korea.pavilion[1]] as const };
       }
       if (world !== "home") return place;
       if (place.id === "airport") {
@@ -437,6 +449,8 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
       .map((tree) => [tree.x, tree.z, 0.4, 0.4]),
   ],
   ["gardens", world ? villageGardenSolids(world) : []],
+  // The golf starter's pavilion (core/golfSites.ts).
+  ["golf", world === "korea" ? [GOLF_SITES.korea.solid] : world === "home" ? [] : [GOLF_SITES.stanford.solid]],
   // The legacy all-worlds map keeps its original buildings: the Town Hall
   // stands only in Home's own coordinates.
   [

@@ -160,7 +160,7 @@ function build(hole: Hole): Tables {
   if (hole.obTee) {
     const s = stationOf(hole, hole.obTee[0], hole.obTee[1], t).s;
     const seg = segmentAt(t, s);
-    t.teeBoxes.push({ x: hole.obTee[0], z: hole.obTee[1], ux: t.dx[seg], uz: t.dz[seg], level: riseAt(t, hole, s) + 0.3 });
+    t.teeBoxes.push({ x: hole.obTee[0], z: hole.obTee[1], ux: t.dx[seg], uz: t.dz[seg], level: heightAt(hole, hole.obTee[0], hole.obTee[1]) + 0.05 });
   }
   return t;
 }
@@ -245,7 +245,8 @@ export function fairwayHalf(hole: Hole, s: number, side: number) {
   const f = hole.fairway;
   let hw: number;
   if (s <= 0) hw = f[0];
-  else if (s >= t.total) hw = f[t.n];
+  // Past the green's centre the fairway line runs out within a few metres.
+  else if (s >= t.total) hw = f[t.n] * Math.max(0, 1 - (s - t.total) / 6);
   else {
     const i = Math.min(t.n - 1, segmentAt(t, s));
     const u = (s - t.vs[i]) / (t.vs[i + 1] - t.vs[i]);
@@ -334,6 +335,9 @@ function greenShape(hole: Hole, t: Tables, x: number, z: number) {
   return h;
 }
 
+/** Length of the ramp at each end of a terrace. */
+export const TERRACE_RAMP = 25;
+
 /** Terrain height (metres) at hole-local (x, z). Under water this is the bed. */
 export function heightAt(hole: Hole, x: number, z: number): number {
   const t = tab(hole);
@@ -352,7 +356,7 @@ export function heightAt(hole: Hole, x: number, z: number): number {
       if (r < sh.r) h += sh.h * 0.5 * (1 + Math.cos((Math.PI * r) / sh.r));
     } else if (sh.k === "step") h += sh.h * smooth(sh.s - sh.w / 2, sh.s + sh.w / 2, s);
     else {
-      const along = smooth(sh.s0 - 10, sh.s0, s) * (1 - smooth(sh.s1, sh.s1 + 10, s));
+      const along = smooth(sh.s0 - TERRACE_RAMP, sh.s0, s) * (1 - smooth(sh.s1, sh.s1 + TERRACE_RAMP, s));
       if (along > 0) {
         const lat = sh.d >= 0 ? smooth(sh.d - sh.w / 2, sh.d + sh.w / 2, d) : smooth(-sh.d - sh.w / 2, -sh.d + sh.w / 2, -d);
         h += sh.h * lat * along;
@@ -369,7 +373,7 @@ export function heightAt(hole: Hole, x: number, z: number): number {
     const a = rx * box.ux + rz * box.uz,
       b = -rx * box.uz + rz * box.ux;
     const out = Math.max(Math.abs(a + 2) - 5, Math.abs(b) - 3.5, 0);
-    const w = 1 - smooth(0, 3.5, out);
+    const w = 1 - smooth(0, box === t.teeBoxes[0] ? 3.5 : 11, out);
     if (w > 0) h += (box.level - h) * w;
   }
   // Green and its surround: level, then its own shape.
@@ -397,7 +401,8 @@ export function heightAt(hole: Hole, x: number, z: number): number {
     const r = Math.sqrt(q);
     const depth = b.depth ?? 0.6;
     h -= depth * smooth(1.02, 0.62, r);
-    if (b.lip) {
+    // The face rises on the green side, but never onto the putting surface.
+    if (b.lip && gOut > g.fringe + 0.2) {
       const vx = x - b.x,
         vz = z - b.z;
       const l = len2(vx, vz) || 1;
@@ -445,9 +450,22 @@ export function surfaceAt(hole: Hole, x: number, z: number, pin?: Vec2 | null): 
     // The grassed face and lip round a bunker play as rough.
     if (q <= 1.42 * 1.42) face = true;
   }
-  for (const w of hole.water) if (polygonDistance(w.pts, x, z) < 0) return "water";
-  for (const p of hole.penalty) if (polygonDistance(p.pts, x, z) < 0) return "penalty";
-  for (const r of hole.rocks) if ((x - r.x) ** 2 + (z - r.z) ** 2 < r.r * r.r) return "rock";
+  for (const w of hole.water) {
+    const sd = polygonDistance(w.pts, x, z);
+    if (sd < 0) return "water";
+    if (sd < 2.5) face = true;
+  }
+  for (const p of hole.penalty) {
+    const sd = polygonDistance(p.pts, x, z);
+    if (sd < 0) return "penalty";
+    if (sd < 2.5) face = true;
+  }
+  for (const r of hole.rocks) {
+    const d2 = (x - r.x) ** 2 + (z - r.z) ** 2;
+    if (d2 < r.r * r.r) return "rock";
+    // The broken ground round an outcrop plays as rough.
+    if (d2 < r.r * r.r * 2.1) face = true;
+  }
   for (const p of hole.paths) if (polylineDistance(p.pts, x, z) < (p.w ?? 2) / 2) return "path";
   for (const box of t.teeBoxes) {
     const rx = x - box.x,
@@ -538,8 +556,42 @@ export function treesOf(hole: Hole): Tree[] {
         add(x, z, zone.species, 0.8 + hash2(k, 3, zone.seed) * 0.45, hash2(k, 4, zone.seed));
       }
   }
+  // Tree lines framing the hole just beyond its bounds, both sides.
+  const frame = hole.frame ?? (hole.trees[0] ? [hole.trees[0].species] : []);
+  if (frame.length) {
+    const L = tab(hole).total;
+    let k = 0;
+    for (const side of [-1, 1] as const) {
+      const kind = side < 0 ? hole.sides.left : hole.sides.right;
+      if (kind === "cliff" || kind === "water") continue;
+      for (let s = -10; s < L + 30; s += 7) {
+        k++;
+        const r1 = hash2(k, 11, hole.base.seed),
+          r2 = hash2(k, 12, hole.base.seed);
+        if (r1 < 0.18) continue;
+        const d = side * (hole.bounds + 4 + r2 * 18);
+        const p = linePoint(hole, s + r1 * 5, d);
+        const x = p[0],
+          z = p[1];
+        const surf = surfaceAt(hole, x, z);
+        if (surf !== "rough" && surf !== "deep" && surf !== "ob") continue;
+        if (greenOut(hole, tab(hole), x, z) < hole.green.fringe + 6) continue;
+        if (out.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 36)) continue;
+        add(x, z, frame[Math.floor(r2 * 97) % frame.length], 0.85 + r1 * 0.45, hash2(k, 13, hole.base.seed));
+      }
+    }
+  }
   treeCache.set(hole, out);
   return out;
+}
+
+/** A point at station s and lateral offset d (+ right) along the line. */
+export function linePoint(hole: Hole, s: number, d: number): [number, number] {
+  const t = tab(hole);
+  let i = segmentAt(t, Math.max(0, s));
+  if (i >= t.n) i = t.n - 1;
+  const u = s - t.s0[i];
+  return [t.ax[i] + t.dx[i] * u - t.dz[i] * d, t.az[i] + t.dz[i] * u + t.dx[i] * d];
 }
 
 const indexCache = new WeakMap<Hole, TreeIndex>();
