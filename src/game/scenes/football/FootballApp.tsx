@@ -26,6 +26,7 @@ import {
   HOME,
   kickSpec,
   leadPoint,
+  neededPowerFor,
   newInput,
   OPPONENTS,
   PLAYS,
@@ -38,6 +39,7 @@ import {
   unlocked,
   dailyScore,
   step as stepGame,
+  sweetS,
   BOT_NAMES,
   KICK_NOISE,
   VS_RIVAL,
@@ -65,7 +67,7 @@ import { FootballInput, FULL_DRAG, type LastInput } from "./input";
 import { BAR_SPEED, newKick, tickKick } from "./kick";
 import { playEvent, reducedMotion } from "./sfx";
 import { drawFrame, receiverAt, type ViewState } from "./view";
-import { Hint, TUTORIAL } from "./hud";
+import { Hint, HOLD_PROMPT, TUTORIAL } from "./hud";
 import "./football.css";
 
 export type FootballProps = {
@@ -108,6 +110,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   const [rotHint, setRotHint] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [tutorialStep, setTutorialStep] = useState(-1);
+  /** The one extra "hold" prompt (players who have never charged a throw). */
+  const [holdPrompt, setHoldPrompt] = useState(false);
 
   const game = useRef<GameState | null>(null);
   const kind = useRef<Kind>("season");
@@ -131,6 +135,14 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   const frameN = useRef(0);
   const shakeT = useRef(0);
   const tutorial = useRef(-1);
+  /** Charged throws so far (save, capped at 3): coach words and a loud hint until 3. */
+  const charged = bests?.["football.charged"] ?? 0;
+  const chargedRef = useRef(charged);
+  chargedRef.current = charged;
+  /** Hold prompt: −1 not this game, 0 armed (waits for a first-down snap), else its wall start (ms); −2 done. */
+  const holdAt = useRef(-1);
+  /** Charge sound edges: the last fill third and aim state. */
+  const chargeEdge = useRef({ third: 0, state: 0 });
   /** QA: kick presses at the perfect times ("good"), late ("miss"), or by hand (null). */
   const kickPlan = useRef<"good" | "miss" | null>(null);
   const kickLog = useRef<string[]>([]);
@@ -160,6 +172,19 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     ctl.onLast = (l) => {
       setLast(l);
       setHintLoud(true);
+    };
+    ctl.onRelease = (grade) => {
+      if (grade === 5) {
+        // Pump fake: the arm comes through, the ball stays.
+        sound("whoosh", { gain: 0.4 });
+        if (view.current) view.current.throwT = 0.12;
+      }
+      const s = game.current;
+      if (s && s.mode !== "versus" && chargedRef.current < 3) useGame.getState().recordBest("football.charged", Math.min(3, chargedRef.current + 1));
+      if (holdAt.current > 0) {
+        holdAt.current = -2;
+        setHoldPrompt(false);
+      }
     };
   }, [ctl]);
   // Hints return for 4 s whenever the device changes.
@@ -249,6 +274,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
       setScreen("game");
       tutorial.current = o.kind === "tutorial" ? 0 : -1;
       setTutorialStep(tutorial.current);
+      holdAt.current = o.kind !== "tutorial" && o.kind !== "versus" && chargedRef.current === 0 ? 0 : -1;
+      setHoldPrompt(false);
       ctl.cancel();
       sound("ui-confirm");
       requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
@@ -297,6 +324,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     boardKey.current = -1;
     tutorial.current = -1;
     setTutorialStep(-1);
+    holdAt.current = -1;
+    setHoldPrompt(false);
     setPaused(false);
     setScreen(to);
   }, []);
@@ -381,6 +410,17 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
       else {
         // Tutorial prompt 2: time slows while the open man is open.
         if (tutorial.current === 1 && s.phase === "live" && s.firstOpen >= 0) dt *= 0.35;
+        // The hold prompt: on the first first-down snap, slow time until a charge is released or 6 s pass.
+        if (holdAt.current === 0 && s.phase === "live" && s.down === 1) {
+          holdAt.current = performance.now();
+          setHoldPrompt(true);
+        }
+        if (holdAt.current > 0) {
+          if (performance.now() - holdAt.current > 6000 || s.phase !== "live") {
+            holdAt.current = -2;
+            setHoldPrompt(false);
+          } else dt *= 0.35;
+        }
         acc.current += dt;
         let n = 0;
         while (acc.current >= DT && n < 30) {
@@ -434,6 +474,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     v.shakeX = 0;
     v.hover = ctl.hover;
     v.keys = ctl.last === "keys" && s.mode !== "versus";
+    v.coach = chargedRef.current < 3;
+    chargeSounds();
     if (s.mode === "versus") {
       const api = versus.api;
       if (api) v.vs = { keys: [0, 1, 2, 3].map((i) => api.key(s.poss, "pick", i)), colours: api.colours() };
@@ -452,6 +494,22 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
     if (g) drawFrame(g, s, v);
     frameMs.current[frameN.current++ % frameMs.current.length] = performance.now() - t0;
   });
+
+  /** Charge feedback by ear: ticks at 1/3 and 2/3, a chime (and a haptic) on green, a buzz on red. */
+  function chargeSounds() {
+    const a = ctl.aim,
+      e = chargeEdge.current;
+    const st = a.kind ? a.state : 0;
+    const third = a.kind === 1 ? Math.min(3, Math.floor(a.fill * 3)) : 0;
+    if (a.kind === 1 && third > e.third && third < 3) sound("tap", { gain: 0.2 });
+    if (st === 2 && e.state !== 2) {
+      sound("ui-confirm", { gain: 0.4 });
+      juice.haptic("tap");
+    }
+    if (a.kind === 1 && st === 4 && e.state !== 4) sound("ui-error", { gain: 0.3 });
+    e.third = third;
+    e.state = st;
+  }
 
   /** Pre-snap: the line at 22%; QB holding: the same; in the air: 60% of the way to the landing spot; a runner: 6 yd ahead. */
   function camera(s: GameState, v: ViewState, dt: number) {
@@ -534,7 +592,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   useEffect(
     () =>
       claimEscape("football", () => {
-        if (ctl.dragging) {
+        if (ctl.dragging || ctl.chargeAt >= 0) {
           ctl.cancel();
           return;
         }
@@ -642,6 +700,12 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
             stats: s ? { ...s.stats } : null,
             tutorial: tutorial.current,
             end: s?.end ?? null,
+            aim: { kind: ctl.aim.kind, state: ctl.aim.state, fill: +ctl.aim.fill.toFixed(3), to: ctl.aim.to },
+            lastGrade: ctl.lastGrade,
+            sweet: s && s.phase === "live" ? [1, 2, 3, 4].map((i) => +sweetS(neededPowerFor(s, i)).toFixed(3)) : [],
+            perfect: s?.perfect ?? false,
+            charged: chargedRef.current,
+            holdPrompt: holdAt.current > 0,
           };
         },
         act: (name, value) => {
@@ -749,7 +813,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
               height={180}
               tabIndex={0}
               role="application"
-              aria-label="49ers football field. Keys: W A S D or arrows move, 1 to 4 or J and L pick a receiver, hold Space to throw, K quick throw, Space jukes and K dives when running, Shift sprints, Escape pauses."
+              aria-label="49ers football field. Keys: W A S D or arrows move, 1 to 4 pass to that receiver (hold and let go on green for a perfect pass), J and L pick a receiver for Space, K quick throw, Space jukes and K dives when running, Shift sprints, Escape pauses."
               style={{ width: L.cssW, height: L.cssH }}
               onPointerDown={(e) => {
                 try {
@@ -766,6 +830,23 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
               onContextMenu={(e) => e.preventDefault()}
             />
             {showHud && phase === "fourth" && ui && <Fourth fg={ui.fg} onPick={(n) => ctl.queuePick(n)} />}
+            {showHud && holdPrompt && !tutorialPrompt && (
+              <div className="fb-tutorial" role="status">
+                <strong>{last === "keys" ? HOLD_PROMPT : "Hold a receiver. Let go on green."}</strong>
+                <button
+                  type="button"
+                  className="fb-link"
+                  onClick={() => {
+                    holdAt.current = -2;
+                    setHoldPrompt(false);
+                    useGame.getState().recordBest("football.charged", 3);
+                    requestAnimationFrame(() => canvas.current?.focus({ preventScroll: true }));
+                  }}
+                >
+                  Skip
+                </button>
+              </div>
+            )}
             {showHud && tutorialPrompt && (
               <div className="fb-tutorial" role="status">
                 <strong>{tutorialPrompt.text}</strong>
@@ -777,7 +858,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
             )}
           </div>
           {showHud && !tutorialPrompt && (
-            <div className="fb-dock fb-hint" style={docks.hint} data-quiet={!hintLoud && (ui?.plays ?? 0) >= 3 ? "true" : undefined}>
+            <div className="fb-dock fb-hint" style={docks.hint} data-quiet={!hintLoud && (ui?.plays ?? 0) >= 3 && charged >= 3 ? "true" : undefined}>
               <Hint last={last} phase={phase} />
             </div>
           )}

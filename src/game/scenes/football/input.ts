@@ -8,7 +8,7 @@
  */
 import { keys } from "../../core/input";
 import { KEYMAP } from "../../core/keymap";
-import { AUTO_TAP_MS, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, PERFECT_BAND, POWER_FILL_S, QB, T1, TARGETS, type GameState, type TickInput } from "../../core/football";
+import { chargeFill, chargePower, gradeCharge, G_OVER, G_PERFECT, G_PUMP, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, PERFECT_BAND, QB, T1, TARGET_BAND, TARGETS, type GameState, type TickInput } from "../../core/football";
 import { fieldXAt, fieldYAt, LW, moveFromKeys, toFrame, type Layout } from "./camera";
 import { receiverAt, type Aim, type ViewState } from "./view";
 
@@ -34,7 +34,6 @@ export const FB_KEYS = {
   /** Previous / next receiver (J / L, Q / E; Shift+Tab / Tab too). */
   prev: KEYMAP.optionPrev,
   next: KEYMAP.optionNext,
-  receiver: ["1", "2", "3", "4"],
 } as const;
 type FbAction = keyof typeof FB_KEYS;
 const is = (a: FbAction, k: string) => (FB_KEYS[a] as readonly string[]).includes(k);
@@ -53,6 +52,11 @@ const IGNORE = "button, input, select, textarea, a, [contenteditable]";
 const scratch = new Float64Array(2);
 const rxOut = new Float64Array(2);
 const mv = { moveX: 0, moveY: 0 };
+/** Receiver 1–4 from `e.code` (Digit or Numpad), so Shift (sprint) does not turn 1 into "!"; else 0. */
+const digitOf = (code: string) => {
+  const m = /^(?:Digit|Numpad)([1-4])$/.exec(code);
+  return m ? Number(m[1]) : 0;
+};
 
 export class FootballInput {
   last: LastInput = "keys";
@@ -67,8 +71,17 @@ export class FootballInput {
   private throwY = 0;
   private throwP = -1;
   private kickPress = false;
-  /** Keyboard power hold (performance.now ms), −1 when not held. */
-  spaceAt = -1;
+  /** The charge (PLAN_FB_THROW): start (performance.now ms, −1 = none), receiver, and the key code that started it ("ptr" = pointer). */
+  chargeAt = -1;
+  chargeTo = 0;
+  private chargeBy = "";
+  /** A released charge, graded in fill() against the tick's own state (hold s, −1 = none). */
+  private relHold = -1;
+  private relTo = 0;
+  /** Charged releases (grade ≥ 1) and pump fakes, for the save and the sounds. */
+  onRelease: ((grade: number) => void) | null = null;
+  /** The last charged release's grade (−1 none), for QA. */
+  lastGrade = -1;
   /** Pointer gesture (client px for distances, frame px for aims). */
   private down = false;
   private pid = -1;
@@ -92,7 +105,7 @@ export class FootballInput {
   private touchSteer = 0;
   private swiped = false;
   private lastTap = 0;
-  readonly aim: Aim = { kind: 0, x: 0, y: 0, power: 0, pStar: 0, mx: 0, my: 0, magnet: false, perfect: false };
+  readonly aim: Aim = { kind: 0, state: 0, fill: 0, to: 0, x: 0, y: 0, landX: 0, landY: 0, power: 0, pStar: 0, mx: 0, my: 0, magnet: false, pop: -1, popAt: 0, popX: 0, popY: 0 };
   hover = 0;
 
   constructor(
@@ -136,13 +149,21 @@ export class FootballInput {
       if (act) e.preventDefault();
       return;
     }
-    if (is("receiver", k)) {
-      this.select = Number(k);
+    const n = digitOf(e.code);
+    if (n) {
+      this.select = n;
+      // Live: the number throws. A press starts the charge; a second number while charging moves it.
+      if (ph === "live" && !e.repeat) {
+        if (this.chargeAt < 0) this.chargeAt = performance.now();
+        this.chargeTo = n;
+        this.chargeBy = e.code;
+      }
       return;
     }
     if ((k === "tab" || is("prev", k) || is("next", k)) && (ph === "live" || ph === "presnap")) {
       e.preventDefault();
       this.cycle(s, is("prev", k) || (k === "tab" && e.shiftKey));
+      if (this.chargeAt >= 0 && this.chargeBy !== "ptr") this.chargeTo = this.select;
       return;
     }
     if (ph === "presnap") {
@@ -155,7 +176,11 @@ export class FootballInput {
     if (ph === "live") {
       if (act) {
         e.preventDefault();
-        if (!e.repeat && this.spaceAt < 0) this.spaceAt = performance.now();
+        if (!e.repeat && this.chargeAt < 0) {
+          this.chargeAt = performance.now();
+          this.chargeTo = this.sel(s);
+          this.chargeBy = e.code || "Space";
+        }
       } else if (is("confirm", k) && !e.repeat) this.queueThrow(this.sel(s), 0, 0, -1);
       if (k.startsWith("arrow")) e.preventDefault();
       return;
@@ -173,15 +198,19 @@ export class FootballInput {
     }
   };
   keyUp = (e: KeyboardEvent) => {
-    const space = e.key === " " || e.code === "Space";
-    if (!space || this.spaceAt < 0) return;
-    const s = this.state();
-    const ms = performance.now() - this.spaceAt;
-    this.spaceAt = -1;
-    if (!s || s.phase !== "live" || !this.enabled()) return;
-    e.preventDefault();
-    this.queueThrow(this.sel(s), 0, 0, ms < AUTO_TAP_MS ? -1 : Math.min(1, ms / 1000 / POWER_FILL_S));
+    if (this.chargeAt < 0 || this.chargeBy === "ptr" || (e.code || "Space") !== this.chargeBy) return;
+    if (e.code === "Space") e.preventDefault();
+    this.release();
   };
+  /** Ends the charge; fill() grades it on the next tick. */
+  private release() {
+    const s = this.state();
+    const hold = (performance.now() - this.chargeAt) / 1000;
+    this.chargeAt = -1;
+    if (!s || s.phase !== "live" || !this.enabled()) return;
+    this.relHold = hold;
+    this.relTo = this.chargeTo;
+  }
 
   private queueThrow(target: number, x: number, y: number, power: number) {
     this.throwT = target;
@@ -213,7 +242,7 @@ export class FootballInput {
   }
   cancel() {
     this.down = this.dragging = false;
-    this.spaceAt = -1;
+    this.chargeAt = this.relHold = -1;
     this.aim.kind = 0;
     this.kickPress = false;
   }
@@ -277,6 +306,12 @@ export class FootballInput {
     this.swiped = false;
     this.onRx = s.phase === "live" ? Math.max(0, this.near(s, v, p[0], p[1], T1, T1 + TARGETS)) : 0;
     this.onQb = s.phase === "live" && !this.onRx && this.near(s, v, p[0], p[1], QB, QB + 1) === QB;
+    // Press and hold on a receiver: the same charge as a held number.
+    if (this.onRx) {
+      this.chargeAt = this.t0;
+      this.chargeTo = this.onRx;
+      this.chargeBy = "ptr";
+    }
     this.touchSteer = 0;
     e.preventDefault();
   };
@@ -319,7 +354,11 @@ export class FootballInput {
       this.my = fieldYAt(p[0], v.camY);
       return;
     }
-    if (s.phase === "live" && moved > DRAG_CSS) this.dragging = true;
+    if (s.phase === "live" && moved > DRAG_CSS) {
+      this.dragging = true;
+      // A drag is the slingshot, not a charge.
+      if (this.chargeBy === "ptr") this.chargeAt = -1;
+    }
   };
   pointerUp = (e: PointerEvent) => {
     if (e.pointerType === "touch") this.touches = Math.max(0, this.touches - 1);
@@ -330,7 +369,10 @@ export class FootballInput {
     const wasDrag = this.dragging;
     this.dragging = false;
     this.aim.kind = 0;
-    if (!s || !v || !this.enabled()) return;
+    if (!s || !v || !this.enabled()) {
+      if (this.chargeBy === "ptr") this.chargeAt = -1;
+      return;
+    }
     const moved = Math.hypot(e.clientX - this.sx, e.clientY - this.sy);
     const quick = performance.now() - this.t0 < TAP_MS && moved < TAP_CSS;
     if (s.phase === "presnap" && quick) {
@@ -358,10 +400,12 @@ export class FootballInput {
       this.aimPoint(s);
       // The pull sets direction and power; the rules magnetise the target and judge the power.
       this.queueThrow(-1, this.aim.x, this.aim.y, this.aim.power);
+      const st = this.aim.state;
+      if (this.aim.magnet && (st === 2 || st === 4 || st === 6)) this.pop(st, st === 2 ? this.aim.mx : this.aim.landX, st === 2 ? this.aim.my : this.aim.landY);
       return;
     }
     if (this.onRx) {
-      this.queueThrow(this.onRx, 0, 0, -1);
+      if (this.chargeAt >= 0 && this.chargeBy === "ptr") this.release();
       return;
     }
     if (quick) {
@@ -376,6 +420,7 @@ export class FootballInput {
     if (this.down && e.pointerId === this.pid) this.pointerCancel();
   };
   pointerCancel = () => {
+    if (this.chargeBy === "ptr") this.chargeAt = -1;
     this.down = this.dragging = false;
     this.aim.kind = 0;
     this.touches = 0;
@@ -406,20 +451,93 @@ export class FootballInput {
     a.y = y;
     a.power = Math.min(1, yards / MAX_RANGE);
     a.magnet = who > 0;
-    a.perfect = false;
+    a.to = who;
+    a.state = 1;
+    a.landX = x;
+    a.landY = y;
     if (who) {
       this.hover = who;
       const l = leadPoint(s, who);
       a.mx = l[0];
       a.my = l[1];
       a.pStar = Math.min(1, l[3] / MAX_RANGE);
-      a.perfect = Math.abs(a.power - a.pStar) <= PERFECT_BAND;
+      const off = a.power - a.pStar;
+      a.state = Math.abs(off) <= PERFECT_BAND ? 2 : Math.abs(off) <= TARGET_BAND ? 3 : off > 0 ? 4 : 6;
+      this.landAt(s, a.mx, a.my, a.power);
     }
+  }
+  /** Where an off-band ball lands: along the QB → lead line at power × range (throwBall's rule). */
+  private landAt(s: GameState, lx: number, ly: number, power: number) {
+    const qx = s.x[QB],
+      qy = s.y[QB];
+    const d = Math.hypot(lx - qx, ly - qy) || 1;
+    const land = Math.min(1, power) * MAX_RANGE;
+    this.aim.landX = qx + ((lx - qx) / d) * land;
+    this.aim.landY = qy + ((ly - qy) / d) * land;
+  }
+  /** The pop text after a release (grade, field point). */
+  private pop(grade: number, x: number, y: number) {
+    const a = this.aim;
+    a.pop = grade;
+    a.popAt = performance.now();
+    a.popX = x;
+    a.popY = y;
   }
 
   /** Fills this tick's input. */
   fill(out: TickInput, s: GameState) {
     const on = this.enabled();
+    const a = this.aim;
+    a.kind = 0;
+    if (on && s.phase === "live") {
+      if (this.relHold >= 0) {
+        // Grade the release against this tick's state: a perfect power is exactly this tick's p*.
+        const to = this.relTo,
+          hold = this.relHold;
+        this.relHold = -1;
+        const pStar = neededPowerFor(s, to);
+        const g = gradeCharge(hold, pStar);
+        const power = chargePower(g, hold, pStar);
+        const l = leadPoint(s, to);
+        if (g === G_PUMP) this.pop(G_PUMP, s.x[QB], s.y[QB]);
+        else {
+          this.queueThrow(to, 0, 0, power);
+          if (g === G_OVER) {
+            this.landAt(s, l[0], l[1], power);
+            this.pop(g, a.landX, a.landY);
+          } else if (g === G_PERFECT) this.pop(g, l[0], l[1]);
+        }
+        this.lastGrade = g;
+        if (g >= 1) this.onRelease?.(g);
+      } else if (this.chargeAt >= 0) {
+        const to = this.chargeTo;
+        const hold = (performance.now() - this.chargeAt) / 1000;
+        const pStar = neededPowerFor(s, to);
+        const g = gradeCharge(hold, pStar);
+        if (g === G_PUMP) {
+          // Held far too long: the QB pump-fakes and nothing is thrown (press again to throw).
+          this.chargeAt = -1;
+          if (this.chargeBy === "ptr") this.onRx = 0;
+          this.pop(G_PUMP, s.x[QB], s.y[QB]);
+          this.lastGrade = G_PUMP;
+          this.onRelease?.(G_PUMP);
+        } else {
+          const l = leadPoint(s, to);
+          a.kind = 1;
+          a.to = to;
+          a.x = a.mx = l[0];
+          a.y = a.my = l[1];
+          a.pStar = pStar;
+          a.fill = chargeFill(hold, pStar);
+          a.state = g === G_PERFECT ? 2 : g === 3 ? 3 : g === G_OVER ? 4 : 1;
+          a.power = g === G_OVER ? chargePower(g, hold, pStar) : pStar;
+          if (g === G_OVER) this.landAt(s, a.x, a.y, a.power);
+        }
+      }
+    } else {
+      this.relHold = -1;
+      if (s.phase !== "live") this.chargeAt = -1;
+    }
     moveFromKeys(held("up"), held("down"), held("left"), held("right"), mv);
     const kx = mv.moveX,
       ky = mv.moveY;
@@ -461,18 +579,11 @@ export class FootballInput {
     this.select = 0;
     this.action = 0;
     this.throwT = -2;
-    // The aim the view draws.
-    if (s.phase === "live" && this.spaceAt >= 0) {
-      const l = leadPoint(s, s.selected);
-      this.aim.kind = 1;
-      this.aim.x = l[0];
-      this.aim.y = l[1];
-      this.aim.pStar = neededPowerFor(s, s.selected);
-      this.aim.power = Math.min(1, (performance.now() - this.spaceAt) / 1000 / POWER_FILL_S);
-    } else if (s.phase === "live" && this.dragging) {
-      this.aim.kind = 2;
+    // The slingshot the view draws (the charge was set above).
+    if (s.phase === "live" && this.dragging) {
+      a.kind = 2;
       this.aimPoint(s);
-    } else this.aim.kind = 0;
+    }
     if (s.phase !== "live") this.hover = 0;
     return out;
   }

@@ -31,6 +31,9 @@ export const C = {
   face: "#9aa4aa",
   shoe: "#1b1f27",
   post: "#f8d45c",
+  /** Throw aids: let go now / perfect, and too long / covered. */
+  go: "#8fe36a",
+  stop: "#ff6a5a",
 };
 
 /** Skin tones, assigned by slot so a roster is not one tone. */

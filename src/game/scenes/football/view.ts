@@ -4,26 +4,41 @@
  * field window, the crowd band, ≤ 40 sprite blits, the board strip; or the
  * kick screen (kick.ts). Whole pixels, no allocation per frame.
  */
-import { ballZ, flightTime, MAN0, MAX_RANGE, QB, routeEnd, routePos, SAFETY, SLOTS, T1, TARGETS, type GameState, type NflTeam } from "../../core/football";
+import { ballZ, flightTime, leadPoint, MAN0, MAX_RANGE, OPEN_SAFE, QB, routeEnd, routePos, SAFETY, SLOTS, T1, TARGETS, type GameState, type NflTeam } from "../../core/football";
+import { throwOpenness } from "../../core/football/throw";
 import { C, CROWD_H, CROWD_W, FAR_H, STRIP_H, STRIP_W, stripX, type Atlas } from "./atlas";
 import { BOARD_H, FIELD_TOP, LH, LW, PX_PER_YD, screenX, screenY } from "./camera";
-import { drawBig, drawMicro } from "./font";
+import { bigWidth, drawBig, drawMicro } from "./font";
 import { CELL, FLAT, type FrameName } from "./sprites";
 import { drawKick, type KickRun } from "./kick";
+import { showsAim, showsLeadHint, tintFor } from "./throwView";
 
 export type Aim = {
-  /** "none", a keyboard power hold at the selected receiver, or a drag/pointer aim at (x, y). */
+  /** None, a charge (held number, Space or a press on a receiver), or the slingshot. */
   kind: 0 | 1 | 2;
+  /** 1 charging / neutral, 2 perfect now, 3 late (on target), 4 over (long), 6 short (slingshot). */
+  state: 0 | 1 | 2 | 3 | 4 | 6;
+  /** Charge: 0…1 on the way to the marker, > 1 past it. */
+  fill: number;
+  /** The receiver (1–4; slingshot 0 = none in reach). */
+  to: number;
+  /** The charge's lead point, or the slingshot's raw pull point (field yd). */
   x: number;
   y: number;
+  /** Where an off-band ball lands (states 4 and 6). */
+  landX: number;
+  landY: number;
   power: number;
-  /** p* for the selected (or magnetised) receiver (the notch). */
   pStar: number;
-  /** Slingshot: the lead point the magnet will take (mx, my), and whether the pull's power is perfect. */
+  /** The lead point the throw takes (charge: x, y; slingshot: the magnet's). */
   mx: number;
   my: number;
   magnet: boolean;
-  perfect: boolean;
+  /** The last release's pop text: grade (2 perfect, 4 long, 5 pump fake, 6 short; −1 none), when (performance.now ms), where (field yd). */
+  pop: number;
+  popAt: number;
+  popX: number;
+  popY: number;
 };
 
 export type ViewState = {
@@ -41,6 +56,8 @@ export type ViewState = {
   hover: number;
   /** Show the selection ring and number badges (keyboard). */
   keys: boolean;
+  /** Coach words over the marker while charging (until three charged throws). */
+  coach?: boolean;
   shakeX: number;
   shakeY: number;
   /** Seconds since the last throw / catch / tackle (frame choice). */
@@ -181,7 +198,13 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
   // Rings under receivers: the keyboard selection and the pointer hover.
   const live = s.phase === "live" || s.phase === "presnap";
   if (live && v.keys) ring(g, viewX(v, s.y[s.selected]), viewY(v, s.x[s.selected]), C.amber, 8);
-  if (live && v.hover >= T1) ring(g, viewX(v, s.y[v.hover]), viewY(v, s.x[v.hover]), C.chalk, 9);
+  if (live && v.hover >= T1) {
+    // Pointer and touch: the hover ring carries the coverage tint (no badges there).
+    const open = !v.keys && s.phase === "live" && tintFor(s.mode, s.rival, true) ? throwOpenness(s, v.hover) : 1;
+    ring(g, viewX(v, s.y[v.hover]), viewY(v, s.x[v.hover]), open >= OPEN_SAFE ? C.go : open < 0.5 ? C.stop : C.chalk, 9);
+  }
+  // Keyboard, before a press: a faint ground line to where the selected receiver will be.
+  if (s.phase === "live" && v.aim.kind === 0 && showsLeadHint(s.mode, v.keys)) leadHint(g, s, v);
   for (let n = 0; n < SLOTS; n++) {
     const i = order[n];
     const offence = i < MAN0;
@@ -194,14 +217,29 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
       y = viewY(v, s.x[i]) - (flat ? CELL - 3 : CELL - 1);
     g.drawImage(atlas.canvas, atlas.sx[k], atlas.sy[k], CELL, CELL, x, y, CELL, CELL);
   }
-  // Number badges over the four targets (keyboard), selected one in amber.
+  // Number badges over the four targets (keyboard), selected one in amber. Live: tinted by
+  // coverage, green + underline = open, red + strike = covered (tiers in throwView).
   if (live && v.keys)
     for (let i = T1; i < T1 + TARGETS; i++) {
       const x = viewX(v, s.y[i]) - 2,
-        y = Math.max(BOARD_H + 1, viewY(v, s.x[i]) - CELL - 7);
-      g.fillStyle = i === s.selected ? C.amber : C.ink;
+        y = Math.max(BOARD_H + 2, viewY(v, s.x[i]) - CELL - 7);
+      const sel = i === s.selected;
+      const open = s.phase === "live" && tintFor(s.mode, s.rival, sel) ? throwOpenness(s, i) : 1;
+      const bg = open >= OPEN_SAFE ? C.go : open < 0.5 ? C.stop : sel ? C.amber : C.ink;
+      if (sel) {
+        g.fillStyle = C.amber;
+        g.fillRect(x - 2, y - 2, 7, 9);
+      }
+      g.fillStyle = bg;
       g.fillRect(x - 1, y - 1, 5, 7);
-      drawMicro(g, DIGITS[i], x, y, i === s.selected ? C.ink : C.chalk);
+      drawMicro(g, DIGITS[i], x, y, bg === C.ink ? C.chalk : C.ink);
+      if (open >= OPEN_SAFE) {
+        g.fillStyle = C.go;
+        g.fillRect(x - 2, y + 8, 7, 1);
+      } else if (open < 0.5) {
+        g.fillStyle = C.ink;
+        g.fillRect(x - 2, y + 2, 7, 1);
+      }
     }
   if (v.vs && s.mode === "versus") drawVsTags(g, s, v);
   // The ball.
@@ -219,8 +257,11 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
     const qbCocked = c === QB && v.throwT >= 0.32 && s.phase === "live";
     g.drawImage(atlas.canvas, atlas.ballX, atlas.ballY, 5, 3, viewX(v, s.y[c]) + (qbCocked ? -2 : 2), viewY(v, s.x[c]) - (qbCocked ? 13 : 9), 5, 3);
   }
-  // Aim: the live lead arc (dots spaced by time, lifted by height) and its shadow.
-  if (s.phase === "live" && v.aim.kind) drawAim(g, s, v);
+  // Aim: the charge or the slingshot (dots spaced by time, lifted by height), then the pop text.
+  if (showsAim(s.mode)) {
+    if (s.phase === "live" && v.aim.kind) drawAim(g, s, v);
+    drawPop(g, v);
+  }
   blitBoard(g, v);
   // The column wipe into the kick screen.
   if (v.kick && v.wipe > 0) {
@@ -251,50 +292,129 @@ function drawVsTags(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
   tag(SAFETY, def ? "P2" : "P1", vs.colours[def], C.ink);
 }
 
-function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
+/** A ground ellipse of half-width w (whole pixels, no allocation). */
+function ellipse(g: CanvasRenderingContext2D, cx: number, cy: number, colour: string, w: number) {
+  const h = Math.max(2, Math.round(w * 0.4));
+  const n = Math.max(12, w * 4);
+  g.fillStyle = colour;
+  for (let k = 0; k < n; k++) {
+    const t = (k / n) * Math.PI * 2;
+    g.fillRect(Math.round(cx + Math.cos(t) * w), Math.round(cy + Math.sin(t) * h), 1, 1);
+  }
+}
+function cross(g: CanvasRenderingContext2D, cx: number, cy: number, colour: string) {
+  g.fillStyle = colour;
+  for (let k = -2; k <= 2; k++) {
+    g.fillRect(cx + k, cy + k, 1, 1);
+    g.fillRect(cx + k, cy - k, 1, 1);
+  }
+}
+/** Text in the big face on an ink box, centred on x, clamped inside the field part of the frame. */
+function label(g: CanvasRenderingContext2D, text: string, cx: number, y: number, colour: string) {
+  const w = bigWidth(text);
+  const x = Math.max(3, Math.min(LW - w - 3, cx - (w >> 1))),
+    yy = Math.max(BOARD_H + 3, Math.min(LH - 10, y));
+  g.fillStyle = C.ink;
+  g.fillRect(x - 2, yy - 2, w + 4, 11);
+  drawBig(g, text, x, yy, colour);
+}
+
+function leadHint(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
   const qx = s.x[QB],
     qy = s.y[QB];
-  const tx = v.aim.x,
-    ty = v.aim.y;
-  const d = Math.min(MAX_RANGE, Math.hypot(tx - qx, ty - qy));
+  const l = leadPoint(s, s.selected);
+  const lx = l[0],
+    ly = l[1];
+  g.fillStyle = C.shadow;
+  for (let n = 2; n < 20; n += 2) g.fillRect(viewX(v, qy + ((ly - qy) * n) / 20), viewY(v, qx + ((lx - qx) * n) / 20), 1, 1);
+  ellipse(g, viewX(v, ly), viewY(v, lx), C.chalkDim, 5);
+}
+
+/**
+ * The charge and the slingshot. A charge runs a bright fill along the arc to
+ * the landing marker while a ring closes on it: green (double ring) = let go
+ * now; amber single ring = late, still on target; red, with the arc running
+ * on to an × where the ball will land = too long.
+ */
+function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
+  const a = v.aim;
+  const qx = s.x[QB],
+    qy = s.y[QB];
+  const off = a.state === 4 || a.state === 6;
+  const magnet = a.kind === 1 || a.magnet;
+  // The arc ends where the ball will come down.
+  const ex = off && magnet ? a.landX : magnet ? a.mx : a.x,
+    ey = off && magnet ? a.landY : magnet ? a.my : a.y;
+  const d = Math.min(MAX_RANGE, Math.hypot(ex - qx, ey - qy));
   const T = flightTime(d);
+  const colour = a.state === 2 ? C.go : off ? C.stop : a.kind === 1 ? C.amber : C.chalk;
+  // Charge: dots up to the fill are bright, the rest dim; the slingshot is lit all along.
+  const lit = a.kind === 1 && a.state === 1 ? Math.min(1, a.fill) : 1;
   for (let n = 1; n <= 20; n++) {
     const t = (n / 20) * T;
     const k = n / 20;
-    const x = viewX(v, qy + (ty - qy) * k),
-      y = viewY(v, qx + (tx - qx) * k);
+    const x = viewX(v, qy + (ey - qy) * k),
+      y = viewY(v, qx + (ex - qx) * k);
     if (n % 2 === 0) {
       g.fillStyle = C.shadow;
       g.fillRect(x, y, 1, 1);
     }
-    g.fillStyle = C.chalk;
-    g.fillRect(x, y - Math.round(ballZ(t, T) * 3), 2, 1);
+    const z = y - Math.round(ballZ(t, T) * 3);
+    if (k <= lit) {
+      g.fillStyle = colour;
+      g.fillRect(x, z, 2, 2);
+    } else {
+      g.fillStyle = C.chalkDim;
+      g.fillRect(x, z, 2, 1);
+    }
   }
-  if (v.aim.kind === 2 && v.aim.magnet) {
-    // The receiver the magnet takes: a chalk ring, amber (and doubled) when the pull's power is perfect.
-    const mx = viewX(v, v.aim.my),
-      my = viewY(v, v.aim.mx);
-    ring(g, mx, my, v.aim.perfect ? C.amber : C.chalk, 8);
-    if (v.aim.perfect) ring(g, mx, my, C.amber, 10);
-  } else ring(g, viewX(v, ty), viewY(v, tx), C.amber, 6);
-  // Power meter under the QB with the p* notch.
-  if (v.aim.kind === 1) {
-    const x = viewX(v, qy) - 12,
-      y = viewY(v, qx) + 4;
+  if (a.kind === 1 && a.state === 1) {
+    // The charge's head.
+    const k = lit;
+    const x = viewX(v, qy + (ey - qy) * k),
+      y = viewY(v, qx + (ex - qx) * k) - Math.round(ballZ(k * T, T) * 3);
     g.fillStyle = C.ink;
-    g.fillRect(x, y, 25, 6);
-    g.fillStyle = "#5a1a22";
-    g.fillRect(x + 1, y + 1, 23, 4);
-    const band = Math.round(0.06 * 23);
-    const notch = x + 1 + Math.round(Math.min(1, v.aim.pStar) * 22);
-    g.fillStyle = "#6b8f3a";
-    const b0 = Math.max(x + 1, notch - band);
-    g.fillRect(b0, y + 1, Math.min(2 * band + 1, x + 24 - b0), 4);
+    g.fillRect(x - 2, y - 2, 5, 5);
     g.fillStyle = C.amber;
-    g.fillRect(x + 1, y + 2, Math.round(Math.min(1, v.aim.power) * 23), 2);
-    g.fillStyle = C.chalk;
-    g.fillRect(notch, y, 1, 6);
+    g.fillRect(x - 1, y - 1, 3, 3);
   }
+  if (!magnet) {
+    ring(g, viewX(v, ey), viewY(v, ex), C.amber, 6);
+    return;
+  }
+  // The landing marker at the lead point.
+  const mx = viewX(v, a.my),
+    my = viewY(v, a.mx);
+  if (a.state === 2) {
+    ellipse(g, mx, my, C.go, 8);
+    ellipse(g, mx, my, C.go, 11);
+  } else {
+    ellipse(g, mx, my, C.chalk, 8);
+    // The closing ring: it reaches the marker when the charge does.
+    if (a.kind === 1 && a.state === 1) ellipse(g, mx, my, C.amber, 8 + Math.round(12 * (1 - Math.min(1, a.fill))));
+  }
+  if (off) {
+    const lx = viewX(v, a.landY),
+      ly = viewY(v, a.landX);
+    ellipse(g, lx, ly, C.stop, 5);
+    cross(g, lx, ly, C.stop);
+    if (a.to >= T1) ring(g, viewX(v, s.y[a.to]), viewY(v, s.x[a.to]), C.stop, 9);
+  }
+  if (a.kind === 1 && v.coach) label(g, a.state === 2 ? "LET GO" : a.state === 3 ? "LATE" : a.state === 4 ? "TOO LONG" : "HOLD", mx, my - 34, a.state === 2 ? C.go : a.state === 4 ? C.stop : C.chalk);
+}
+
+/** 0.7 s after a release: PERFECT / LONG / SHORT at the landing point, PUMP FAKE at the QB. */
+function drawPop(g: CanvasRenderingContext2D, v: ViewState) {
+  const a = v.aim;
+  if (a.pop < 0) return;
+  if (performance.now() - a.popAt > 700) {
+    a.pop = -1;
+    return;
+  }
+  const text = a.pop === 2 ? "PERFECT" : a.pop === 4 ? "LONG" : a.pop === 6 ? "SHORT" : a.pop === 5 ? "PUMP FAKE" : "";
+  if (!text) return;
+  const colour = a.pop === 2 ? C.go : a.pop === 5 ? C.chalk : C.stop;
+  label(g, text, viewX(v, a.popY), viewY(v, a.popX) - (a.pop === 5 ? 34 : 22), colour);
 }
 
 /** Frame px of receiver i's body centre, for pointer hit tests. */

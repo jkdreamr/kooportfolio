@@ -26,7 +26,7 @@ const PullBack = () => (
 );
 const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
 
-type Lines = { presnap: ReactNode; live: ReactNode; run: ReactNode; kick: ReactNode; wait: ReactNode };
+type Lines = { presnap: ReactNode; live: ReactNode; liveShort: ReactNode; run: ReactNode; kick: ReactNode; wait: ReactNode };
 const LINES: Record<LastInput, Lines> = {
   keys: {
     presnap: (
@@ -37,8 +37,13 @@ const LINES: Record<LastInput, Lines> = {
     ),
     live: (
       <>
-        <KeyHint action="optionPrev" />
-        <KeyHint action="optionNext" /> receiver · hold <K>Space</K> throw · <KeyHint action="interact" /> quick · <K>WASD</K> move
+        <K>1</K>–<K>4</K> pass · hold and let go on green: perfect · <KeyHint action="optionPrev" />
+        <KeyHint action="optionNext" /> + <K>Space</K> · <K>WASD</K> move
+      </>
+    ),
+    liveShort: (
+      <>
+        Press <K>1</K> <K>2</K> <K>3</K> <K>4</K>: pass to that number
       </>
     ),
     run: (
@@ -66,7 +71,12 @@ const LINES: Record<LastInput, Lines> = {
     ),
     live: (
       <>
-        <Cursor /> Click a receiver, or <PullBack /> drag back and let go
+        <Cursor /> Click a receiver · hold for a perfect pass · or <PullBack /> drag back and let go
+      </>
+    ),
+    liveShort: (
+      <>
+        <Cursor /> Click a receiver to pass
       </>
     ),
     run: (
@@ -93,7 +103,12 @@ const LINES: Record<LastInput, Lines> = {
     ),
     live: (
       <>
-        <Finger /> Tap a receiver, or <PullBack /> pull back and let go
+        <Finger /> Tap a receiver · hold for a perfect pass · or <PullBack /> pull back
+      </>
+    ),
+    liveShort: (
+      <>
+        <Finger /> Tap a receiver to pass
       </>
     ),
     run: (
@@ -116,10 +131,12 @@ const LINES: Record<LastInput, Lines> = {
 
 export function Hint({ last, phase, short = false }: { last: LastInput; phase: Phase; short?: boolean }) {
   const l = LINES[last];
-  const line = phase === "presnap" ? l.presnap : phase === "live" || phase === "air" ? l.live : phase === "run" || phase === "dead" ? l.run : phase === "rival" ? l.wait : phase === "kick" ? l.kick : null;
+  const line = phase === "presnap" ? l.presnap : phase === "live" || phase === "air" ? (short ? l.liveShort : l.live) : phase === "run" || phase === "dead" ? l.run : phase === "rival" ? l.wait : phase === "kick" ? l.kick : null;
   if (!line) return null;
   return <span className={short ? "fb-hint-line fb-hint-short" : "fb-hint-line"}>{line}</span>;
 }
 
 /** Three prompts, one sentence each (≤ 9 words). */
 export const TUTORIAL = [{ text: "Snap the ball." }, { text: "Throw to the open man." }, { text: "Run! Take it to the end zone." }] as const;
+/** The one extra prompt for players who have not charged a throw yet. */
+export const HOLD_PROMPT = "Hold the number. Let go on green.";
