@@ -184,7 +184,7 @@ export function stepOrbit(dt: number, key: number, reduced: boolean) {
 
 /**
  * Walk-view look-around: a yaw and a small pitch on top of the walk camera's
- * fixed heading. Drags (WorldZoomInput) and WALK_LOOK_KEYS (Hub) write it; after
+ * fixed heading. Drags (WorldZoomInput) and keymap's WALK_LOOK_KEYS (Hub) write it; after
  * WALK_LOOK_RETURN_SECONDS of walking it eases back behind the player. Keys
  * and the stick keep the unrotated heading, so the controls never change
  * under the player; the camera comes back to them instead.
@@ -197,13 +197,6 @@ export const walkLook = {
   walked: 0,
   /** This frame's turn is the ease back, not the visitor's hand. */
   easing: false,
-};
-/** Keys that turn the walk view (lower-case `KeyboardEvent.key`, as
- * core/input's `keys` holds them). Empty on purpose: Q/E are out of reach
- * beside WASD, and the coming key remap binds these. */
-export const WALK_LOOK_KEYS: { left: string[]; right: string[] } = {
-  left: [],
-  right: [],
 };
 export const WALK_LOOK_PITCH_MIN = -0.08;
 export const WALK_LOOK_PITCH_MAX = 0.22;

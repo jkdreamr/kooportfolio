@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { runtime, useGame } from "./store";
 import { escapeGameMode } from "./gameMode";
 import { gameInputEnabled, useStage } from "../../stage/contract";
+import { held, is, useWalkHand } from "./keymap";
 export const keys = new Set<string>();
 /** Controls whose own Space/Enter activation must not be cancelled. */
 const ACTIVATABLE = "button, a, [role=button], summary";
@@ -61,18 +62,11 @@ export function useInput(interact: () => void) {
         if (s.panel !== "none") useGame.setState({ panel: "none" });
         else useGame.setState({ paused: !s.paused });
       }
-      if (k === "e") interact();
-      if (k === "1") runtime.raceCadence = 24;
-      if (k === "2") runtime.raceCadence = 30;
-      if (k === "3") runtime.raceCadence = 36;
-      if (
-        k === "r" &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        useGame.getState().scene === "rowing"
-      )
-        runtime.raceCatch = true;
+      if (is("interact", k)) interact();
+      // Chips follow the walking hand: arrows show E/Q, WASD shows K/U.
+      const arrows = k.startsWith("arrow");
+      if (arrows !== useWalkHand.getState().arrows && (arrows || "wasd".includes(k)))
+        useWalkHand.setState({ arrows });
       if (k === " " && useGame.getState().scene === "basketball")
         runtime.shooting = true;
     };
@@ -89,7 +83,6 @@ export function useInput(interact: () => void) {
       touch.z = 0;
       runtime.shooting = false;
       runtime.burst = false;
-      runtime.raceCatch = false;
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keydown", closeGame, true);
@@ -105,14 +98,8 @@ export function useInput(interact: () => void) {
   }, [interact]);
 }
 export function movement(): [number, number] {
-  let x =
-    Number(keys.has("d") || keys.has("arrowright")) -
-    Number(keys.has("a") || keys.has("arrowleft")) +
-    touch.x;
-  let z =
-    Number(keys.has("s") || keys.has("arrowdown")) -
-    Number(keys.has("w") || keys.has("arrowup")) +
-    touch.z;
+  let x = Number(held("right", keys)) - Number(held("left", keys)) + touch.x;
+  let z = Number(held("down", keys)) - Number(held("up", keys)) + touch.z;
   const length = Math.hypot(x, z);
   if (length > 1) {
     x /= length;

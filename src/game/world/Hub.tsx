@@ -54,6 +54,7 @@ import {
 } from "./Models";
 import { runtime, useGame, walkTo } from "../core/store";
 import { keys, movement, movementSpeed } from "../core/input";
+import { held, WALK_LOOK_KEYS } from "../core/keymap";
 import { footstep } from "../core/sound";
 import {
   canStand,
@@ -86,7 +87,6 @@ import {
   stepOrbit,
   stepWalkLook,
   useWorldView,
-  WALK_LOOK_KEYS,
   viewRuntime,
   walkLook,
   walkLookReset,
@@ -523,25 +523,26 @@ export function Walker({
     const turned = orbitOffset.current;
     if (interior) turned.copy(offset.current);
     else {
-      // Village view look-around: Q/E turn it unless they have a job here
-      // (E uses what is near, Q drops what is carried).
+      // Village view look-around: J/L turn it; Q/E too unless they have a
+      // job here (E uses what is near, Q drops what is carried).
       const lookable =
         enabled && !state.paused && !state.overlayLocked && state.panel === "none";
       const villageView = lookable && useWorldView.getState().view === "diorama";
       const key = villageView
         ? Number(
-            keys.has("q") &&
-              !carriedIn(state.world, useActivities.getState().play),
+            held("lookLeft", keys) ||
+              (held("lookLeftFree", keys) &&
+                !carriedIn(state.world, useActivities.getState().play)),
           ) -
           Number(
-            keys.has("e") &&
-              state.near === "" &&
-              !useInteractables.getState().focus,
+            held("lookRight", keys) ||
+              (held("lookRightFree", keys) &&
+                state.near === "" &&
+                !useInteractables.getState().focus),
           )
         : 0;
       stepOrbit(dt, key, !!reducedMotion?.matches);
-      // Walk view: drags turn it; keys only through WALK_LOOK_KEYS (unbound
-      // until the key remap gives them a home).
+      // Walk view: drags turn it, and WALK_LOOK_KEYS (J/L).
       const walkKey =
         lookable && !villageView
           ? Number(WALK_LOOK_KEYS.left.some((k) => keys.has(k))) -
