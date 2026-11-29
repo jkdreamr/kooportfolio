@@ -24,7 +24,7 @@ export function journeyEase(progress: number) {
 
 // Integrate a smooth acceleration ramp, with a steady-speed cruise between
 // the ramps. A whole-trip ease would concentrate too much speed at the middle.
-function journeyDistance(p: number): number {
+export function journeyDistance(p: number): number {
   const ramp = 0.18;
   if (p > 1 - ramp) return 1 - journeyDistance(1 - p);
   if (p >= ramp) return (p - ramp / 2) / (1 - ramp);
@@ -181,6 +181,46 @@ export function boardingPose(
   };
 }
 
+/* ------------------------------------------------ the jet's flight profile */
+
+/** Track distance (0–1) where the jet lifts off and touches down. */
+export const PLANE_LIFTOFF = 0.07;
+export const PLANE_TOUCHDOWN = 0.945;
+const DEG = Math.PI / 180;
+const mix = (a: number, b: number, w: number) => a + (b - a) * w;
+/** ds/dp of the ride's distance curve. */
+export function journeySpeed(p: number) {
+  const q = Math.min(p, 1 - p) / 0.18;
+  return q >= 1 ? 1 / 0.82 : (3 * q * q - 2 * q * q * q) / 0.82;
+}
+/** Height above the apron at track distance `s`: smooth (C2) everywhere. */
+export function planeAltitude(s: number) {
+  if (s <= PLANE_LIFTOFF || s >= PLANE_TOUCHDOWN) return 0;
+  if (s < 0.36) return 36 * journeyEase((s - PLANE_LIFTOFF) / (0.36 - PLANE_LIFTOFF));
+  if (s <= 0.64) return 36;
+  return 36 * (1 - journeyEase((s - 0.64) / (PLANE_TOUCHDOWN - 0.64)));
+}
+/** Nose-up attitude (radians): rotate, climb, cruise, descend, flare,
+ * derotate, and a small dip as the brakes bite. */
+function planePitch(s: number) {
+  const a = 2 * Math.PI * s;
+  const fpa =
+    Math.atan(
+      (planeAltitude(s + 1e-4) - planeAltitude(s - 1e-4)) /
+        2e-4 /
+        (Math.hypot(45 * Math.sin(a), 70 * Math.cos(a)) * Math.PI * 2),
+    ) / DEG;
+  let deg = 9 * journeyEase((s - 0.036) / 0.06);
+  deg = mix(deg, 16 * Math.tanh((fpa + 4) / 16), journeyEase((s - 0.08) / 0.05));
+  deg = mix(deg, 2, journeyEase((s - 0.26) / 0.13));
+  deg = mix(deg, 2 + 0.12 * fpa, journeyEase((s - 0.63) / 0.05));
+  deg = mix(deg, 6, journeyEase((s - 0.9) / (PLANE_TOUCHDOWN - 0.9)));
+  deg = mix(deg, 0, journeyEase((s - PLANE_TOUCHDOWN) / 0.03));
+  const dip = (s - 0.975) / 0.008;
+  if (dip > 0 && dip < 1) deg -= 0.6 * Math.sin(Math.PI * dip);
+  return deg * DEG;
+}
+
 export type JourneyPose = { x: number; y: number; z: number; heading: number; pitch: number; roll?: number };
 
 /** Same-world camera/vehicle path. The region changes offshore at the midpoint. */
@@ -192,27 +232,26 @@ export function journeyPose(
 ): JourneyPose {
   const p = Math.max(0, Math.min(1, progress));
   if (mode === "plane") {
-    // Taxi before lifting off, ease into cruise, then flare and roll to a stop.
     const [x, z] = journeyGate(mode, world);
-    const distance = journeyDistance(p);
-    const a = distance * Math.PI * 2;
-    const altitude = (s: number) =>
-      36 * Math.sin(Math.PI * journeyEase((s - 0.025) / 0.95));
-    const slope =
-      (altitude(distance + 0.0001) - altitude(distance - 0.0001)) / 0.0002;
-    const horizontal =
-      Math.hypot(45 * Math.sin(a), 70 * Math.cos(a)) * Math.PI * 2;
-    const airborne =
-      journeyEase((distance - 0.025) / 0.12) *
-      journeyEase((0.975 - distance) / 0.12);
+    const s = journeyDistance(p);
+    const a = s * Math.PI * 2;
+    const sin = Math.sin(a),
+      cos = Math.cos(a);
+    const pitch = planePitch(s);
     return {
-      x: x + 45 * (1 - Math.cos(a)),
-      y: 1.2 + altitude(distance),
-      z: z + 4 + 70 * Math.sin(a),
-      heading: Math.atan2(45 * Math.sin(a), 70 * Math.cos(a)),
+      x: x + 45 * (1 - cos),
+      // Pivot about the main wheels while the nose is up on the ground.
+      y: 1.2 + planeAltitude(s) + Math.max(0, 0.6 * Math.sin(pitch) - 1.2 * (1 - Math.cos(pitch))),
+      z: z + 4 + 70 * sin,
+      heading: Math.atan2(45 * sin, 70 * cos),
       // Local +Z is the nose: negative X rotation pitches it upwards.
-      pitch: -Math.atan2(slope, horizontal),
-      roll: -0.16 * airborne,
+      pitch: -pitch,
+      // Bank for the turn (lateral acceleration v²κ over g), rolled in after
+      // liftoff and level again before the flare. The track turns left.
+      roll:
+        -Math.atan((10 * journeySpeed(p) ** 2) / Math.hypot(45 * sin, 70 * cos)) *
+        journeyEase((s - 0.1) / 0.06) *
+        journeyEase((0.905 - s) / 0.075),
     };
   }
   const rail = railForWorld(world);

@@ -862,7 +862,7 @@ export function voiceLevel(name: PaletteName, levelJitter = 1, gain = 1) {
 
 /* ----------------------------------------------------------------- loops */
 
-export type LoopName = "sizzle" | "wheels" | "fountain-bed" | "crowd" | "room-tone";
+export type LoopName = "sizzle" | "wheels" | "fountain-bed" | "crowd" | "room-tone" | "jet";
 export type LoopHandle = {
   /** 0–1 drive (speed for wheels, swell for crowd). */
   set: (drive: number) => void;
@@ -874,6 +874,7 @@ export const LOOP_SPECS: Record<LoopName, { bus: Bus; level: number; send: numbe
   "fountain-bed": { bus: "ambience", level: 0.05, send: 0.15 },
   crowd: { bus: "ambience", level: 0.06, send: 0.2 },
   "room-tone": { bus: "ambience", level: 0.02, send: 0 },
+  jet: { bus: "sfx", level: 0.05, send: 0.08 },
 };
 
 /**
@@ -907,21 +908,32 @@ export function buildLoop(ctx: BaseAudioContext, out: GainNode, name: LoopName) 
     flicker.connect(out);
     lfo.start(t);
     sources.push(lfo);
-  } else if (name === "wheels") {
-    const band = ctx.createBiquadFilter(),
+  } else if (name === "wheels" || name === "jet") {
+    // Jet: the same rolling band as a roar, plus a narrow fan whine, both
+    // spooling with the throttle (a slow lag, as turbines do).
+    const jet = name === "jet",
+      band = ctx.createBiquadFilter(),
+      whine = ctx.createBiquadFilter(),
       drive = ctx.createGain();
-    band.type = "bandpass";
+    band.type = whine.type = "bandpass";
     band.Q.value = 0.7;
     band.frequency.value = 400;
+    whine.Q.value = 30;
     drive.gain.value = 0;
     src.connect(band);
     band.connect(drive);
+    if (jet) {
+      src.connect(whine);
+      whine.connect(drive);
+    }
     drive.connect(out);
     set = (d) => {
       const k = Math.min(1, Math.max(0, d)),
-        now = ctx.currentTime;
-      band.frequency.setTargetAtTime(400 + 1000 * k, now, 0.05);
-      drive.gain.setTargetAtTime(k, now, 0.05);
+        now = ctx.currentTime,
+        lag = jet ? 0.5 : 0.05;
+      band.frequency.setTargetAtTime(jet ? 250 + 450 * k : 400 + 1000 * k, now, lag);
+      whine.frequency.setTargetAtTime(2400 * (0.7 + 0.55 * k), now, lag);
+      drive.gain.setTargetAtTime(k, now, lag);
     };
   } else if (name === "fountain-bed") {
     // Falling water: broad hiss plus a lower splash band, gently modulated.

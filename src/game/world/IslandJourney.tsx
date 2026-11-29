@@ -25,9 +25,9 @@ import { WORLDS } from "../core/worlds";
 import { autoHour, daylightClock, useTimeOfDay } from "../core/timeOfDay";
 import { TIME_PRESETS } from "../core/daylight";
 import { cue } from "../core/audio/cues";
-import { exposeQa } from "../../stage/qa";
+import { exposeQa, qaEnabled } from "../../stage/qa";
 import { Character } from "./Models";
-import { JourneyTrain, PassengerJet, PassengerStairs } from "./TravelVehicles";
+import { JourneyTrain, PassengerStairs } from "./TravelVehicles";
 import {
   ISLAND_CAMERA_OFFSET,
   islandCenter,
@@ -39,6 +39,7 @@ import { footstep, sound } from "../core/sound";
 import { journeyAtmosphere } from "./env/atmosphere";
 import { cloudGeometry, cloudLikeMaterial } from "./env/Clouds";
 import { compileBehindVeil } from "./veilCompile";
+import { FlyingJet, JetEffects, stepJet, type JetSignal } from "./JetFlight";
 
 export type IslandTrip = TravelOption & {
   from: TravelWorld;
@@ -56,6 +57,7 @@ export const journeyRuntime = {
   veil: 0,
   chase: 0,
   frozen: false,
+  seek: null as number | null,
 };
 exposeQa({ journey: journeyRuntime });
 
@@ -121,6 +123,7 @@ export function IslandJourney({
   // The destination compiles behind the full veil before it is drawn.
   const veilCompile = useRef<ReturnType<typeof compileBehindVeil> | null>(null);
   const trainCars = useRef<THREE.Group>(null);
+  const jet = useRef<JetSignal>({ stage: "approach", p: 0, board: 0, veil: 0, reduced });
   const wisps = useRef<THREE.InstancedMesh>(null);
   const wispMaterial = useMemo(cloudLikeMaterial, []);
   useEffect(() => () => wispMaterial.dispose(), [wispMaterial]);
@@ -326,6 +329,11 @@ export function IslandJourney({
           veilCompile.current?.reveal();
         }
       } else r.seconds += dt;
+      // QA captures jump along the ride (`__qa.journey.seek = p`).
+      if (qaEnabled() && journeyRuntime.seek !== null) {
+        r.seconds = journeyRuntime.seek * rideSeconds;
+        journeyRuntime.seek = null;
+      }
       // Never past the midpoint without the swap: hold there (fully veiled)
       // until it happens, however large a frame's step was.
       const p = rideProgress(r.seconds, rideSeconds, arrived.current);
@@ -575,6 +583,15 @@ export function IslandJourney({
         wispMaterial.opacity = 0.6 * r.veil;
       }
     }
+    if (plane) {
+      const signal = jet.current;
+      signal.stage = phase.current;
+      signal.p = r.p;
+      signal.veil = r.veil;
+      signal.reduced = reduced;
+      signal.board = phase.current === "board" ? Math.min(1, time.current / 3.2) : phase.current === "approach" ? 0 : 1;
+      stepJet(signal, camera, dt);
+    }
     if (phase.current === "done") {
       runtime.heading = actor.current?.rotation.y ?? heading;
       journeyAtmosphere.veil = 0;
@@ -612,11 +629,12 @@ export function IslandJourney({
         rotation={[0, parked.heading, 0]}
       >
         {trip.mode === "plane" ? (
-          <PassengerJet />
+          <FlyingJet signal={jet} />
         ) : (
           <JourneyTrain carsRef={trainCars} />
         )}
       </group>
+      {trip.mode === "plane" && <JetEffects signal={jet} vehicle={vehicle} />}
       <instancedMesh
         ref={wisps}
         args={[cloudGeometry, wispMaterial, WISPS]}

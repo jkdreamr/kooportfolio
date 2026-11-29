@@ -17,11 +17,20 @@ import { journeyGate } from "../core/journey";
 import { announceArrival } from "../core/arrival";
 import { Box, Cylinder, Sign } from "./Models";
 import { PassengerJet, PassengerStairs } from "./TravelVehicles";
-import { IslandJourney, type IslandTrip, type JourneyControl } from "./IslandJourney";
+import type { IslandJourney as JourneyView, IslandTrip, JourneyControl } from "./IslandJourney";
 import "./world-travel.css";
 import { screenOverlayNoOcclude, screenOverlayPosition, screenOverlayStyle } from "./screenOverlay";
 
 export type { TravelWorld, TravelMode } from "../core/travel";
+
+// The journey (both vehicles in motion, the flying jet's parts, lights,
+// vapour and sound) is its own chunk: fetched shortly after the hub mounts,
+// and a booking waits for it, so nothing hides before the journey can draw.
+let Journey: typeof JourneyView | null = null;
+const loadJourney = () =>
+  import("./IslandJourney").then((m) => {
+    Journey = m.IslandJourney;
+  });
 
 function clearTravelInput() {
   keys.clear();
@@ -100,6 +109,7 @@ export function WorldTravel({
   const departuresArmed = useRef(false);
   const journeyControl = useRef<JourneyControl>({ cancel: false });
   const [trip, setTrip] = useState<IslandTrip | null>(null);
+  const booking = useRef(false);
   const request = useGame((s) => s.travelRequest);
   const paused = useGame((s) => s.paused);
   const hidden = useGame((s) => s.paused || s.panel !== "none") || disabled;
@@ -191,12 +201,25 @@ export function WorldTravel({
         !canTravel(world, option.destination, option.mode)
       )
         return;
-      const origin: [number, number] = [runtime.x, runtime.z];
       clearTravelInput();
-      setTrip({ ...option, from: world, origin, heading: runtime.heading });
+      if (booking.current) return;
+      booking.current = true;
+      void loadJourney()
+        .then(() => {
+          const origin: [number, number] = [runtime.x, runtime.z];
+          setTrip({ ...option, from: world, origin, heading: runtime.heading });
+        })
+        .catch(() => {})
+        .finally(() => {
+          booking.current = false;
+        });
     },
     [hidden, traveling, world],
   );
+  useEffect(() => {
+    const id = setTimeout(() => void loadJourney().catch(() => {}), 3000);
+    return () => clearTimeout(id);
+  }, []);
   useEffect(() => {
     // Keep the booking until the local loop has let the passenger off.
     if (!request || hidden || traveling) return;
@@ -208,8 +231,8 @@ export function WorldTravel({
   return (
     <group>
       <Airport traveling={traveling} world={world} />
-      {trip && (
-        <IslandJourney
+      {trip && Journey && (
+        <Journey
           trip={trip}
           world={world}
           reduced={reduced}

@@ -116,22 +116,16 @@ describe("world-space transport", () => {
     }
   });
 
-  it("pitches with the flight path and banks only after takeoff", () => {
+  it("rotates on the mains, climbs nose up, banks into the turn and levels before the flare", () => {
     const climb = journeyPose("plane", 0.3);
     const descent = journeyPose("plane", 0.7);
-    expect(climb.pitch).toBeLessThan(0);
-    expect(descent.pitch).toBeGreaterThan(0);
-    expect(climb.pitch).toBeCloseTo(-descent.pitch);
+    expect(climb.pitch).toBeLessThan(-0.15);
+    expect(Math.abs(descent.pitch)).toBeLessThan(0.06);
     expect(journeyPose("plane", 0.04).y).toBeCloseTo(1.2);
     expect(journeyPose("plane", 0.04).roll).toBeCloseTo(0);
-    expect(climb.roll).toBeLessThan(0);
-    const before = journeyPose("plane", 0.3 - 0.0001);
-    const after = journeyPose("plane", 0.3 + 0.0001);
-    const tangentPitch = -Math.atan2(
-      after.y - before.y,
-      Math.hypot(after.x - before.x, after.z - before.z),
-    );
-    expect(climb.pitch).toBeCloseTo(tangentPitch, 4);
+    expect(climb.roll).toBeLessThan(-0.2);
+    // Bank follows the turn: steeper at the ellipse's tight ends than mid-cruise.
+    expect(Math.abs(journeyPose("plane", 0.5).roll ?? 0)).toBeLessThan(Math.abs(climb.roll ?? 0));
   });
 
   it("walks a reversible boarding path from ground level into the cabin", () => {

@@ -27,42 +27,76 @@ export function JourneyTrain({
   );
 }
 
-export function PassengerJet() {
+/** The jet's fixed parts (fuselage, nose, door, tail, windows). Nose is +Z;
+ * its left (red light) is +X. The ground is 1.2 below the origin. */
+export function JetBody() {
   return (
-    <group>
+    <>
       <Ball p={[0, 0, 0]} s={[0.65, 0.65, 4]} c="#ece5cf" />
       <Ball p={[0, 0.28, 2.8]} s={[0.52, 0.32, 0.8]} c="#527781" />
       <Box p={[-0.625, 0, -1.7]} s={[0.06, 0.8, 0.65]} c="#526673" />
-      <Box
-        p={[0, -0.02, -0.2]}
-        s={[8.5, 0.15, 1.6]}
-        r={[0, -0.12, 0]}
-        c="#d6d4c5"
-      />
       <Box p={[0, 0.2, -2.9]} s={[3.5, 0.12, 1]} c="#356a67" />
-      <Box
-        p={[0, 0.95, -2.8]}
-        s={[0.18, 1.8, 1.5]}
-        r={[-0.25, 0, 0]}
-        c="#356a67"
-      />
-      {[-1, 1].flatMap((side) => [
-        <Cylinder
-          key={`engine:${side}`}
-          p={[side * 2.25, -0.45, 0.05]}
-          s={[0.36, 1.6, 0.36]}
-          r={[Math.PI / 2, 0, 0]}
-          c="#657d7b"
-        />,
-        ...[-1.8, -1.1, -0.4, 0.3, 1, 1.7].map((z) => (
-          <Box
-            key={`${side}:${z}`}
-            p={[side * 0.61, 0.15, z]}
-            s={[0.08, 0.2, 0.26]}
-            c="#476673"
-          />
+      <Box p={[0, 0.95, -2.8]} s={[0.18, 1.8, 1.5]} r={[-0.25, 0, 0]} c="#356a67" />
+      {[-1, 1].flatMap((side) =>
+        [-1.8, -1.1, -0.4, 0.3, 1, 1.7].map((z) => (
+          <Box key={`${side}:${z}`} p={[side * 0.61, 0.15, z]} s={[0.08, 0.2, 0.26]} c="#476673" />
         )),
-      ])}
+      )}
+    </>
+  );
+}
+
+/** Wing, nacelle (with its dark intake and core) and landing-gear leg
+ * geometry, shared by the parked jet and the flying one. */
+export const JET = {
+  wing: { p: [0, -0.02, -0.2], yaw: -0.12, s: [8.5, 0.15, 1.6] },
+  engineX: 2.25,
+  engineY: -0.45,
+  nose: [0, -0.5, 2.3],
+  main: [0.9, -0.12, -0.6],
+} as const;
+const ROT_Z: [number, number, number] = [Math.PI / 2, 0, 0];
+const AXLE: [number, number, number] = [0, 0, Math.PI / 2];
+
+/** One gear leg hanging from its hinge: strut and wheel, wheel bottom on
+ * the ground. */
+export function GearLeg({ length, width }: { length: number; width: number }) {
+  return (
+    <>
+      <Cylinder p={[0, -length / 2, 0]} s={[0.055, length, 0.055]} c="#d6d4c5" />
+      <Cylinder p={[0, -length, 0]} s={[0.16, width, 0.16]} r={AXLE} c="#476673" />
+    </>
+  );
+}
+
+/** Nacelle parts that do not move: intake face and exhaust core. */
+export function EngineCore({ x }: { x: number }) {
+  return (
+    <>
+      <Cylinder p={[x, JET.engineY, 0.86]} s={[0.32, 0.02, 0.32]} r={ROT_Z} c="#476673" />
+      <Cylinder p={[x, JET.engineY, -0.53]} s={[0.26, 0.85, 0.26]} r={ROT_Z} c="#476673" />
+    </>
+  );
+}
+
+export function PassengerJet() {
+  const { wing, engineX, engineY, nose, main } = JET;
+  return (
+    <group>
+      <JetBody />
+      <Box p={[...wing.p]} s={[...wing.s]} r={[0, wing.yaw, 0]} c="#d6d4c5" />
+      <group position={[...nose]}>
+        <GearLeg length={0.54} width={0.18} />
+      </group>
+      {[-1, 1].map((side) => (
+        <group key={side}>
+          <Cylinder p={[side * engineX, engineY, 0.05]} s={[0.36, 1.6, 0.36]} r={ROT_Z} c="#657d7b" />
+          <EngineCore x={side * engineX} />
+          <group position={[side * main[0], main[1], main[2]]}>
+            <GearLeg length={0.92} width={0.3} />
+          </group>
+        </group>
+      ))}
     </group>
   );
 }
