@@ -259,7 +259,9 @@ describe("separate worlds", () => {
   it("extends the photo booth street to every market stall and links the picnic deck", () => {
     const [photoX, , photoZ] = PHOTO_BOOTH_ORIGIN;
     for (const x of KOREA_MARKET.stalls) {
-      expect(canWalk(x, KOREA_MARKET.z, "korea")).toBe(false);
+      // The counter is solid; the aisle behind it, under the canopy, is not.
+      expect(canWalk(x, KOREA_MARKET.z + 2.2, "korea")).toBe(false);
+      expect(canWalk(x, KOREA_MARKET.z, "korea")).toBe(true);
       expect(canWalk(x, KOREA_MAIN_STREET_Z, "korea")).toBe(true);
       expect(
         findPath([photoX, photoZ + 2], [x, KOREA_MAIN_STREET_Z], "korea")
