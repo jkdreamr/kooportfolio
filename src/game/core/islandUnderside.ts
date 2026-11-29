@@ -590,6 +590,37 @@ function pushStrip(
   }
 }
 
+/** A ring `f` of the way from `upper` to `lower` (the upper ring's vertex
+ * count; a half-count lower ring is read at midpoints), pushed out from the
+ * ring's centre by `out`. */
+function between(upper: V3[], lower: V3[], f: number, out: number): V3[] {
+  const n = upper.length,
+    half = lower.length !== n;
+  let cx = 0,
+    cz = 0;
+  for (const [x, , z] of upper) {
+    cx += x / n;
+    cz += z / n;
+  }
+  return upper.map((u, i) => {
+    const a = half ? lower[(i >> 1) % lower.length] : lower[i],
+      b = half && i & 1 ? lower[((i >> 1) + 1) % lower.length] : a;
+    const x = u[0] + ((a[0] + b[0]) / 2 - u[0]) * f,
+      z = u[2] + ((a[2] + b[2]) / 2 - u[2]) * f;
+    return [cx + (x - cx) * out, u[1] + ((a[1] + b[1]) / 2 - u[1]) * f, cz + (z - cz) * out];
+  });
+}
+
+/** A strip in three bands: rock, a seam (`f`–`g` of the way down, proud of
+ * the face by `out`) in another stratum, rock again. */
+function bedded(mesh: RockMesh, upper: V3[], lower: V3[], color: (i: number) => V3, seam: (i: number) => V3, f: number, g: number, out: number) {
+  const a = between(upper, lower, f, out),
+    b = between(upper, lower, g, out);
+  pushStrip(mesh, upper, a, color);
+  pushStrip(mesh, a, b, seam);
+  pushStrip(mesh, b, lower, color);
+}
+
 /** Fan from a ring to a single point; `down` faces the fan downward. */
 function pushFan(
   mesh: RockMesh,
@@ -678,6 +709,8 @@ function isletRings(shape: IsletShape, depth: number): {
   };
 }
 
+/** Topsoil under every islet's turf. */
+const SOIL = "#5e4632";
 const models = new Map<WorldId, UndersideModel>();
 
 /** Built once per world and cached; the result is shared and must not be mutated. */
@@ -751,7 +784,7 @@ export function undersideModel(world: WorldId): UndersideModel {
   const strataColor = (band: number, t: number, ...key: number[]) =>
     shade(
       spec.strata[((band % spec.strata.length) + spec.strata.length) % spec.strata.length],
-      (1 - spec.darken * Math.min(1, t)) * (0.9 + hash01(spec.seed, ...key) * 0.12),
+      (1 - spec.darken * Math.min(2, t)) * (0.9 + hash01(spec.seed, ...key) * 0.12),
     );
   let wall = 0;
   for (let k = 0; k < rings.length; k++) {
@@ -763,7 +796,13 @@ export function undersideModel(world: WorldId): UndersideModel {
       spec.profile[k + 1].t - spec.profile[k].t < 0.02;
     const band = undercut ? wall : wall++;
     const color = (i: number) => strataColor(band, t, k, i, 3);
-    if (k + 1 < rings.length) pushStrip(rock, upper, rings[k + 1].points, color);
+    if (k + 1 < rings.length && !undercut) {
+      // Layered strata: a thin seam (the next stratum, darker) proud of the
+      // face a third of the way down each band, so the cliff reads as
+      // bedded rock and soil rather than one smooth cone.
+      const f = 0.28 + hash01(spec.seed, k, 5) * 0.14;
+      bedded(rock, upper, rings[k + 1].points, color, (i) => strataColor(band + 1, t * 1.6, k, i, 4), f, f + 0.12, 1.012);
+    } else if (k + 1 < rings.length) pushStrip(rock, upper, rings[k + 1].points, color);
     else pushFan(rock, upper, apex, true, color);
   }
 
@@ -812,8 +851,15 @@ export function undersideModel(world: WorldId): UndersideModel {
     const rootCenter: V3 = [ax, rootY + 0.5, az];
     pushFan(rock, spireRings[0], rootCenter, false, (i) => strataColor(0, 0.5, s, i, 46));
     for (let level = 0; level + 1 < spireRings.length; level++)
-      pushStrip(rock, spireRings[level], spireRings[level + 1], (i) =>
-        strataColor(level + s, 0.55 + levels[level] * 0.45, s, level, i, 47),
+      bedded(
+        rock,
+        spireRings[level],
+        spireRings[level + 1],
+        (i) => strataColor(level + s, 0.55 + levels[level] * 0.45, s, level, i, 47),
+        (i) => strataColor(level + s + 1, 1.5, s, level, i, 49),
+        0.5,
+        0.64,
+        1.04,
       );
     pushFan(rock, spireRings[spireRings.length - 1], tip, true, (i) =>
       strataColor(s + 1, 1, s, i, 48),
@@ -866,8 +912,16 @@ export function undersideModel(world: WorldId): UndersideModel {
               66,
             );
     pushFan(rock, rings3[0], [cx, cy + (spec.isletShape === "mesa" ? 0.04 : 0.22), cz], false, colorFor(-2, 0));
-    for (let level = 0; level + 1 < rings3.length; level++)
-      pushStrip(rock, rings3[level], rings3[level + 1], colorFor(shapeRings[level].band, level));
+    for (let level = 0; level + 1 < rings3.length; level++) {
+      const band = shapeRings[level].band;
+      if (band < 1) {
+        // The turf, then a dark band of soil under it.
+        pushStrip(rock, rings3[level], rings3[level + 1], band === 0 ? (i) => shade(SOIL, 0.85 + hash01(spec.seed, n, i, 67) * 0.15) : colorFor(band, level));
+        continue;
+      }
+      // Rock below, bedded: a darker seam in each layer.
+      bedded(rock, rings3[level], rings3[level + 1], colorFor(band, level), colorFor(band + 3, level + 4), 0.6, 0.78, 1.03);
+    }
     const tip: V3 = [cx, cy - (bottom === "point" ? islet.depth : 0.93 * islet.depth), cz];
     pushFan(rock, rings3[rings3.length - 1], tip, true, colorFor(4, 9));
     return [...rings3, [tip]];

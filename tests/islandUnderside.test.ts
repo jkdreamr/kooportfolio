@@ -80,7 +80,9 @@ describe("floating-island undersides", () => {
   it.each(WORLDS)("keeps %s within the triangle budget", (world) => {
     const rock = undersideModel(world).rock.positions.length / 9;
     const falls = undersideFalls(world).indices.length / 3;
-    expect(rock).toBeLessThan(5000);
+    // Bedded strata (a seam in every band) roughly doubled the rock; still
+    // a few thousand triangles against a scene of ~300k.
+    expect(rock).toBeLessThan(8000);
     expect(falls).toBeLessThan(200);
     expect(undersideClouds(world).length).toBeLessThanOrEqual(40);
   });

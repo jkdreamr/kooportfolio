@@ -643,6 +643,26 @@ function quartz(model: UndersideModel, world: WorldId): Crystal[] {
   return crystals;
 }
 
+/** Every islet's rim: roots hanging out of the soil band, and a few stones
+ * proud of the edge (same kit shapes and material: no new program). */
+function isletRims(model: UndersideModel, detail: UndersideDetail) {
+  model.isletRings.forEach((rings, n) =>
+    rings[2].forEach(([x, y, z], i) => {
+      const h = hash01(model.spec.seed, n, i, 92),
+        root = i % 2 < 1;
+      if (root ? h < 0.3 : i % 3 !== 1) return;
+      const s = root ? 0.5 + h * 1.3 : 0.22 + h * 0.3;
+      (root ? detail.fine : detail.parts).push({
+        p: [x, y - (root ? s / 2 - 0.1 : s * 0.3), z],
+        s: root ? [0.05 + h * 0.04, s, 0.05 + h * 0.04] : [s * 1.2, s * 0.7, s],
+        r: [Math.PI * +root + (h - 0.5) * 0.3, h * 6.28, 0.25 * h],
+        c: root ? "#5b4a36" : model.spec.strata[(n + i) % model.spec.strata.length],
+        shape: root ? "column" : "stone",
+      });
+    }),
+  );
+}
+
 const details = new Map<WorldId, UndersideDetail>();
 export function undersideDetail(world: WorldId): UndersideDetail {
   let detail = details.get(world);
@@ -655,6 +675,7 @@ export function undersideDetail(world: WorldId): UndersideDetail {
           ? koreaDetail(model)
           : stanfordDetail(model);
     detail.crystals = quartz(model, world);
+    isletRims(model, detail);
     details.set(world, detail);
   }
   return detail;
