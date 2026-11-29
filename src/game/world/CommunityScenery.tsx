@@ -37,7 +37,8 @@ function rod(
   beam(a, new THREE.Vector3(...start), new THREE.Vector3(...end), w, c);
 }
 function picnic(a: SceneryPart[], solids: Footprint[], x: number, z: number) {
-  solids.push([x, z, 2, 1.6]);
+  // The table top is 3.7 wide; benches and legs reach z ± 1.45.
+  solids.push([x, z, 1.85, 1.45]);
   for (let i = 0; i < 5; i++)
     part(a, x, 1.35, z - 0.64 + i * 0.32, 3.7, 0.16, 0.29, "#a48a62");
   for (const side of [-1, 1]) {
@@ -98,7 +99,8 @@ function bicycle(a: SceneryPart[], x: number, z: number, c: string) {
   part(a, x + 0.45, 1.88, z, 0.12, 0.08, 0.65, "#424d47");
 }
 
-homeSolids.push([-35, -7, 1.6, 2.2]);
+// Three bikes, wheels to x ± 1.41, spaced over z −8.3 … −5.7.
+homeSolids.push([-35, -7, 1.45, 1.35]);
 for (let i = 0; i < 3; i++)
   bicycle(home, -35, -8.3 + i * 1.3, ["#8b5d4e", "#657e70", "#b29a68"][i]);
 
@@ -205,7 +207,15 @@ const coldFramePanes: Pane[] = [];
 
 const { z: marketZ } = KOREA_MARKET;
 for (const [i, x] of KOREA_MARKET.stalls.entries()) {
-  koreaSolids.push([x, marketZ, 4.7, 3.2]);
+  // Only the counter, the back shelf and the four posts are solid: the
+  // aisle between them under the canopy is open to walk through.
+  koreaSolids.push(
+    [x, marketZ + 2.2, 4.25, 0.63],
+    [x, marketZ - 2.3, 4.25, 0.65],
+    ...[-4.4, 4.4].flatMap((dx) =>
+      [-2.8, 2.8].map((dz) => [x + dx, marketZ + dz, 0.07, 0.07] as const),
+    ),
+  );
   part(korea, x, 0.22, marketZ, 9.6, 0.12, 6.6, "#b6ada0");
   for (const dx of [-4.4, 4.4])
     for (const dz of [-2.8, 2.8])
@@ -407,7 +417,8 @@ for (let i = 0; i < 5; i++) {
   bicycle(korea, deckX - 9, deckZ - 6 + i * 1.5, i % 2 ? "#618b77" : "#bf9d5c");
   part(korea, deckX - 9, 0.4, deckZ - 6 + i * 1.5, 3.4, 0.12, 0.12, "#677e75");
 }
-koreaSolids.push([deckX - 9, deckZ - 3, 1.8, 3.9]);
+// Five bikes, wheels to x ± 1.41, spaced over deckZ − 6 … deckZ.
+koreaSolids.push([deckX - 9, deckZ - 3, 1.45, 3.1]);
 koreaSolids.push([deckX + 3, deckZ + 4, 0.6, 0.6]);
 for (const x of [deckX - 5.5, deckX + 5.5]) {
   part(korea, x, 0.65, deckZ + 7, 2.1, 0.8, 1.5, "#8d947e");

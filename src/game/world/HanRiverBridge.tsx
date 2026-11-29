@@ -15,8 +15,9 @@ export const KOREA_WATER_OBSTACLES = [
   [25, 41, 37, 3],
 ] as const;
 export const KOREA_BRIDGE_RAILS = [
-  [25, 30.38, 43, 0.18],
-  [25, 37.62, 43, 0.18],
+  // The rails as drawn end at x = 25 ± 42.55.
+  [25, 30.38, 42.55, 0.18],
+  [25, 37.62, 42.55, 0.18],
 ] as const;
 function part(
   p: [number, number, number],

@@ -1,4 +1,6 @@
 import { WORLD_BOUNDS } from "../../shared/world-bounds";
+import { exposeQa, qaEnabled } from "../../stage/qa";
+import { terrainHeightAt } from "./terrain";
 import {
   onStanfordLand,
   STANFORD_SHORE_CLEARANCE,
@@ -396,55 +398,98 @@ const sharedObstacles: ReadonlyArray<readonly number[]> = [
   [0, -6.6, 2.1, 0.4],
   [0, 0, 1.5, 1.5],
 ];
-const obstaclesFor = (world?: WorldId): ReadonlyArray<readonly number[]> => [
-  ...(world === "home"
-    ? [
-        ...sharedObstacles.slice(1, 3),
-        [HOME_AIRPORT_GATE[0], HOME_AIRPORT_GATE[1] - 9, 5, 3.8],
-      ]
-    : [
-        ...(world === "stanford"
-          ? [
-              sharedObstacles[0],
-              sharedObstacles[2],
-              [...STANFORD_BULLETIN, 2.1, 0.4],
-            ]
-          : sharedObstacles),
-        // Korea keeps its south-bank walk behind the full-size terminal.
-        world === "korea" ? [58, 52, 4.9, 3.9] : [58, 52, 9, 7],
-      ]),
-  ...(world === "home" ? [] : world === "korea" ? koreaForest : forest)
-    .filter(({ x, z }) => world !== "stanford" || isStanfordTreeSite(x, z))
-    .map((tree) => [tree.x, tree.z, 0.4, 0.4]),
-  ...(world ? villageGardenSolids(world) : []),
+type Solid = readonly number[];
+/** Buildings drawn smaller than their door's footprint (the footprint also
+ * places the label and keeps scenery back): walls hug what is drawn. */
+const DRAWN_HALF_SIZE: Partial<Record<string, readonly [number, number]>> = {
+  skate: [14.6, 11],
+  badminton: [3.9, 4.2],
+};
+/** A world's solids by source, so audits can name what each one is. */
+const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
+  [
+    "shared",
+    world === "home"
+      ? [
+          ...sharedObstacles.slice(1, 3),
+          // The terminal as drawn (x ± 4.4, z −24.4 … −17).
+          [HOME_AIRPORT_GATE[0], HOME_AIRPORT_GATE[1] - 8.7, 4.4, 3.6],
+        ]
+      : [
+          // Home's garden fountain (0, 0) is drawn only at Home: elsewhere
+          // that square was an invisible wall in the middle of a plaza.
+          ...(world === "stanford"
+            ? [sharedObstacles[0], [...STANFORD_BULLETIN, 2.1, 0.4]]
+            : world === "korea"
+              ? sharedObstacles.slice(0, 2)
+              : sharedObstacles),
+          // Each world's terminal as drawn; Korea keeps its south-bank walk.
+          world === "korea"
+            ? [58, 52.3, 4.4, 3.7]
+            : world === "stanford"
+              ? [58, 53.2, 4.4, 4.5]
+              : [58, 52, 9, 7],
+        ],
+  ],
+  [
+    "forest",
+    (world === "home" ? [] : world === "korea" ? koreaForest : forest)
+      .filter(({ x, z }) => world !== "stanford" || isStanfordTreeSite(x, z))
+      .map((tree) => [tree.x, tree.z, 0.4, 0.4]),
+  ],
+  ["gardens", world ? villageGardenSolids(world) : []],
   // The legacy all-worlds map keeps its original buildings: the Town Hall
   // stands only in Home's own coordinates.
-  ...(world
-    ? doorsInWorld(world)
-    : doors.filter((door) => door.id !== "townhall")
-  ).map((door) => door.footprint),
-  ...(world === undefined || world === "stanford" ? campusObstacles : []),
-  ...(world === undefined || world === "korea" ? PHOTO_BOOTH_OBSTACLES : []),
-  ...(world === "korea"
-    ? [
-        ...KOREA_WATER_OBSTACLES,
-        ...KOREA_BRIDGE_RAILS,
-        ...KOREA_PARK_OBSTACLES,
-        ...KOREA_LANDMARK_SOLIDS,
-        ...KOREA_SIGHT_SOLIDS,
-        ...KOREA_PARK_TREES.map(({ p }) => [p[0], p[2], 0.4, 0.4]),
-      ]
-    : []),
-  ...(world === "home"
-    ? [...HOME_COMMUNITY_OBSTACLES, ...HOME_GARDEN_OBSTACLES]
-    : []),
+  [
+    "doors",
+    (world
+      ? doorsInWorld(world)
+      : doors.filter((door) => door.id !== "townhall")
+    ).map((door) => {
+      const drawn = world && DRAWN_HALF_SIZE[door.id];
+      if (!drawn) return door.footprint;
+      return [door.footprint[0], door.footprint[1], ...drawn];
+    }),
+  ],
+  ["campus", world === undefined || world === "stanford" ? campusObstacles : []],
+  ["photoBooth", world === undefined || world === "korea" ? PHOTO_BOOTH_OBSTACLES : []],
+  ["koreaWater", world === "korea" ? KOREA_WATER_OBSTACLES : []],
+  ["koreaBridgeRails", world === "korea" ? KOREA_BRIDGE_RAILS : []],
+  ["koreaPark", world === "korea" ? KOREA_PARK_OBSTACLES : []],
+  ["koreaLandmarks", world === "korea" ? KOREA_LANDMARK_SOLIDS : []],
+  ["koreaSights", world === "korea" ? KOREA_SIGHT_SOLIDS : []],
+  [
+    "koreaParkTrees",
+    world === "korea"
+      ? KOREA_PARK_TREES.map(({ p }) => [p[0], p[2], 0.4, 0.4])
+      : [],
+  ],
+  ["homeCommunity", world === "home" ? HOME_COMMUNITY_OBSTACLES : []],
+  ["homeGardens", world === "home" ? HOME_GARDEN_OBSTACLES : []],
 ];
+const obstaclesFor = (world?: WorldId): ReadonlyArray<Solid> =>
+  solidGroupsFor(world).flatMap(([, solids]) => solids);
 const regionalObstacles = {
   home: obstaclesFor("home"),
   stanford: obstaclesFor("stanford"),
   korea: obstaclesFor("korea"),
   all: obstaclesFor(),
 };
+/** Every solid footprint [cx, cz, halfX, halfZ] of a world (walls get
+ * WALK_PAD more on every side). QA overlays and collision tests read it. */
+export const solidsInWorld = (world?: WorldId) =>
+  regionalObstacles[world ?? "all"];
+/** The same solids, labelled by source (QA overlays, tests). */
+export const solidSourcesInWorld = (world?: WorldId) =>
+  solidGroupsFor(world).flatMap(([source, solids]) =>
+    solids.map((solid) => ({ source, solid })),
+  );
+/** Padding added around every solid: the player's radius. */
+export const WALK_PAD = 0.3;
+if (qaEnabled())
+  exposeQa({
+    walk: { solidsInWorld, solidSourcesInWorld, canStand, terrainHeightAt, WALK_PAD },
+  });
 /** Walkable floor, ignoring the stargazing hill (see canWalk / canStand). */
 function onFloor(x: number, z: number, world?: WorldId) {
   const island = islandForWorld(world);
@@ -465,7 +510,7 @@ function onFloor(x: number, z: number, world?: WorldId) {
     return false;
   return !regionalObstacles[world ?? "all"].some(
     ([cx, cz, w, d]) =>
-      Math.abs(x - cx) < w + 0.3 && Math.abs(z - cz) < d + 0.3,
+      Math.abs(x - cx) < w + WALK_PAD && Math.abs(z - cz) < d + WALK_PAD,
   );
 }
 /** Inside the stargazing hill's old solid square: scenery, NPC posts and
