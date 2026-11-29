@@ -18,6 +18,8 @@ let stadium: Promise<typeof import("./Stadium")> | null = null;
 export const loadStadium = () => (stadium ??= import("./Stadium"));
 let goRoom: Promise<typeof import("./GoInterior")> | null = null;
 export const loadGo = () => (goRoom ??= import("./GoInterior"));
+let secret: Promise<typeof import("./SecretRoom")> | null = null;
+export const loadSecret = () => (secret ??= import("./SecretRoom"));
 export const loadRowing = () => (rowing ??= import("./rowingMode"));
 let gym: Promise<typeof import("./gym/GymFloor")> | null = null;
 export const loadGym = () => (gym ??= import("./gym/GymFloor"));
@@ -37,6 +39,7 @@ export function sceneChunk(scene: string): Promise<unknown> | null {
   if (scene === "skate") return loadSkate();
   if (scene === "stadium") return loadStadium();
   if (scene === "go") return loadGo();
+  if (scene === "secret") return loadSecret();
   if (scene === "gym") return loadGym();
   return null;
 }
@@ -74,4 +77,7 @@ export const StadiumInterior = lazy(() =>
 export const FootballGame = lazy(() => loadFootball());
 export const GoInterior = lazy(() =>
   loadGo().then((m) => ({ default: m.GoInterior })),
+);
+export const SecretRoomInterior = lazy(() =>
+  loadSecret().then((m) => ({ default: m.SecretRoomInterior })),
 );

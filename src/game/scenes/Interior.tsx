@@ -24,6 +24,7 @@ import { RoomDressing } from "./RoomDressing";
 import {
   BeatLabInterior,
   GoInterior,
+  SecretRoomInterior,
   GymFloor,
   MathLabInterior,
   StadiumInterior,
@@ -33,7 +34,6 @@ import { Suspense, lazy, useState } from "react";
 import { BadmintonCourt } from "./BadmintonCourt";
 import { WritingInterior } from "./WritingInterior";
 import { MovieTheaterInterior, useTheater } from "./MovieTheater";
-import { SecretRoomInterior } from "./SecretRoom";
 import { HOOVER_STASH } from "../core/hoover";
 import { TownHallInterior } from "./TownHallInterior";
 import {
@@ -242,7 +242,9 @@ export function Interior() {
             title={world === "korea" ? "Seoul Cinema" : undefined}
           />
         )}
-        {scene === "secret" && <SecretRoomInterior claimed={stashClaimed} />}
+        <Suspense fallback={null}>
+          {scene === "secret" && <SecretRoomInterior claimed={stashClaimed} />}
+        </Suspense>
         {!theater && scene !== "secret" && (
           <RoomDressing scene={scene as PlaceId} />
         )}
