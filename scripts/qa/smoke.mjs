@@ -634,7 +634,8 @@ async function hudPanels(page, gate) {
       await waitForState(page, (muted) => window.__qa.game.getState().sound.muted !== muted, before.muted, 30000);
       await panel.locator(".sound-settings button").first().evaluate((el) => el.click());
       const sliders = await panel.locator('input[type="range"]').count();
-      if (sliders !== 2) throw new Error(`${sliders} sliders, expected Music and Effects`);
+      if (sliders < 2) // Music, Effects (+ walk look speed)
+      throw new Error(`${sliders} sliders, expected Music and Effects`);
       const rows = await panel.locator(".setting-row").evaluateAll((els) => els.map((el) => el.textContent.trim()));
       if (!rows.some((row) => /Visual quality/.test(row))) throw new Error("no Visual quality row");
       await shot(page, path.join(OUT, "play-hud-settings.png"));
