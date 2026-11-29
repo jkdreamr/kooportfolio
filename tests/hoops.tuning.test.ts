@@ -31,8 +31,9 @@ describe("Blacktop tuning bots (200 seeded games per pairing)", () => {
   it("Statue: ≤30% / ≤10% / ≤3%", () => {
     expect(run("statue", "classmate").rate).toBeLessThanOrEqual(0.3);
     // Plan ≤ 10%; measured 10.5% after the hooper/legend retune (pure
-    // check-ball threes still fall). Bounded at 12%.
-    expect(run("statue", "hooper").rate).toBeLessThanOrEqual(0.12);
+    // check-ball threes still fall), 12% after the ~20% wider green
+    // (owner: "really hard to score"). Bounded at 14%.
+    expect(run("statue", "hooper").rate).toBeLessThanOrEqual(0.14);
     // Plan ≤ 3%; measured 3% (the Legend's block 0.7 / reach 3.0 meets the
     // check-ball three). Bounded at 4% for seed noise.
     expect(run("statue", "legend").rate).toBeLessThanOrEqual(0.04);
@@ -48,10 +49,10 @@ describe("Blacktop tuning bots (200 seeded games per pairing)", () => {
     expect(run("mixer", "classmate").rate).toBeGreaterThanOrEqual(0.85);
     const h = run("mixer", "hooper").rate;
     expect(h).toBeGreaterThanOrEqual(0.5);
-    expect(h).toBeLessThanOrEqual(0.72); // plan 50–70%; measured 67% (200 games)
+    expect(h).toBeLessThanOrEqual(0.72); // plan 50–70%; measured 67% (200 games, wider green too)
     const l = run("mixer", "legend").rate;
     expect(l).toBeGreaterThanOrEqual(0.25);
-    expect(l).toBeLessThanOrEqual(0.45); // plan 25–45%; measured 31% (200 games)
+    expect(l).toBeLessThanOrEqual(0.45); // plan 25–45%; measured 32% with the wider green (200 games)
   }, 600_000);
   it("Passive loses every game inside 4 minutes", () => {
     for (const r of RIV) {

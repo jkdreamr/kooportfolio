@@ -69,14 +69,15 @@ const smooth = (a: number, b: number, x: number) => {
   return u * u * (3 - 2 * u);
 };
 /** Half-width of the green release window (charge units). Close shots get a
- *  much wider window, and every window narrows smoothly with distance. */
+ *  much wider window (about +25% at the rim, +20% from range after the
+ *  owner's "a tiny bit wider" pass), and every window narrows smoothly with distance. */
 export function greenHalfWidth(type: ShotType, d: number, m: GreenMods = {}): number {
   let w =
     type === "layup"
-      ? 0.2 - 0.08 * smooth(1, 3.4, d)
+      ? 0.25 - 0.1 * smooth(1, 3.4, d)
       : type === "three"
-        ? 0.038 - 0.008 * smooth(ZONE.three, ZONE.logo, d)
-        : 0.075 - 0.028 * smooth(ZONE.paint, ZONE.three, d);
+        ? 0.045 - 0.009 * smooth(ZONE.three, ZONE.logo, d)
+        : 0.092 - 0.036 * smooth(ZONE.paint, ZONE.three, d);
   if (m.fade && type !== "layup") w *= 0.8;
   if (m.moving) w *= 0.85;
   if (m.contest) w *= 1 - 0.5 * Math.max(0, Math.min(1, m.contest));

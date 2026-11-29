@@ -34,12 +34,12 @@ describe("Blacktop rules", () => {
     expect(shotType(ZONE.three, 0, 0)).toBe("three");
   });
   it("green half-widths and every modifier", () => {
-    expect(greenHalfWidth("layup", 1)).toBeCloseTo(0.2);
-    expect(greenHalfWidth("layup", 3)).toBeCloseTo(0.126, 3);
-    expect(greenHalfWidth("jumper", 4)).toBeCloseTo(0.071, 3);
-    expect(greenHalfWidth("jumper", 5)).toBeCloseTo(0.059, 3);
-    expect(greenHalfWidth("three", 7)).toBeCloseTo(0.0374, 3);
-    expect(greenHalfWidth("three", 10)).toBeCloseTo(0.03);
+    expect(greenHalfWidth("layup", 1)).toBeCloseTo(0.25);
+    expect(greenHalfWidth("layup", 3)).toBeCloseTo(0.1574, 3);
+    expect(greenHalfWidth("jumper", 4)).toBeCloseTo(0.0867, 3);
+    expect(greenHalfWidth("jumper", 5)).toBeCloseTo(0.0716, 3);
+    expect(greenHalfWidth("three", 7)).toBeCloseTo(0.0443, 3);
+    expect(greenHalfWidth("three", 10)).toBeCloseTo(0.036);
     const j = greenHalfWidth("jumper", 5);
     expect(greenHalfWidth("jumper", 5, { fade: true })).toBeCloseTo(j * 0.8);
     expect(greenHalfWidth("jumper", 5, { moving: true })).toBeCloseTo(j * 0.85);
