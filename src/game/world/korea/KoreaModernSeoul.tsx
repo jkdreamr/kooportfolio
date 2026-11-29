@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { KOREA_SIGHTS } from "../../core/koreaSights";
+import { TOTEMS } from "../../core/subwayTotems";
 import { terrainHeightAt } from "../../core/terrain";
 import { sculptedMaterial } from "../Surface";
 import { StaticBatch } from "../StaticBatch";
@@ -445,6 +446,15 @@ const street = makeParts();
   add(sp(1.0, 1.2, 1.7), [0.06, 2.4, 0.06], "#59606a", "column");
   add(sp(1.0, 2.6, 1.7), [0.95, 0.38, 0.1], "#23314f", "block");
   signs.quad(sw.x + 1.0, 2.6, sw.z + 1.756, 0.9, 0.34, 0, "subway", "#ffffff", LIGHT.sign);
+  // Line 5 totems and stair hatches at the subway's other exits (scenes/subway).
+  for (const t of TOTEMS) {
+    const g = terrainHeightAt(t.x, t.z, "korea");
+    add([t.x, g + 1.25, t.z], [0.1, 2.5, 0.1], "#59606a", "column");
+    add([t.x, g + 2.5, t.z], [0.95, 0.42, 0.1], "#23314f", "block");
+    signs.quad(t.x, g + 2.5, t.z + 0.056, 0.9, 0.34, 0, "subway", "#ffffff", LIGHT.sign);
+    add([t.x + 1.0, g + 0.2, t.z + 0.1], [1.2, 0.04, 1.5], "#2a2d31", "block");
+    for (let k = 0; k < 4; k++) add([t.x + 1.0, g + 0.23, t.z - 0.45 + k * 0.32], [1.1, 0.02, 0.12], "#9a978f", "block");
+  }
   // Bus shelters facing the main street.
   for (const [bx, bz] of S.busStops) {
     const bp = (dx: number, y: number, dz: number): V3 => [bx + dx, y, bz + dz];

@@ -31,10 +31,22 @@ const STADIUM = {
   spawnZ: 26.5,
 } as const;
 
+// The Line 5 station (scenes/subway): street stair, concourse, platform.
+const SUBWAY = {
+  width: 17,
+  depth: 46,
+  walkX: 7.9,
+  minZ: -21.8,
+  maxZ: 21.8,
+  doorZ: 21.3,
+  spawnZ: 19.6,
+} as const;
+
 export type RoomLayout = { [K in keyof typeof ROOM]: number };
 
 export function roomFor(scene: string): RoomLayout {
   if (scene === "stadium") return STADIUM;
+  if (scene === "subway") return SUBWAY;
   // The hidden tower vault is deliberately intimate, rather than a sports hall.
   return scene === "secret" ? ROOM : HALL;
 }

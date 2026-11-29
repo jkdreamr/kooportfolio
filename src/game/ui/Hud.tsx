@@ -790,6 +790,8 @@ export function Hud({ interact }: { interact: () => void }) {
             <h1 tabIndex={-1} className="interior-title">
               {g.scene === "secret"
                 ? "Hoover vault"
+                : g.scene === "subway"
+                ? "Subway · 지하철 5"
                 : doors.find((door) => door.id === g.scene)?.name}
             </h1>
             <button

@@ -133,7 +133,7 @@ import { BeatLabShell, MathLabShell } from "./LabBuildings";
 import { GoShell } from "./GoShell";
 import { HooverKey } from "./HooverTowerDoor";
 import { HOOVER, HOOVER_KEY, HOOVER_STASH } from "../core/hoover";
-import { moveInterior } from "../core/houseRooms";
+import { moveInterior, roomFloor } from "../core/houseRooms";
 import {
   KappaShell,
   CognitionShell,
@@ -463,7 +463,7 @@ export function Walker({
     const l = lift.current;
     l.floor = easeFloor(
       l.floor,
-      interior ? 0 : walkHeightAt(runtime.x, runtime.z, state.world),
+      interior ? (roomFloor.at?.(runtime.x, runtime.z) ?? 0) : walkHeightAt(runtime.x, runtime.z, state.world),
       dt,
     );
     const sat = stepSeatBlend(dt);
@@ -664,7 +664,7 @@ export function Walker({
     v.dioramaZoom = nextZoom;
     look.current.set(
       follow.current.x,
-      interior ? 0.5 : follow.current.y + 0.7,
+      interior ? 0.5 + l.floor * 0.8 : follow.current.y + 0.7,
       follow.current.z,
     );
     if (interior || !perspective.isPerspectiveCamera) {

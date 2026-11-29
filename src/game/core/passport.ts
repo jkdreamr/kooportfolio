@@ -105,6 +105,8 @@ export const STAMPS: readonly Stamp[] = [
   { id: "korea.workout", world: "korea", name: "Yard Workout", how: "Do 10 reps in one go in the workout yard" },
   { id: "korea.ferry", world: "korea", name: "River Cruise", how: "Ride the Han River ferry" },
   { id: "korea.silver-river", world: "korea", name: "Silver River", how: "Stay on the ferry as it sails off the edge of the map" },
+  { id: "korea.subway", world: "korea", name: "Line 5", how: "Ride the subway one stop" },
+  { id: "korea.subway-airport", world: "korea", name: "Airport Express", how: "Take the subway to the airport" },
   { id: "korea.golf", world: "korea", name: "Pine Terraces", how: "Finish a round at Pine Terraces", when: { any: [{ key: "golf.korea.round", exists: true }, { key: "golf.korea.quick", exists: true }] } },
   // Village
   { id: "village.train", world: "village", name: "All Aboard", how: "Ride the island train" },

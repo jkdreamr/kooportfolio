@@ -35,6 +35,7 @@ const places: Record<WorldId, readonly string[]> = {
     "theater",
     "bridge",
     "golf",
+    "subway",
     ...KOREA_LANDMARK_DESTINATIONS.map(({ id }) => id),
   ],
 };

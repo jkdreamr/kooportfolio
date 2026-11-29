@@ -105,6 +105,9 @@ export const HOUSE_DOORS: Record<string, readonly RoomDoor[]> = {
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
 
+/** A room's own floor height (the subway's stairs), set by its scene. */
+export const roomFloor: { at: ((x: number, z: number) => number) | null } = { at: null };
+
 /** The avatar's radius: every wall and footprint is padded by it. */
 export const AVATAR_RADIUS = 0.34;
 

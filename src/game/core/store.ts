@@ -32,7 +32,7 @@ import { useStage } from "../../stage/contract";
 import { readSoundPrefs, snapLevel, writeSoundPrefs, type SoundPrefs } from "./audio/prefs";
 import { isStampId, stampMemory } from "./passport";
 import { dayNumber } from "./daily";
-export type Scene = "hub" | "rowing" | "golf" | "secret" | PlaceId;
+export type Scene = "hub" | "rowing" | "golf" | "secret" | "subway" | PlaceId;
 let storageIssue = "";
 let savedRaw: string | null = null;
 function load() {

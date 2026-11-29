@@ -25,6 +25,7 @@ import {
   BeatLabInterior,
   GoInterior,
   SecretRoomInterior,
+  SubwayStation,
   GymFloor,
   MathLabInterior,
   StadiumInterior,
@@ -87,6 +88,16 @@ export function Interior() {
       <meshBasicMaterial transparent opacity={0} depthWrite={false} />
     </mesh>
   );
+  if (scene === "subway")
+    return (
+      <group>
+        {walkFloor}
+        <Suspense fallback={null}>
+          <SubwayStation />
+        </Suspense>
+        <Walker interior />
+      </group>
+    );
   if (scene === "stadium")
     return (
       <group>

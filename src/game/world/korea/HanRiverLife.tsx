@@ -59,6 +59,8 @@ import { exposeQa } from "../../../stage/qa";
 import "./workout.css";
 import { KEYMAP, is } from "../../core/keymap";
 import { KeyHint } from "../../ui/KeyHint";
+import { entranceNear, type StationId } from "../../core/subway";
+import { goDown, loadSubway } from "./subwayEntry";
 
 /**
  * Han River life in two instanced meshes (boxes and cylinders, two draws,
@@ -538,7 +540,7 @@ function freeHere() {
   );
 }
 
-type Prompt = { kind: "ferry"; ready: boolean; wait: number } | { kind: "show"; running: number } | null;
+type Prompt = { kind: "ferry"; ready: boolean; wait: number } | { kind: "show"; running: number } | { kind: "subway"; station: StationId; at: readonly [number, number] } | null;
 /** Mid-span on the bridge deck. */
 const SHOW_SPOT = [KOREA_BRIDGE.x, 34] as const;
 /** "Night Bridge": which ends of the deck this walk has touched (bits). */
@@ -842,13 +844,17 @@ export function HanRiverLife() {
       else if (near(SHOW_SPOT, 3)) {
         const night = sampleDaylight(daylightClock.hour).night;
         next = { kind: "show", running: Math.ceil(showLeft(t, night)) };
+      } else {
+        const e = entranceNear(runtime.x, runtime.z);
+        if (e) next = { kind: "subway", station: e.station, at: [e.x, e.z] };
       }
     }
     setPrompt((old) =>
       old?.kind === next?.kind &&
       (old === null ||
         (old.kind === "ferry" && next?.kind === "ferry" && old.ready === next.ready && old.wait === next.wait) ||
-        (old.kind === "show" && next?.kind === "show" && old.running === next.running))
+        (old.kind === "show" && next?.kind === "show" && old.running === next.running) ||
+        (old.kind === "subway" && next?.kind === "subway" && old.station === next.station))
         ? old
         : next,
     );
@@ -872,6 +878,11 @@ export function HanRiverLife() {
   useEffect(() => {
     if (atPier) void loadSilverRiver();
   }, [atPier]);
+  const inHub = useGame((s) => s.scene === "hub");
+  const atSubway = prompt?.kind === "subway";
+  useEffect(() => {
+    if (atSubway) void loadSubway();
+  }, [atSubway]);
   // Any way the ride ends clears its state and hands the sky's hour back.
   useEffect(
     () =>
@@ -897,6 +908,8 @@ export function HanRiverLife() {
   // prompt can be a frame stale.
   const act = () => {
     if (near(FERRY_BOARD, 2.2)) return board();
+    const e = entranceNear(runtime.x, runtime.z);
+    if (e) return goDown(e.station);
     if (!near(SHOW_SPOT, 3)) return;
     const night = sampleDaylight(daylightClock.hour).night;
     if (showLeft(clock.now, night) > 0) return;
@@ -919,7 +932,7 @@ export function HanRiverLife() {
         return;
       const onPier = near(FERRY_BOARD, 2.2),
         onBridge = near(SHOW_SPOT, 3);
-      if (!onPier && !onBridge) return;
+      if (!onPier && !onBridge && !entranceNear(runtime.x, runtime.z)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       latest.current();
@@ -936,9 +949,11 @@ export function HanRiverLife() {
         ? prompt.running
           ? `Fountain show · ${prompt.running}s`
           : "Start the fountain show"
-        : "";
-  const enabled = prompt?.kind === "ferry" ? prompt.ready : prompt?.kind === "show" ? !prompt.running : false;
-  const at = prompt?.kind === "ferry" ? FERRY_BOARD : SHOW_SPOT;
+        : prompt?.kind === "subway"
+          ? "Go down · 지하철 5"
+          : "";
+  const enabled = prompt?.kind === "ferry" ? prompt.ready : prompt?.kind === "show" ? !prompt.running : prompt?.kind === "subway";
+  const at = prompt?.kind === "ferry" ? FERRY_BOARD : prompt?.kind === "subway" ? prompt.at : SHOW_SPOT;
   return (
     <group name="han-river-life">
       <instancedMesh ref={boxRef} args={[boxGeometry, material, counts.box]} frustumCulled={false} receiveShadow dispose={null} />
@@ -947,7 +962,7 @@ export function HanRiverLife() {
       <instancedMesh ref={mistRef} args={[mistGeometry, mist, MIST.length]} frustumCulled={false} renderOrder={1} dispose={null} />
       {Set && <Set />}
       {ride && <FerryHud />}
-      {prompt && !ride && (
+      {prompt && !ride && inHub && (
         <Html position={[at[0], 2.2, at[1]]} center zIndexRange={[19, 0]}>
           <button
             type="button"

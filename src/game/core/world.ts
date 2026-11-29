@@ -403,6 +403,7 @@ export function landmarkActionAt(x: number, z: number, world: WorldId) {
 export function isInterior(scene: string) {
   return (
     scene === "secret" ||
+    scene === "subway" ||
     doors.some((door) => door.id === scene && scene !== "basketball")
   );
 }
