@@ -16,8 +16,8 @@ import { showsAim, showsLeadHint, tintFor } from "./throwView";
 export type Aim = {
   /** None, a charge (held number, Space or a press on a receiver), or the slingshot. */
   kind: 0 | 1 | 2;
-  /** 1 charging / neutral, 2 perfect now, 3 late (on target), 4 over (long), 6 short (slingshot). */
-  state: 0 | 1 | 2 | 3 | 4 | 6;
+  /** 1 charging (slingshot: no receiver in reach), 2 perfect now, 3 late / on target, 4 over (long; charge only: the slingshot's magnet keeps it on the band). */
+  state: 0 | 1 | 2 | 3 | 4;
   /** Charge: 0…1 on the way to the marker, > 1 past it. */
   fill: number;
   /** The receiver (1–4; slingshot 0 = none in reach). */
@@ -25,7 +25,7 @@ export type Aim = {
   /** The charge's lead point, or the slingshot's raw pull point (field yd). */
   x: number;
   y: number;
-  /** Where an off-band ball lands (states 4 and 6). */
+  /** Where an overthrown ball lands (state 4). */
   landX: number;
   landY: number;
   power: number;
@@ -34,7 +34,7 @@ export type Aim = {
   mx: number;
   my: number;
   magnet: boolean;
-  /** The last release's pop text: grade (2 perfect, 4 long, 5 pump fake, 6 short; −1 none), when (view clock s; −1 = not drawn yet), where (field yd). */
+  /** The last release's pop text: grade (2 perfect, 4 long, 5 pump fake; others draw nothing; −1 none), when (view clock s; −1 = not drawn yet), where (field yd). */
   pop: number;
   popAt: number;
   popX: number;
@@ -341,14 +341,14 @@ function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
   const a = v.aim;
   const qx = s.x[QB],
     qy = s.y[QB];
-  const off = a.state === 4 || a.state === 6;
+  const off = a.state === 4;
   const magnet = a.kind === 1 || a.magnet;
   // The arc ends where the ball will come down.
-  const ex = off && magnet ? a.landX : magnet ? a.mx : a.x,
-    ey = off && magnet ? a.landY : magnet ? a.my : a.y;
+  const ex = off ? a.landX : magnet ? a.mx : a.x,
+    ey = off ? a.landY : magnet ? a.my : a.y;
   const d = Math.min(MAX_RANGE, Math.hypot(ex - qx, ey - qy));
   const T = flightTime(d);
-  const colour = a.state === 2 ? C.go : off ? C.stop : a.kind === 1 ? C.amber : C.chalk;
+  const colour = a.kind === 2 && a.state !== 2 ? C.chalk : STATE_COLOUR[a.state];
   // Charge: dots up to the fill are bright, the rest dim; the slingshot is lit all along. A dot every ~3 px.
   const lit = a.kind === 1 && a.state === 1 ? Math.min(1, a.fill) : 1;
   const N = Math.max(20, Math.min(60, Math.round((Math.hypot(ex - qx, ey - qy) * PX_PER_YD) / 3)));
@@ -408,11 +408,18 @@ function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
     const ry = a.to >= T1 ? viewY(v, s.x[a.to]) : my;
     const below = Math.max(my + 6, ry >= my && ry - my < CELL + 20 ? ry + 4 : 0);
     const top = below <= LH - 12 ? below : Math.min(my, ry) - CELL - 20;
-    label(g, a.state === 2 ? "LET GO" : a.state === 3 ? "LATE" : a.state === 4 ? "TOO LONG" : "HOLD", mx, top, a.state === 2 ? C.go : a.state === 4 ? C.stop : C.chalk);
+    label(g, COACH[a.state], mx, top, a.state === 3 ? C.chalk : colour);
   }
 }
 
-/** 0.7 s after a release: PERFECT / LONG / SHORT at the landing point, PUMP FAKE at the QB. */
+/** By aim state (charge: 1 charging, 2 perfect, 3 late, 4 long; the slingshot draws 1 and 3 in chalk). */
+const STATE_COLOUR = ["", C.amber, C.go, C.amber, C.stop];
+const COACH = ["", "HOLD", "LET GO", "LATE", "TOO LONG"];
+/** By grade: PERFECT, LONG, PUMP FAKE. */
+const POP = ["", "", "PERFECT", "", "LONG", "PUMP FAKE"];
+const POP_COLOUR = ["", "", C.go, "", C.stop, C.chalk];
+
+/** 0.7 s after a release: PERFECT / LONG at the landing point, PUMP FAKE at the QB. */
 function drawPop(g: CanvasRenderingContext2D, v: ViewState) {
   const a = v.aim;
   if (a.pop < 0) return;
@@ -422,10 +429,7 @@ function drawPop(g: CanvasRenderingContext2D, v: ViewState) {
     a.pop = -1;
     return;
   }
-  const text = a.pop === 2 ? "PERFECT" : a.pop === 4 ? "LONG" : a.pop === 6 ? "SHORT" : a.pop === 5 ? "PUMP FAKE" : "";
-  if (!text) return;
-  const colour = a.pop === 2 ? C.go : a.pop === 5 ? C.chalk : C.stop;
-  label(g, text, viewX(v, a.popY), viewY(v, a.popX) - (a.pop === 5 ? 34 : 22), colour);
+  if (POP[a.pop]) label(g, POP[a.pop], viewX(v, a.popY), viewY(v, a.popX) - (a.pop === 5 ? 34 : 22), POP_COLOUR[a.pop]);
 }
 
 /** Frame px of receiver i's body centre, for pointer hit tests. */

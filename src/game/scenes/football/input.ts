@@ -8,7 +8,7 @@
  */
 import { keys } from "../../core/input";
 import { KEYMAP } from "../../core/keymap";
-import { chargeFill, chargePower, gradeCharge, G_OVER, G_PERFECT, G_PUMP, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, PERFECT_BAND, QB, T1, TARGET_BAND, TARGETS, type GameState, type TickInput } from "../../core/football";
+import { type Grade, chargeFill, chargePower, gradeCharge, G_OVER, G_PERFECT, G_PUMP, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, PERFECT_BAND, QB, T1, TARGETS, type GameState, type TickInput } from "../../core/football";
 import { fieldXAt, fieldYAt, LW, moveFromKeys, toFrame, type Layout } from "./camera";
 import { receiverAt, type Aim, type ViewState } from "./view";
 
@@ -156,14 +156,7 @@ export class FootballInput {
     if (n) {
       this.select = n;
       // Live: the number throws. A press starts the charge; a second number while charging moves it.
-      if (ph === "live" && !e.repeat) {
-        if (this.chargeAt < 0) {
-          this.chargeAt = when(e);
-          this.shown = 0;
-        }
-        this.chargeTo = n;
-        this.chargeBy = e.code;
-      }
+      if (ph === "live" && !e.repeat) this.charge(n, e.code, this.chargeAt < 0 ? when(e) : this.chargeAt);
       return;
     }
     if ((k === "tab" || is("prev", k) || is("next", k)) && (ph === "live" || ph === "presnap")) {
@@ -182,12 +175,7 @@ export class FootballInput {
     if (ph === "live") {
       if (act) {
         e.preventDefault();
-        if (!e.repeat && this.chargeAt < 0) {
-          this.chargeAt = when(e);
-          this.shown = 0;
-          this.chargeTo = this.sel(s);
-          this.chargeBy = e.code || "Space";
-        }
+        if (!e.repeat && this.chargeAt < 0) this.charge(this.sel(s), e.code || "Space", when(e));
       } else if (is("confirm", k) && !e.repeat) this.queueThrow(this.sel(s), 0, 0, -1);
       if (k.startsWith("arrow")) e.preventDefault();
       return;
@@ -209,13 +197,24 @@ export class FootballInput {
     if (e.code === "Space") e.preventDefault();
     this.release(when(e));
   };
-  /** Ends the charge; fill() grades it on the next tick. */
+  /** Starts (or moves) the charge. */
+  private charge(to: number, by: string, at: number) {
+    if (at !== this.chargeAt) this.shown = 0;
+    this.chargeAt = at;
+    this.chargeTo = to;
+    this.chargeBy = by;
+  }
+  /** Ends the charge and grades it. */
   private release(at: number) {
     const s = this.state();
     const hold = this.qaHold >= 0 ? this.qaHold : (at - this.chargeAt) / 1000;
     this.chargeAt = -1;
     if (!s || s.phase !== "live" || !this.enabled()) return;
     // Graded against the state the next tick steps from, so a perfect power is exactly its p*.
+    this.fire(s, hold);
+  }
+  /** Grades a hold on the charge's receiver: queues the throw (none on a pump fake), the pop text and onRelease. */
+  private fire(s: GameState, hold: number) {
     const to = this.chargeTo;
     const a = this.aim;
     a.kind = 0;
@@ -225,16 +224,11 @@ export class FootballInput {
     const l = leadPoint(s, to);
     const lx = l[0],
       ly = l[1];
-    if (g === G_PUMP) this.pop(G_PUMP, s.x[QB], s.y[QB]);
-    else {
-      this.queueThrow(to, 0, 0, power);
-      if (g === G_OVER) {
-        this.landAt(s, lx, ly, power);
-        this.pop(g, a.landX, a.landY);
-      } else if (g === G_PERFECT) this.pop(g, lx, ly);
-    }
+    if (g !== G_PUMP) this.queueThrow(to, 0, 0, power);
+    if (g === G_OVER) this.landAt(s, lx, ly, power);
+    this.pop(g, g === G_OVER ? a.landX : g === G_PUMP ? s.x[QB] : lx, g === G_OVER ? a.landY : g === G_PUMP ? s.y[QB] : ly);
     this.lastGrade = g;
-    if (g >= 1) this.onRelease?.(g);
+    if (g) this.onRelease?.(g);
   }
 
   private queueThrow(target: number, x: number, y: number, power: number) {
@@ -332,12 +326,7 @@ export class FootballInput {
     this.onRx = s.phase === "live" ? Math.max(0, this.near(s, v, p[0], p[1], T1, T1 + TARGETS)) : 0;
     this.onQb = s.phase === "live" && !this.onRx && this.near(s, v, p[0], p[1], QB, QB + 1) === QB;
     // Press and hold on a receiver: the same charge as a held number.
-    if (this.onRx) {
-      this.chargeAt = this.t0;
-      this.shown = 0;
-      this.chargeTo = this.onRx;
-      this.chargeBy = "ptr";
-    }
+    if (this.onRx) this.charge(this.onRx, "ptr", this.t0);
     this.touchSteer = 0;
     e.preventDefault();
   };
@@ -426,8 +415,7 @@ export class FootballInput {
       this.aimPoint(s);
       // The pull sets direction and power; the rules magnetise the target and judge the power.
       this.queueThrow(-1, this.aim.x, this.aim.y, this.aim.power);
-      const st = this.aim.state;
-      if (this.aim.magnet && (st === 2 || st === 4 || st === 6)) this.pop(st, st === 2 ? this.aim.mx : this.aim.landX, st === 2 ? this.aim.my : this.aim.landY);
+      if (this.aim.state === 2) this.pop(2, this.aim.mx, this.aim.my);
       return;
     }
     if (this.onRx) {
@@ -479,17 +467,14 @@ export class FootballInput {
     a.magnet = who > 0;
     a.to = who;
     a.state = 1;
-    a.landX = x;
-    a.landY = y;
     if (who) {
       this.hover = who;
       const l = leadPoint(s, who);
       a.mx = l[0];
       a.my = l[1];
       a.pStar = Math.min(1, l[3] / MAX_RANGE);
-      const off = a.power - a.pStar;
-      a.state = Math.abs(off) <= PERFECT_BAND ? 2 : Math.abs(off) <= TARGET_BAND ? 3 : off > 0 ? 4 : 6;
-      this.landAt(s, a.mx, a.my, a.power);
+      // The magnet keeps the pull within 4 yd of the lead point, so it is never off the band: perfect or on target.
+      a.state = Math.abs(a.power - a.pStar) <= PERFECT_BAND ? 2 : 3;
     }
   }
   /** Where an off-band ball lands: along the QB → lead line at power × range (throwBall's rule). */
@@ -502,7 +487,7 @@ export class FootballInput {
     this.aim.landY = qy + ((ly - qy) / d) * land;
   }
   /** The pop text after a release (grade, field point). */
-  private pop(grade: number, x: number, y: number) {
+  private pop(grade: Grade, x: number, y: number) {
     const a = this.aim;
     a.pop = grade;
     a.popAt = -1; // the view stamps it with its clock on the first frame drawn
@@ -527,9 +512,7 @@ export class FootballInput {
       // Held far too long: the QB pump-fakes and nothing is thrown (press again to throw).
       this.chargeAt = -1;
       if (this.chargeBy === "ptr") this.onRx = 0;
-      this.pop(G_PUMP, s.x[QB], s.y[QB]);
-      this.lastGrade = G_PUMP;
-      this.onRelease?.(G_PUMP);
+      this.fire(s, hold);
     } else {
       const l = leadPoint(s, to);
       a.kind = 1;
