@@ -84,7 +84,6 @@ type Result = { us: number; them: number; won: boolean; stars: number; rival: nu
 
 const TUTORIAL_SEED = 4242;
 const TUTORIAL_TEAM = "sea";
-const DISCLAIMER = "Fan-made. Not affiliated with or endorsed by the NFL or any team.";
 const fullName = (t: NflTeam) => `${t.city} ${t.name}`;
 const readUpright = () => {
   try {
@@ -867,7 +866,6 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
                   ["Leave the field", onExit],
                 ]}
               />
-              <p className="fb-legal">{DISCLAIMER}</p>
             </Panel>
           )}
           {screen === "season" && (

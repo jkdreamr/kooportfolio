@@ -41,17 +41,17 @@ describe("teams", () => {
     }
     expect(scheduleFor(0).map((t) => t.id)).not.toEqual(scheduleFor(1).map((t) => t.id));
   });
-  it("banned words: no league trophy or event names; the league's letters only in the one disclaimer", () => {
+  it("banned words: no league trophy or event names; the league's letters nowhere in the UI", () => {
     const files = ["src/game/core/football/teams.ts", "src/game/scenes/football/board.ts", "src/game/scenes/football/hud.tsx", "src/game/scenes/football/FootballApp.tsx", "src/game/scenes/football/kick.ts", "src/game/scenes/football/view.ts"];
     for (const f of files) {
       const text = readFileSync(f, "utf8");
       const strings = [...text.matchAll(/(["'`])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]);
       for (const s of strings) {
         expect(s).not.toMatch(/super\s*bowl|lombardi|pro\s*bowl/i);
-        if (/\bNFL\b/.test(s)) expect(s).toBe("Fan-made. Not affiliated with or endorsed by the NFL or any team.");
+        expect(s).not.toMatch(/\bNFL\b/);
       }
       // Type names may say NflTeam; no other spelling of the letters in code.
-      expect(text.replace(/NflTeam/g, "").replace("endorsed by the NFL or any team", "")).not.toMatch(/\bNFL\b/);
+      expect(text.replace(/NflTeam/g, "")).not.toMatch(/\bNFL\b/);
     }
   });
 });

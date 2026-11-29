@@ -54,7 +54,6 @@
 .fb-compact .fb-panel{padding:12px 14px}
 .fb-compact .fb-panel h2{font-size:18px;margin-bottom:8px}
 .fb-back{min-height:0;padding:0;color:var(--fb-cream);font-weight:700}
-.fb-legal{margin:12px 0 0;font-size:10px;opacity:.6}
 .fb-next{width:100%;margin-top:10px;background:var(--fb-amber)}
 .fb-rot{left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px;padding:14px 18px;border-radius:8px;background:var(--fb-deep);border:2px solid var(--fb-amber);text-align:center}
 .fb-rot-icon{width:22px;height:36px;border:3px solid var(--fb-cream);border-radius:5px;animation:fb-turn 1.2s ease-in-out infinite alternate}
