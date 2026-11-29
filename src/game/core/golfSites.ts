@@ -6,8 +6,8 @@
 import type { WorldId } from "./worlds";
 
 export const GOLF_SITES = {
-  stanford: { pavilion: [14, 70.5], prompt: [14, 68.2], solid: [14, 70.8, 2.4, 1.2] },
-  korea: { pavilion: [-31, -39.5], prompt: [-31, -37], solid: [-31, -39.9, 2.2, 1.1] },
+  stanford: { pavilion: [14, 70.5], prompt: [14, 68.2], solid: [14, 70.5, 1.45, 0.85] },
+  korea: { pavilion: [-31, -39.5], prompt: [-31, -37], solid: [-31, -39.5, 1.45, 0.85] },
 } as const;
 export const golfCourseFor = (world: WorldId) => (world === "korea" ? "korea" : "stanford");
 /** Where the golf scene's camera looks (the sun's shadow box follows it). */
