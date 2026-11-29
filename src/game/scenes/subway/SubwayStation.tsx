@@ -829,7 +829,12 @@ export function SubwayStation() {
       parts = partsRef.current,
       bars = barsRef.current;
     if (tunnel && parts && bars) {
-      tunnel.visible = !!ride;
+      // Always "visible" so the room's prewarm compiles it under the veil;
+      // no instances are drawn until a ride.
+      if (!ride && parts.count) {
+        parts.count = 0;
+        bars.count = 0;
+      }
       if (ride) {
         let k = 0,
           l = 0;
