@@ -53,7 +53,7 @@ test("keyboard only: E enters, Tab reaches Exit and Play, one Enter leaves", asy
   await page.waitForSelector('.context-action.visible[data-action="kitchen"]', {
     timeout: 240_000,
   });
-  await page.keyboard.press("e");
+  await page.keyboard.press("k");
   await ready(page, "kitchen");
   // Focus lands on the room, not back at the top of the page.
   await expect

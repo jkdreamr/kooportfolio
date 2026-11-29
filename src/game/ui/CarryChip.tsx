@@ -16,6 +16,7 @@
 import { useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import "./carry-chip.css";
+import { KeyHint } from "./KeyHint";
 
 export type CarryUse = {
   /** The best contextual action here and now ("Read", "Feed the ducks"). */
@@ -92,11 +93,11 @@ export function CarryChip({ icon, name, count, purpose, distance, bearing, use, 
       </button>
       {use && (
         <button type="button" className="carry-chip-use" disabled={use.disabled} title={use.disabled ? use.reason : undefined} onClick={onUse}>
-          {use.label} <kbd>E</kbd>
+          {use.label} <KeyHint action="interact" />
         </button>
       )}
       <button type="button" className="carry-chip-drop" onClick={onDrop}>
-        Drop <kbd>Q</kbd>
+        Drop <KeyHint action="drop" />
       </button>
     </div>
   );

@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { runtime, useGame } from "../core/store";
 import { isInterior } from "../core/world";
 import { usePresence } from "./motion";
+import { KeyHint } from "./KeyHint";
 
 /** One-time guidance flags. Kept apart from the game save so a hint never
  * touches progress, and so clearing hints never clears a village. */
@@ -89,6 +90,8 @@ export function FirstSteps({ active }: { active: boolean }) {
         to walk
         <i aria-hidden="true" />
         or click the ground
+        <i aria-hidden="true" />
+        <KeyHint action="interact" /> to use
       </span>
       <span className="touch-hint">Drag the stick or tap the ground to walk</span>
     </div>

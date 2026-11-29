@@ -60,6 +60,8 @@ import { CarryHud } from "./CarryHud";
 import { InteractPrompt, RoomFinds } from "./InteractPrompt";
 import { exposeQa, qaEnabled } from "../../stage/qa";
 import { useLandmarkReading } from "../core/landmarkReading";
+import { KeyHint } from "./KeyHint";
+import { glyph, useWalkHand } from "../core/keymap";
 const LandmarkCard = lazy(() => import("./LandmarkCard"));
 
 /** QA builds only: how often the HUD commits (C11 measures it). */
@@ -620,6 +622,7 @@ function useDockClearance(active: boolean) {
   }, [active]);
 }
 export function Hud({ interact }: { interact: () => void }) {
+  const walkArrows = useWalkHand((s) => s.arrows);
   const pendingExit = useRef<Scene | null>(null);
   const gameMode = useGameMode((s) => s.active?.id);
   const hudMotion = useHudReveal();
@@ -876,7 +879,7 @@ export function Hud({ interact }: { interact: () => void }) {
                     event.stopPropagation();
                 }}
               >
-                <kbd>E</kbd>
+                <KeyHint action="interact" />
                 {g.near === "hoover-key"
                   ? "Take"
                   : g.near === "hoover-door"
@@ -965,7 +968,7 @@ export function Hud({ interact }: { interact: () => void }) {
         <button onClick={() => useGame.setState({ panel: "help" })}>
           <Icon name="help" size={15} />
           <span className="keyboard-hint">
-            {game ? "Controls" : "WASD / E"}
+            {game ? "Controls" : `${walkArrows ? "Arrows" : "WASD"} / ${glyph("interact", walkArrows)}`}
           </span>
           <span className="touch-hint">Controls</span>
         </button>
@@ -1090,14 +1093,21 @@ export function Hud({ interact }: { interact: () => void }) {
               </span>{" "}
               Choose a building label to walk there.
             </p>
+            <b className="keyboard-hint">Hands</b>
+            <p className="keyboard-hint">
+              Left hand walks, right hand acts: <KeyHint action="interact" /> use or
+              talk, <KeyHint action="drop" /> drop, <kbd>J</kbd> / <kbd>L</kbd> turn
+              (and pick left / right in games). <kbd>E</kbd> and <kbd>Q</kbd> still
+              work. Keys go by letter, not position.
+            </p>
             <b>Look</b>
             <p>
               Drag to look. In the village view, drag the world to turn it
               <span className="keyboard-hint">
                 {" "}
-                or hold <kbd>Q</kbd> / <kbd>E</kbd>
+                or hold <kbd>J</kbd> / <kbd>L</kbd>
               </span>
-              ; in the walk view, drag the scene to look around you (it eases
+              ; in the walk view, drag the scene<span className="keyboard-hint"> or hold J / L</span> to look around you (it eases
               back behind you as you walk). Scroll or pinch to zoom.
               <span className="keyboard-hint">
                 {" "}
@@ -1108,12 +1118,12 @@ export function Hud({ interact }: { interact: () => void }) {
             <p>
               Walk up to a door and{" "}
               <span className="keyboard-hint">
-                press <kbd>E</kbd> or{" "}
+                press <KeyHint action="interact" /> or{" "}
               </span>
               tap Enter. To leave, use Exit: you walk to the door and step
               outside. Or walk back onto the door mat and{" "}
               <span className="keyboard-hint">
-                press <kbd>E</kbd> or{" "}
+                press <KeyHint action="interact" /> or{" "}
               </span>
               tap Exit.
             </p>
@@ -1130,10 +1140,7 @@ export function Hud({ interact }: { interact: () => void }) {
                 <span className="nowrap">
                   <kbd>A</kbd>/<kbd>D</kbd> steer,
                 </span>{" "}
-                <kbd>1</kbd>
-                <kbd>2</kbd>
-                <kbd>3</kbd> pace, <kbd>R</kbd> catch, <kbd>Space</kbd>{" "}
-                burst.{" "}
+                <kbd>Space</kbd> burst, hold <kbd>S</kbd> to hold water.{" "}
               </span>
               <span className="touch-hint">
                 Hold arrows to steer and Burst to sprint. Tap a pace or
@@ -1147,10 +1154,7 @@ export function Hud({ interact }: { interact: () => void }) {
                 <kbd>W</kbd>
                 <kbd>A</kbd>
                 <kbd>S</kbd>
-                <kbd>D</kbd> move, hold <kbd>Space</kbd> to charge,{" "}
-                <span className="nowrap">
-                  <kbd>Q</kbd>/<kbd>E</kbd> aim.
-                </span>{" "}
+                <kbd>D</kbd> move, hold <kbd>Space</kbd> to charge.{" "}
               </span>
               <span className="touch-hint">
                 Drag the stick. Hold Shoot; slide to aim.{" "}

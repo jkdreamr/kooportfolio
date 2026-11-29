@@ -450,7 +450,7 @@ async function visitWorld(page, gate, world, { quick }) {
         }
         const before = await gameState(page);
         if (quick && rooms >= 1 && !["stargazing", "bulletin", "read"].includes(near)) return `prompt "${near}" (not opened: --quick)`;
-        await page.keyboard.press("e");
+        await page.keyboard.press("k");
         // Something must happen: a room, a panel, a dialog or a journey UI.
         const what = await waitForState(
           page,

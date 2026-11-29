@@ -5,6 +5,7 @@ import { closeCard, useRoomLife } from "../scenes/life/lifeStore";
 import { useGame } from "../core/store";
 import { Icon } from "./Icon";
 import "./interact.css";
+import { KeyHint } from "./KeyHint";
 
 /**
  * The prompt for the thing in reach ("Record player · E Play record") and
@@ -44,7 +45,7 @@ export function InteractPrompt({ near }: { near: string }) {
         <strong>{item?.label}</strong>
       </div>
       <button type="button" tabIndex={visible ? 0 : -1} onClick={() => activateFocused("button")}>
-        <kbd>E</kbd>
+        <KeyHint action="interact" />
         {item ? verbOf(item) : ""} <Icon name="arrow" size={17} />
       </button>
     </div>
