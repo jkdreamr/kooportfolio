@@ -1,3 +1,4 @@
+import { BIKE_RACK_SOLIDS } from "./bikeRacks";
 /** Local campus coordinates. The world owner positions/rotates the whole parcel. */
 export const campusDistrictFootprint = {
   minX: -21,
@@ -76,6 +77,7 @@ export const campusDistrictObstacles: readonly CampusRect[] = (
     [-21.5, 23.5, 2.4, 1.1],
     [22, 12, 1, 1],
     [25, 19, 1.2, 1.2],
+    ...BIKE_RACK_SOLIDS.campus,
     // Low planting beds beside, never across, the primary walkways.
     [-6, -14, 2.7, 2.2],
     [6, -14, 2.7, 2.2],

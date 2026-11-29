@@ -15,8 +15,6 @@ import {
   CRUISE_DRIFT,
   CRUISE_LEAVE,
   CRUISE_SECONDS,
-  CYCLE_LOOPS,
-  CYCLISTS,
   FERRY_CYCLE,
   MOUTH,
   RIBBON_HALF,
@@ -43,7 +41,6 @@ import {
   showLeft,
   startFountainShow,
   ferryAt,
-  onLoop,
   type FerryState,
   type Placed,
 } from "../../core/hanRiver";
@@ -64,8 +61,8 @@ import { goDown, loadSubway } from "./subwayEntry";
 
 /**
  * Han River life in two instanced meshes (boxes and cylinders, two draws,
- * no shadow casting): a ferry you can ride, pedal swans, cyclists on both
- * cycle lanes, picnic mats with stools for the picnickers (core/npcRoutines)
+ * no shadow casting): a ferry you can ride, pedal swans (the lane cyclists
+ * are world/bike/cyclists), picnic mats with stools for the picnickers (core/npcRoutines)
  * and the convenience-store ramen cooker (the "ramen-1" side activity).
  * Moving pieces rewrite their instance matrices each frame from scratch
  * objects: no allocation per frame.
@@ -227,25 +224,6 @@ const swan = (color: string): Part[] => [
   cyl([-0.38, -1.62, -0.1], [0.02, 0.48, 0.02], "#d9d6c8"),
 ];
 
-/** Bike and rider; legs are drawn separately (they pedal). */
-const bike = (jersey: string, helmet: string): Part[] => [
-  cyl([0, 0.42, 0.36], [0.2, 0.035, 0.2], "#22252b", [0, 0, Math.PI / 2]),
-  cyl([0, 0.42, -0.36], [0.2, 0.035, 0.2], "#22252b", [0, 0, Math.PI / 2]),
-  box([0, 0.62, 0.05], [0.04, 0.04, 0.5], jersey, [0.25, 0, 0]),
-  box([0, 0.55, -0.2], [0.04, 0.3, 0.04], jersey, [-0.3, 0, 0]),
-  box([0, 0.56, 0.33], [0.04, 0.3, 0.04], "#c9cfbf", [0.3, 0, 0]),
-  box([0, 0.42, -0.18], [0.035, 0.035, 0.36], "#c9cfbf"),
-  box([0, 0.76, 0.3], [0.34, 0.03, 0.03], "#22252b"),
-  box([0, 0.72, -0.24], [0.12, 0.04, 0.2], "#22252b"),
-  // Rider: torso leaning over the bars, head, helmet, arms.
-  box([0, 0.98, -0.08], [0.26, 0.38, 0.17], jersey, [0.75, 0, 0]),
-  box([0, 1.15, 0.13], [0.17, 0.17, 0.17], "#d9a77f"),
-  box([0, 1.25, 0.12], [0.2, 0.08, 0.23], helmet),
-  box([0.12, 0.93, 0.2], [0.06, 0.06, 0.3], jersey, [0.45, 0, 0]),
-  box([-0.12, 0.93, 0.2], [0.06, 0.06, 0.3], jersey, [0.45, 0, 0]),
-];
-const LEG_PARTS = 4;
-
 // --- Instance layout ------------------------------------------------------
 type Slot = { geo: Geo; index: number; local: THREE.Matrix4 };
 const counts = { box: 0, cyl: 0 };
@@ -263,11 +241,6 @@ const staticSlots = statics.map(slot);
 const ferrySlots = ferry.map(slot);
 const leafSlots = [leaf.map(slot), leaf.map(slot)];
 const swanSlots = SWANS.map((s) => swan(s.color).map(slot));
-const bikeSlots = CYCLISTS.map((c) => bike(c.jersey, c.helmet).map(slot));
-const legSlots = CYCLISTS.map((c) =>
-  Array.from({ length: LEG_PARTS }, (_, k) => slot(box([0, 0, 0], [1, 1, 1], k % 2 ? "#22252b" : c.jersey))),
-);
-
 const boxGeometry = new THREE.BoxGeometry();
 const cylGeometry = new THREE.CylinderGeometry(1, 1, 1, 12);
 // Same recipe as the scenery parts: shares their compiled program. The
@@ -389,14 +362,8 @@ const root = new THREE.Matrix4(),
   one = new THREE.Vector3(1, 1, 1),
   up = new THREE.Vector3(0, 1, 0),
   dir = new THREE.Vector3(),
-  hip = new THREE.Vector3(),
-  knee = new THREE.Vector3(),
-  foot = new THREE.Vector3(),
-  mid = new THREE.Vector3(),
-  scale = new THREE.Vector3(),
   rot = new THREE.Quaternion();
 const ferryNow: FerryState = { x: 0, z: 0, heading: 0, boardingLeft: 0, backIn: 0 };
-const placed: Placed = { x: 0, z: 0, heading: 0 };
 
 function setRoot(x: number, y: number, z: number, heading: number, roll = 0) {
   quat.setFromAxisAngle(up, heading);
@@ -406,32 +373,6 @@ function setRoot(x: number, y: number, z: number, heading: number, roll = 0) {
 function writeSlots(meshes: Meshes, slots: readonly Slot[]) {
   for (const s of slots) meshes[s.geo].setMatrixAt(s.index, out.multiplyMatrices(root, s.local));
 }
-/** A box from a to b (local space), `w` thick, under the current root. */
-function writeBeam(meshes: Meshes, s: Slot, a: THREE.Vector3, b: THREE.Vector3, w: number) {
-  dir.subVectors(b, a);
-  const length = dir.length();
-  rot.setFromUnitVectors(up, dir.multiplyScalar(1 / Math.max(1e-6, length)));
-  s.local.compose(mid.addVectors(a, b).multiplyScalar(0.5), rot, scale.set(w, length, w));
-  meshes.box.setMatrixAt(s.index, out.multiplyMatrices(root, s.local));
-}
-/** One pedalling leg: hip → knee → pedal, knee bent forward. */
-function writeLeg(meshes: Meshes, thigh: Slot, shin: Slot, side: number, crank: number) {
-  hip.set(side * 0.08, 0.8, -0.18);
-  foot.set(side * 0.1, 0.42 + Math.sin(crank) * 0.12, Math.cos(crank) * 0.12);
-  const T = 0.3,
-    S = 0.32;
-  const d = Math.min(T + S - 1e-3, hip.distanceTo(foot));
-  const along = (T * T - S * S + d * d) / (2 * d);
-  const lift = Math.sqrt(Math.max(0, T * T - along * along));
-  dir.subVectors(foot, hip).normalize();
-  // Perpendicular in the leg's plane, pointing forward/up.
-  knee.set(0, -dir.z, dir.y).multiplyScalar(-1);
-  if (knee.z < 0) knee.multiplyScalar(-1);
-  knee.multiplyScalar(lift).addScaledVector(dir, along).add(hip);
-  writeBeam(meshes, thigh, hip, knee, 0.09);
-  writeBeam(meshes, shin, knee, foot, 0.075);
-}
-
 type Meshes = { box: THREE.InstancedMesh; cyl: THREE.InstancedMesh };
 /** Set at mount; module-owned so the frame loop allocates nothing. */
 const meshes = {} as Meshes;
@@ -813,17 +754,6 @@ export function HanRiverLife() {
         dz = Math.cos(a) * s.rz * Math.sign(s.speed);
       setRoot(x, Math.sin(t * 2 + i) * 0.025, z, Math.atan2(dx, dz), Math.sin(t * 1.7 + i) * 0.03);
       writeSlots(meshes, swanSlots[i]);
-    }
-    // Cyclists.
-    for (let i = 0; i < CYCLISTS.length; i++) {
-      const c2 = CYCLISTS[i];
-      onLoop(CYCLE_LOOPS[c2.loop], c2.offset + t * c2.speed, placed);
-      setRoot(placed.x, 0.0, placed.z, placed.heading);
-      writeSlots(meshes, bikeSlots[i]);
-      const crank = t * c2.speed * 2.6 + i;
-      const legs = legSlots[i];
-      writeLeg(meshes, legs[0], legs[1], 1, crank);
-      writeLeg(meshes, legs[2], legs[3], -1, crank + Math.PI);
     }
     meshes.box.instanceMatrix.needsUpdate = true;
     meshes.cyl.instanceMatrix.needsUpdate = true;

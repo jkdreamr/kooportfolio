@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { gameInputEnabled, useStage } from "../../stage/contract";
@@ -40,6 +40,9 @@ import {
   shapeGeometries,
 } from "./character/parts";
 import type { FountainSpec } from "../core/fountain";
+
+/** Parked bikes and the river cyclists (their own chunk: art only). */
+const Bikes = lazy(() => import("./bike/Bikes"));
 
 /**
  * Outdoor life the visitor can use: sit on any bench or picnic table, and,
@@ -510,6 +513,9 @@ export function OutdoorLife({ world }: { world: WorldId }) {
       {/* The hill lives here with the floors that make its stairs climbable. */}
       <StargazingHill position={[hx, 0, hz]} />
       {world === "home" && <GardenLife clock={clock} />}
+      <Suspense fallback={null}>
+        <Bikes world={world} />
+      </Suspense>
     </>
   );
 }

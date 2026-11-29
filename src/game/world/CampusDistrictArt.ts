@@ -394,27 +394,6 @@ for (const [x, z] of [
   [14, -31],
 ])
   broadleaf(x, z, 4.6);
-// Small original bicycle silhouettes; no sports logos or borrowed meshes.
-for (let i = 0; i < 3; i++) {
-  const x = -27.2,
-    z = -1 + i * 1.35;
-  for (const wx of [-0.65, 0.65]) {
-    part("column", [x + wx, 0.68, z], [0.54, 0.12, 0.54], "#465c51", [
-      Math.PI / 2,
-      0,
-      0,
-    ]);
-    part("column", [x + wx, 0.68, z + 0.08], [0.39, 0.13, 0.39], "#cbb985", [
-      Math.PI / 2,
-      0,
-      0,
-    ]);
-  }
-  box(x, 1.1, z, 1.3, 0.12, 0.12, "#9b4633");
-  box(x + 0.5, 1.35, z, 0.12, 0.8, 0.12, "#9b4633", -0.2);
-  box(x - 0.2, 1.3, z, 0.55, 0.12, 0.2, "#565b46");
-}
-
 // Arts courtyard: original abstract sculptures, not reproductions of Rodin works.
 hall("arts", 4.2, true);
 box(23, 0.24, 15, 11, 0.16, 16, "#c9b88d");

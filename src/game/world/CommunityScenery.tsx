@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BIKE_RACK_SOLIDS } from "../core/bikeRacks";
 import { KOREA_MARKET, KOREA_PICNIC } from "../core/koreaDistrict";
 import { KOREA_EXERCISE_YARD } from "../core/regionalActivities";
 import { WORKOUT_SOLIDS } from "../core/workoutStations";
@@ -53,56 +54,9 @@ function picnic(a: SceneryPart[], solids: Footprint[], x: number, z: number) {
       );
   }
 }
-function bicycle(a: SceneryPart[], x: number, z: number, c: string) {
-  for (const dx of [-0.8, 0.8]) {
-    part(a, x + dx, 0.82, z, 1.22, 1.22, 1.22, "#394a47", "ring");
-    for (let i = 0; i < 4; i++) {
-      const angle = (i * Math.PI) / 4;
-      rod(
-        a,
-        [x + dx - Math.cos(angle) * 0.57, 0.82 - Math.sin(angle) * 0.57, z],
-        [x + dx + Math.cos(angle) * 0.57, 0.82 + Math.sin(angle) * 0.57, z],
-        0.025,
-        "#c1c6b7",
-      );
-    }
-  }
-  for (const [start, end] of [
-    [
-      [-0.8, 0.82],
-      [0, 0.75],
-    ],
-    [
-      [0, 0.75],
-      [-0.3, 1.55],
-    ],
-    [
-      [-0.3, 1.55],
-      [-0.8, 0.82],
-    ],
-    [
-      [-0.3, 1.55],
-      [0.55, 1.5],
-    ],
-    [
-      [0.55, 1.5],
-      [0, 0.75],
-    ],
-    [
-      [0.55, 1.5],
-      [0.8, 0.82],
-    ],
-  ])
-    rod(a, [x + start[0], start[1], z], [x + end[0], end[1], z], 0.09, c);
-  part(a, x - 0.3, 1.65, z, 0.5, 0.12, 0.3, "#424d47");
-  rod(a, [x + 0.55, 1.5, z], [x + 0.45, 1.88, z], 0.075, "#c1c6b7");
-  part(a, x + 0.45, 1.88, z, 0.12, 0.08, 0.65, "#424d47");
-}
-
-// Three bikes, wheels to x ± 1.41, spaced over z −8.3 … −5.7.
-homeSolids.push([-35, -7, 1.45, 1.35]);
-for (let i = 0; i < 3; i++)
-  bicycle(home, -35, -8.3 + i * 1.3, ["#8b5d4e", "#657e70", "#b29a68"][i]);
+// The main street's three bikes are drawn by bike/Bikes (bike/racks
+// HOME_RACK: three 1.28-long bikes, 0.5 apart along z, alternating).
+homeSolids.push(...BIKE_RACK_SOLIDS.home);
 
 // Kitchen-adjacent allotments have a working central aisle, water barrel and
 // timber trellises; beds are separate solids so the whole garden is explorable.
@@ -413,12 +367,9 @@ for (const [dx, dz] of [
   part(korea, x - 0.7, 0.55, z - 0.3, 0.58, 0.08, 0.58, "#bb8157", "column");
   koreaSolids.push([x + 0.8, z + 0.5, 0.55, 0.4]);
 }
-for (let i = 0; i < 5; i++) {
-  bicycle(korea, deckX - 9, deckZ - 6 + i * 1.5, i % 2 ? "#618b77" : "#bf9d5c");
-  part(korea, deckX - 9, 0.4, deckZ - 6 + i * 1.5, 3.4, 0.12, 0.12, "#677e75");
-}
-// Five bikes, wheels to x ± 1.41, spaced over deckZ − 6 … deckZ.
-koreaSolids.push([deckX - 9, deckZ - 3, 1.45, 3.1]);
+// The public bike dock (bike/racks KOREA_DOCK): six bikes facing −x,
+// 0.6 apart along z, centred on (deckX − 9, deckZ − 3), docks at the front.
+koreaSolids.push(...BIKE_RACK_SOLIDS.korea);
 koreaSolids.push([deckX + 3, deckZ + 4, 0.6, 0.6]);
 for (const x of [deckX - 5.5, deckX + 5.5]) {
   part(korea, x, 0.65, deckZ + 7, 2.1, 0.8, 1.5, "#8d947e");

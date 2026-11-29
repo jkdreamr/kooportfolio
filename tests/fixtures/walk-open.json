@@ -1148,20 +1148,6 @@
    ]
   },
   {
-   "cells": 2,
-   "box": [
-    38.25,
-    38.5,
-    45.75,
-    45.75
-   ],
-   "low": 0.99,
-   "what": [
-    "- Box 0.36x0.1x0.13",
-    "- Cylinder 0.68x0.92x0.08"
-   ]
-  },
-  {
    "cells": 1,
    "box": [
     38.5,
@@ -1660,21 +1646,6 @@
   {
    "cells": 3,
    "box": [
-    -3.5,
-    -3,
-    16.25,
-    16.25
-   ],
-   "low": 0.77,
-   "what": [
-    "han-river-life Box 0.38x0.39x0.26",
-    "han-river-life Box 0.23x0.08x0.2",
-    "han-river-life Box 0.03x0.03x0.34"
-   ]
-  },
-  {
-   "cells": 3,
-   "box": [
     -0.25,
     0,
     55.5,
@@ -1684,34 +1655,6 @@
    "what": [
     "korea-environment Cylinder 1.24x0.74x0.3",
     "korea-environment Cylinder 0.17x0.25x0.18"
-   ]
-  },
-  {
-   "cells": 2,
-   "box": [
-    0,
-    0.25,
-    49.5,
-    49.5
-   ],
-   "low": 1.16,
-   "what": [
-    "han-river-life Box 0.23x0.08x0.2",
-    "han-river-life Box 0.38x0.39x0.26"
-   ]
-  },
-  {
-   "cells": 2,
-   "box": [
-    1,
-    1.25,
-    49.5,
-    49.5
-   ],
-   "low": 1.09,
-   "what": [
-    "han-river-life Box 0.23x0.08x0.2",
-    "han-river-life Box 0.38x0.39x0.26"
    ]
   },
   {
@@ -1967,6 +1910,20 @@
     "korea-environment Cylinder 0.24x0.67x0.51",
     "korea-environment Buffer 1.58x1.02x1.73",
     "korea-environment Buffer 1.78x1.13x1.59"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    11.25,
+    11.5,
+    16.25,
+    16.25
+   ],
+   "low": 0.54,
+   "what": [
+    "bikes Box 0.2x0.27x0.03",
+    "bikes Box 0.3x0.33x0.22"
    ]
   },
   {
@@ -2423,21 +2380,6 @@
    ]
   },
   {
-   "cells": 5,
-   "box": [
-    41,
-    41.5,
-    15.25,
-    15.5
-   ],
-   "low": 0.71,
-   "what": [
-    "han-river-life Box 0.3x0.18x0.06",
-    "han-river-life Box 0.38x0.39x0.26",
-    "han-river-life Box 0.3x0.24x0.1"
-   ]
-  },
-  {
    "cells": 2,
    "box": [
     41.25,
@@ -2477,6 +2419,19 @@
    ]
   },
   {
+   "cells": 2,
+   "box": [
+    45.5,
+    45.5,
+    15.25,
+    15.5
+   ],
+   "low": 1.1,
+   "what": [
+    "bikes Box 0.19x0.23x0.17"
+   ]
+  },
+  {
    "cells": 1,
    "box": [
     45.75,
@@ -2492,15 +2447,15 @@
   {
    "cells": 2,
    "box": [
-    48.5,
-    48.75,
+    47,
+    47.25,
     16.25,
     16.25
    ],
-   "low": 1.05,
+   "low": 0.51,
    "what": [
-    "han-river-life Box 0.38x0.39x0.26",
-    "han-river-life Box 0.23x0.08x0.2"
+    "bikes Box 0.2x0.27x0.03",
+    "bikes Box 0.3x0.33x0.22"
    ]
   },
   {

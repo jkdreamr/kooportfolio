@@ -10,6 +10,7 @@ import {
 import { BUILDING_PROPS, propFootprint } from "../src/game/core/buildingProps";
 import { installWalkFloors } from "../src/game/core/walkFloors";
 import { KOREA_MARKET, KOREA_PICNIC } from "../src/game/core/koreaDistrict";
+import { BIKE_RACK_SOLIDS } from "../src/game/core/bikeRacks";
 import { HOME_AIRPORT_GATE } from "../src/game/core/homeIsland";
 
 /**
@@ -39,6 +40,11 @@ const near = (s: number[], x: number, z: number, d = 0.05) =>
 
 /** Solids checked by eye, where the downward raycast cannot see the art. */
 const REVIEWED: { world: string; why: string; match: (row: Row) => boolean }[] = [
+  {
+    world: "korea",
+    why: "public bike dock: the rear halves are thin tyres, stays and mudguards the 0.2 m grid falls between (close-up screenshots)",
+    match: ({ source, solid }) => source === "koreaPark" && near(solid, BIKE_RACK_SOLIDS.korea[0][0], BIKE_RACK_SOLIDS.korea[0][1]),
+  },
   {
     world: "korea",
     why: "riverside benches: slatted seats the 0.2 m grid falls between (probed by hand)",

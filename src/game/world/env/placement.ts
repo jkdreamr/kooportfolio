@@ -22,6 +22,8 @@ import { canWalk, doorsInWorld } from "../../core/world";
 import type { WorldId } from "../../core/worlds";
 import { POND } from "../../core/pond";
 import { campus } from "../../core/campus";
+import { BIKE_RACK_SOLIDS } from "../../core/bikeRacks";
+import { campusDistrictOffsetZ, campusDistrictScale } from "../../core/campusDistrict";
 import {
   onStanfordLand,
   STANFORD_COAST,
@@ -796,8 +798,20 @@ function* placeUnderstory(world: WorldId): Generator<void, UnderstoryClump[]> {
       }
     return true;
   };
+  // Bike racks are solid but no planting bed.
+  const racks: Rect[] = (
+    world === "stanford"
+      ? BIKE_RACK_SOLIDS.campus.map(([rx, rz, hx, hz]) => [
+          campus.x - rx * campusDistrictScale[0],
+          campus.z - rz * campusDistrictScale[2] - campusDistrictOffsetZ,
+          hx * campusDistrictScale[0],
+          hz * campusDistrictScale[2],
+        ])
+      : BIKE_RACK_SOLIDS[world]
+  ).map(([rx, rz, hx, hz]) => [rx, rz, hx * 2, hz * 2]);
   const ok = (x: number, z: number) => {
     if (canWalk(x, z, world)) return false;
+    if (racks.some((rect) => inRect(x, z, rect, 0.6))) return false;
     if (!LAND[world](x, z, 0.4)) return false;
     if (doors.some(([dx, dz]) => Math.hypot(x - dx, z - dz) < 3)) return false;
     if (water.some((rect) => inRect(x, z, rect, 0.6))) return false;
