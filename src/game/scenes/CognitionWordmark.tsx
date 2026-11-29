@@ -16,7 +16,7 @@ function CognitionMark({
     const px = 1024;
     const pxHeight = Math.round((px * height) / width);
     return variant === "screen"
-      ? cognitionTexture("mark", px, pxHeight, "#101b24", "#c9d4de", 0.42)
+      ? cognitionTexture("devin", px, pxHeight, "#101b24", "#f2f2f2", 0.34)
       : cognitionTexture(
           variant === "wordmark" ? "wordmark" : "mark",
           px,
