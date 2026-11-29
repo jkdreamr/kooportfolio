@@ -41,6 +41,50 @@ export class ModeCamera {
     this.visible += (visible - this.visible) * k;
     this.lift += (lift - this.lift) * k;
   }
+  /** From `adopt`: the live camera's direction and width, blended out over
+   * `blend` seconds (smoothstep) into whatever `set` asks for. */
+  private readonly from = new THREE.Vector3();
+  private fromVisible = 15;
+  private since = 0;
+  private blend = 0;
+  /** Take the shot as given (a rail that is already smooth): no easing on
+   * the direction, only the adopt blend. `direction` is a unit vector. */
+  set(direction: THREE.Vector3Like, visible: number, lift: number, dt: number) {
+    let k = 1;
+    if (this.blend > 0) {
+      this.since += dt;
+      const t = Math.min(1, this.since / this.blend);
+      k = t * t * (3 - 2 * t);
+      if (t >= 1) this.blend = 0;
+    }
+    this.offset
+      .set(this.from.x + (direction.x - this.from.x) * k, this.from.y + (direction.y - this.from.y) * k, this.from.z + (direction.z - this.from.z) * k)
+      .normalize();
+    this.screenDown.set(this.offset.x, 0, this.offset.z).normalize();
+    this.visible = Math.exp(Math.log(this.fromVisible) + (Math.log(visible) - Math.log(this.fromVisible)) * k);
+    this.lift = lift * k;
+  }
+  /**
+   * Start from the live camera (no cut): its direction, its framed width at
+   * the look point and the look point itself, then blend into `set`'s shots
+   * over `seconds`.
+   */
+  adopt(camera: THREE.Camera, width: number, height: number, seconds: number) {
+    camera.getWorldDirection(this.from).negate();
+    const perspective = camera as THREE.PerspectiveCamera;
+    const distance = typeof camera.userData.viewDistance === "number" ? camera.userData.viewDistance : 30;
+    this.look.copy(camera.position).addScaledVector(this.from, -distance);
+    const tall = perspective.isPerspectiveCamera ? 2 * distance * Math.tan((perspective.fov * Math.PI) / 360) : height / Math.max(1e-3, (camera as THREE.OrthographicCamera).zoom ?? 1);
+    // `frame` widens portrait spans by height / width * 0.62: undo that.
+    this.fromVisible = width < height ? (tall * width) / Math.max(1, height) / 0.62 : tall;
+    this.offset.copy(this.from);
+    this.screenDown.set(this.from.x, 0, this.from.z).normalize();
+    this.visible = this.fromVisible;
+    this.lift = 0;
+    this.since = 0;
+    this.blend = seconds;
+    this.fresh = false;
+  }
   /** `lift`: how far below screen centre the subject sits (world units). */
   frame(
     camera: THREE.Camera,

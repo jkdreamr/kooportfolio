@@ -7,7 +7,7 @@ import { runtime, useGame } from "../../core/store";
 import { keys, touch } from "../../core/input";
 import { stampMemory } from "../../core/passport";
 import { cue } from "../../core/audio/cues";
-import { endGameMode, startGameMode, useGameMode } from "../../core/gameMode";
+import { claimEscape, endGameMode, startGameMode, useGameMode } from "../../core/gameMode";
 import { sound } from "../../core/sound";
 import { daylightClock } from "../../core/timeOfDay";
 import { sampleDaylight } from "../../core/daylight";
@@ -24,13 +24,11 @@ import {
   beatAt,
   coastX,
   cruiseAt,
-  cruiseHour,
   driftShare,
   type CruiseState,
   FERRY_BOARD,
   FERRY_LENGTH,
   FERRY_PIER_X,
-  FERRY_RIDER_Z,
   FERRY_WIDTH,
   PICNIC_MATS,
   PICNIC_SEATS,
@@ -52,8 +50,23 @@ import { KOREA_BRIDGE } from "../HanRiverBridge";
 import { SHOW_DUSK } from "../../core/fountainShow";
 import { screenOverlayNoOcclude } from "../screenOverlay";
 import { ModeCamera } from "./modeCamera";
+import {
+  FILM_NIGHT,
+  HAND_BACK,
+  HOME_SHOT,
+  cruisePace,
+  cruiseShot,
+  filmHour,
+  handBackHour,
+  mixShot,
+  shotDirection,
+  steadyShot,
+  villageDuck,
+} from "../../core/cruiseFilm";
+import { audio } from "../../core/audio/live";
+import { playerPose } from "../character/playerPose";
+import type { Pose } from "../character/locomotion";
 import { exposeQa } from "../../../stage/qa";
-import "./workout.css";
 import { KEYMAP, is } from "../../core/keymap";
 import { KeyHint } from "../../ui/KeyHint";
 import { entranceNear, type StationId } from "../../core/subway";
@@ -162,6 +175,12 @@ statics.push(box([(MOUTH.x0 + LIP_MID) / 2, -3.4, 41], [LIP_MID - MOUTH.x0 + 0.6
 }
 
 // --- Moving pieces (local: +z forward) -----------------------------------
+/** The aft bench: seat top above the ferry's root, and where a seated
+ * rider's hips are (ferry-local z). */
+const BENCH_TOP = 0.44;
+const SEAT_Z = -2.06;
+/** The gap in the port rail the gangway meets (ferry-local z). */
+const GANGWAY_Z = -0.33;
 /** One leaf of the lifting bridge, hinged at the origin and reaching +z. */
 const LEAF = 3.03;
 const [BRIDGE_X0, BRIDGE_X1] = MOUTH.bridge;
@@ -198,17 +217,32 @@ const ferry: Part[] = (() => {
   a.push(box([0, 1.1, 1.0], [1.95, 0.08, 2.0], "#2c6e8a"));
   a.push(cyl([0.55, 1.45, 1.4], [0.03, 0.62, 0.03], "#d9d6c8"));
   a.push(box([0.55, 1.68, 1.55], [0.02, 0.18, 0.28], "#c9483b"));
-  // Rails around the open aft deck.
+  // Rails around the open aft deck, with a gap to port (the pier side)
+  // for the gangway.
   for (const side of [-1, 1]) {
-    a.push(box([side * (W / 2 - 0.05), 0.45, -0.95], [0.04, 0.04, 3.4], "#d9d6c8"));
-    for (let k = 0; k < 5; k++) a.push(box([side * (W / 2 - 0.05), 0.3, -2.55 + k * 0.8], [0.04, 0.32, 0.04], "#d9d6c8"));
+    const x = side * (W / 2 - 0.05);
+    if (side > 0) a.push(box([x, 0.45, -0.95], [0.04, 0.04, 3.4], "#d9d6c8"));
+    else {
+      a.push(box([x, 0.45, -1.7], [0.04, 0.04, 1.9], "#d9d6c8"));
+      a.push(box([x, 0.45, 0.43], [0.04, 0.04, 0.65], "#d9d6c8"));
+    }
+    for (let k = 0; k < 5; k++) if (side > 0 || k !== 3) a.push(box([x, 0.3, -2.55 + k * 0.8], [0.04, 0.32, 0.04], "#d9d6c8"));
   }
   a.push(box([0, 0.45, -2.68], [W - 0.1, 0.04, 0.04], "#d9d6c8"));
-  // Life rings and a bench on the aft deck.
+  // Life rings, and a slatted bench across the aft deck facing forward
+  // (seat top at BENCH_TOP: a seated rider's hips).
   for (const side of [-1, 1]) a.push(cyl([side * (W / 2 + 0.01), -0.3, -1.5], [0.18, 0.05, 0.18], "#e8743b", [0, 0, Math.PI / 2]));
-  a.push(box([0, 0.3, -2.3], [1.2, 0.08, 0.32], "#8a6a48"));
+  a.push(box([0, BENCH_TOP - 0.04, SEAT_Z - 0.04], [1.3, 0.08, 0.38], "#8a6a48"));
+  a.push(box([0, BENCH_TOP + 0.21, SEAT_Z - 0.25], [1.3, 0.3, 0.05], "#7a5a3c", [-0.12, 0, 0]));
+  for (const side of [-1, 1]) a.push(box([side * 0.56, (BENCH_TOP + 0.14) / 2, SEAT_Z - 0.06], [0.06, BENCH_TOP - 0.14, 0.32], "#5c6466"));
   return a;
 })();
+/** The gangway, lowered to the pier while the ferry is alongside. */
+const gangway: Part[] = [
+  box([-1.24, 0.19, GANGWAY_Z], [0.56, 0.05, 0.66], "#9a7b58"),
+  box([-1.24, 0.42, GANGWAY_Z + 0.34], [0.5, 0.03, 0.03], "#d9d6c8"),
+  box([-1.24, 0.42, GANGWAY_Z - 0.34], [0.5, 0.03, 0.03], "#d9d6c8"),
+];
 
 const swan = (color: string): Part[] => [
   box([0, -2.05, 0], [0.9, 0.42, 1.3], color),
@@ -240,6 +274,7 @@ function slot(part: Part): Slot {
 }
 const staticSlots = statics.map(slot);
 const ferrySlots = ferry.map(slot);
+const gangwaySlots = gangway.map(slot);
 const leafSlots = [leaf.map(slot), leaf.map(slot)];
 const swanSlots = SWANS.map((s) => swan(s.color).map(slot));
 const boxGeometry = new THREE.BoxGeometry();
@@ -253,18 +288,28 @@ const material = riverLifeMaterial;
 // One mesh on the basin's material: the channel through the bank to the
 // island's lip, where the river pours off as a waterfall (core/
 // islandUnderside's fall, with the mist below), and the ribbon the cruise
-// unrolls from that lip: the Silver River. The material draws its banks
-// (foam) at v = 0 and its night glow down a line of u (see riverMaterial):
-// both edges get foam, the middle the glow.
+// unrolls from that lip: the Silver River. The ribbon carries the basin's
+// own water uv on: u runs on in metres / 74 from the channel's lip, so the
+// ripples flow along it, and v is 0 at both banks (foam) and 0.14 down the
+// middle, as in the channel. East of the bridge and under v 0.28 the
+// material's rainbow term is zero: it is the same water as the basin.
 export const RIBBON_STEPS = 420;
 const MOUTH_INDICES = 12;
+/** Vertices across each ribbon row (bank, shoal, middle, shoal, bank). */
+export const RIBBON_ACROSS = 5;
+const ROW_INDICES = (RIBBON_ACROSS - 1) * 6;
+const ACROSS_V = [0, 0.08, 0.14, 0.08, 0] as const;
 const smooth01 = (t: number) => {
   const k = Math.max(0, Math.min(1, t));
   return k * k * (3 - 2 * k);
 };
-/** The material's glow peaks at this u (where the bridge's east jets land). */
-const GLOW_U = (KOREA_BRIDGE.x + 12) / 74 + 0.122;
-const riverOut = (() => {
+/** The ribbon's half-width at path fraction `s`: the channel's at the lip,
+ * breathing wider through the lantern field. */
+export function ribbonHalf(s: number, i: number, n: number) {
+  const lantern = smooth01((s - 0.49) / 0.06) * (1 - smooth01((s - 0.73) / 0.06));
+  return 3 + (RIBBON_HALF + 2 * lantern - 3) * smooth01(Math.min(i, n - i) / 28);
+}
+export const riverOut = (() => {
   const n = RIBBON_STEPS,
     positions: number[] = [],
     uvs: number[] = [],
@@ -288,25 +333,32 @@ const riverOut = (() => {
   indices.push(0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4);
   // The ribbon, along the cruise's route from the lip and back to it.
   const [s0, s1] = RIBBON_SPAN,
-    at: Placed = { x: 0, z: 0, heading: 0 };
+    at: Placed = { x: 0, z: 0, heading: 0 },
+    uLip = (lip.x + 12) / 74;
+  let arc = 0,
+    px = lip.x,
+    pz = lip.z;
   for (let i = 0; i <= n; i++) {
     const s = s0 + ((s1 - s0) * i) / n;
     cruisePoint(s, at);
-    // The channel's width at the lip, full width a little way out; the
-    // homeward leg lies a hair lower where the two legs share the lip.
-    const half = 3 + (RIBBON_HALF - 3) * smooth01(Math.min(i, n - i) / 28);
+    arc += Math.hypot(at.x - px, at.z - pz);
+    px = at.x;
+    pz = at.z;
+    const half = ribbonHalf(s, i, n);
+    // The homeward leg lies a hair lower where the two legs share the lip.
     const y = RIVER_Y - 0.01 - 0.035 * smooth01((s - 0.5) / 0.1);
     const sin = Math.sin(at.heading),
       cos = Math.cos(at.heading);
-    for (let k = -1; k <= 1; k++) {
-      positions.push(at.x - cos * k * half, y, at.z + sin * k * half);
-      // A slowly shifting silver-blue down the middle.
-      uvs.push(k ? GLOW_U + 0.06 : GLOW_U, k ? 0 : 0.577 + 0.085 * Math.sin(s * Math.PI * 6));
+    for (let k = 0; k < RIBBON_ACROSS; k++) {
+      const side = (k / (RIBBON_ACROSS - 1)) * 2 - 1;
+      positions.push(at.x - cos * side * half, y, at.z + sin * side * half);
+      uvs.push(uLip + arc / 74, ACROSS_V[k]);
     }
     if (i < n) {
-      const a = 6 + i * 3;
+      const a = 6 + i * RIBBON_ACROSS;
       // Wound to face up (rows run port to starboard).
-      indices.push(a, a + 1, a + 3, a + 1, a + 4, a + 3, a + 1, a + 2, a + 4, a + 2, a + 5, a + 4);
+      for (let q = 0; q < RIBBON_ACROSS - 1; q++)
+        indices.push(a + q, a + q + 1, a + q + RIBBON_ACROSS, a + q + 1, a + q + 1 + RIBBON_ACROSS, a + q + RIBBON_ACROSS);
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -330,7 +382,7 @@ export function showRibbon(from = 0, to = 0) {
   shown.to = end;
   riverOut.clearGroups();
   riverOut.addGroup(0, MOUTH_INDICES, 0);
-  if (end > first) riverOut.addGroup(MOUTH_INDICES + first * 12, (end - first) * 12, 1);
+  if (end > first) riverOut.addGroup(MOUTH_INDICES + first * ROW_INDICES, (end - first) * ROW_INDICES, 1);
 }
 showRibbon();
 /** True while the ribbon carries water at path fraction `s`. */
@@ -352,6 +404,14 @@ const MIST: readonly (readonly [number, number, number, number])[] = [
   [LIP_MID + 5.2, RIVER_Y - 42, 44.8, 18],
   [LIP_MID + 3.6, RIVER_Y - 46, 41, 24],
 ];
+/** A bank of cloud across the lip, there only while the cruise runs: the
+ * ferry sails through it out and home (it hides the set appearing, the
+ * ribbon unrolling and the sky turning). */
+const BANK: readonly (readonly [number, number, number, number])[] = Array.from({ length: 12 }, (_, i) => {
+  const a = (i * 0.618) % 1,
+    b = (i * 0.414 + 0.3) % 1;
+  return [LIP_MID + 0.5 + a * 8.5, RIVER_Y + 0.5 + b * 2.4, 37.6 + ((i * 0.53) % 1) * 6.6, 4.6 + ((i * 0.37) % 1) * 2.8] as const;
+});
 const mistGeometry = new THREE.PlaneGeometry(1, 0.5);
 let mistMaterial: THREE.MeshBasicMaterial | null = null;
 const WHITE = new THREE.Color(1, 1, 1);
@@ -366,9 +426,10 @@ const root = new THREE.Matrix4(),
   rot = new THREE.Quaternion();
 const ferryNow: FerryState = { x: 0, z: 0, heading: 0, boardingLeft: 0, backIn: 0 };
 
-function setRoot(x: number, y: number, z: number, heading: number, roll = 0) {
+function setRoot(x: number, y: number, z: number, heading: number, roll = 0, pitch = 0) {
   quat.setFromAxisAngle(up, heading);
   if (roll) quat.multiply(rot.setFromAxisAngle(dir.set(0, 0, 1), roll));
+  if (pitch) quat.multiply(rot.setFromAxisAngle(dir.set(1, 0, 0), pitch));
   root.compose(pos.set(x, y, z), quat, one);
 }
 function writeSlots(meshes: Meshes, slots: readonly Slot[]) {
@@ -379,13 +440,16 @@ type Meshes = { box: THREE.InstancedMesh; cyl: THREE.InstancedMesh };
 const meshes = {} as Meshes;
 
 // --- Ferry ride (hub mode "ferry") ---------------------------------------
-/** `cruise`: -1 on the timetable, else the Silver River beat (CRUISE_BEATS). */
-export const useFerryRide = create<{ riding: boolean; left: boolean; cruise: number; lanterns: number; short: boolean }>(() => ({
+/** `cruise`: -1 on the timetable, else the Silver River beat (CRUISE_BEATS).
+ * `dip`: a hop-off masked by a dip to the haze is under way (its id). */
+export const useFerryRide = create<{ riding: boolean; left: boolean; cruise: number; lanterns: number; short: boolean; first: boolean; dip: number }>(() => ({
   riding: false,
   left: false,
   cruise: -1,
   lanterns: 0,
   short: false,
+  first: false,
+  dip: 0,
 }));
 const riding = () => useGameMode.getState().active?.id === "ferry";
 const clock = { now: 0 };
@@ -398,6 +462,8 @@ export const cruise = {
   /** The rider will sail out this trip (the bridge lifts). */
   armed: false,
   on: false,
+  /** Back from the Silver River, still aboard (night holds to the pier). */
+  home: false,
   /** Frame-clock second it left at, seconds since, path fraction. */
   start: 0,
   u: 0,
@@ -410,7 +476,7 @@ export const cruise = {
   steer: 0,
   /** The rider asked for a lantern (the set takes it). */
   release: false,
-  /** The hour it left at, held from then on. */
+  /** The hour the rider boarded at: the sky drifts from it and back to it. */
   hourFrom: 12,
   ready: false,
   /** Bridge leaves: 0 down, 1 lifted. */
@@ -420,8 +486,15 @@ export const cruise = {
 };
 const cruiseNow: CruiseState = { x: 0, z: 0, heading: 0, boardingLeft: 0, backIn: 0, s: 0 };
 const HELD = "silver-river";
+/** Handing the sky back to the real hour after stepping off. */
+const handBack = { on: false, t: 0, night: FILM_NIGHT, real: 12 };
 function releaseClock() {
+  handBack.on = false;
   if (daylightClock.heldBy === HELD) daylightClock.heldBy = null;
+}
+function startHandBack() {
+  if (daylightClock.heldBy !== HELD) return;
+  Object.assign(handBack, { on: true, t: 0, night: daylightClock.hour, real: cruise.hourFrom });
 }
 function endCruise() {
   showRibbon();
@@ -438,6 +511,280 @@ export function countLantern() {
 export function earnSilverRiver() {
   if (useGame.getState().earnStamp("korea.silver-river")) sound("chime", { gain: 0.5 });
 }
+
+// --- The rider: walks aboard, sits, stands at the rail, walks off --------
+type Spot = { x: number; z: number; deck: boolean };
+/** Ferry-local spots (x to starboard... as the ferry's parts), and the pier's. */
+const SEAT_SPOT: Spot = { x: 0, z: SEAT_Z - 0.05, deck: true };
+const FRONT_SPOT: Spot = { x: 0, z: SEAT_Z + 0.42, deck: true };
+const DECK_IN: Spot = { x: -0.55, z: GANGWAY_Z, deck: true };
+const PIER_TIP: Spot = { x: FERRY_PIER_X - 0.3, z: 42.2, deck: false };
+const PIER_END: Spot = { x: FERRY_BOARD[0], z: FERRY_BOARD[1], deck: false };
+const RAIL_SPOTS: Record<-1 | 1, Spot> = { [-1]: { x: -0.6, z: -1.45, deck: true }, [1]: { x: 0.6, z: -1.45, deck: true } };
+const rider = {
+  x: 0,
+  z: 0,
+  heading: 0,
+  onDeck: false,
+  route: [] as Spot[],
+  /** Sit once the route is walked; else stand, facing `face` (ferry-local). */
+  sit: false,
+  face: 0,
+  seat: 0,
+  rail: 0,
+  side: 1 as -1 | 1,
+  walk: 0,
+  phase: 0,
+  /** Seconds left of the two-hand lantern lift. */
+  lift: 0,
+  heave: 0,
+  roll: 0,
+  done: null as (() => void) | null,
+  /** The ferry's pose last frame (the deck carries the rider). */
+  fx: 0,
+  fz: 0,
+  fh: 0,
+};
+const spotWorld = (p: Spot, f: FerryState, out: { x: number; z: number }) => {
+  if (!p.deck) return Object.assign(out, { x: p.x, z: p.z });
+  const c = Math.cos(f.heading),
+    sn = Math.sin(f.heading);
+  out.x = f.x + p.x * c + p.z * sn;
+  out.z = f.z - p.x * sn + p.z * c;
+  return out;
+};
+const goal = { x: 0, z: 0 };
+const carried: Spot = { x: 0, z: 0, deck: true };
+const turnToward = (from: number, to: number, step: number) => {
+  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+  return from + Math.max(-step, Math.min(step, d));
+};
+function riderBoard(f: FerryState) {
+  Object.assign(rider, { x: runtime.x, z: runtime.z, heading: runtime.heading, onDeck: false, sit: true, seat: 0, rail: 0, walk: 0, lift: 0, done: null });
+  rider.route = [PIER_TIP, DECK_IN, FRONT_SPOT];
+  rider.fx = f.x;
+  rider.fz = f.z;
+  rider.fh = f.heading;
+}
+function riderSeat(f: FerryState) {
+  spotWorld(SEAT_SPOT, f, rider);
+  Object.assign(rider, { heading: f.heading, onDeck: true, sit: true, seat: 1, rail: 0, walk: 0, done: null });
+  rider.route = [];
+  rider.fx = f.x;
+  rider.fz = f.z;
+  rider.fh = f.heading;
+}
+function riderStep(dt: number, f: FerryState) {
+  if (rider.onDeck) {
+    // Carried by the deck: same ferry-local spot, turned with it.
+    const c0 = Math.cos(rider.fh),
+      s0 = Math.sin(rider.fh),
+      dx = rider.x - rider.fx,
+      dz = rider.z - rider.fz;
+    carried.x = dx * c0 - dz * s0;
+    carried.z = dx * s0 + dz * c0;
+    spotWorld(carried, f, rider);
+    rider.heading += f.heading - rider.fh;
+  } else if (rider.route.length && rider.route[0].deck && Math.hypot(rider.x - f.x, rider.z - f.z) > 7) riderSeat(f);
+  rider.fx = f.x;
+  rider.fz = f.z;
+  rider.fh = f.heading;
+  const walking = rider.route.length > 0 && rider.seat < 0.04;
+  // Stand up before walking; sit once the route is done.
+  const seatTo = rider.sit && !rider.route.length ? 1 : 0;
+  rider.seat = seatTo > rider.seat ? Math.min(seatTo, rider.seat + dt / 0.6) : Math.max(seatTo, rider.seat - dt / 0.5);
+  if (walking) {
+    const next = rider.route[0];
+    spotWorld(next, f, goal);
+    const dx = goal.x - rider.x,
+      dz = goal.z - rider.z,
+      d = Math.hypot(dx, dz),
+      speed = 1.55 * Math.min(1, 0.35 + rider.walk);
+    if (d < 0.05 || d < speed * dt) {
+      rider.x = goal.x;
+      rider.z = goal.z;
+      rider.onDeck = next.deck;
+      rider.route.shift();
+    } else {
+      rider.x += (dx / d) * speed * dt;
+      rider.z += (dz / d) * speed * dt;
+      rider.heading = turnToward(rider.heading, Math.atan2(dx, dz), dt * 7);
+    }
+    rider.phase += dt * speed * 5.2;
+  } else if (!rider.route.length) {
+    if (rider.sit) {
+      spotWorld(SEAT_SPOT, f, goal);
+      const k = 1 - Math.exp(-dt * 6);
+      rider.x += (goal.x - rider.x) * k;
+      rider.z += (goal.z - rider.z) * k;
+      rider.heading = turnToward(rider.heading, f.heading, dt * 4);
+    } else if (rider.onDeck) rider.heading = turnToward(rider.heading, f.heading + rider.face, dt * 4);
+    if (rider.done) {
+      const done = rider.done;
+      rider.done = null;
+      done();
+    }
+  }
+  rider.walk += ((walking ? 1 : 0) - rider.walk) * (1 - Math.exp(-dt * 9));
+  const railTo = !rider.sit && !rider.route.length && rider.face !== 0 ? 1 : 0;
+  rider.rail += (railTo - rider.rail) * (1 - Math.exp(-dt * 5));
+  rider.lift = Math.max(0, rider.lift - dt);
+}
+function riderTo(route: Spot[], sit: boolean, face = 0, done: (() => void) | null = null) {
+  rider.route = route;
+  rider.sit = sit;
+  rider.face = face;
+  rider.done = done;
+}
+/** Every joint the rider's pose writes (locomotion's Pose numbers). */
+const RIDER_KEYS = [
+  "bob", "sway", "lean", "bank", "hipRoll", "hipYaw", "chestPitch", "chestYaw", "chestRoll",
+  "headPitch", "headYaw", "headRoll", "hipL", "hipR", "kneeL", "kneeR", "ankleL", "ankleR",
+  "armL", "armR", "spreadL", "spreadR", "elbowL", "elbowR",
+] as const;
+const mixTo = (a: number, b: number, k: number) => a + (b - a) * k;
+/** The rider's whole pose while aboard (playerPose.override): a short walk
+ * cycle on the gangway, seated on the aft bench, standing at the rail with
+ * a hand on it, the two-hand lantern lift. No gait from the hull's motion. */
+function riderPose(p: Pose) {
+  for (const k of RIDER_KEYS) p[k] = 0;
+  p.breath = 1;
+  p.walk = 0;
+  p.seat = 0;
+  const t = clock.now,
+    w = rider.walk,
+    ph = rider.phase,
+    sw = Math.sin(ph);
+  if (w > 0.002) {
+    p.hipL = sw * 0.42 * w;
+    p.hipR = -sw * 0.42 * w;
+    p.kneeL = (0.1 + 0.6 * Math.max(0, -Math.cos(ph))) * w;
+    p.kneeR = (0.1 + 0.6 * Math.max(0, Math.cos(ph))) * w;
+    p.ankleL = -0.12 * Math.max(0, Math.cos(ph)) * w;
+    p.ankleR = -0.12 * Math.max(0, -Math.cos(ph)) * w;
+    p.armL = -sw * 0.3 * w;
+    p.armR = sw * 0.3 * w;
+    p.elbowL = p.elbowR = 0.3 * w;
+    p.bob = (Math.abs(Math.cos(ph)) - 0.5) * 0.024 * w;
+    p.chestYaw = sw * 0.07 * w;
+    p.walk = w;
+  }
+  // Standing still on a moving deck: weight settled, arms loose, breathing.
+  const still = 1 - w;
+  p.armL += 0.05 * still;
+  p.armR += 0.05 * still;
+  p.spreadL = p.spreadR = 0.07 * still;
+  p.elbowL += 0.18 * still;
+  p.elbowR += 0.18 * still;
+  p.kneeL += 0.04 * still;
+  p.kneeR += 0.04 * still;
+  p.headYaw = 0.32 * Math.sin(t * 0.13) * still;
+  p.headPitch = 0.06 * still;
+  // A hand on the rail.
+  const r = rider.rail * still;
+  p.armR = mixTo(p.armR, 0.8, r);
+  p.elbowR = mixTo(p.elbowR, 0.5, r);
+  p.chestPitch += 0.06 * r;
+  // Letting a lantern go: both hands up, eyes after it.
+  const up = rider.lift > 0 ? Math.sin(Math.min(1, rider.lift / 1.1) * Math.PI) : 0;
+  if (up > 0) {
+    p.armL = mixTo(p.armL, 2.6, up);
+    p.armR = mixTo(p.armR, 2.6, up);
+    p.elbowL = mixTo(p.elbowL, 0.35, up);
+    p.elbowR = mixTo(p.elbowR, 0.35, up);
+    p.headPitch = mixTo(p.headPitch, -0.35, up);
+  }
+  // Seated on the bench: hips on the seat, hands on the knees.
+  const k = smooth01(rider.seat);
+  if (k > 0) {
+    p.seat = k;
+    p.hipL = mixTo(p.hipL, Math.PI / 2, k);
+    p.hipR = mixTo(p.hipR, Math.PI / 2, k);
+    p.kneeL = mixTo(p.kneeL, Math.PI / 2, k);
+    p.kneeR = mixTo(p.kneeR, Math.PI / 2, k);
+    p.ankleL = mixTo(p.ankleL, 0, k);
+    p.ankleR = mixTo(p.ankleR, 0, k);
+    p.armL = mixTo(p.armL, 0.7, k);
+    p.armR = mixTo(p.armR, 0.7, k);
+    p.elbowL = mixTo(p.elbowL, 0.55, k);
+    p.elbowR = mixTo(p.elbowR, 0.55, k);
+    p.spreadL = mixTo(p.spreadL, 0.12, k);
+    p.spreadR = mixTo(p.spreadR, 0.12, k);
+    p.lean = mixTo(p.lean, -0.05, k);
+    p.bob = mixTo(p.bob, SEATED_BOB, k);
+  }
+  // The hull's heave and roll come through the body.
+  p.bob += rider.heave / PLAYER_SCALE;
+  p.chestRoll += rider.roll * 0.5;
+  p.headRoll -= rider.roll * 0.3;
+}
+/** Avatar scale and the root drop that puts a seated rider's hips on the
+ * bench (feet stay on the deck): a thigh's length (character units). */
+const PLAYER_SCALE = 0.65;
+const SEATED_BOB = -0.355;
+const clearPose = () => {
+  if (playerPose.override === riderPose) playerPose.override = null;
+};
+
+// --- Hop off, board, step off ---------------------------------------------
+/** The village's sound bed held down while aboard (dB; 0 lets it go). */
+let ducked = 0;
+function duckVillage(db: number, tau = 1.2) {
+  if (Math.abs(db - ducked) < 0.5) return;
+  ducked = db;
+  audio.holdDuck("ambience", db, tau);
+}
+function hopOff() {
+  endCruise();
+  cruise.home = false;
+  clearPose();
+  duckVillage(0, useFerryRide.getState().dip ? 0.05 : 1.3);
+  useFerryRide.setState({ riding: false, left: false });
+  if (riding()) endGameMode();
+}
+/** Hop off anywhere, masked: a dip to the haze covers the move back to the
+ * pier, the sky's hand-back and the camera's. */
+function hopOffMasked() {
+  if (useFerryRide.getState().dip || !riding()) return;
+  // 1: covering (the overlay fades in), 2: uncovering. The overlay's own
+  // transitions move it on; the timers only catch a missed transitionend.
+  useFerryRide.setState({ dip: 1 });
+  dipWatch(0);
+}
+/** The overlay element (set by Dip). */
+let dipEl: HTMLDivElement | null = null;
+/** If the fade's transitionend never comes (a hidden tab), move on anyway,
+ * but not while the fade is still visibly under way. */
+function dipWatch(tries: number) {
+  window.setTimeout(() => {
+    if (useFerryRide.getState().dip !== 1) return;
+    const o = dipEl ? parseFloat(getComputedStyle(dipEl).opacity) : 1;
+    if (o > 0 && o < 0.98 && tries < 40) dipWatch(tries + 1);
+    else dipHeld();
+  }, tries ? 250 : 900);
+}
+function dipHeld() {
+  if (useFerryRide.getState().dip !== 1) return;
+  dipCovered();
+  useFerryRide.setState({ dip: 2 });
+  window.setTimeout(() => useFerryRide.getState().dip === 2 && useFerryRide.setState({ dip: 0 }), 1500);
+}
+function dipCovered() {
+  if (daylightClock.heldBy === HELD) daylightClock.hour = cruise.hourFrom;
+  releaseClock();
+  hopOff();
+}
+/** Back alongside after the trip: off the bench, down the gangway, onto the
+ * pier, and the mode ends where the walk did. */
+function stepOff() {
+  riderTo([FRONT_SPOT, DECK_IN, PIER_TIP, PIER_END], false, 0, () => {
+    const active = useGameMode.getState().active;
+    if (active?.id === "ferry") useGameMode.setState({ active: { ...active, position: [rider.x, rider.z], heading: rider.heading } });
+    sound("chime", { gain: 0.4 });
+    startHandBack();
+    hopOff();
+  });
+}
 exposeQa({
   ferry: () => ferryAt(clock.now, { x: 0, z: 0, heading: 0, boardingLeft: 0, backIn: 0 }),
   cruise: {
@@ -445,28 +792,41 @@ exposeQa({
     seek(u: number, hold = true) {
       if (!riding()) return false;
       cruise.armed = true;
-      if (!cruise.on) cruise.hourFrom = daylightClock.hour;
       cruise.on = true;
+      cruise.home = false;
       cruise.start = clock.now - u;
       cruise.hold = hold ? u : -1;
-      modeCamera.reset();
+      // The rider where that beat has them: at the rail for the lanterns.
+      const beat = beatAt(cruiseAt(cruisePace(u), past).s);
+      useFerryRide.setState({ cruise: beat });
+      riderSeat(ferryNow);
+      if (beat === 3) {
+        spotWorld(RAIL_SPOTS[rider.side], ferryNow, rider);
+        Object.assign(rider, { sit: false, seat: 0, face: (rider.side * Math.PI) / 2, rail: 1, heading: ferryNow.heading + (rider.side * Math.PI) / 2 });
+      }
       return true;
     },
     state: () => ({ ...cruise, beat: useFerryRide.getState().cruise, lanterns: useFerryRide.getState().lanterns }),
+    /** The live camera's direction, framed width and the sky's hour. */
+    cam: () => ({ x: film.seen.x, y: film.seen.y, z: film.seen.z, span: film.span, hour: daylightClock.hour, held: daylightClock.heldBy }),
+    rider: () => ({ x: rider.x, z: rider.z, seat: rider.seat, rail: rider.rail, walk: rider.walk, onDeck: rider.onDeck, route: rider.route.length, posed: playerPose.override !== null }),
+    hopOff: hopOffMasked,
   },
 });
+const readyToBoard = (f: FerryState) => canBoard(f) && f.boardingLeft > BOARD_LEAD;
+/** Seconds of boarding left that the walk aboard needs. */
+const BOARD_LEAD = 4;
 function board() {
   ferryAt(clock.now, ferryNow);
-  if (cruise.on || !canBoard(ferryNow) || !startGameMode("ferry")) return;
-  useFerryRide.setState({ riding: true, left: false, cruise: -1, lanterns: 0 });
+  if (cruise.on || !readyToBoard(ferryNow) || !startGameMode("ferry")) return;
+  const seen = useGame.getState().save.memories.includes(stampMemory("korea.silver-river"));
+  useFerryRide.setState({ riding: true, left: false, cruise: -1, lanterns: 0, first: !seen });
+  cruise.home = false;
+  cruise.hourFrom = daylightClock.hour;
+  riderBoard(ferryNow);
+  playerPose.override = riderPose;
+  film.adopt = true;
   if (useGame.getState().earnStamp("korea.ferry")) useGame.getState().persist();
-  sound("whistle", { gain: 0.4 });
-}
-function hopOff() {
-  endCruise();
-  releaseClock();
-  useFerryRide.setState({ riding: false, left: false });
-  if (riding()) endGameMode();
 }
 
 function freeHere() {
@@ -494,32 +854,84 @@ const down = (list: readonly string[]) => {
   for (let i = 0; i < list.length; i++) if (keys.has(list[i])) return true;
   return false;
 };
+/** One line per beat: a caption on the first cruise, read out on every one. */
 const BEAT_LINES = [
   "Out through the water gate",
   "Off the edge of the map",
   "Seoul on the clouds, under three bridges",
-  "Steer into the lanterns · Space releases yours",
+  "Lanterns on the water",
   "Magpies build the bridge of Chilseok",
   "Home through the gate",
 ];
+const SR_ONLY = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" } as const;
+const CAPTION = {
+  position: "absolute",
+  left: "50%",
+  bottom: "calc(84px + env(safe-area-inset-bottom, 0px))",
+  transform: "translateX(-50%)",
+  maxWidth: "min(88vw, 560px)",
+  textAlign: "center",
+  color: "#f6f3ea",
+  font: "500 15px/1.35 var(--font-ui, system-ui, sans-serif)",
+  letterSpacing: "0.01em",
+  textShadow: "0 1px 2px rgba(0,0,0,.55), 0 0 14px rgba(0,0,0,.35)",
+  opacity: 0,
+  pointerEvents: "none",
+} as const;
+/** A line that fades in, holds and fades out (2.8 s), no stylesheet. */
+function Caption({ text, ms = 2800, lift = 0 }: { text: string; ms?: number; lift?: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const still = reducedMotion();
+    const a = ref.current?.animate(
+      [
+        { opacity: 0, transform: `translateX(-50%) translateY(${still ? 0 : 6}px)` },
+        { opacity: 1, transform: "translateX(-50%) translateY(0)", offset: 0.14 },
+        { opacity: 1, transform: "translateX(-50%) translateY(0)", offset: 0.82 },
+        { opacity: 0, transform: "translateX(-50%) translateY(0)" },
+      ],
+      { duration: ms, fill: "forwards", easing: "ease-out" },
+    );
+    return () => a?.cancel();
+  }, [text, ms]);
+  return (
+    <div ref={ref} style={lift ? { ...CAPTION, bottom: `calc(${84 + lift}px + env(safe-area-inset-bottom, 0px))` } : CAPTION}>
+      {text}
+    </div>
+  );
+}
 function FerryHud() {
   const gl = useThree((s) => s.gl);
   const portal = useMemo(() => ({ current: gl.domElement.parentElement! }), [gl]);
   const hidden = useGame((s) => s.paused || s.panel !== "none");
-  const beat = useFerryRide((s) => s.cruise);
-  const lanterns = useFerryRide((s) => s.lanterns);
-  const short = useFerryRide((s) => s.short);
-  // The short loop is on offer once the cruise has been seen.
-  const seen = useGame((s) => s.save.memories.includes(stampMemory("korea.silver-river")));
-  if (hidden) return null;
-  const out = beat >= 0;
+  const ride = useGameMode((s) => s.active?.id === "ferry");
+  const { cruise: beat, lanterns, first, left, dip } = useFerryRide();
+  // The ghost button fades back after three seconds without input.
+  const [quiet, setQuiet] = useState(false);
   const lanternBeat = beat === 3;
-  const steer = (v: number) => ({
-    onPointerDown: () => void (cruise.steer = v),
-    onPointerUp: () => void (cruise.steer = 0),
-    onPointerLeave: () => void (cruise.steer = 0),
-    onPointerCancel: () => void (cruise.steer = 0),
-  });
+  useEffect(() => {
+    let timer = 0;
+    const poke = () => {
+      setQuiet(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setQuiet(true), 3000);
+    };
+    // Out among the lanterns a tap on the world releases one.
+    const tap = () => lanternBeat && releaseLantern();
+    poke();
+    const events = ["pointermove", "pointerdown", "keydown"] as const;
+    for (const e of events) window.addEventListener(e, poke);
+    gl.domElement.addEventListener("pointerdown", tap);
+    return () => {
+      window.clearTimeout(timer);
+      for (const e of events) window.removeEventListener(e, poke);
+      gl.domElement.removeEventListener("pointerdown", tap);
+    };
+  }, [gl, lanternBeat]);
+  const still = reducedMotion();
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches;
+  const adrift = `${lanterns} ${lanterns === 1 ? "lantern" : "lanterns"} adrift`;
+  const line = beat < 0 ? (left ? "Han River ferry" : "Boarding the Han River ferry") : beat === 5 && lanterns ? `${BEAT_LINES[5]} · ${adrift}` : BEAT_LINES[beat];
   return (
     <Html
       onOcclude={screenOverlayNoOcclude}
@@ -529,74 +941,160 @@ function FerryHud() {
       style={{ pointerEvents: "none" }}
       calculatePosition={(_, __, size) => [size.width / 2, size.height / 2]}
     >
-      <section className="workout-game" aria-label="Han River ferry" onPointerDown={(e) => e.stopPropagation()}>
-        <header className="workout-top">
-          <div>
-            <strong>{out ? <>Silver River · <i lang="ko" style={{ fontStyle: "normal" }}>은하수</i></> : "Han River ferry"}</strong>
-            <span role="status">
-              {out ? BEAT_LINES[beat] : short ? "A loop of the river and back to the pier" : "Stay aboard: it sails out through the water gate"}
-            </span>
-            {out && lanterns > 0 && <span>{` · ${lanterns} ${lanterns === 1 ? "lantern" : "lanterns"}`}</span>}
-          </div>
-          <div style={{ display: "flex", gap: 6 }}>
-            {seen && !out && (
-              <button
-                className="workout-close"
-                aria-pressed={short}
-                onClick={() => {
-                  cruise.armed = false;
-                  useFerryRide.setState({ short: !short });
-                }}
-              >
-                {short ? "Full cruise" : "Short loop"}
-              </button>
-            )}
-            <button className="workout-close" onClick={hopOff}>
-              Hop off
-            </button>
-          </div>
-        </header>
-        {lanternBeat && (
-          <div className="workout-foot" style={{ gap: 8 }}>
-            <button className="workout-tap" style={{ minWidth: 56, padding: "0 14px" }} aria-label="Drift to port" {...steer(-1)}>
-              ◀
-            </button>
-            <button className="workout-tap" onClick={() => void (cruise.release = true)}>
-              Release a lantern
-            </button>
-            <button className="workout-tap" style={{ minWidth: 56, padding: "0 14px" }} aria-label="Drift to starboard" {...steer(1)}>
-              ▶
-            </button>
-          </div>
-        )}
-      </section>
+      {ride && !hidden && (
+        <section aria-label="Han River ferry" style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+          <span role="status" style={SR_ONLY}>
+            {line}
+          </span>
+          {first && beat >= 0 && !lanternBeat && <Caption key={`beat-${beat}`} text={line} />}
+          {lanternBeat && <Caption key="lantern-hint" ms={4200} text={coarse ? "Tap to release a lantern" : "Space · release a lantern"} />}
+          {lanterns > 0 && beat >= 0 && beat < 5 && <Caption key={`count-${lanterns}`} ms={2000} lift={30} text={adrift} />}
+          <button
+            type="button"
+            onClick={hopOffMasked}
+            onPointerDown={(e) => e.stopPropagation()}
+            style={{
+              position: "absolute",
+              right: 16,
+              bottom: "calc(16px + env(safe-area-inset-bottom, 0px))",
+              minWidth: 88,
+              minHeight: 44,
+              padding: "0 16px",
+              borderRadius: 22,
+              border: "1px solid rgba(255,255,255,.38)",
+              background: "rgba(14,20,32,.32)",
+              color: "#f6f3ea",
+              font: "600 14px var(--font-ui, system-ui, sans-serif)",
+              cursor: "pointer",
+              pointerEvents: "auto",
+              opacity: quiet ? 0.35 : 1,
+              transition: "opacity .4s",
+            }}
+          >
+            Hop off
+          </button>
+        </section>
+      )}
+      {/* The dip to the haze that masks a hop-off (Esc or the button): its
+          opacity transitions move it on (dipWatch catches a missed end). */}
+      <div
+        ref={(el) => void (dipEl = el)}
+        aria-hidden
+        data-ferry-dip={dip}
+        onTransitionEnd={() => (dip === 1 ? window.setTimeout(dipHeld, still ? 0 : 120) : dip === 2 && useFerryRide.setState({ dip: 0 }))}
+        style={{
+          position: "fixed",
+          inset: 0,
+          background: `#${haze.getHexString()}`,
+          opacity: dip === 1 ? 1 : 0,
+          transition: `opacity ${still ? 150 : dip === 1 ? 220 : 300}ms`,
+          pointerEvents: "none",
+        }}
+      />
     </Html>
   );
 }
+function releaseLantern() {
+  if (!cruise.on) return;
+  cruise.release = true;
+  if (rider.rail > 0.5) rider.lift = 1.1;
+}
 
+const unitPlane = new THREE.PlaneGeometry(1, 1);
+// --- Wake, bow wave and the ferry's lights --------------------------------
+/** Additive dots on the cloud program: 14 wake puffs in a V astern, two at
+ * the bow, and after dark the deck lights, bow lamp and cabin windows. */
+const WAKE = 14;
+const BOW = 2;
+const LIGHTS: readonly (readonly [number, number, number, number])[] = [
+  // [x, y, z, size] ferry-local: deck string, bow lamp, cabin windows.
+  ...[-2.3, -1.4, -0.5, 0.4].flatMap((z) => [[-0.95, 0.52, z, 0.32] as const, [0.95, 0.52, z, 0.32] as const]),
+  [0, 0.95, FERRY_LENGTH / 2 + 0.15, 0.7],
+  [-0.88, 0.7, 1.0, 0.75],
+  [0.88, 0.7, 1.0, 0.75],
+];
+const FERRY_GLOWS = WAKE + BOW + LIGHTS.length;
+/** Where the ferry was `age` seconds ago (the wake lies along that track:
+ * a pure function of the clocks, so a held QA frame has its wake too). */
+const past: CruiseState = { x: 0, z: 0, heading: 0, boardingLeft: 0, backIn: 0, s: 0 };
+function ferryPast(t: number, age: number) {
+  const u = cruise.u - age;
+  if (cruise.on && u >= 0) return cruiseAt(cruisePace(u), past, cruise.drift);
+  return ferryAt(cruise.on ? cruise.start + u : t - age, past);
+}
+const camRight = new THREE.Vector3(),
+  camUp = new THREE.Vector3(),
+  camBack = new THREE.Vector3(),
+  glowColor = new THREE.Color(),
+  lampColor = new THREE.Color("#ffd9a0");
+let ferryGlowMaterial: THREE.MeshBasicMaterial | null = null;
+function makeFerryGlow() {
+  if (ferryGlowMaterial) return ferryGlowMaterial;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext("2d")!,
+    fade = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, "rgba(255,255,255,1)");
+  fade.addColorStop(0.3, "rgba(255,255,255,.6)");
+  fade.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = fade;
+  g.fillRect(0, 0, 64, 64);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  ferryGlowMaterial = Object.assign(cloudLikeMaterial(), { map, opacity: 1, blending: THREE.AdditiveBlending });
+  return ferryGlowMaterial;
+}
+function flatQuad(e: THREE.TypedArray, i: number, x: number, y: number, z: number, heading: number, w: number, l: number) {
+  const o = i * 16,
+    c = Math.cos(heading),
+    sn = Math.sin(heading);
+  // Face up: across (w) and along (l) the heading.
+  e[o] = c * w;
+  e[o + 1] = 0;
+  e[o + 2] = -sn * w;
+  e[o + 3] = 0;
+  e[o + 4] = -sn * l;
+  e[o + 5] = 0;
+  e[o + 6] = -c * l;
+  e[o + 7] = 0;
+  e[o + 8] = 0;
+  e[o + 9] = 1;
+  e[o + 10] = 0;
+  e[o + 11] = 0;
+  e[o + 12] = x;
+  e[o + 13] = y;
+  e[o + 14] = z;
+  e[o + 15] = 1;
+}
+function billboard(e: THREE.TypedArray, i: number, x: number, y: number, z: number, w: number) {
+  const o = i * 16;
+  for (let k = 0; k < 3; k++) {
+    e[o + k] = camRight.getComponent(k) * w;
+    e[o + 4 + k] = camUp.getComponent(k) * w;
+    e[o + 8 + k] = camBack.getComponent(k);
+  }
+  e[o + 3] = e[o + 7] = e[o + 11] = 0;
+  e[o + 12] = x;
+  e[o + 13] = y;
+  e[o + 14] = z;
+  e[o + 15] = 1;
+}
+
+// --- The film: one camera rail, the sky's hour, the pace ------------------
 const followTarget = { x: 0, y: 0.4, z: 0 };
 const modeCamera = new ModeCamera();
-/** Per beat: where the camera stands from the ferry, how much it shows,
- * the look point's shift toward the camera and its height above the deck
- * (a raised look point sets the ferry low in the frame, under the sky). */
-type Shot = readonly [direction: THREE.Vector3Tuple, visible: number, lift: number, raise: number];
-const SHOTS: readonly Shot[] = [
-  // From the west bank: the bridge lifting, the gate's lanterns, the sky beyond.
-  [[-85, 60, 38], 26, 0, 1.5],
-  // Ahead of the bow, looking back: the island, the gate and the falls.
-  [[105, 30, 26], 34, 0, 5],
-  // From the south: the skyline across the frame, bridges passing overhead.
-  [[-34, 30, 92], 40, 0, 7],
-  // Close and high: lanterns around the hull.
-  [[56, 70, 78], 19, 1.5, 0],
-  // Astern and low: the magpie bridge ahead, the island beyond it.
-  [[56, 24, -83], 32, 0, 6],
-  // Astern again: the lit island, the gate, fireworks.
-  [[104, 30, 30], 44, 0, 7],
-];
-/** On the timetable: the village's own angle, close in. */
-const HOME_SHOT: Shot = [[70, 85, 95], 15, 1.5, 0];
-const STEADY: Shot = [[70, 85, 95], 22, 1.5, 0];
+const film = {
+  shot: { ...HOME_SHOT },
+  next: { ...HOME_SHOT },
+  dir: new THREE.Vector3(),
+  seen: new THREE.Vector3(),
+  span: 15,
+  adopt: false,
+  speed: 0,
+  bank: 0,
+  horn: 99,
+};
+const haze = new THREE.Color("#c8d6e0");
 const motionQuery = typeof window === "undefined" ? null : window.matchMedia("(prefers-reduced-motion: reduce)");
 export const reducedMotion = () => !!motionQuery?.matches;
 const xAxis = new THREE.Vector3(1, 0, 0);
@@ -614,11 +1112,16 @@ const loadSilverRiver = () => (silverRiverLoading ??= import("./SilverRiver").th
 export function HanRiverLife() {
   const boxRef = useRef<THREE.InstancedMesh>(null),
     cylRef = useRef<THREE.InstancedMesh>(null),
-    mistRef = useRef<THREE.InstancedMesh>(null);
+    mistRef = useRef<THREE.InstancedMesh>(null),
+    glowRef = useRef<THREE.InstancedMesh>(null);
   // Same parameters as the sky's cloud billboards: the same program.
   const mist = useMemo(() => (mistMaterial ??= Object.assign(cloudLikeMaterial(), { opacity: 0.86 })), []);
+  const ferryGlow = useMemo(makeFerryGlow, []);
   const worldActive = useWorldActive();
   const ride = useGameMode((s) => s.active?.id === "ferry");
+  const dip = useFerryRide((s) => s.dip);
+  const seen = useGame((s) => s.save.memories.includes(stampMemory("korea.silver-river")));
+  const short = useFerryRide((s) => s.short);
   const [prompt, setPrompt] = useState<Prompt>(null);
   // The set mounts when the rider boards and stays until they step off.
   const [Set, setSet] = useState<ComponentType | null>(null);
@@ -628,7 +1131,8 @@ export function HanRiverLife() {
     meshes.cyl = cylRef.current!;
     const color = new THREE.Color();
     for (const geo of ["box", "cyl"] as const) colors[geo].forEach((c, i) => meshes[geo].setColorAt(i, color.set(c)));
-    MIST.forEach((_, i) => mistRef.current!.setColorAt(i, WHITE));
+    for (let i = 0; i < MIST.length + BANK.length; i++) mistRef.current!.setColorAt(i, WHITE);
+    for (let i = 0; i < FERRY_GLOWS; i++) glowRef.current!.setColorAt(i, WHITE);
     root.identity();
     writeSlots(meshes, staticSlots);
     for (const geo of ["box", "cyl"] as const) {
@@ -637,17 +1141,22 @@ export function HanRiverLife() {
     }
   }, []);
   useFrame(({ clock: c, camera, size, scene }, delta) => {
-    if (!worldActive || !boxRef.current || !cylRef.current || !mistRef.current) return;
+    if (!worldActive || !boxRef.current || !cylRef.current || !mistRef.current || !glowRef.current) return;
     const t = c.elapsedTime,
       dt = Math.min(delta, 0.5);
     clock.now = t;
+    const fog = scene.fog as THREE.Fog | null;
+    if (fog) haze.copy(fog.color);
+    const night = sampleDaylight(daylightClock.hour).night;
+    const still = reducedMotion();
     // The mist faces the camera and takes the haze's colour, sunlit by day.
+    film.bank += ((cruise.on ? 1 : 0) - film.bank) * (1 - Math.exp(-dt * 0.8));
     {
       const e = mistRef.current.instanceMatrix.array,
         m = camera.matrixWorld.elements;
-      for (let i = 0; i < MIST.length; i++) {
-        const puff = MIST[i],
-          w = puff[3],
+      for (let i = 0; i < MIST.length + BANK.length; i++) {
+        const puff = i < MIST.length ? MIST[i] : BANK[i - MIST.length],
+          w = puff[3] * (i < MIST.length ? 1 : film.bank),
           o = i * 16,
           breathe = w * (1 + 0.04 * Math.sin(t * 0.4 + i * 1.9)) * (i % 2 ? 1 : -1);
         for (let k = 0; k < 3; k++) {
@@ -661,29 +1170,30 @@ export function HanRiverLife() {
         e[o + 15] = 1;
       }
       mistRef.current.instanceMatrix.needsUpdate = true;
-      const fog = scene.fog as THREE.Fog | null;
-      if (fog) mist.color.copy(fog.color).lerp(WHITE, 0.6 - 0.42 * sampleDaylight(daylightClock.hour).night);
+      if (fog) mist.color.copy(fog.color).lerp(WHITE, 0.6 - 0.42 * night);
     }
     // Ferry (and a rider on its aft deck): on its timetable, or out on the
     // Silver River when a rider stayed aboard past the east end.
     ferryAt(t, ferryNow);
     const second = ((t % FERRY_CYCLE) + FERRY_CYCLE) % FERRY_CYCLE;
     const state = useFerryRide.getState();
-    if (ride && !cruise.on && cruise.hold < 0) {
+    if (ride && !cruise.on && cruise.hold < 0 && !cruise.home) {
       if (!state.short && cruise.ready && second >= 10 && second < CRUISE_LEAVE) cruise.armed = true;
       if (cruise.armed && second >= CRUISE_LEAVE && second < CRUISE_LEAVE + 20) {
         cruise.on = true;
         cruise.start = t - (second - CRUISE_LEAVE);
-        cruise.hourFrom = daylightClock.hour;
       } else if (second >= CRUISE_LEAVE) cruise.armed = false;
     }
     let pose: FerryState = ferryNow,
-      bank = 0;
+      bank = 0,
+      filmTime = -2;
     if (cruise.on) {
       if (cruise.hold >= 0) cruise.start = t - cruise.hold;
       cruise.u = t - cruise.start;
-      if (cruise.u >= CRUISE_SECONDS || !ride) endCruise();
-      else {
+      if (cruise.u >= CRUISE_SECONDS || !ride) {
+        cruise.home = ride && cruise.u >= CRUISE_SECONDS;
+        endCruise();
+      } else {
         cruise.steer = Math.max(-1, Math.min(1, cruise.steer));
         const input =
           cruise.steer ||
@@ -691,29 +1201,61 @@ export function HanRiverLife() {
           (down(KEYMAP.right) || down(KEYMAP.lookRight) ? 1 : 0) - (down(KEYMAP.left) || down(KEYMAP.lookLeft) ? 1 : 0);
         cruise.drift += (input * CRUISE_DRIFT - cruise.drift) * (1 - Math.exp(-dt * 1.6));
         const before = cruiseNow.heading;
-        pose = cruiseAt(cruise.u, cruiseNow, cruise.drift);
+        pose = cruiseAt(cruisePace(cruise.u), cruiseNow, cruise.drift);
         cruise.s = cruiseNow.s;
+        filmTime = cruise.s;
         // Lean into the turns a little.
         const turn = Math.atan2(Math.sin(pose.heading - before), Math.cos(pose.heading - before));
         bank = Math.max(-0.07, Math.min(0.07, (turn / Math.max(dt, 1e-3)) * -0.35)) * driftShare(cruise.s);
-        // Dusk falls past the gate and holds until the rider steps off.
-        daylightClock.heldBy = HELD;
-        daylightClock.hour = cruiseHour(cruise.s, cruise.hourFrom);
         const beat = beatAt(cruise.s);
         if (state.cruise !== beat) {
           useFerryRide.setState({ cruise: beat });
           if (beat === 5) cue("travel-arrive");
+          // The lanterns: up from the bench to the rail on the camera's side.
+          if (beat === 3 && ride) riderTo([RAIL_SPOTS[rider.side]], false, (rider.side * Math.PI) / 2);
+          else if (beat === 4 && ride && !rider.sit) riderTo([FRONT_SPOT], true);
         }
         // The real fountain is running as the ferry comes home.
         if (cruise.u > CRUISE_SECONDS - 3) startFountainShow(t);
       }
     }
+    if (ride && !cruise.on && !state.short) {
+      if (cruise.home) filmTime = 1;
+      else if (cruise.armed) filmTime = second < 10 ? -1 : -1 + (second - 10) / (CRUISE_LEAVE - 10);
+    }
+    // The sky: from the boarding hour to golden at the gate, blue at the
+    // lip, night out there, held to the pier; then eased back (handBack).
+    if (filmTime > -2) {
+      daylightClock.heldBy = HELD;
+      daylightClock.hour = filmHour(filmTime, cruise.hourFrom);
+      handBack.on = false;
+    } else if (handBack.on) {
+      if (daylightClock.heldBy !== HELD) handBack.on = false;
+      else {
+        handBack.t += dt;
+        daylightClock.hour = handBackHour(handBack.t, handBack.night, handBack.real);
+        if (handBack.t >= HAND_BACK) releaseClock();
+      }
+    }
     cruise.x = pose.x;
     cruise.z = pose.z;
     cruise.heading = pose.heading;
+    // Speed (m/s) drives the hull's pitch and heave, the wake and the engine.
+    ferryPast(t, 0.25);
+    film.speed = Math.hypot(pose.x - past.x, pose.z - past.z) / 0.25;
+    const go = Math.min(1, film.speed / 3.5);
+    const heave = Math.sin(t * 1.3) * 0.03 + (still ? 0 : Math.sin(t * 2.3) * 0.02 * go);
+    const pitch = still ? 0 : -(0.006 * Math.sin(t * 0.83) + 0.008 * go);
     const sway = Math.sin(t * 0.9) * 0.012 + bank;
-    setRoot(pose.x, Math.sin(t * 1.3) * 0.03, pose.z, pose.heading, sway);
+    setRoot(pose.x, heave, pose.z, pose.heading, sway, pitch);
     writeSlots(meshes, ferrySlots);
+    // The gangway is down while the ferry is alongside; the horn two
+    // seconds before it casts off, with a rider aboard.
+    const docked = ferryNow.boardingLeft > 0 && !cruise.on;
+    if (ride && docked && ferryNow.boardingLeft < 2 && film.horn > 2) sound("whistle", { gain: 0.4 });
+    film.horn = docked ? ferryNow.boardingLeft : 99;
+    if (!docked) root.makeScale(0, 0, 0);
+    writeSlots(meshes, gangwaySlots);
     // The bridge lifts for a ferry bound for the gate, and for its return.
     const lifted = (cruise.armed || cruise.on) && pose.x > 44 && pose.x < 96 ? 1 : 0;
     cruise.lift += (lifted - cruise.lift) * (1 - Math.exp(-dt * 1.1));
@@ -722,28 +1264,82 @@ export function HanRiverLife() {
     writeSlots(meshes, leafSlots[0]);
     setLeaf(MOUTH.z1 + 0.03, Math.PI, angle);
     writeSlots(meshes, leafSlots[1]);
-    if (ride) {
-      const sin = Math.sin(pose.heading),
-        cos = Math.cos(pose.heading);
-      runtime.x = pose.x + sin * FERRY_RIDER_Z;
-      runtime.z = pose.z + cos * FERRY_RIDER_Z;
-      runtime.heading = pose.heading + Math.PI / 2;
-      followTarget.x = pose.x;
-      followTarget.z = pose.z;
-      // Each beat has its own shot; reduced motion keeps one steady view.
-      const shot = !cruise.on ? HOME_SHOT : reducedMotion() ? STEADY : SHOTS[beatAt(cruise.s)];
-      const settle = cruise.hold >= 0 ? 1e3 : dt;
-      modeCamera.aim(shot[0], shot[1], shot[2], settle);
-      followTarget.y += (0.4 + shot[3] - followTarget.y) * (1 - Math.exp(-settle * 1.2));
-      modeCamera.frame(camera, size.width, size.height, followTarget, modeCamera.visible, dt, modeCamera.lift);
-      // Back at the pier after the loop: step off.
-      if (!cruise.on) {
-        if (!state.left && ferryNow.boardingLeft === 0) useFerryRide.setState({ left: true });
-        else if (state.left && ferryNow.boardingLeft > 0) {
-          sound("chime", { gain: 0.4 });
-          hopOff();
+    // Wake and lights.
+    {
+      const g = glowRef.current,
+        e = g.instanceMatrix.array,
+        ce = g.instanceColor!.array;
+      const sn = Math.sin(pose.heading),
+        cs = Math.cos(pose.heading);
+      const y = RIVER_Y + 0.03,
+        foam = 0.28 * Math.min(1, film.speed / 1.2) * (1 - 0.35 * night);
+      for (let j = 0; j < WAKE / 2; j++) {
+        const age = 0.4 + j * 0.45;
+        ferryPast(t, age);
+        const ph = past.heading,
+          px = past.x - Math.sin(ph) * 3.1,
+          pz = past.z - Math.cos(ph) * 3.1;
+        const spread = 0.55 + age * 0.7 * go,
+          fade = foam * Math.min(1, (age - 0.3) / 0.5) * (1 - age / 3.6) * (0.85 + 0.15 * Math.sin(t * 3 + j)),
+          sizeW = 0.9 + age * 0.55;
+        for (let side = 0; side < 2; side++) {
+          const k = j * 2 + side,
+            sgn = side ? 1 : -1;
+          flatQuad(e, k, px - Math.cos(ph) * sgn * spread, y, pz + Math.sin(ph) * sgn * spread, ph + sgn * 0.5, sizeW, sizeW * 1.7);
+          glowColor.setScalar(Math.max(0, fade));
+          glowColor.toArray(ce, k * 3);
         }
       }
+      for (let b = 0; b < BOW; b++) {
+        const sgn = b ? 1 : -1;
+        flatQuad(e, WAKE + b, pose.x + sn * 2.9 - cs * sgn * 0.62, y, pose.z + cs * 2.9 + sn * sgn * 0.62, pose.heading + sgn * 0.7, 0.8, 1.6);
+        glowColor.setScalar(foam * 0.8);
+        glowColor.toArray(ce, (WAKE + b) * 3);
+      }
+      camera.updateMatrixWorld();
+      camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+      camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+      camBack.setFromMatrixColumn(camera.matrixWorld, 2);
+      const lit = Math.max(0, (night - 0.25) / 0.75);
+      for (let i = 0; i < LIGHTS.length; i++) {
+        const [lx, ly, lz, size] = LIGHTS[i];
+        billboard(e, WAKE + BOW + i, pose.x + lx * cs + lz * sn, ly + heave, pose.z - lx * sn + lz * cs, size * (lit > 0 ? 1 : 0));
+        glowColor.copy(lampColor).multiplyScalar(lit * (i < 8 ? 0.8 : 1));
+        glowColor.toArray(ce, (WAKE + BOW + i) * 3);
+      }
+      g.instanceMatrix.needsUpdate = true;
+      g.instanceColor!.needsUpdate = true;
+    }
+    if (ride) {
+      riderStep(dt, pose);
+      rider.heave = heave;
+      rider.roll = sway;
+      runtime.x = rider.x;
+      runtime.z = rider.z;
+      runtime.heading = rider.heading;
+      // One camera rail for the whole trip; reduced motion keeps one chase.
+      const sh = film.shot;
+      if (cruise.on) (still ? steadyShot : cruiseShot)(cruise.s, sh);
+      else Object.assign(sh, HOME_SHOT);
+      if (!cruise.on && cruise.armed && second >= 10) mixShot(sh, (still ? steadyShot : cruiseShot)(0, film.next), smooth01((second - 10) / 16));
+      if (film.adopt) {
+        modeCamera.adopt(camera, size.width, size.height, 2.5);
+        film.adopt = false;
+      }
+      modeCamera.set(shotDirection(sh, film.dir), sh.span, sh.lift, dt);
+      followTarget.x = rider.x;
+      followTarget.z = rider.z;
+      followTarget.y = 0.4 + sh.raise;
+      modeCamera.frame(camera, size.width, size.height, followTarget, modeCamera.visible, cruise.hold >= 0 ? 1e3 : dt, modeCamera.lift);
+      camera.getWorldDirection(film.seen).negate();
+      film.span = modeCamera.visible;
+      // Back alongside after the trip: step off.
+      if (!cruise.on && rider.done === null && rider.route.length === 0) {
+        if (!state.left && ferryNow.boardingLeft === 0) useFerryRide.setState({ left: true });
+        else if (state.left && ferryNow.boardingLeft > 0) stepOff();
+      }
+      // (Not after this frame's step-off: that let the bed back up.)
+      if (riding()) duckVillage(filmTime > -2 ? villageDuck(filmTime) : -3);
     }
     // Swan boats.
     for (let i = 0; i < SWANS.length; i++) {
@@ -764,18 +1360,16 @@ export function HanRiverLife() {
     poll.current = 0;
     // Walking the deck from bank to bank after dark is the Night Bridge stamp.
     const onDeck = Math.abs(runtime.x - KOREA_BRIDGE.x) < KOREA_BRIDGE.half && runtime.z > 21.5 && runtime.z < 44.5;
-    if (!onDeck || ride || sampleDaylight(daylightClock.hour).night < SHOW_DUSK) crossed = 0;
+    if (!onDeck || ride || night < SHOW_DUSK) crossed = 0;
     else {
       crossed |= runtime.z < 25 ? 1 : runtime.z > 41 ? 2 : 0;
       if (crossed === 3) useGame.getState().earnStamp("korea.bridge");
     }
     let next: Prompt = null;
     if (freeHere() && !useGame.getState().near) {
-      if (near(FERRY_BOARD, 2.2)) next = { kind: "ferry", ready: canBoard(ferryNow), wait: Math.ceil(ferryNow.backIn) };
-      else if (near(SHOW_SPOT, 3)) {
-        const night = sampleDaylight(daylightClock.hour).night;
-        next = { kind: "show", running: Math.ceil(showLeft(t, night)) };
-      } else {
+      if (near(FERRY_BOARD, 2.2)) next = { kind: "ferry", ready: readyToBoard(ferryNow), wait: Math.ceil(ferryNow.backIn) };
+      else if (near(SHOW_SPOT, 3)) next = { kind: "show", running: Math.ceil(showLeft(t, night)) };
+      else {
         const e = entranceNear(runtime.x, runtime.z);
         if (e) next = { kind: "subway", station: e.station, at: [e.x, e.z] };
       }
@@ -792,12 +1386,13 @@ export function HanRiverLife() {
   });
   useEffect(() => {
     if (ride) {
-      modeCamera.reset();
-      followTarget.y = 0.4;
       let live = true;
       void loadSilverRiver().then((component) => live && setSet(() => component));
+      // Escape hops off under the dip, like the button.
+      const unclaim = claimEscape("ferry", () => void hopOffMasked());
       return () => {
         live = false;
+        unclaim();
       };
     }
     // The set outlives the ride by a moment: the camera is still leaving.
@@ -820,17 +1415,26 @@ export function HanRiverLife() {
       useGameMode.subscribe((s) => {
         if (s.active?.id === "ferry" || !useFerryRide.getState().riding) return;
         endCruise();
-        releaseClock();
+        cruise.home = false;
+        clearPose();
+        duckVillage(0, 0.4);
+        if (!handBack.on) releaseClock();
         useFerryRide.setState({ riding: false, left: false });
       }),
     [],
   );
-  useEffect(() => () => hopOff(), []);
+  useEffect(
+    () => () => {
+      hopOff();
+      releaseClock();
+    },
+    [],
+  );
   // Space (or the use key) releases a lantern out on the Silver River.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (!(is("act", e.key) || is("interact", e.key)) || e.repeat || !cruise.on || (e.target instanceof Element && e.target.closest("button"))) return;
-      cruise.release = true;
+      releaseLantern();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -874,8 +1478,10 @@ export function HanRiverLife() {
   const label =
     prompt?.kind === "ferry"
       ? prompt.ready
-        ? "Ride the ferry"
-        : `Ferry back in ${prompt.wait}s`
+        ? "Board the ferry"
+        : prompt.wait
+          ? `Ferry back in ${prompt.wait}s`
+          : "Ferry casting off"
       : prompt?.kind === "show"
         ? prompt.running
           ? `Fountain show · ${prompt.running}s`
@@ -885,26 +1491,41 @@ export function HanRiverLife() {
           : "";
   const enabled = prompt?.kind === "ferry" ? prompt.ready : prompt?.kind === "show" ? !prompt.running : prompt?.kind === "subway";
   const at = prompt?.kind === "ferry" ? FERRY_BOARD : prompt?.kind === "subway" ? prompt.at : SHOW_SPOT;
+  const shown = prompt && !ride && inHub;
   return (
     <group name="han-river-life">
       <instancedMesh ref={boxRef} args={[boxGeometry, material, counts.box]} frustumCulled={false} receiveShadow dispose={null} />
       <instancedMesh ref={cylRef} args={[cylGeometry, material, counts.cyl]} frustumCulled={false} receiveShadow dispose={null} />
       <mesh name="han-river-out" geometry={riverOut} material={riverOutMaterials} frustumCulled={false} receiveShadow dispose={null} />
-      <instancedMesh ref={mistRef} args={[mistGeometry, mist, MIST.length]} frustumCulled={false} renderOrder={1} dispose={null} />
+      <instancedMesh ref={mistRef} args={[mistGeometry, mist, MIST.length + BANK.length]} frustumCulled={false} renderOrder={1} dispose={null} />
+      <instancedMesh ref={glowRef} args={[unitPlane, ferryGlow, FERRY_GLOWS]} frustumCulled={false} renderOrder={2} dispose={null} />
       {Set && <Set />}
-      {ride && <FerryHud />}
-      {prompt && !ride && inHub && (
+      {(ride || dip > 0) && <FerryHud />}
+      {shown && (
         <Html position={[at[0], 2.2, at[1]]} center zIndexRange={[19, 0]}>
-          <button
-            type="button"
-            className="side-quest-action"
-            disabled={!enabled}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={act}
-          >
-            {label}
-            {enabled && <KeyHint action="interact" />}
-          </button>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <button
+              type="button"
+              className="side-quest-action"
+              disabled={!enabled}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={act}
+            >
+              {label}
+              {enabled && <KeyHint action="interact" />}
+            </button>
+            {prompt?.kind === "ferry" && seen && (
+              <button
+                type="button"
+                className="side-quest-action"
+                aria-pressed={short}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => useFerryRide.setState({ short: !short })}
+              >
+                {short ? "Full cruise" : "Short loop"}
+              </button>
+            )}
+          </div>
         </Html>
       )}
     </group>

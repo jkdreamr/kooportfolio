@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { sound } from "../../core/sound";
+import { runtime } from "../../core/store";
 import { cue } from "../../core/audio/cues";
 import { RIBBON_HALF, RIBBON_SPAN, RIVER_Y } from "../../core/hanRiver";
 import {
@@ -312,7 +313,7 @@ export function SilverRiver() {
     for (let i = 0; i < set.glows.length; i++) {
       const glow = set.glows[i];
       const size = glow.s !== undefined && !afloat(glow.s) ? 0 : glow.size * (glow.blink ? 0.7 + 0.3 * Math.sin(t * glow.blink * 6.283 + i * 1.7) : 1);
-      putSprite(g, i, glow.p[0], glow.p[1], glow.p[2], size);
+      putSprite(g, i, glow.p[0], glow.p[1], glow.p[2], size, size * (glow.h ?? 1));
     }
     // Headlights sliding over each bridge; the first one's rainbow fountain.
     for (let n = 0; n < set.spans.length; n++) {
@@ -382,9 +383,10 @@ export function SilverRiver() {
       if (live.cooldown <= 0 && s > 0.1 && s < 0.9) {
         live.cooldown = 0.4;
         const o = (live.next++ % POOL) * 4;
-        live.pool[o] = cruise.x - sin * 2.2;
-        live.pool[o + 1] = 0.9;
-        live.pool[o + 2] = cruise.z - cos * 2.2;
+        // From the rider's raised hands.
+        live.pool[o] = runtime.x;
+        live.pool[o + 1] = 1.25;
+        live.pool[o + 2] = runtime.z;
         live.pool[o + 3] = 0;
         countLantern();
         sound("chime", { gain: 0.3 });

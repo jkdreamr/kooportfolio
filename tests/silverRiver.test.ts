@@ -347,3 +347,27 @@ describe("Silver River set", () => {
     }
   });
 });
+
+describe("the Silver River's water", () => {
+  it("is the basin's water: real uv along the ribbon, no rainbow term", async () => {
+    const { riverOut, RIBBON_ACROSS, RIBBON_STEPS } = await import("../src/game/world/korea/HanRiverLife");
+    const uv = riverOut.getAttribute("uv"),
+      first = 6;
+    expect(uv.count).toBe(first + (RIBBON_STEPS + 1) * RIBBON_ACROSS);
+    expect(riverOut.getIndex()!.count).toBe(12 + RIBBON_STEPS * (RIBBON_ACROSS - 1) * 6);
+    // The material's rainbow glow is zero east of the bridge's jets and
+    // under v 0.28 (KoreaWorldEnvironment's riverMaterial).
+    const bridgeU = (KOREA_BRIDGE.x + 12) / 74;
+    let last = -Infinity;
+    for (let i = first; i < uv.count; i++) {
+      expect(uv.getY(i)).toBeLessThanOrEqual(0.14 + 1e-6);
+      expect(uv.getX(i)).toBeGreaterThanOrEqual(bridgeU + 0.2);
+      if ((i - first) % RIBBON_ACROSS === 0) {
+        expect(uv.getX(i)).toBeGreaterThanOrEqual(last);
+        last = uv.getX(i);
+      }
+    }
+    // It carries on from the channel's lip row.
+    expect(uv.getX(first)).toBeCloseTo(uv.getX(3), 5);
+  });
+});

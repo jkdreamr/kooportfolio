@@ -16,8 +16,9 @@ export type SetBeam = { a: V3; b: V3; w: number; c: string };
 /** A lit window wall on a tower face. */
 export type SetPane = { p: V3; w: number; h: number; ry: number; c: string };
 /** A soft light (additive dot): `blink` > 0 twinkles at that rate; `s` ties
- * it to the ribbon at that path fraction (shown while the ribbon is). */
-export type SetGlow = { p: V3; size: number; c: string; blink: number; s?: number };
+ * it to the ribbon at that path fraction (shown while the ribbon is);
+ * `h` stretches it tall (a light's streak on the water). */
+export type SetGlow = { p: V3; size: number; c: string; blink: number; s?: number; h?: number };
 export type SetCloud = { p: V3; size: number; c: string };
 export type SetSpan = { s: number; x: number; z: number; heading: number; kind: "fountain" | "stayed" | "arch" };
 export type SetLotus = { s: number; x: number; z: number; c: string };
@@ -82,20 +83,25 @@ function off(s: number, side: number, along = 0): { x: number; z: number; headin
   return { x: place.x - cos * side + sin * along, z: place.z + sin * side + cos * along, heading: place.heading };
 }
 
-/** Cloud-bank districts: centre, radii, towers (high tier), tallest tower. */
+/** Cloud-bank districts: centre, radii, towers (high tier), tallest tower.
+ * Towers are at the ferry's scale (a 5.6 m boat passing a city), set back
+ * from the water. */
 const DISTRICTS = [
   // Yeouido, the island in the loop.
-  { x: 142, z: 27, rx: 19, rz: 13, n: 96, tall: 11 },
-  { x: 118, z: 31, rx: 6, rz: 7, n: 14, tall: 5 },
+  { x: 142, z: 27, rx: 19, rz: 13, n: 52, tall: 24 },
+  { x: 118, z: 31, rx: 6, rz: 7, n: 8, tall: 11 },
   // The far banks.
-  { x: 197, z: 26, rx: 9, rz: 19, n: 64, tall: 12 },
-  { x: 187, z: 58, rx: 9, rz: 8, n: 30, tall: 9 },
-  { x: 189, z: -13, rx: 10, rz: 8, n: 18, tall: 6 },
-  { x: 152, z: -27, rx: 20, rz: 7, n: 54, tall: 7 },
-  { x: 117, z: -17, rx: 9, rz: 6, n: 22, tall: 5.5 },
+  { x: 199, z: 26, rx: 10, rz: 20, n: 36, tall: 26 },
+  { x: 189, z: 60, rx: 10, rz: 9, n: 16, tall: 20 },
+  { x: 191, z: -15, rx: 11, rz: 9, n: 10, tall: 13 },
+  { x: 152, z: -29, rx: 21, rz: 8, n: 30, tall: 16 },
+  { x: 115, z: -19, rx: 10, rz: 7, n: 12, tall: 12 },
 ] as const;
-const BODIES = ["#27313f", "#2e3a4a", "#3a4352", "#232a36", "#4b5563"];
-const WINDOWS = ["#ffd58a", "#ffc46b", "#dfe9ff", "#ffe2a8", "#ffb45c"];
+/** Height and plan of the district towers against the old diorama scale. */
+const TOWER_PLAN = 1.6;
+const BODIES = ["#2b3442", "#323d4c", "#3b4453", "#283040", "#46505e"];
+// Warm, from the island's lamp palette, with a few cool offices.
+const WINDOWS = ["#ffd58a", "#ffc46b", "#ffe2a8", "#ffb45c", "#ffd9a0", "#dfe9ff"];
 const NIGHT_CLOUD = ["#5d6c92", "#6b7aa0", "#7a7f9c", "#525f84"];
 const LOTUS = ["#ff9fb6", "#ffc75e", "#fff1d6", "#ff8c7a"];
 const FIREWORK = ["#ffd36b", "#ff7a8a", "#8fd4ff", "#c9a3ff", "#9df0b4"];
@@ -119,9 +125,13 @@ export function silverRiverSet(tier: SetTier = "high"): SilverSet {
   };
   const { blocks, beams, columns, panes, glows, clouds } = set;
   const pick = <T>(list: readonly T[]) => list[Math.floor(rand() * list.length)];
-  const tower = (x: number, z: number, w: number, d: number, h: number, c = pick(BODIES), lit = pick(WINDOWS)) => {
+  const tower = (x: number, z: number, w: number, d: number, h: number, c = pick(BODIES), lit = pick(WINDOWS), dark = false) => {
     const y = RIVER_Y + h / 2;
     blocks.push({ p: [x, y, z], s: [w, h, d], ry: 0, c });
+    // A podium at the foot and a stepped crown, as the island builds.
+    blocks.push({ p: [x, RIVER_Y + 0.6, z], s: [w * 1.22, 1.2, d * 1.22], ry: 0, c: "#1f2733" });
+    blocks.push({ p: [x, RIVER_Y + h + 0.3, z], s: [w * 0.78, 0.6, d * 0.78], ry: 0, c });
+    if (dark) return;
     // Lit window walls on all four faces (the camera circles the city).
     panes.push({ p: [x, y, z + d / 2 + 0.03], w: w * 0.84, h: h * 0.9, ry: 0, c: lit });
     panes.push({ p: [x, y, z - d / 2 - 0.03], w: w * 0.84, h: h * 0.9, ry: Math.PI, c: lit });
@@ -146,29 +156,29 @@ export function silverRiverSet(tier: SetTier = "high"): SilverSet {
   for (const d of DISTRICTS) {
     bank(d.x, d.z, d.rx, d.rz);
     const placed: [number, number, number][] = [];
-    const want = Math.round(d.n * share);
+    const want = Math.round(d.n * (tier === "high" ? 1 : 0.36));
     for (let tries = 0; placed.length < want && tries < want * 60; tries++) {
       const a = rand() * Math.PI * 2,
         r = Math.sqrt(rand()) * 0.92;
       const x = d.x + Math.cos(a) * d.rx * r,
         z = d.z + Math.sin(a) * d.rz * r;
       const slab = rand() < 0.22;
-      const w = slab ? 2.8 + rand() * 1.3 : 1.1 + rand() * 1.2,
-        dep = slab ? 1 + rand() * 0.3 : 1.1 + rand() * 1.2;
-      const reach = Math.max(w, dep) * 0.5 + 0.18;
+      const w = (slab ? 2.8 + rand() * 1.3 : 1.1 + rand() * 1.2) * TOWER_PLAN,
+        dep = (slab ? 1 + rand() * 0.3 : 1.1 + rand() * 1.2) * TOWER_PLAN;
+      const reach = Math.max(w, dep) * 0.61 + 0.18;
       if (placed.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr + reach)) continue;
-      if (routeGap(x, z) < RIBBON_HALF + 5 + reach) continue;
+      if (routeGap(x, z) < RIBBON_HALF + 9 + reach) continue;
       placed.push([x, z, reach]);
-      // Taller toward the middle of each district.
-      const h = (slab ? 0.45 : 0.3 + rand() * 0.7) * d.tall * (1.15 - r * 0.7) + 1.2;
-      tower(x, z, w, dep, h);
+      // Taller toward the middle of each district; one in ten dark.
+      const h = (slab ? 0.45 : 0.3 + rand() * 0.7) * d.tall * (1.15 - r * 0.7) + 2;
+      tower(x, z, w, dep, h, pick(BODIES), pick(WINDOWS), rand() < 0.1);
       if (h > d.tall * 0.72 && rand() < 0.6)
         glows.push({ p: [x, RIVER_Y + h + 0.35, z], size: 0.7, c: "#ff5a4f", blink: 0.6 + rand() * 0.5 });
     }
   }
   // 63 Building: the gold tower on Yeouido's river front.
-  tower(151, 37.5, 2.6, 2.2, 15, "#8f6a2c", "#ffd98a");
-  blocks.push({ p: [151, RIVER_Y + 15.6, 37.5], s: [1.9, 1.2, 1.6], ry: 0, c: "#a47a33" });
+  tower(152, 39, 3.6, 3, 30, "#8f6a2c", "#ffd98a");
+  blocks.push({ p: [152, RIVER_Y + 31.2, 39], s: [2.6, 1.6, 2.2], ry: 0, c: "#a47a33" });
   // A needle tower on the far bank: tapering tiers and a spire.
   {
     const x = 201,
@@ -176,11 +186,11 @@ export function silverRiverSet(tier: SetTier = "high"): SilverSet {
     bank(x, z, 5, 5);
     let y = RIVER_Y;
     for (const [w, h] of [
-      [3.6, 9],
-      [3.1, 8],
-      [2.5, 7],
-      [1.8, 5.5],
-      [1.1, 3.5],
+      [5, 16],
+      [4.3, 14],
+      [3.5, 12],
+      [2.5, 9],
+      [1.5, 6],
     ]) {
       blocks.push({ p: [x, y + h / 2, z], s: [w, h, w], ry: Math.PI / 4, c: "#2a3646" });
       for (const k of [0, 1, 2, 3]) {
@@ -272,10 +282,11 @@ export function silverRiverSet(tier: SetTier = "high"): SilverSet {
         glows.push({ p: at(foot, DECK_Y + 9.9), size: 0.8, c: "#ff5a4f", blink: 0.7 });
       }
     }
-    // Lamps along the deck.
+    // Lamps along the deck, the two over the water streaked on it.
     for (let k = -3; k <= 3; k++) {
       if (!k) continue;
       glows.push({ p: at(k * 4.4, DECK_Y + 1.5, 1.1), size: 0.75, c: "#ffe1a6", blink: 0 });
+      if (Math.abs(k) === 1) glows.push({ p: at(k * 4.4, RIVER_Y + 0.05, 2.2), size: 0.5, h: 4, c: "#8a7350", blink: 0.4, s });
       beams.push({ a: at(k * 4.4, DECK_Y + 0.4, 1.1), b: at(k * 4.4, DECK_Y + 1.5, 1.1), w: 0.05, c: "#56616b" });
     }
   });
@@ -284,7 +295,14 @@ export function silverRiverSet(tier: SetTier = "high"): SilverSet {
   for (const side of [-1, 1])
     for (let k = 0; k < 5; k++)
       glows.push({ p: [MOUTH.gate + side * 0.5, 3.2, 38.9 + k * 1.05], size: 0.85, c: k % 2 ? "#ff7a5c" : "#ffd27a", blink: 0 });
-  const sparkles = Math.round(120 * share);
+  // Moonlight down the middle: a glitter path of tall, twinkling streaks.
+  const glitter = tier === "high" ? 60 : tier === "medium" ? 30 : 12;
+  for (let k = 0; k < glitter; k++) {
+    const s = RIBBON_SPAN[0] + 0.02 + ((k + rand()) / glitter) * (RIBBON_SPAN[1] - RIBBON_SPAN[0] - 0.04);
+    const q = off(s, (rand() * 2 - 1) * 0.9);
+    glows.push({ p: [q.x, RIVER_Y + 0.05, q.z], size: 0.42 + rand() * 0.3, h: 2.6, c: rand() < 0.5 ? "#c9dcff" : "#eef3ff", blink: 0.9 + rand() * 1.8, s });
+  }
+  const sparkles = Math.round(70 * share);
   for (let k = 0; k < sparkles; k++) {
     const s = RIBBON_SPAN[0] + 0.01 + rand() * (RIBBON_SPAN[1] - RIBBON_SPAN[0] - 0.02);
     const q = off(s, (rand() * 2 - 1) * (RIBBON_HALF - 0.4));
