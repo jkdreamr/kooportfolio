@@ -17,7 +17,7 @@ import { holeOf, pinOf, strokeContext, totalOf, parOf } from "../../core/golf/ro
 import { holeField, type HoleField } from "../../core/golf/terrain";
 import { SAMPLE_DT } from "../../core/golf/simulate";
 import { contactTime } from "../../core/golf/shot";
-import { botShot, type Policy } from "../../core/golf/bot";
+import { botPlan, botShot, type Policy } from "../../core/golf/bot";
 import { mulberry32 } from "../../core/golf/wind";
 import { useStage, type Tier } from "../../../stage/contract";
 import { GolfHole } from "./GolfHole";
@@ -55,7 +55,7 @@ const REST_MS = 1100;
 const HOLED_MS = 1900;
 
 /** QA: playback speed and the bot that times the presses. */
-const qa = { speed: 1, auto: null as Policy | null, autoAt: 0, rng: mulberry32(7), introU: -1 };
+const qa = { speed: 1, auto: null as Policy | null, autoAt: 0, rng: mulberry32(7), introU: -1, plan: null as null | { club: string; type: string; power: number; aimDeg: number } };
 
 function qaState() {
   const s = useGolf.getState();
@@ -91,6 +91,7 @@ function qaState() {
     tut: s.tut,
     paused: s.paused,
     overview: s.overview,
+    plan: qa.plan,
   };
 }
 function qaAct(name: string, value?: unknown) {
@@ -119,7 +120,14 @@ function qaAct(name: string, value?: unknown) {
     qa.auto = value === "sensible" || value === "steady" || value === "beginner" ? value : null;
     qa.autoAt = 0;
   } else if (name === "speed") qa.speed = Math.max(1, Math.min(16, Number(value) || 1));
-  else if (name === "introAt") qa.introU = typeof value === "number" ? value : -1;
+  else if (name === "plan") {
+    // QA: the sensible bot's intended shot, for scripts that drive the keys.
+    const r = useGolf.getState().round;
+    if (r && r.phase === "address") {
+      const p = botPlan(r, "sensible");
+      qa.plan = { club: p.club, type: p.type, power: p.power, aimDeg: (p.aim * 180) / Math.PI };
+    }
+  } else if (name === "introAt") qa.introU = typeof value === "number" ? value : -1;
   else if (name === "next") next();
   else if (name === "relief") relief();
   else if (name === "pause") setPaused(!!value);
@@ -199,7 +207,7 @@ export function Golf() {
         held = true;
       } else if (golfCourseFor(useGame.getState().world) === "korea" && (h < 6.5 || h > 19.3)) {
         daylightClock.heldBy = "golf";
-        daylightClock.hour = 19.3;
+        daylightClock.hour = 18.8;
         held = true;
       }
     }

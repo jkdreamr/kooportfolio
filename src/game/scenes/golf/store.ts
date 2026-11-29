@@ -44,6 +44,8 @@ export type GolfState = {
 };
 
 const first = idleMeter(1, 100, false);
+/** Presses this soon after address appears don't start the meter. */
+export const ADDRESS_GRACE_MS = 450;
 export const useGolf = create<GolfState>(() => ({
   view: "sheet",
   course: "stanford",
@@ -184,6 +186,9 @@ export function press(t: number) {
   if (r.phase === "intro") return skipIntro();
   if (r.phase === "card") return next();
   if (r.phase !== "address" || s.overview) return;
+  // A press meant to skip the fly-over or a card must not start a swing:
+  // the first press counts only once address has been up for a moment.
+  if (s.meter.phase === "idle" && t - s.since < ADDRESS_GRACE_MS) return;
   const m = meterPress(s.meter, t);
   useGolf.setState({ meter: m, tut: s.tut && s.tut < 3 ? 3 : s.tut });
   if (m.phase === "done") commit(m);

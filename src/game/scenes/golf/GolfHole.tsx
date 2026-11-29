@@ -37,7 +37,7 @@ export const PALETTES: Record<CourseId, Palette> = {
     fringe: "#5f9c42",
     collar: "#5f9c42",
     bunker: "#f1e6c6",
-    water: "#4f93a8",
+    water: "#4a8ea2",
     penalty: "#a99476",
     rock: "#8c877c",
     path: "#d3c7aa",
@@ -62,7 +62,7 @@ export const PALETTES: Record<CourseId, Palette> = {
     fringe: "#4f8f3f",
     collar: "#4f8f3f",
     bunker: "#f4eedc",
-    water: "#3f8296",
+    water: "#2f6874",
     penalty: "#8d8466",
     rock: "#8d8a83",
     path: "#aaa79f",
@@ -738,6 +738,56 @@ export function pointOnLine(hole: Hole, s: number, d: number): [number, number] 
   return null;
 }
 
+/** Lamp heads that read as lit at dusk: one instanced basic mesh (a
+ * program the rooms link), no real lights. */
+function Glow({ hole, course }: { hole: Hole; course: CourseId }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const spots = useMemo(() => {
+    if (course !== "korea") return [] as [number, number, number, number][];
+    const out: [number, number, number, number][] = [];
+    const L = Math.hypot(...hole.line[hole.line.length - 1]);
+    for (let s = 40; s < L + 20; s += 85)
+      for (const side of [-1, 1]) {
+        const p = pointOnLine(hole, s, side * (hole.bounds + 3));
+        if (p) out.push([p[0], heightAt(hole, p[0], p[1]) + 14.2, p[1], 1]);
+      }
+    const t = teeBoxes(hole)[0];
+    for (const b of [7, -7]) {
+      const x = t.x + t.ux * 2 - t.uz * b,
+        z = t.z + t.uz * 2 + t.ux * b;
+      out.push([x, heightAt(hole, x, z) + 1.35, z, 0.3]);
+    }
+    const g = hole.green;
+    for (const [x, z] of [
+      [g.x + g.rx + 7, g.z],
+      [g.x - g.rx - 7, g.z + 3],
+    ])
+      out.push([x, heightAt(hole, x, z) + 1.35, z, 0.3]);
+    return out;
+  }, [hole, course]);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const o = new THREE.Object3D();
+    spots.forEach(([x, y, z, k], i) => {
+      o.position.set(x, y, z);
+      o.scale.set(k === 1 ? 1.5 : 0.32, k === 1 ? 0.75 : 0.22, k === 1 ? 0.55 : 0.33);
+      o.updateMatrix();
+      m.setMatrixAt(i, o.matrix);
+    });
+    m.count = spots.length;
+    m.instanceMatrix.needsUpdate = true;
+    m.computeBoundingSphere();
+  }, [spots]);
+  if (!spots.length) return null;
+  return (
+    <instancedMesh ref={ref} args={[undefined, undefined, Math.max(1, spots.length)]}>
+      <boxGeometry args={[1, 1, 1]} />
+      <meshBasicMaterial color="#fff2c4" toneMapped={false} />
+    </instancedMesh>
+  );
+}
+
 export function GolfHole({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tier }) {
   const material = useMemo(() => sculptedMaterial({ vertexColors: true, roughness: 0.96 }, "ground"), []);
   const detailMaterial = useMemo(() => {
@@ -792,6 +842,7 @@ export function GolfHole({ hole, course, tier }: { hole: Hole; course: CourseId;
       <Trees hole={hole} course={course} tier={tier} />
       <Tufts hole={hole} course={course} tier={tier} />
       <Props hole={hole} course={course} />
+      <Glow hole={hole} course={course} />
     </group>
   );
 }

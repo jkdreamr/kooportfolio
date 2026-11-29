@@ -115,7 +115,7 @@ function Landmarks({ course, cx, cz, r, floor }: { course: CourseId; cx: number;
     );
   }
   const pagoda = at(0.75, -0.08);
-  const towerHill = at(-0.35, 0.45);
+  const towerHill = at(-0.62, 0.3);
   return (
     <>
       {/* A five-roof pagoda on the slope. */}

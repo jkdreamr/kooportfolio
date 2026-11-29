@@ -8,7 +8,7 @@ import type { Policy } from "../../src/game/core/golf/bot";
  * GOLF_TUNING_ROUNDS (the evidence printout uses 300; the default keeps the
  * suite quick). GOLF_TUNING_OUT writes the printed tables to a file.
  */
-const N = Number(process.env.GOLF_TUNING_ROUNDS ?? 60);
+const N = Number(process.env.GOLF_TUNING_ROUNDS ?? 150);
 const run = (course: "stanford" | "korea", policy: Policy) => tabulate(course, policy, N);
 const T = {
   stanford: { sensible: run("stanford", "sensible"), steady: run("stanford", "steady"), beginner: run("stanford", "beginner") },
