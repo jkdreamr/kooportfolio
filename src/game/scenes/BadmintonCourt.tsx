@@ -38,6 +38,7 @@ import { BadmintonGym } from "./BadmintonGym";
 import { gameIsActive } from "./InteriorProps";
 import "./badminton.css";
 import { glyph, is, KEYMAP, useWalkHand } from "../core/keymap";
+import { keyboardPlausible, loadVersus, LOCAL_LABEL, versus } from "../core/localVersus";
 
 // Enlarge only the horizontal playing surface; avatars retain village scale.
 const COURT_SCALE = 1.4;
@@ -63,6 +64,9 @@ const markColor = {
   reach: new THREE.Color("#ffe07a"),
   idle: new THREE.Color("#eaf6f0"),
   trail: new THREE.Color("#fff6de"),
+  /** Local versus: an "in" landing wears the receiving player's colour. */
+  p1: new THREE.Color(),
+  p2: new THREE.Color(),
 };
 const markFloor = new THREE.Quaternion().setFromAxisAngle(
   new THREE.Vector3(1, 0, 0),
@@ -123,7 +127,14 @@ function drawMarks(
   placeMark(mesh, shape, SHADOW, sx, MARK_Y, sz, 0.46 + height * 0.1, 0.46 + height * 0.1,
     markColor.shadow, 0, 0.85, Math.max(0.16, 0.62 - height * 0.09));
   predictBadmintonLanding(game, landing);
-  const land = landing.active ? (landing.net || !landing.inBounds ? markColor.out : landing.side === "player" ? markColor.yours : markColor.theirs) : markColor.out;
+  const duo = game.versus;
+  const land = landing.active
+    ? landing.net || !landing.inBounds
+      ? markColor.out
+      : landing.side === "player"
+        ? duo ? markColor.p1 : markColor.yours
+        : duo ? markColor.p2 : markColor.theirs
+    : markColor.out;
   // The ring closes on the spot as contact nears; the dot is the exact point.
   const ring = 0.5 + Math.min(1.6, landing.time * 0.9);
   const lx = landing.x * k,
@@ -133,10 +144,12 @@ function drawMarks(
   placeMark(mesh, shape, LAND_DOT, lx, MARK_Y + 0.003, lz, 0.34, 0.34, land,
     0, 0.45, landing.active ? 0.95 : 0);
   // Reach: the racket's true radius around the player, lit when a hit is legal.
-  const ready = canReturnBadminton(game);
-  const incoming = game.phase === "rally" && game.lastHit === "opponent";
-  const px = game.player.x * k,
-    pz = (game.player.z - 2) * k,
+  // Reach: around whoever is receiving (Player 2 too in versus).
+  const who = duo && game.lastHit === "player" ? "opponent" : "player";
+  const ready = canReturnBadminton(game, who);
+  const incoming = game.phase === "rally" && game.lastHit !== who;
+  const px = game[who].x * k,
+    pz = (game[who].z - 2) * k,
     reach = 1.65 * k * 2;
   const beat = 0.85 + 0.15 * Math.sin(time * 18);
   placeMark(mesh, shape, REACH_RING, px, MARK_Y + 0.001, pz, reach, reach,
@@ -486,9 +499,13 @@ export function BadmintonCourt({
 }) {
   const game = useRef(newBadmintonGame());
   const input = useRef(noInput()),
+    input2 = useRef(noInput()),
+    duo = useRef(false),
     held = useRef(new Set<string>()),
     movement = useRef({ x: 0, z: 0 });
   const playing = useGameMode((s) => s.active?.id === "badminton");
+  /** Local versus: the two players' colours while a versus match is up. */
+  const [vs, setVs] = useState<null | readonly [string, string]>(null);
   const [snapshot, setSnapshot] = useState(() => view(game.current));
   const arrows = useWalkHand((s) => s.arrows);
   const [record, setRecord] = useState<null | { won: boolean; longest: number; bestRally: number; newRally: boolean; wins: number }>(null);
@@ -549,7 +566,7 @@ export function BadmintonCourt({
     };
     clear();
     const down = (e: KeyboardEvent) => {
-      if (!moveKeys.has(e.key.toLowerCase()) || !gameIsActive()) return;
+      if (versus.on || !moveKeys.has(e.key.toLowerCase()) || !gameIsActive()) return;
       const target = e.target as HTMLElement;
       if (
         target.matches("input,textarea,select") ||
@@ -604,8 +621,11 @@ export function BadmintonCourt({
   }, [blocked]);
   useFrame(({ camera, size, clock: frameClock }, delta) => {
     if (!playing) return;
-    if (gameIsActive() && runtime.active) {
+    const two = duo.current ? versus.api : null;
+    if (gameIsActive() && runtime.active && (!two || versus.live)) {
       const h = held.current;
+      if (two) two.badminton.fill(input.current, input2.current);
+      else {
       input.current.x =
         Number(h.has("d") || h.has("arrowright")) -
         Number(h.has("a") || h.has("arrowleft")) +
@@ -614,6 +634,7 @@ export function BadmintonCourt({
         Number(h.has("s") || h.has("arrowdown")) -
         Number(h.has("w") || h.has("arrowup")) +
         movement.current.z;
+      }
       const prev = {
         rally: game.current.rally,
         lastHit: game.current.lastHit,
@@ -621,13 +642,17 @@ export function BadmintonCourt({
         phase: game.current.phase,
       };
       const chosenShot = input.current.shot;
-      stepBadminton(game.current, input.current, Math.min(delta, 0.05));
+      stepBadminton(game.current, input.current, Math.min(delta, 0.05), two ? input2.current : undefined);
       input.current.swing = false;
       {
         const now = game.current;
         const spot: [number, number, number] = [now.shuttle.x * COURT_SCALE, 0.4, (now.shuttle.z - 2) * COURT_SCALE];
         const called = callText[now.call.kind];
-        if (now.phase === "over" && prev.phase !== "over") {
+        if (two && now.phase === "over" && prev.phase !== "over") {
+          // Versus never records bests: the shared result card takes it from here.
+          sound("win");
+          fx.confetti();
+        } else if (now.phase === "over" && prev.phase !== "over") {
           const won = now.winner === "player";
           const g = useGame.getState();
           const rally = g.recordBest("badminton.rally", now.longestRally);
@@ -647,12 +672,15 @@ export function BadmintonCourt({
         } else if (now.score[0] > prev.score[0]) {
           sound("score");
           fx.score(spot, called, "good");
+        } else if (now.score[1] > prev.score[1] && two) {
+          sound("score");
+          fx.score(spot, called, "good");
         } else if (now.score[1] > prev.score[1]) {
           sound("miss");
           const [x, y] = fx.at(spot);
           fx.pop(called, x, y, "miss");
         } else if (now.rally > prev.rally) {
-          if (now.lastHit === "player") {
+          if (now.lastHit === "player" || two) {
             const smash = chosenShot === "smash";
             sound("shuttle", { intensity: smash ? 1 : 0 });
             if (smash) fx.shake(0.3);
@@ -663,6 +691,7 @@ export function BadmintonCourt({
       clock.current += delta;
       if (clock.current >= 0.08) {
         setSnapshot(view(game.current));
+        two?.badminton.sync(game.current, input.current, input2.current);
         clock.current = 0;
       }
     }
@@ -716,11 +745,13 @@ export function BadmintonCourt({
     else if (viewed.view?.enabled) viewed.clearViewOffset();
     viewed.updateProjectionMatrix();
   });
-  const begin = () => {
+  const begin = (two = false) => {
     if (!playing && !startGameMode("badminton")) return;
+    duo.current = two;
     setRecord(null);
-    game.current = newBadmintonGame();
+    game.current = newBadmintonGame(two);
     input.current = noInput();
+    input2.current = noInput();
     setAim(0);
     setShot("clear");
     setSnapshot(view(game.current));
@@ -730,6 +761,31 @@ export function BadmintonCourt({
   };
   const hosted = useLauncherHosted("badminton");
   useLauncher("badminton", "badminton", "Play a match", begin, { enabled: !playing, hint: "Enter" });
+  const beginVersus = () => {
+    if (keyboardPlausible())
+      void loadVersus().then((v) =>
+        v.start(
+          v.badminton.card({
+            onGo: () => {
+              const c = v.colours();
+              markColor.p1.set(c[0]);
+              markColor.p2.set(c[1]);
+              setVs(c);
+              begin(true);
+            },
+            onBack: () => {
+              duo.current = false;
+              setVs(null);
+              endGameMode();
+            },
+          }),
+        ),
+      );
+  };
+  useLauncher("badminton", "badminton-2p", LOCAL_LABEL, beginVersus, {
+    enabled: !playing,
+    disabled: keyboardPlausible() ? undefined : "Needs a keyboard",
+  });
   const serving =
     snapshot.phase === "ready" && game.current.server === "player";
   const receiving = snapshot.phase === "ready" && !serving;
@@ -738,7 +794,7 @@ export function BadmintonCourt({
     <>
       <BadmintonGym />
       <CourtFurnishings />
-      <Player game={game.current} opponent color="#b8573f" />
+      <Player game={game.current} opponent color={vs?.[1] ?? "#b8573f"} />
       {playing && (
         <>
           <Player game={game.current} color={color} />
@@ -765,8 +821,15 @@ export function BadmintonCourt({
             {!playing ? (
               hosted ? null : <section className="badminton-start" aria-label="Badminton match">
                 <p>Quick singles · first to 7</p>
-                <button onClick={begin}>Play a match</button>
+                <button onClick={() => begin()}>Play a match</button>
+                <button disabled={!keyboardPlausible()} onClick={beginVersus}>
+                  {keyboardPlausible() ? LOCAL_LABEL : "2 players · needs a keyboard"}
+                </button>
               </section>
+            ) : vs ? (
+              <button className="badminton-leave badminton-quiet" aria-label="Close match" tabIndex={-1} onClick={end}>
+                Close
+              </button>
             ) : (
               <>
                 <p className="badminton-live" aria-live="polite" role="status">
@@ -793,7 +856,7 @@ export function BadmintonCourt({
                       detail={`${snapshot.winner === "player" ? "Won" : "Lost"} ${snapshot.score[0]}–${snapshot.score[1]}${
                         record && !record.newRally ? ` · best rally ${record.bestRally}` : ""
                       }${record && record.wins > 0 ? ` · ${record.wins} won` : ""}`}
-                      onReplay={begin}
+                      onReplay={() => begin()}
                       onBack={end}
                       backLabel="Back to the room"
                     />

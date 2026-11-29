@@ -4,7 +4,7 @@
 //   - the engine chunk is over 540 KB,
 //   - the entry chunk is over 90 KB,
 //   - the CSS loaded at startup (entry + engine: index-*, engine-*) is over 42 KB,
-//   - all CSS together, lazy mode chunks included, is over 56 KB,
+//   - all CSS together, lazy mode chunks included, is over 64 KB (raised from 60 for the lazy local-versus sheets),
 //   - or a portfolio route's HTML loads the engine (script, link or preload).
 // Prints one table either way.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const KB = 1024;
-const BUDGET = { engine: 540 * KB, entry: 90 * KB, css: 42 * KB, cssAll: 60 * KB };
+const BUDGET = { engine: 540 * KB, entry: 90 * KB, css: 42 * KB, cssAll: 64 * KB };
 const arg = process.argv[2];
 const root = arg ?? (existsSync("dist/client/index.html") ? "dist/client" : "dist");
 const assets = join(root, "assets");

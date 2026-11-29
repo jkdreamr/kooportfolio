@@ -49,3 +49,46 @@ export function glyph(a: Action, arrows = useWalkHand.getState().arrows, map: Ke
   const k = map[a][arrows ? map[a].length - 1 : 0];
   return NAMES[k] ?? k.toUpperCase();
 }
+
+/**
+ * Local versus: two players on one laptop keyboard, side by side. By
+ * `KeyboardEvent.code` (physical position: Left/Right Shift differ, AZERTY
+ * keeps the shape). Player 1 owns the left half and Space, Player 2 the
+ * right half and Enter; the 6/T-Y/G-H/B-N middle is a buffer. The first
+ * code of each button is the one legends show; the rest are aliases on
+ * another part of the key matrix (cheap keyboards drop some combinations).
+ */
+export type PadButton = "up" | "down" | "left" | "right" | "a" | "b" | "prev" | "next" | "pick";
+export type PadMap = Readonly<Record<PadButton, readonly string[]>>;
+export const LOCAL_KEYS: readonly [PadMap, PadMap] = [
+  {
+    up: ["KeyW"],
+    down: ["KeyS"],
+    left: ["KeyA"],
+    right: ["KeyD"],
+    a: ["Space", "KeyF"],
+    b: ["ShiftLeft", "KeyG"],
+    prev: ["KeyQ"],
+    next: ["KeyE"],
+    pick: ["Digit1", "Digit2", "Digit3", "Digit4"],
+  },
+  {
+    up: ["ArrowUp"],
+    down: ["ArrowDown"],
+    left: ["ArrowLeft"],
+    right: ["ArrowRight"],
+    a: ["Enter", "KeyK"],
+    b: ["ShiftRight", "Semicolon"],
+    prev: ["KeyJ"],
+    next: ["KeyL"],
+    pick: ["KeyU", "KeyI", "KeyO", "KeyP"],
+  },
+];
+export type LocalGame = "badminton" | "basketball" | "banner-rush" | "football";
+/** The buttons each game binds (a test proves no code is bound twice in one game). */
+export const LOCAL_USES: Readonly<Record<LocalGame, readonly PadButton[]>> = {
+  badminton: ["up", "down", "left", "right", "a", "prev", "next", "pick"],
+  basketball: ["up", "down", "left", "right", "a", "b"],
+  "banner-rush": ["up", "down", "left", "right", "a", "prev", "next", "pick"],
+  football: ["up", "down", "left", "right", "a", "b", "pick"],
+};

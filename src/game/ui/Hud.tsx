@@ -511,9 +511,11 @@ function RoomLaunchers({ scene }: { scene: Scene }) {
           key={launcher.id}
           type="button"
           className={index === 0 ? "launcher is-primary" : "launcher"}
+          disabled={!!launcher.disabled}
           onClick={() => launcher.start()}
         >
           {launcher.label}
+          {launcher.disabled && <small> · {launcher.disabled}</small>}
           {launcher.hint && (
             <kbd className="keyboard-hint" aria-hidden="true">
               {launcher.hint}
@@ -1099,6 +1101,16 @@ export function Hud({ interact }: { interact: () => void }) {
               talk, <KeyHint action="drop" /> drop, <kbd>J</kbd> / <kbd>L</kbd> turn
               (and pick left / right in games). <kbd>E</kbd> and <kbd>Q</kbd> still
               work. Keys go by letter, not position.
+            </p>
+            <b className="keyboard-hint">Two players</b>
+            <p className="keyboard-hint">
+              Badminton, Blacktop and Banner Rush have <i>2 players · same keyboard</i>. Player 1
+              uses the left half: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, <kbd>Space</kbd>,
+              left <kbd>Shift</kbd>, <kbd>Q</kbd>/<kbd>E</kbd>, <kbd>1</kbd>–<kbd>4</kbd>. Player 2 the
+              right half: arrows, <kbd>Enter</kbd>, right <kbd>Shift</kbd>, <kbd>J</kbd>/<kbd>L</kbd>,{" "}
+              <kbd>U</kbd> <kbd>I</kbd> <kbd>O</kbd> <kbd>P</kbd>. Some laptop keyboards drop a key
+              when several are held: the setup card lights each key, and F (for Space) and K (for
+              Enter) are spares.
             </p>
             <b>Look</b>
             <p>

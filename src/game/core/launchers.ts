@@ -12,7 +12,15 @@ import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import type { Scene } from "./store";
 
-export type Launcher = { scene: Scene; id: string; label: string; start: () => void; hint?: string };
+export type Launcher = {
+  scene: Scene;
+  id: string;
+  label: string;
+  start: () => void;
+  hint?: string;
+  /** Shown but not pressable, with this reason (e.g. "Needs a keyboard"). */
+  disabled?: string;
+};
 
 type LauncherState = {
   byScene: Partial<Record<Scene, readonly Launcher[]>>;
@@ -71,16 +79,16 @@ export function useLauncher(
   id: string,
   label: string,
   start: () => void,
-  options: { enabled?: boolean; hint?: string } = {},
+  options: { enabled?: boolean; hint?: string; disabled?: string } = {},
 ) {
   const latest = useRef(start);
   useEffect(() => {
     latest.current = start;
   });
   const enabled = options.enabled ?? true,
-    hint = options.hint;
+    { hint, disabled } = options;
   useEffect(() => {
     if (!enabled) return;
-    return registerLauncher({ scene, id, label, hint, start: () => latest.current() });
-  }, [scene, id, label, hint, enabled]);
+    return registerLauncher({ scene, id, label, hint, disabled, start: () => latest.current() });
+  }, [scene, id, label, hint, disabled, enabled]);
 }
