@@ -356,9 +356,15 @@ export function SubwayStation() {
       glow: buildQuads(art.A, glow),
       covers: mergeGeometries(
         ([
+          [6.85, 1.4, -52, 3.7, 5.6, 57],
+        ] as const).map(([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)),
+      )!,
+      // The near cover (tunnel roof and its camera-side wall under the
+      // concourse): sinks out of the way while you are on the platform.
+      near: mergeGeometries(
+        ([
           [6.85, 3.05, 28, 3.7, 0.3, 64],
           [8.6, 1.0, 28, 0.2, 4.4, 64],
-          [6.85, 1.4, -52, 3.7, 5.6, 57],
         ] as const).map(([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z)),
       )!,
       box: new THREE.BoxGeometry(1, 1, 1),
@@ -390,6 +396,7 @@ export function SubwayStation() {
   const stationRef = useRef<THREE.Group>(null),
     trainRef = useRef<THREE.Group>(null),
     coverRef = useRef<THREE.Group>(null),
+    nearRef = useRef<THREE.Mesh>(null),
     tunnelRef = useRef<THREE.Group>(null),
     screenRef = useRef<THREE.InstancedMesh>(null),
     leafRef = useRef<THREE.InstancedMesh>(null),
@@ -751,8 +758,16 @@ export function SubwayStation() {
       station.position.z = stationZ ?? 0;
     }
     if (coverRef.current) coverRef.current.visible = !ride;
+    // Down on the platform the near cover sinks into the trench (a cut-away
+    // like other rooms' camera-side walls); a train leaving under it is then
+    // hidden once it has run past the stairs.
+    const low = floorAt(runtime.x, runtime.z) < 1.6 && runtime.z < CONCOURSE.z0;
+    const near = nearRef.current;
+    if (near) near.position.y += ((low ? -4.6 : 0) - near.position.y) * Math.min(1, step * 6 || (live ? 0 : 1));
+    const sunk = !!near && near.position.y < -2;
     if (train) {
       train.position.z = trainZ;
+      train.visible = ride !== null || !(sunk && trainZ > 22);
       const sway = ride ? Math.sin(tick.current * 1.7) * 0.004 * Math.min(1, speed / 15) : 0;
       train.rotation.z = sway;
       train.position.y = ride ? Math.sin(tick.current * 9.1) * 0.006 * Math.min(1, speed / 20) : 0;
@@ -1090,6 +1105,7 @@ export function SubwayStation() {
       {/* Tunnel covers: hide a train under the concourse and in the far tunnel. */}
       <group ref={coverRef}>
         <mesh geometry={geo.covers} material={mats.earth} />
+        <mesh ref={nearRef} geometry={geo.near} material={mats.earth} />
         <mesh geometry={geo.mouth} material={mats.A} />
         <mesh geometry={geo.glow} material={mats.glow} />
       </group>
