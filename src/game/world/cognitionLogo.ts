@@ -83,11 +83,11 @@ export function cognitionTexture(
   } else {
     const font = (size: number) =>
       `400 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-    // Size the type so its cap height matches the mark's height.
+    // Size the type so its cap height sits just under the mark's height.
     ctx.font = font(100);
     const capPer100 = ctx.measureText("C").actualBoundingBoxAscent || 72;
     const measure = (markH: number) => {
-      const size = (markH * 100) / capPer100;
+      const size = (markH * 0.88 * 100) / capPer100;
       ctx.font = font(size);
       const text = ctx.measureText("Cognition").width;
       return { size, gap: markH * 0.42, text };
