@@ -410,7 +410,14 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
       focus = s.y[s.carrier] + 6;
       at = 0.5;
     }
-    const cam = follow(v.camY, camVel.current, camFor(focus, at), dt);
+    const target = camFor(focus, at);
+    // A new series far from the camera (after a kick, a punt or the rival's drive) is a cut, not a long pan.
+    if (s.phase === "presnap" && Math.abs(target - v.camY) > 16) {
+      v.camY = Math.round(target * PX_PER_YD) / PX_PER_YD;
+      camVel.current.v = 0;
+      return;
+    }
+    const cam = follow(v.camY, camVel.current, target, dt);
     v.camY = Math.round(cam * PX_PER_YD) / PX_PER_YD;
   }
   function repaintBoard(s: GameState, v: ViewState, toStadium: boolean) {
@@ -508,9 +515,10 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   /* ---------------------------------------------------------------- QA */
   const qa = useRef({ start, finish, setPaused, toMenu, goUpright });
   qa.current = { start, finish, setPaused, toMenu, goUpright };
-  useEffect(
-    () =>
-      registerGameQa("football", {
+  useEffect(() => {
+    // QA builds only: the whole handle tree-shakes out of production.
+    if (!(import.meta.env.DEV || import.meta.env.VITE_QA === "1")) return;
+    return registerGameQa("football", {
         state: () => {
           const s = game.current;
           const sorted = Array.from(frameMs.current.slice(0, Math.min(frameN.current, 120))).sort((a, b) => a - b);
@@ -605,11 +613,10 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
           } else if (name === "pause") qa.current.setPaused(!!value);
           else if (name === "menu") qa.current.toMenu((value as Screen) ?? "home");
           else if (name === "upright") qa.current.goUpright();
-          else if (name === "rate") rate.current = Math.max(0.05, Math.min(1, Number(value) || 1));
+          else if (name === "rate") rate.current = Math.max(0.03, Math.min(1, Number(value) || 1));
         },
-      }),
-    [ctl],
-  );
+      });
+  }, [ctl]);
 
   /* ---------------------------------------------------------------- UI */
   const phase = ui?.phase ?? "presnap";
