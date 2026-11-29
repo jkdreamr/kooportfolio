@@ -48,6 +48,8 @@ import { commanderLook, rivalCommanderLook } from "./troopLooks";
 import { RushView, type Tier } from "./view";
 import { screenOut, tileToScreen } from "./camera";
 import { Ladder, RungNote } from "./Ladder";
+import { LocalHud } from "./LocalHud";
+import type { VersusApi } from "../../versus";
 import "./banner-rush.css";
 
 type Match = {
@@ -63,7 +65,17 @@ type Match = {
   rung: number | null;
   tutorial: boolean;
   daily: number | null;
+  /** Local versus: two people on this keyboard (never touches the profile). */
+  local: boolean;
 };
+
+/** Local versus deck choices: the three starters, then the player's saved decks. */
+const deckChoices = (p: Profile) => [
+  ...Object.values(STARTER_DECKS).map((d) => ({ name: d.name, cards: [...d.cards] })),
+  ...p.decks.map((cards, i) => ({ name: `Your deck ${i + 1}${i === p.activeDeck ? " (active)" : ""}`, cards })),
+];
+/** The sitting's local seed (never the profile's seedCounter). */
+let localSeed = 1 + ((Date.now() / 1000) & 0xfff);
 
 const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -125,8 +137,31 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
 
   /** Build a match (runtime, view, director) for a config. */
   const start = useCallback(
-    (opts: { opponent?: Opponent; tier?: AiTier; rung?: number; ground?: Ground; tutorial?: boolean; daily?: boolean; seed?: number; deck?: CardId[] }) => {
+    (opts: { opponent?: Opponent; tier?: AiTier; rung?: number; ground?: Ground; tutorial?: boolean; daily?: boolean; seed?: number; deck?: CardId[]; local?: [CardId[], CardId[]] }) => {
       const p = profile;
+      if (opts.local) {
+        // Two humans: both sides take inputs (core/bannerRush/controller.ts), mirror rules, no modifiers.
+        const decks = opts.local;
+        const config: MatchConfig = { seed: opts.seed ?? (localSeed++ * 2654435761) | 0, decks, ai: controllers({ kind: "inputs" }, { kind: "inputs" }), modifiers: [] };
+        const rt = new RushRuntime(config);
+        rt.relaxed = p.settings.relaxed;
+        const ground = opts.ground ?? lobbyGround;
+        const view = new RushView(rt, {
+          tier,
+          team,
+          commander: [commanderLook(avatar.color, avatar.hat), rivalCommanderLook(engine().villagers[0])],
+          palace: ground === "palace",
+          reducedMotion: reduced,
+        });
+        view.showNumbers = p.settings.numbers;
+        view.highContrast = p.settings.highContrast;
+        const a11y = new A11y();
+        const director = new Director(rt, view, kit, a11y);
+        const opponent = { id: "local", name: "Player 2", tier: "sprout" as AiTier, deck: decks[1] };
+        setMatch((m) => ({ key: (m?.key ?? 0) + 1, rt, view, director, a11y, opponent, ground, tier: "sprout", rung: null, tutorial: false, daily: null, local: true }));
+        useRushHud.setState({ screen: "match", selected: -1, result: null, paused: false, banners: [0, 0], prompt: "", vs: null, dealt: 4, towers: Array.from(rt.state.hp.subarray(0, 6)), towerMax: Array.from(rt.state.maxHp.subarray(0, 6)) });
+        return;
+      }
       const daily = opts.daily ? dailyConfig(engine().dayNumber(new Date())) : null;
       // Ladder matches: the picked rung (never above the highest unlocked), else the highest unlocked.
       const rung = opts.tutorial || daily || opts.tier ? null : LADDER[Math.min(opts.rung ?? p.ladder, p.ladder)];
@@ -166,7 +201,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
       director.hints.cap = p.matches >= 3;
       director.hints.air = p.matches >= 3;
       if (!opts.tutorial) update((q) => ({ ...q, seedCounter: q.seedCounter + 1, lastOpponent: opponent.id }));
-      setMatch((m) => ({ key: (m?.key ?? 0) + 1, rt, view, director, a11y, opponent, ground, tier: t, rung: rung ? rung.index : null, tutorial: !!opts.tutorial, daily: daily ? daily.day : null }));
+      setMatch((m) => ({ key: (m?.key ?? 0) + 1, rt, view, director, a11y, opponent, ground, tier: t, rung: rung ? rung.index : null, tutorial: !!opts.tutorial, daily: daily ? daily.day : null, local: false }));
       tutorialBeat.current = 0;
       useRushHud.setState({
         screen: opts.tutorial ? "tutorial" : "versus",
@@ -181,8 +216,71 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
         towerMax: Array.from(rt.state.maxHp.subarray(0, 6)),
       });
     },
-    [profile, tier, team, avatar.color, avatar.hat, kit, update],
+    [profile, tier, team, avatar.color, avatar.hat, kit, update, lobbyGround],
   );
+
+  /** Local versus: the shared setup card (decks per player), then a match. */
+  const vsApi = useRef<VersusApi | null>(null);
+  const localDecks = useRef<[CardId[], CardId[]]>([[], []]);
+  const openLocal = () => {
+    if (!kit.loadVersus || !(kit.keyboardPlausible?.() ?? true)) return;
+    const choices = deckChoices(profile);
+    const active = validDeck(profile.decks[profile.activeDeck], ownedCards(profile.wins)) ? profile.decks[profile.activeDeck] : [...STARTER_DECKS.lawnRush.cards];
+    // Mirror match by default: both players bring Player 1's active deck.
+    localDecks.current = [[...active], [...active]];
+    void kit.loadVersus().then((v) => {
+      vsApi.current = v;
+      kit.setEscapeHandler(() => {
+        v.end();
+        return true;
+      });
+      const DeckPick = ({ player }: { player: 0 | 1 }) => {
+        const [i, setI] = useState(() => Math.max(0, choices.findIndex((c) => c.cards.join() === localDecks.current[player].join())));
+        return (
+          <label className="vs-deck">
+            <span>Deck</span>
+            <select
+              value={i}
+              onChange={(e) => {
+                setI(+e.target.value);
+                localDecks.current[player] = [...choices[+e.target.value].cards];
+                e.target.blur();
+              }}
+            >
+              {choices.map((c, k) => (
+                <option key={k} value={k}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        );
+      };
+      v.start({
+        game: "banner-rush",
+        title: "Banner Rush",
+        rules: "Knock down a Lookout for a banner; the Keep wins at once. Three minutes, then Double Glow, then overtime.",
+        note: "Open hands: you can both see everything. Player 1 holds the left half of the table, Player 2 the right.",
+        rows: [
+          { label: "Pick a card (again to put it back)", buttons: ["pick"] },
+          { label: "Move your cursor", buttons: ["move"] },
+          { label: "Place", buttons: ["a"] },
+          { label: "Jump to your upper / lower bridge", buttons: ["prev", "next"] },
+        ],
+        extra: DeckPick,
+        ownScore: true,
+        onGo: () => start({ local: [[...localDecks.current[0]], [...localDecks.current[1]]] }),
+        onBack: () => {
+          kit.setEscapeHandler(null);
+          vsApi.current = null;
+          setMatch((m) => (m?.local ? null : m));
+          useRushHud.setState({ screen: "lobby", paused: false });
+        },
+      });
+    });
+  };
+  // Leaving Banner Rush never leaves the versus overlay behind.
+  useEffect(() => () => vsApi.current?.end(false), []);
 
   // Versus card → "Rush!" → deal → clock starts (§5.6).
   useEffect(() => {
@@ -192,7 +290,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
     const timers: number[] = [];
     const later = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, reduced() ? Math.min(ms, 200) : ms));
     rt.held = true;
-    if (!reduced()) {
+    if (!reduced() && !match.local) {
       camMove.flatten = 3;
       camMove.push = -0.06;
       const t0 = performance.now();
@@ -208,7 +306,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
     kit.cue("ui-open");
     match.view.cmdMood[0] = match.view.cmdMood[1] = 3;
     match.view.cmdUntil[0] = match.view.cmdUntil[1] = rt.now + 1600;
-    const begin = s === "tutorial" ? 300 : 1600;
+    const begin = s === "tutorial" || match.local ? 300 : 1600;
     later(begin, () => {
       if (s !== "tutorial") useRushHud.setState((h) => ({ screen: "match", rush: h.rush + 1 }));
       kit.sound("whistle", { gain: 0.6 });
@@ -260,6 +358,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
   const togglePause = (on: boolean) => {
     if (!match) return;
     const rt = match.rt;
+    if (match.local) vsApi.current?.block(on);
     if (on) {
       rt.held = true;
       useRushHud.setState({ paused: true });
@@ -357,6 +456,31 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
   };
 
   const onEnd = (m: Match, end: MatchEnd) => {
+    if (m.local) {
+      // Versus never touches the profile, Ribbons, bests, stamps or the Daily.
+      const v = m.view,
+        now = m.rt.now,
+        w = end.winner;
+      if (w !== null) {
+        v.cmdMood[w] = 1;
+        v.cmdUntil[w] = now + 3400;
+        v.cmdMood[1 - w] = 2;
+        v.cmdUntil[1 - w] = now + 3400;
+        window.setTimeout(() => kit.sound("cheer", { intensity: 1 }), 200);
+        window.setTimeout(() => kit.juice.confetti(36), 400);
+        window.setTimeout(() => kit.sound("win"), 600);
+      } else kit.sound("chime");
+      kit.setEscapeHandler(() => {
+        vsApi.current?.end();
+        return true;
+      });
+      const mins = Math.floor(end.seconds / 60);
+      window.setTimeout(
+        () => vsApi.current?.result({ winner: w, score: `${end.banners[0]}–${end.banners[1]}`, detail: `Banners · ${mins}:${String(end.seconds % 60).padStart(2, "0")}` }),
+        reduced() ? 600 : 2600,
+      );
+      return;
+    }
     if (m.tutorial) {
       window.setTimeout(finishTutorial, 1200);
       return;
@@ -513,6 +637,8 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
         match.rt.maxTicksPerFrame = Math.max(4, Math.ceil(m * 3));
       },
       autoplay: (bot: "mirror" | "pusher" | null) => match && (match.rt.autoBot = bot),
+      local: () => openLocal(),
+      autoplay2: (a: "mirror" | "pusher" | null, b: "mirror" | "pusher" | null) => match && ((match.rt.autoBot = a), (match.rt.autoBot2 = b)),
       tileToScreen: (x: number, y: number) => {
         tileToScreen(x, y);
         return [screenOut.x, screenOut.y];
@@ -550,10 +676,11 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
   const Html = engine().Html;
   return (
     <>
-      <Stage key={inMatch && match ? `m${match.key}` : `idle-${ground}`} rt={live.rt} view={live.view} ground={ground} onFrame={directorFrame} safeExtra={() => ({ top: 0, bottom: 0 })} />
+      <Stage key={inMatch && match ? `m${match.key}` : `idle-${ground}`} rt={live.rt} view={live.view} ground={ground} onFrame={directorFrame} safeExtra={() => ({ top: 0, bottom: 0 })} side={inMatch && !!match?.local} />
       <Html fullscreen portal={portal} position={[0, 1002, 0]} zIndexRange={[80, 0]} style={{ pointerEvents: "none" }} onOcclude={() => undefined} calculatePosition={(_, __, size) => [size.width / 2, size.height / 2]}>
         <div className={`br-root ${hidden ? "hidden" : ""} text-${s.textSize} ${s.highContrast ? "hc" : ""}`} style={{ "--team": team[0], "--rival": team[1] } as React.CSSProperties}>
-          {(screen === "match" || screen === "tutorial") && match && (
+          {screen === "match" && match?.local && vsApi.current && <LocalHud key={match.key} rt={match.rt} view={match.view} director={match.director} api={vsApi.current} team={team} />}
+          {(screen === "match" || screen === "tutorial") && match && !match.local && (
             <Hud
               key={match.key}
               rt={match.rt}
@@ -569,9 +696,9 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
               readBoard={readBoard}
             />
           )}
-          {(screen === "match" || screen === "tutorial") && match && <CardInfoSheet key={match.key} />}
+          {(screen === "match" || screen === "tutorial") && match && !match.local && <CardInfoSheet key={match.key} />}
           {screen === "versus" && match && <Versus match={match} avatarColor={team[0]} />}
-          {screen === "lobby" && <Lobby profile={profile} ground={lobbyGround} setGround={setLobbyGround} update={update} onBattle={(o) => start(o)} onTutorial={() => start({ tutorial: true })} onExit={onExit} />}
+          {screen === "lobby" && <Lobby profile={profile} ground={lobbyGround} setGround={setLobbyGround} update={update} onBattle={(o) => start(o)} onLocal={kit.loadVersus ? openLocal : undefined} keyboard={kit.keyboardPlausible?.() ?? true} onTutorial={() => start({ tutorial: true })} onExit={onExit} />}
           {screen === "result" && <Result kit={kit} onReplay={() => start(match?.tutorial ? {} : again(match))} onNew={() => start({})} onLobby={() => useRushHud.setState({ screen: "lobby" })} onExit={onExit} />}
           <PauseDialog match={match} profile={profile} update={update} onResume={() => togglePause(false)} onLeave={() => leave()} onRestart={() => restart()} />
           <Countdown />
@@ -582,6 +709,10 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
 
   function leave() {
     useRushHud.setState({ paused: false });
+    if (match?.local) {
+      vsApi.current?.end();
+      return;
+    }
     if (match && !match.tutorial && match.rt.state.winner === -2) {
       const started = [0, 1, 2, 3, 4, 5].some((t) => match.rt.state.hp[t] < match.rt.state.maxHp[t]);
       if (started) update((p) => ({ ...p, ...applyRibbonsLoss(p, match.tier), losses: p.losses + 1, lossStreak: p.lossStreak + 1, streak: 0, matches: p.matches + 1 }));
@@ -592,7 +723,10 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
   }
   function restart() {
     useRushHud.setState({ paused: false });
-    if (match) start(match.tutorial ? { tutorial: true } : again(match));
+    if (match?.local) {
+      vsApi.current?.block(false);
+      start({ local: [match.rt.config.decks[0], match.rt.config.decks[1]] as [CardId[], CardId[]], ground: match.ground });
+    } else if (match) start(match.tutorial ? { tutorial: true } : again(match));
   }
 }
 
@@ -664,6 +798,8 @@ function Lobby({
   setGround,
   update,
   onBattle,
+  onLocal,
+  keyboard,
   onTutorial,
   onExit,
 }: {
@@ -672,6 +808,8 @@ function Lobby({
   setGround: (g: Ground) => void;
   update: (fn: (p: Profile) => Profile) => void;
   onBattle: (o: { daily?: boolean; ground?: Ground; rung?: number }) => void;
+  onLocal?: () => void;
+  keyboard: boolean;
   onTutorial: () => void;
   onExit: () => void;
 }) {
@@ -680,7 +818,7 @@ function Lobby({
   useEffect(() => {
     const id = requestAnimationFrame(() => battle.current?.focus());
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector(".br-inspect")) return;
+      if (e.key !== "Escape" || document.querySelector(".br-inspect, .vs-card")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onExit();
@@ -739,6 +877,11 @@ function Lobby({
             <button ref={battle} className="br-primary" onClick={() => onBattle({ ground, rung })}>
               Battle {LADDER[rung].opponent.name} on {GROUND_NAMES[ground]}
             </button>
+            {onLocal && (
+              <button className="br-local-entry" disabled={!keyboard} onClick={onLocal}>
+                {keyboard ? "2 players · same keyboard" : "2 players · needs a keyboard"}
+              </button>
+            )}
             <div className="br-row">
               <button onClick={onTutorial}>How to play</button>
               <button onClick={onExit}>Back to the hall</button>

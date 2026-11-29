@@ -15,6 +15,7 @@ import { juice } from "./juice/Juice";
 import { ResultCard } from "../ui/ResultCard";
 import { PREWARM_ACTIVITIES } from "../engine/prewarm";
 import type { RushKit } from "./bannerRush/kit";
+import { keyboardPlausible, loadVersus } from "../core/localVersus";
 import { exposeQa, qaEnabled } from "../../stage/qa";
 import * as rig from "../world/character/rig";
 import * as wardrobe from "../world/character/wardrobe";
@@ -69,6 +70,8 @@ const kit: RushKit = {
     return { color: s.color, hat: s.hat };
   },
   muted: () => useGame.getState().muted,
+  loadVersus,
+  keyboardPlausible,
 };
 
 // The game (rules, art and styles) loads on first play, in its own chunk.

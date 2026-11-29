@@ -57,12 +57,22 @@ const probes: [number, number, number][] = [
   [0, 5.4, -11],
 ];
 export const PROBES: readonly (readonly [number, number, number])[] = probes;
+/** The side view (local versus) sees both Keeps and all four Lookout tops edge on. */
+const sideProbes: [number, number, number][] = [...probes, [-6.5, 3.6, 6.5], [6.5, 3.6, 6.5], [0, 5.4, 11]];
+let active = probes;
 
-function place(pitch: number, dist: number, aimZ: number, aspect: number) {
+/** `side`: the camera on the +x side looking toward -x (the river runs top to
+ * bottom on screen; side 0's half is on the left). Otherwise behind side 0. */
+function place(pitch: number, dist: number, aim: number, aspect: number, side = false) {
   cam.aspect = aspect;
   cam.fov = FOV;
-  cam.position.set(0, Math.sin(pitch) * dist, aimZ + Math.cos(pitch) * dist);
-  cam.lookAt(0, 0, aimZ);
+  if (side) {
+    cam.position.set(aim + Math.cos(pitch) * dist, Math.sin(pitch) * dist, 0);
+    cam.lookAt(aim, 0, 0);
+  } else {
+    cam.position.set(0, Math.sin(pitch) * dist, aim + Math.cos(pitch) * dist);
+    cam.lookAt(0, 0, aim);
+  }
   cam.updateMatrixWorld();
   cam.updateProjectionMatrix();
 }
@@ -73,7 +83,7 @@ function measure(w: number, h: number) {
   box.x1 = -1e9;
   box.y0 = 1e9;
   box.y1 = -1e9;
-  for (const p of probes) {
+  for (const p of active) {
     v.set(p[0], p[1], p[2]).project(cam);
     if (v.z > 1) return false;
     const sx = ((v.x + 1) / 2) * w,
@@ -88,35 +98,39 @@ function measure(w: number, h: number) {
 const fits = (w: number, h: number, safe: Insets) =>
   measure(w, h) && box.x0 >= safe.left && box.x1 <= w - safe.right && box.y0 >= safe.top && box.y1 <= h - safe.bottom;
 
-/** Largest projected arena inside the safe rectangle (§1.2). Tiles in, metres out. */
-export function fitCamera(width: number, height: number, safe: Insets = safeInsets(width, height)): CameraFit {
+/** Largest projected arena inside the safe rectangle (§1.2). Tiles in, metres out.
+ * `side` (local versus) turns the table: the camera looks along -x at `pitch`. */
+export function fitCamera(width: number, height: number, safe: Insets = safeInsets(width, height), opts: { side?: boolean; pitch?: number } = {}): CameraFit {
   const aspect = width / height;
-  const pitch = THREE.MathUtils.degToRad(aspect >= 1.2 ? 56 : 58);
+  const side = !!opts.side;
+  active = side ? sideProbes : probes;
+  const pitch = THREE.MathUtils.degToRad(opts.pitch ?? (aspect >= 1.2 ? 56 : 58));
   let best: { dist: number; aimZ: number; area: number } | null = null;
-  for (let aimZ = -3; aimZ <= 4 + 1e-9; aimZ += 0.125) {
+  for (let aimZ = side ? -4 : -3; aimZ <= 4 + 1e-9; aimZ += 0.125) {
     let lo = 15,
       hi = 400;
-    place(pitch, hi, aimZ, aspect);
+    place(pitch, hi, aimZ, aspect, side);
     if (!fits(width, height, safe)) continue;
     for (let k = 0; k < 40; k++) {
       const mid = (lo + hi) / 2;
-      place(pitch, mid, aimZ, aspect);
+      place(pitch, mid, aimZ, aspect, side);
       if (fits(width, height, safe)) hi = mid;
       else lo = mid;
     }
-    place(pitch, hi, aimZ, aspect);
+    place(pitch, hi, aimZ, aspect, side);
     measure(width, height);
     const area = (box.x1 - box.x0) * (box.y1 - box.y0);
     if (!best || area > best.area) best = { dist: hi, aimZ, area };
   }
   const dist = best?.dist ?? 80,
     aimZ = best?.aimZ ?? 0;
-  place(pitch, dist, aimZ, aspect);
+  place(pitch, dist, aimZ, aspect, side);
   measure(width, height);
+  active = probes;
   const s = ARENA_SCALE;
   return {
     position: [cam.position.x * s, cam.position.y * s, cam.position.z * s],
-    target: [0, 0, aimZ * s],
+    target: side ? [aimZ * s, 0, 0] : [0, 0, aimZ * s],
     fov: FOV,
     near: 0.5,
     far: 120,

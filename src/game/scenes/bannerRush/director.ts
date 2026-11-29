@@ -31,7 +31,7 @@ import {
   HF_SWISH,
   OUTCOME_REASONS,
 } from "../../core/bannerRush/types";
-import { clockText, fallCallout, fallMessage, refusalText } from "../../core/bannerRush/viewModel";
+import { clockText, fallCallout, fallMessage, localTowerName, refusalText } from "../../core/bannerRush/viewModel";
 import { screenOut, tileToScreen } from "./camera";
 import { col } from "./Props";
 import type { RushKit } from "./kit";
@@ -74,6 +74,8 @@ export class Director {
   ended = false;
   onEnd: ((end: MatchEnd) => void) | null = null;
   tutorial = false;
+  /** Local versus: side-neutral words, no hints, refusals stay at each tray. */
+  local = false;
   firstAir = true;
   capSince = -1;
   hints: { cap: boolean; air: boolean } = { cap: false, air: false };
@@ -118,7 +120,10 @@ export class Director {
     switch (type) {
       case EV_DEPLOY: {
         const card = CARDS[CARD_IDS[b]];
-        if (a === 0) {
+        if (this.local) {
+          this.a11y.say(`Player ${a + 1} placed ${card.name}, ${x < 8 ? "upper" : "lower"} half`, 1);
+          this.kit.cue("ui-confirm");
+        } else if (a === 0) {
           this.a11y.say(`You placed ${card.name}, ${x < 8 ? "left" : "right"} side`, 1);
           this.kit.cue("ui-confirm");
         } else this.a11y.say(`They placed ${card.name}, ${x > 8 ? "your left" : "your right"}`, 1);
@@ -225,8 +230,11 @@ export class Director {
         break;
       case EV_KEEP_WAKE:
         v.wakeAt[a] = now;
-        callout(a === 0 ? "Your Keep is awake" : "Their Keep is awake", a === 0 ? "bad" : "info", 1400);
-        this.a11y.say(a === 0 ? "Your Keep is awake" : "Their Keep is awake", 3);
+        {
+          const text = this.local ? `P${a + 1}'s Keep is awake` : a === 0 ? "Your Keep is awake" : "Their Keep is awake";
+          callout(text, a === 0 && !this.local ? "bad" : "info", 1400);
+          this.a11y.say(text, 3);
+        }
         sfx.play("br-wake", now, x);
         sfx.haptic("tap");
         break;
@@ -239,7 +247,7 @@ export class Director {
         this.phase(a);
         break;
       case EV_GLOW_FULL:
-        if (a === 0) {
+        if (a === 0 && !this.local) {
           sfx.play("br-glow", now, 8, 1.4, 1);
           this.capSince = now;
         }
@@ -248,7 +256,7 @@ export class Director {
         this.spell(a, b, c, d, x, y);
         break;
       case EV_REFUSED:
-        if (a === 0 && b !== 7) {
+        if (a === 0 && b !== 7 && !this.local) {
           const need = Math.max(0, Math.ceil(CARDS[CARD_IDS[s.cards[c]]]?.cost - s.glow[0] / GLOW_UNIT));
           callout(refusalText(rt.reasonName(b), need), "bad", 1200);
           this.kit.cue("ui-error");
@@ -302,16 +310,22 @@ export class Director {
     } else v.puff(x, y, 0.1, 1, 2.5, 0, 300, 0.3, 0.28, 0.22, true, now);
     this.sfx.play("br-crumble", now, x, keep ? 1.3 : 1);
     const viewer = 0;
-    this.a11y.say(fallMessage(viewer, owner as 0 | 1, t % 3, banners), 4);
-    window.setTimeout(() => callout(fallCallout(viewer, owner as 0 | 1, t % 3), scorer === 0 ? "gold" : "bad", 1600), 300);
-    if (scorer === 0) {
+    if (this.local) {
+      const name = localTowerName(owner as 0 | 1, t % 3, x);
+      this.a11y.say(`${name} is down. Player ${scorer + 1} has ${banners} banner${banners === 1 ? "" : "s"}.`, 4);
+      window.setTimeout(() => callout(`${name} is down!`, "gold", 1600), 300);
+    } else {
+      this.a11y.say(fallMessage(viewer, owner as 0 | 1, t % 3, banners), 4);
+      window.setTimeout(() => callout(fallCallout(viewer, owner as 0 | 1, t % 3), scorer === 0 ? "gold" : "bad", 1600), 300);
+    }
+    if (scorer === 0 || this.local) {
       window.setTimeout(() => this.kit.sound("cheer", { intensity: 0.5 }), 300);
       window.setTimeout(() => this.kit.sound("score"), 1050);
       this.sfx.haptic("score");
-      this.view.cmdMood[0] = 1;
-      this.view.cmdUntil[0] = now + 1600;
-      this.view.cmdMood[1] = 2;
-      this.view.cmdUntil[1] = now + 1600;
+      this.view.cmdMood[scorer] = 1;
+      this.view.cmdUntil[scorer] = now + 1600;
+      this.view.cmdMood[1 - scorer] = 2;
+      this.view.cmdUntil[1 - scorer] = now + 1600;
     } else {
       window.setTimeout(() => this.kit.sound("groan", { intensity: 0.4 }), 300);
       this.sfx.haptic("tower");

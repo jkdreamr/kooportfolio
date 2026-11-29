@@ -38,16 +38,21 @@ export class RushRuntime {
   readonly pPrevX = new Float64Array(MAX_PROJ);
   readonly pPrevY = new Float64Array(MAX_PROJ);
   readonly pPrevGen = new Uint16Array(MAX_PROJ);
-  /** The human's input for the next tick. */
-  private pending: DeployInput = { side: 0, slot: 0, x: 0.5, y: 0.5 };
-  private hasPending = false;
+  /** Each side's human input for the next tick (side 1: local versus). */
+  private pending: [DeployInput, DeployInput] = [
+    { side: 0, slot: 0, x: 0.5, y: 0.5 },
+    { side: 1, slot: 0, x: 0.5, y: 0.5 },
+  ];
+  private hasPending = [false, false];
   private batch: DeployInput[] = [];
   readonly sinks: EventSink[] = [];
   /** A one-shot outside input for side 1 (the tutorial's silent opponent). */
   enemyInput: DeployInput | null = null;
-  /** QA autoplay of side 0 through the input path. */
+  /** QA autoplay of side 0 (and, in local versus, side 1) through the input path. */
   autoBot: BotName | null = null;
+  autoBot2: BotName | null = null;
   private botMem: BotMemory;
+  private botMem2: BotMemory;
   /** Perf samples (ms) for QA. */
   readonly simMs = new Float32Array(600);
   readonly viewMs = new Float32Array(600);
@@ -60,6 +65,7 @@ export class RushRuntime {
     this.config = config;
     this.state = createMatch(config);
     this.botMem = botMemory(config.seed);
+    this.botMem2 = botMemory(config.seed ^ 0x5bd1e995);
     this.snap();
   }
 
@@ -75,24 +81,24 @@ export class RushRuntime {
   }
 
   /** Validate a human deploy now (for the ghost and immediate feedback). */
-  check(slot: number, x: number, y: number) {
-    return checkDeploy(this.state, 0, slot, x, y);
+  check(slot: number, x: number, y: number, side: 0 | 1 = 0) {
+    return checkDeploy(this.state, side, slot, x, y);
   }
 
-  /** Queue the human's deploy for the next tick; returns the reason code now. */
-  deploy(slot: number, x: number, y: number): number {
-    const r = checkDeploy(this.state, 0, slot, x, y);
+  /** Queue a human's deploy for the next tick; returns the reason code now. */
+  deploy(slot: number, x: number, y: number, side: 0 | 1 = 0): number {
+    const r = checkDeploy(this.state, side, slot, x, y);
     if (r !== R_OK) return r;
-    if (this.hasPending) return 7;
-    this.pending.side = 0;
-    this.pending.slot = slot;
-    this.pending.x = quantise(deployOut.x);
-    this.pending.y = quantise(deployOut.y);
-    this.hasPending = true;
+    if (this.hasPending[side]) return 7;
+    const p = this.pending[side];
+    p.slot = slot;
+    p.x = quantise(deployOut.x);
+    p.y = quantise(deployOut.y);
+    this.hasPending[side] = true;
     return R_OK;
   }
   get queued() {
-    return this.hasPending;
+    return this.hasPending[0];
   }
 
   // @hot
@@ -106,13 +112,22 @@ export class RushRuntime {
     this.pPrevY.set(s.pY);
     this.pPrevGen.set(s.pGen);
     this.batch.length = 0;
-    if (this.autoBot && !this.hasPending) {
+    if (this.autoBot && !this.hasPending[0]) {
       const input = BOTS[this.autoBot](s, 0, this.botMem);
       if (input) this.deploy(input.slot, input.x, input.y);
     }
-    if (this.hasPending) {
-      this.batch.push(this.pending);
-      this.hasPending = false;
+    if (this.autoBot2 && !this.hasPending[1]) {
+      const input = BOTS[this.autoBot2](s, 1, this.botMem2);
+      if (input) this.deploy(input.slot, input.x, input.y, 1);
+    }
+    // Two humans: alternate who goes first inside a tick, so neither always does.
+    const first = s.tick & 1;
+    for (let k = 0; k < 2; k++) {
+      const side = (k === 0 ? first : 1 - first) as 0 | 1;
+      if (this.hasPending[side]) {
+        this.batch.push(this.pending[side]);
+        this.hasPending[side] = false;
+      }
     }
     if (this.enemyInput) {
       this.batch.push(this.enemyInput);

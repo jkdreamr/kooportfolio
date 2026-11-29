@@ -41,7 +41,7 @@ export type HudProps = {
 const DRAG_PX = 8;
 const TAP_MS = 250;
 
-function Pennants({ side, count }: { side: 0 | 1; count: number }) {
+export function Pennants({ side, count }: { side: 0 | 1; count: number }) {
   return (
     <div
       className="br-banners"
@@ -137,7 +137,7 @@ function GlowRope({ director }: { director: Director }) {
   );
 }
 
-function TowerLabels() {
+export function TowerLabels() {
   const towers = useRushHud((s) => s.towers);
   const max = useRushHud((s) => s.towerMax);
   const [pos, setPos] = useState<[number, number][]>([]);
@@ -183,7 +183,7 @@ function TowerLabels() {
   );
 }
 
-function PhaseBanner() {
+export function PhaseBanner() {
   const banner = useRushHud((s) => s.banner);
   const [shown, setShown] = useState<typeof banner>(null);
   useEffect(() => {
@@ -201,7 +201,7 @@ function PhaseBanner() {
   );
 }
 
-function Callout() {
+export function Callout() {
   const text = useRushHud((s) => s.callout);
   const tone = useRushHud((s) => s.calloutTone);
   const key = useRushHud((s) => s.calloutKey);

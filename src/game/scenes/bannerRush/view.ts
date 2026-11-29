@@ -153,6 +153,9 @@ export class RushView {
   readonly cmdUntil = new Float64Array(2);
   /* deploy preview */
   preview = { on: false, slot: -1, card: -1, x: 0.5, y: 0.5, ok: false, stepAt: 0, fromX: 0.5, fromY: 0.5, need: 0 };
+  /** Local versus: Player 2's preview (drawn with the same batches, so no new program). */
+  preview2 = { on: false, slot: -1, card: -1, x: 0.5, y: 0.5, ok: false, stepAt: 0, fromX: 0.5, fromY: 0.5, need: 0 };
+  local = false;
   selectedCard = -1;
   /** Troop size multiplier: 1.22 on a portrait phone, where the fitted arena makes figures tiny. */
   private boost = 1;
@@ -490,7 +493,8 @@ export class RushView {
     this.drawCrews(rt, dt, now);
     this.drawCommanders(rt, dt, now);
     // --- deploy preview ghost
-    this.drawPreview(rt, dt, now);
+    this.drawPreview(rt, dt, now, this.preview, 0);
+    if (this.local) this.drawPreview(rt, dt, now, this.preview2, 1);
     // --- projectiles
     for (let p = 0; p < MAX_PROJ; p++) {
       if (!s.pAlive[p]) continue;
@@ -759,8 +763,7 @@ export class RushView {
   }
 
   // @hot
-  private drawPreview(rt: RushRuntime, dt: number, now: number) {
-    const v = this.preview;
+  private drawPreview(rt: RushRuntime, dt: number, now: number, v: RushView["preview"], side: 0 | 1) {
     if (!v.on || v.card < 0) return;
     const card = CARDS[CARD_IDS[v.card]];
     const fx = this.fx;
@@ -774,14 +777,18 @@ export class RushView {
     // Tile cursor.
     if (v.ok) fx.tint.add(X, 0.04, Z, w * 0.96, w * 0.96, 0, 1, 0.95, 0.75);
     else fx.tint.add(X, 0.04, Z, w * 0.96, w * 0.96, 0, 0.75, 0.2, 0.15);
-    fx.addRing.add(X, 0.05, Z, w * 0.62, w * 0.62, 0, v.ok ? 0.35 : 0.45, v.ok ? 0.3 : 0.08, v.ok ? 0.18 : 0.05);
+    if (this.local) {
+      // Versus: the cursor ring wears the player's colour.
+      const c = this.teamRGB;
+      fx.addRing.add(X, 0.05, Z, w * 0.7, w * 0.7, 0, c[side * 3] * 0.6, c[side * 3 + 1] * 0.6, c[side * 3 + 2] * 0.6);
+    } else fx.addRing.add(X, 0.05, Z, w * 0.62, w * 0.62, 0, v.ok ? 0.35 : 0.45, v.ok ? 0.3 : 0.08, v.ok ? 0.18 : 0.05);
     // Range ring (ranged troops, buildings, spells): 24 dashes.
     let range = 0;
     if (card.type === "spell") {
       const id = card.id;
       range = id === "gostone" ? SPELLS.gostone.radius : id === "comet" ? SPELLS.comet.radius : 0;
       if (id === "smash") {
-        const dir = -1;
+        const dir = side ? 1 : -1;
         fx.tint.add(X, 0.045, Z + dir * 3.5, 2.4, 7, 0, 1, 0.92, 0.7);
       }
     } else {
@@ -797,20 +804,21 @@ export class RushView {
     // Ghost figure(s) at 75% brightness (red when invalid).
     if (card.type === "troop") {
       const kind = card.unit;
-      const look = this.looks[0][kind];
+      const look = this.looks[side][kind];
+      const face = side ? 0 : Math.PI;
       const red = v.ok ? 0 : 0.45;
       if (look && !UNIT_SPECS[kind].air) {
         const g = this.gaits[G_GHOST];
-        const p = stepGait(g, dt, 0, 0, Math.PI, GAIT_STILL);
+        const p = stepGait(g, dt, 0, 0, face, GAIT_STILL);
         const pose = poseCopy(this.pose, p);
         const n = card.count;
         for (let m = 0; m < n; m++) {
           const ox = n === 1 ? 0 : n === 2 ? (m === 0 ? -0.55 : 0.55) : m === 0 ? 0 : m === 1 ? -0.45 : 0.45;
           const oz = n === 3 ? (m === 0 ? -0.45 : 0.35) : 0;
-          this.troops.draw(look, X + ox, 0, Z + oz, Math.PI, 1, 1, 1, pose, 0.75, red);
+          this.troops.draw(look, X + ox, 0, Z + oz, face, 1, 1, 1, pose, 0.75, red);
         }
-      } else if (UNIT_SPECS[kind].air) this.drawAir(kind, 0, X, Z, Math.PI, now, 0, v.ok ? 0.8 : 0.5, 0);
-    } else if (building) this.drawBuilding(rt, card.unit, 0, 0, X, Z, now, 0, 1, 1, v.ok ? 0.8 : 0.55);
+      } else if (UNIT_SPECS[kind].air) this.drawAir(kind, side, X, Z, face, now, 0, v.ok ? 0.8 : 0.5, 0);
+    } else if (building) this.drawBuilding(rt, card.unit, side, 0, X, Z, now, 0, 1, 1, v.ok ? 0.8 : 0.55);
     void MAX_DRAWN;
   }
 

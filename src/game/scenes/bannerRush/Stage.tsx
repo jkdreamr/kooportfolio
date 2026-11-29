@@ -13,6 +13,8 @@ import { Towers } from "./Towers";
 import type { RushRuntime } from "./runtime";
 import type { RushView } from "./view";
 
+/** Local versus safe rectangle: the two trays sit under the field. */
+const SIDE_INSETS = { top: 64, bottom: 178, left: 24, right: 24 };
 /** Camera move on top of the fitted pose: push (fraction of distance toward a point), flatten (deg). */
 export const camMove = { push: 0, toX: 0, toZ: 0, flatten: 0 };
 
@@ -27,12 +29,15 @@ export function Stage({
   ground,
   onFrame,
   safeExtra,
+  side = false,
 }: {
   rt: RushRuntime;
   view: RushView;
   ground: Ground;
   onFrame: (dt: number) => void;
   safeExtra: () => { top: number; bottom: number };
+  /** Local versus: the table turned sideways (P1 left, P2 right), trays below. */
+  side?: boolean;
 }) {
   const camera = useRef<THREE.PerspectiveCamera>(null);
   const size = useThree((s) => s.size);
@@ -46,8 +51,8 @@ export function Stage({
   const light = GROUND_LIGHT[ground];
   const refit = () => {
     const extra = safeExtra();
-    const base = safeInsets(size.width, size.height);
-    const f = fitCamera(size.width, size.height, { ...base, top: base.top + extra.top, bottom: base.bottom + extra.bottom });
+    const base = side ? SIDE_INSETS : safeInsets(size.width, size.height);
+    const f = fitCamera(size.width, size.height, { ...base, top: base.top + extra.top, bottom: base.bottom + extra.bottom }, side ? { side, pitch: 60 } : undefined);
     fit.current = f;
     const rect = gl.domElement.getBoundingClientRect();
     setPose(f, size.width, size.height, rect.left, rect.top);
@@ -62,7 +67,7 @@ export function Stage({
       // Fitted pose plus the scripted offset (intro, tower falls).
       pos.set(f.position[0], f.position[1], f.position[2]);
       look.set(f.target[0], f.target[1], f.target[2]);
-      if (camMove.flatten || camMove.push) {
+      if (!side && (camMove.flatten || camMove.push)) {
         const dx = look.x - pos.x,
           dy = look.y - pos.y,
           dz = look.z - pos.z;

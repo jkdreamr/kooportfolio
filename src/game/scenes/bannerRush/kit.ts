@@ -4,6 +4,7 @@ import type { Cue, CueOptions } from "../../core/audio/cues";
 import type { juice } from "../juice/Juice";
 import type { ResultCard } from "../../ui/ResultCard";
 import type { BestResult, BestRule } from "../../../shared/save";
+import type { VersusApi } from "../../versus";
 
 /**
  * What the lazily loaded game borrows from the engine chunk (stateful engine
@@ -39,4 +40,7 @@ export type RushKit = {
   qaScale?: () => number;
   /** Village vibration preference. */
   vibration?: () => boolean;
+  /** Local versus ("2 players · same keyboard"): the lazy versus chunk. */
+  loadVersus?: () => Promise<VersusApi>;
+  keyboardPlausible?: () => boolean;
 };

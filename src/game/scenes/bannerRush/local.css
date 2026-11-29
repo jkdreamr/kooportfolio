@@ -1,0 +1,101 @@
+/* Banner Rush local versus: the turned table, a tray under each half. */
+.br-local [data-p="0"] { --pc: var(--p1); }
+.br-local [data-p="1"] { --pc: var(--p2); }
+.br-local-top { max-width: 640px; justify-content: space-between; }
+.br-local-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; color: var(--cream); white-space: nowrap; }
+.br-local-name i { width: 12px; height: 12px; border-radius: 50%; background: var(--pc); box-shadow: 0 0 0 2px var(--cream); }
+.br-local-name[data-p="1"] i { border-radius: 2px; transform: rotate(45deg) scale(0.9); }
+.br-local-tray {
+  position: absolute;
+  bottom: 10px;
+  width: calc(50% - 24px);
+  max-width: 560px;
+  padding: 8px 10px 6px;
+  border-radius: 14px;
+  background: var(--glass);
+  border-top: 4px solid var(--pc);
+  color: var(--cream);
+  pointer-events: none;
+}
+.br-local-tray[data-p="0"] { left: 16px; }
+.br-local-tray[data-p="1"] { right: 16px; }
+.br-local-cards { display: grid; grid-template-columns: 0.8fr repeat(4, 1fr); gap: 8px; align-items: end; }
+.br-local-next { display: grid; justify-items: center; opacity: 0.85; }
+.br-local-next small { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.br-local-next svg, .br-local-next > :not(small) { width: 44px; height: 44px; }
+.br-local-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding: 18px 4px 4px;
+  min-height: 92px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--stitch);
+  transition: transform 90ms;
+}
+.br-local-card > :not(kbd, span) { width: 52px; height: 52px; }
+.br-local-card.selected { transform: translateY(-8px); border-color: var(--pc); box-shadow: 0 0 0 3px var(--pc), 0 8px 16px rgba(0, 0, 0, 0.35); }
+.br-local-card.poor { filter: saturate(0.35) brightness(0.8); }
+.br-local-card kbd {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  min-width: 20px;
+  padding: 0 4px;
+  border-radius: 5px;
+  font: 800 12px/18px var(--font-ui, system-ui);
+  text-align: center;
+  background: var(--ink);
+  color: var(--cream);
+  border-bottom: 2px solid var(--pc);
+}
+.br-local-cost {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font: 800 12px var(--font-ui, system-ui);
+  background: var(--glow);
+}
+.br-local-cname { font-size: 11.5px; font-weight: 700; text-align: center; line-height: 1.1; }
+.br-local-need { position: absolute; bottom: 30px; padding: 0 5px; border-radius: 6px; font-size: 11px; font-weight: 800; background: var(--coral); color: #fff; }
+.br-local-glow { position: relative; height: 16px; margin: 8px 0 4px; border-radius: 8px; background: rgba(255, 248, 230, 0.16); overflow: hidden; }
+.br-local-glow span { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #f0b44e, var(--glow)); transition: width 120ms linear; }
+.br-local-glow b { position: absolute; right: 6px; top: -1px; font-size: 13px; color: var(--ink); }
+.br-local-keys { margin: 0; font-size: 12.5px; opacity: 0.92; }
+.br-local-keys kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font: 700 12px/17px var(--font-ui, system-ui);
+  text-align: center;
+  background: rgba(255, 248, 230, 0.18);
+  border-bottom: 2px solid var(--pc);
+}
+.br-local-msg {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 13.5px;
+  background: var(--coral);
+  color: #fff;
+}
+.br-lobby .br-local-entry { width: 100%; }
+.br-lobby .br-local-entry:disabled { opacity: 0.6; }
+/* The deck picker inside the shared versus card. */
+.vs-deck { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; }
+.vs-deck select { flex: 1; min-height: 32px; border-radius: 8px; padding: 0 8px; font: inherit; background: rgb(255 255 255 / 0.1); color: inherit; border: 1px solid rgb(255 255 255 / 0.3); }
+.vs-deck option { color: #13222a; }

@@ -28,6 +28,12 @@ export function towerName(viewer: Side, owner: Side, which: number) {
   return `${owner === viewer ? "Your" : "Their"} ${left ? "left" : "right"} Lookout`;
 }
 
+/** Local versus: a side-neutral tower name as the turned table shows it
+ * (tile x below 8 is the upper half of the screen). */
+export function localTowerName(owner: Side, which: number, x: number) {
+  return `P${owner + 1}'s ${which === 2 ? "Keep" : `${x < 8 ? "upper" : "lower"} Lookout`}`;
+}
+
 /** Live-region sentence when a tower falls. */
 export function fallMessage(viewer: Side, owner: Side, which: number, banners: number) {
   const name = towerName(viewer, owner, which);
