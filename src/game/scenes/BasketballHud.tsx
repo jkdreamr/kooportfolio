@@ -19,6 +19,7 @@ import {
   beginRound,
   bindMeter,
   bindShotClock,
+  bindHeads,
   bindTags,
   closeCourt,
   pressMove,
@@ -70,16 +71,21 @@ export function PlayHud() {
     fill = useRef<HTMLElement>(null),
     green = useRef<HTMLElement>(null),
     odds = useRef<HTMLParagraphElement>(null),
-    intent = useRef<HTMLParagraphElement>(null);
+    intent = useRef<HTMLParagraphElement>(null),
+    head0 = useRef<HTMLParagraphElement>(null),
+    head1 = useRef<HTMLParagraphElement>(null);
+  const duo = hud.duo;
   const clock = useCallback((el: HTMLElement | null) => bindShotClock(el), []);
   useEffect(() => {
     bindMeter(meterRoot.current, fill.current, green.current);
     bindTags(odds.current, intent.current);
+    bindHeads(head0.current, head1.current);
     return () => {
       bindMeter(null, null, null);
       bindTags(null, null);
+      bindHeads(null, null);
     };
-  }, []);
+  }, [duo]);
   useEffect(
     () => () => {
       touch.x = touch.z = 0;
@@ -101,7 +107,19 @@ export function PlayHud() {
   return (
     <section className="bt-hud" aria-label="Basketball game" data-fire={hud.fire} onPointerDown={(e) => e.stopPropagation()}>
       <header className="bt-bug">
-        {mode === "1v1" ? (
+        {duo ? (
+          <div className="bt-score bt-score--duo" aria-label={`Player 1 ${hud.score[0]}, Player 2 ${hud.score[1]}, first to 11`}>
+            <span data-ball={hud.offense === 0} style={{ ["--shirt" as string]: duo[0] }}>
+              <small>Player 1</small>
+              <b>{hud.score[0]}</b>
+            </span>
+            <i aria-hidden="true">to 11</i>
+            <span data-ball={hud.offense === 1} style={{ ["--shirt" as string]: duo[1] }}>
+              <small>Player 2</small>
+              <b>{hud.score[1]}</b>
+            </span>
+          </div>
+        ) : mode === "1v1" ? (
           <div className="bt-score" aria-label={`You ${hud.score[0]}, ${r.name} ${hud.score[1]}, first to 15`}>
             <span data-ball={hud.offense === 0}>
               <small>You</small>
@@ -140,6 +158,16 @@ export function PlayHud() {
           <p className="bt-call" role="status" aria-live="polite" key={hud.feedback + hud.score.join()}>
             {hud.feedback}
           </p>
+          {duo && (
+            <>
+              <p className="bt-head" ref={head0} style={{ ["--shirt" as string]: duo[0] }} aria-hidden="true">
+                P1
+              </p>
+              <p className="bt-head" ref={head1} style={{ ["--shirt" as string]: duo[1] }} aria-hidden="true">
+                P2
+              </p>
+            </>
+          )}
           {hud.coach && (
             <p className="bt-coach" key={hud.coachStep}>
               {hud.coachStep > 0 && <small>{hud.coachStep}/3</small>}
@@ -154,8 +182,8 @@ export function PlayHud() {
             <b ref={green} />
             <i ref={fill} />
           </div>
-          <MovePad />
-          <div className="bt-buttons">
+          {!duo && <MovePad />}
+          {!duo && <div className="bt-buttons">
             <button
               className="bt-move"
               onPointerDown={(e) => {
@@ -187,10 +215,12 @@ export function PlayHud() {
             >
               {hud.holding ? "Shoot" : "Jump"}
             </button>
-          </div>
-          <p className="bt-keys keyboard-hint">
-            WASD move · hold Space, let go in the green · Shift: juke, or toward the rim to drive and dunk · on D: Space blocks, Shift steals
-          </p>
+          </div>}
+          {!duo && (
+            <p className="bt-keys keyboard-hint">
+              WASD move · hold Space, let go in the green · Shift: juke, or toward the rim to drive and dunk · on D: Space blocks, Shift steals
+            </p>
+          )}
         </>
       )}
       <p className="sr-only" aria-live="polite">

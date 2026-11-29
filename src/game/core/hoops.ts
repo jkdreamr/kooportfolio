@@ -27,6 +27,8 @@ export const DUNK_REACH = 2.4;
 export const STEAL = { window: 0.25, range: 1.2, miss: 0.45 } as const;
 export const SHOT_CLOCK = 12;
 export const GAME_TO = 15;
+/** Local versus (two players, one keyboard): first to 11. */
+export const VERSUS_TO = 11;
 export const JUMP_AIR = 0.55;
 export const BLOCK_WINDOW = 0.12;
 export const PURE = 0.015;
@@ -112,10 +114,10 @@ export type ShotPreview = { type: ShotType; chance: number; contest: number; val
 export const freshPreview = (): ShotPreview => ({ type: "jumper", chance: 0, contest: 0, value: 2, on: false });
 /** Typical human release error in seconds (the odds the HUD shows assume it). */
 export const HUMAN_ERR = 0.05;
-export function previewShot(g: Hoops, out: ShotPreview): ShotPreview {
-  const a = g.p,
+export function previewShot(g: Hoops, out: ShotPreview, who: 0 | 1 = 0): ShotPreview {
+  const a = actorOf(g, who),
     b = g.ball;
-  out.on = b.phase === "held" && b.holder === 0 && !(g.takeBack && dist(a.x, a.z) < ZONE.three);
+  out.on = b.phase === "held" && b.holder === who && !(g.takeBack && dist(a.x, a.z) < ZONE.three);
   if (!out.on) return out;
   const d = dist(a.x, a.z),
     hx = (HOOP_X - a.x) / (d || 1),
@@ -124,8 +126,8 @@ export function previewShot(g: Hoops, out: ShotPreview): ShotPreview {
     toward = a.vx * hx + a.vz * hz;
   const type: ShotType =
     a.gatherAt >= 0 ? a.gatherType : g.t < a.driveUntil && d <= ZONE.paint ? "dunk" : shotType(d, toward, speed);
-  const def = g.r;
-  const gap = solo(g) ? 99 : Math.hypot(def.x - a.x, def.z - a.z) - (RIVALS[g.rival].reach - 1.2);
+  const def = actorOf(g, who ? 0 : 1);
+  const gap = solo(g) ? 99 : Math.hypot(def.x - a.x, def.z - a.z) - (g.versus ? 0 : RIVALS[g.rival].reach - 1.2);
   // He times his jump to the green, so assume a hand up.
   const c = solo(g) ? 0 : contest(gap, true, false);
   let chance = 1;
@@ -140,7 +142,7 @@ export function previewShot(g: Hoops, out: ShotPreview): ShotPreview {
     chance /= 8;
   }
   // A block risk the HUD should not hide.
-  if (!solo(g) && contest(gap, true, false) >= 0.85) chance *= 1 - RIVALS[g.rival].block * (type === "dunk" ? 0.5 : 1);
+  if (!solo(g) && !g.versus && contest(gap, true, false) >= 0.85) chance *= 1 - RIVALS[g.rival].block * (type === "dunk" ? 0.5 : 1);
   out.type = type;
   out.chance = chance;
   out.contest = c;
@@ -248,6 +250,10 @@ export type HoopsEvent = {
 
 export type Hoops = {
   mode: HoopsMode;
+  /** Local versus: the rival is Player 2 (the human rules for both, no heat). */
+  versus: boolean;
+  /** Points to win. */
+  to: number;
   rival: RivalId;
   t: number;
   rng: number;
@@ -278,6 +284,10 @@ export type Hoops = {
   /** The player's last movement input (fadeaway reads it). */
   mx: number;
   mz: number;
+  /** The same for Player 2 in versus. */
+  prevShoot2: boolean;
+  mx2: number;
+  mz2: number;
   brain: RivalBrain;
   events: HoopsEvent[];
   /** Holder position history for the rival's reaction delay. */
@@ -333,9 +343,11 @@ export function rand(g: Hoops): number {
   return (x >>> 0) / 4294967296;
 }
 
-export function newHoops(mode: HoopsMode = "1v1", rival: RivalId = "classmate", seed = 1): Hoops {
+export function newHoops(mode: HoopsMode = "1v1", rival: RivalId = "classmate", seed = 1, versus = false): Hoops {
   const g: Hoops = {
     mode,
+    versus,
+    to: versus ? VERSUS_TO : GAME_TO,
     rival,
     t: 0,
     rng: (seed * 2654435761) >>> 0 || 1,
@@ -392,6 +404,9 @@ export function newHoops(mode: HoopsMode = "1v1", rival: RivalId = "classmate", 
     prevShoot: false,
     mx: 0,
     mz: 0,
+    prevShoot2: false,
+    mx2: 0,
+    mz2: 0,
     brain: newBrain(),
     events: [],
     histX: new Float32Array(32),
@@ -404,6 +419,8 @@ export function newHoops(mode: HoopsMode = "1v1", rival: RivalId = "classmate", 
 }
 
 const solo = (g: Hoops) => g.mode !== "1v1";
+/** Who plays by the human rules: the player, and both sides in versus. */
+const human = (g: Hoops, who: 0 | 1) => who === 0 || g.versus;
 function parkRival(g: Hoops) {
   g.r.x = 9;
   g.r.z = 9;
@@ -573,10 +590,10 @@ export function dash(g: Hoops, who: 0 | 1, mx: number, mz: number) {
   a.dashVz = sz * speed;
   a.dashUntil = g.t + JUKE.time;
   emit(g, "juke", who);
-  if (who === 1) a.exposedUntil = g.t + STEAL.window;
-  // The defender bites?
+  if (who === 1 || g.versus) a.exposedUntil = g.t + STEAL.window;
+  // The defender bites? (A human defender in versus bites or not by himself.)
   const gap = Math.hypot(def.x - a.x, def.z - a.z);
-  if (!solo(g) && gap <= JUKE.bite && g.ball.phase === "held" && g.ball.holder === who) {
+  if (!solo(g) && !g.versus && gap <= JUKE.bite && g.ball.phase === "held" && g.ball.holder === who) {
     const chance = who === 0 ? RIVALS[g.rival].bite : g.brain.playerBite;
     if (rand(g) < chance) {
       def.rootedUntil = g.t + JUKE.root;
@@ -650,9 +667,9 @@ export function release(g: Hoops, who: 0 | 1, power: number, force?: ShotType) {
   const hx = (HOOP_X - a.x) / (d || 1),
     hz = (HOOP_Z - a.z) / (d || 1);
   const fade =
-    type !== "dunk" && type !== "layup" && (who === 0 ? g.mx * hx + g.mz * hz < -0.5 : a.gatherFade);
+    type !== "dunk" && type !== "layup" && (who === 0 ? g.mx * hx + g.mz * hz < -0.5 : g.versus ? g.mx2 * hx + g.mz2 * hz < -0.5 : a.gatherFade);
   const rawGap = solo(g) ? 99 : Math.hypot(def.x - a.x, def.z - a.z);
-  const reachBonus = who === 0 ? RIVALS[g.rival].reach - 1.2 : 0;
+  const reachBonus = who === 0 && !g.versus ? RIVALS[g.rival].reach - 1.2 : 0;
   const c = solo(g) ? 0 : contest(rawGap - reachBonus, inAir(g, def), fade);
   const moving = Math.hypot(a.vx, a.vz) > 1;
   const p01 = Math.max(0, Math.min(1, power));
@@ -660,9 +677,9 @@ export function release(g: Hoops, who: 0 | 1, power: number, force?: ShotType) {
   const fire = who === 0 && g.fire;
   const w = type === "dunk" ? 1 : greenHalfWidth(type, d, { moving, contest: c, fire, fade });
   // Tuning (the bots judge): a hand in the face shrinks the pure core too.
-  const pure = who === 0 && (type === "jumper" || type === "three") && err <= PURE * (1 - 0.5 * c);
+  const pure = human(g, who) && (type === "jumper" || type === "three") && err <= PURE * (1 - 0.5 * c);
   let chance: number;
-  if (who === 0) chance = type === "dunk" ? 1 : pure ? 1 : makeChance(type, err, w, c, d);
+  if (human(g, who)) chance = type === "dunk" ? 1 : pure ? 1 : makeChance(type, err, w, c, d);
   else {
     const R = RIVALS[g.rival];
     const open = type === "three" ? R.three : type === "jumper" ? R.mid : type === "dunk" ? Math.min(0.95, R.layup * 1.15) : R.layup;
@@ -683,7 +700,7 @@ export function release(g: Hoops, who: 0 | 1, power: number, force?: ShotType) {
   b.contest = c;
   b.green = type === "dunk" || err <= w;
   // A contested make at close range draws the (arcade) foul: one more point.
-  b.andOne = who === 0 && b.made && c >= 0.6 && (type === "layup" || type === "dunk");
+  b.andOne = human(g, who) && b.made && c >= 0.6 && (type === "layup" || type === "dunk");
   a.driveUntil = -9;
   b.x0 = a.x + hx * 0.3;
   b.z0 = a.z + hz * 0.3;
@@ -700,7 +717,7 @@ export function release(g: Hoops, who: 0 | 1, power: number, force?: ShotType) {
   }
   let value = d >= ZONE.three ? 3 : 2;
   let label = type === "dunk" ? (b.slam ? "Slam" : "Dunk") : type === "layup" ? "Layup" : pure ? "Pure" : value === 3 ? "Three" : "Bucket";
-  if (who === 0) {
+  if (human(g, who)) {
     if (fire) value += 1;
     if (d >= ZONE.logo) {
       value += 1;
@@ -717,7 +734,7 @@ export function release(g: Hoops, who: 0 | 1, power: number, force?: ShotType) {
     if (g.t - def.jumpAt <= BLOCK_WINDOW) tryBlock(g, who === 0 ? 1 : 0);
     else b.blockOpen = true;
     // The Legend's chase-down: a layup that beat him, from behind.
-    if (b.phase === "flight" && who === 0 && type === "layup" && RIVALS[g.rival].chase > 0) {
+    if (b.phase === "flight" && who === 0 && !g.versus && type === "layup" && RIVALS[g.rival].chase > 0) {
       const behind = dist(def.x, def.z) > d + 0.4 && rawGap < 2.6;
       if (behind && rand(g) < RIVALS[g.rival].chase) {
         def.jumpAt = g.t;
@@ -762,7 +779,7 @@ export function tryBlock(g: Hoops, who: 0 | 1) {
   if (dtj > BLOCK_WINDOW) return;
   const gap = Math.hypot(a.x - s.x, a.z - s.z);
   let hit: boolean;
-  if (who === 0) hit = gap <= 1.3 && (dtj <= 0.06 || rand(g) < 0.35);
+  if (human(g, who)) hit = gap <= 1.3 && (dtj <= 0.06 || rand(g) < 0.35);
   else {
     const R = RIVALS[g.rival];
     hit = contest(gap - (R.reach - 1.2), true, false) >= 0.85 && rand(g) < R.block;
@@ -776,10 +793,10 @@ function scored(g: Hoops) {
   const b = g.ball;
   const who = b.shooter;
   let value = b.value;
-  if (b.buzzer && who === 0) value += 2;
+  if (b.buzzer && human(g, who)) value += 2;
   if (b.andOne) value += 1;
   if (g.mode === "hot" && g.timeLeft <= 10) value *= 2;
-  if (who === 0) {
+  if (who === 0 && !g.versus) {
     g.makes++;
     g.streak++;
     g.bestStreak = Math.max(g.bestStreak, g.streak);
@@ -792,7 +809,7 @@ function scored(g: Hoops) {
   }
   if (g.mode === "1v1") g.score[who] += value;
   else g.points += value;
-  emit(g, "make", who, value, b.buzzer && who === 0 ? "At the buzzer" : b.andOne ? "And one" : b.label);
+  emit(g, "make", who, value, b.buzzer && human(g, who) ? "At the buzzer" : b.andOne ? "And one" : b.label);
   b.phase = "dead";
   b.since = g.t;
   b.x = HOOP_X;
@@ -801,7 +818,7 @@ function scored(g: Hoops) {
   b.vx = b.vz = 0;
   b.vy = -2.5;
   g.resolvedAt = g.t;
-  if (g.mode === "1v1" && g.score[who] >= GAME_TO) {
+  if (g.mode === "1v1" && g.score[who] >= g.to) {
     g.over = true;
     g.winner = who;
     emit(g, "over", who);
@@ -902,48 +919,63 @@ function stepBall(g: Hoops, dt: number) {
   }
 }
 
-/** One fixed 60 Hz step of the whole court. */
-export function stepHoops(g: Hoops, input: HoopsInput, dt = 1 / 60) {
-  g.events.length = 0;
-  if (g.over) return;
-  g.t += dt;
-  const p = g.p;
-  g.mx = input.mx;
-  g.mz = input.mz;
-  const pressed = input.shoot && !g.prevShoot,
-    releasedKey = !input.shoot && g.prevShoot;
-  g.prevShoot = input.shoot;
+/** One human's buttons for actor `who`: shoot (hold / release), the second button, movement. */
+function control(g: Hoops, who: 0 | 1, input: HoopsInput, dt: number) {
+  const p = actorOf(g, who);
+  const prev = who ? g.prevShoot2 : g.prevShoot;
+  if (who) {
+    g.mx2 = input.mx;
+    g.mz2 = input.mz;
+    g.prevShoot2 = input.shoot;
+  } else {
+    g.mx = input.mx;
+    g.mz = input.mz;
+    g.prevShoot = input.shoot;
+  }
+  const pressed = input.shoot && !prev,
+    releasedKey = !input.shoot && prev;
   const b = g.ball;
-  const has = b.phase === "held" && b.holder === 0;
+  const has = b.phase === "held" && b.holder === who;
   if (has) {
-    if (input.move) dash(g, 0, input.mx, input.mz);
+    if (input.move) dash(g, who, input.mx, input.mz);
     if (input.charge !== undefined) {
-      if (p.gatherAt < 0) startShot(g, 0);
-      if (p.gatherAt >= 0) release(g, 0, input.charge);
+      if (p.gatherAt < 0) startShot(g, who);
+      if (p.gatherAt >= 0) release(g, who, input.charge);
     } else {
-      if (pressed) startShot(g, 0);
+      if (pressed) startShot(g, who);
       if (p.gatherAt >= 0) {
         const c = charge(g, p);
-        if (releasedKey || c >= 1) release(g, 0, c);
+        if (releasedKey || c >= 1) release(g, who, c);
       }
     }
   } else if (!solo(g)) {
-    if (pressed) jump(g, 0);
-    if (input.move) steal(g, 0);
+    if (pressed) jump(g, who);
+    if (input.move) steal(g, who);
   }
   moveActor(g, p, input.mx, input.mz, RUN, dt);
   // A drive carries on while you keep attacking the rim, and one that reaches
   // the paint with the ball finishes with a dunk by itself.
-  if (b.phase === "held" && b.holder === 0 && p.gatherAt < 0 && g.t < p.driveUntil) {
+  if (b.phase === "held" && b.holder === who && p.gatherAt < 0 && g.t < p.driveUntil) {
     const pd = dist(p.x, p.z) || 1;
     if ((p.vx * (HOOP_X - p.x) + p.vz * (HOOP_Z - p.z)) / pd >= 3.5) p.driveUntil = Math.max(p.driveUntil, g.t + 0.15);
-    if (!g.takeBack && pd <= DUNK_REACH && g.t >= p.rootedUntil) release(g, 0, 0, "dunk");
+    if (!g.takeBack && pd <= DUNK_REACH && g.t >= p.rootedUntil) release(g, who, 0, "dunk");
   }
+}
+
+/** One fixed 60 Hz step of the whole court. In versus, `input2` drives
+ * Player 2 (the rival actor) by the same rules instead of the rival AI. */
+export function stepHoops(g: Hoops, input: HoopsInput, dt = 1 / 60, input2?: HoopsInput) {
+  g.events.length = 0;
+  if (g.over) return;
+  g.t += dt;
+  control(g, 0, input, dt);
+  const b = g.ball;
   if (!solo(g)) {
     g.histX[g.histI] = b.phase === "held" ? actorOf(g, b.holder).x : b.x;
     g.histZ[g.histI] = b.phase === "held" ? actorOf(g, b.holder).z : b.z;
     g.histI = (g.histI + 1) % g.histX.length;
-    rivalStep(g, dt);
+    if (g.versus && input2) control(g, 1, input2, dt);
+    else rivalStep(g, dt);
     separate(g);
   }
   stepBall(g, dt);

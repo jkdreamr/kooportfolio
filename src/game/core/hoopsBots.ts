@@ -3,7 +3,7 @@
  * real input path (`HoopsInput`). The vitest tuning tables and the QA
  * `act("auto", name)` hook use the same code.
  */
-import { HOOP_X, HOOP_Z, METER, ZONE, delayedHolder, dist, rand, type Hoops, type HoopsInput } from "./hoops";
+import { HOOP_X, HOOP_Z, METER, ZONE, actorOf, delayedHolder, dist, rand, type Hoops, type HoopsInput } from "./hoops";
 import { RIVALS } from "./hoopsRival";
 
 export type BotName = "statue" | "driver" | "mixer" | "passive" | "perfect";
@@ -15,18 +15,20 @@ export const botMemory = (jitter = 0.04): BotMemory => ({ target: -1, jumpFor: -
 /** Timing error in seconds, uniform ±jitter, drawn from the game's rng. */
 const err = (g: Hoops, m: BotMemory) => (rand(g) * 2 - 1) * m.jitter;
 
-/** Fills `out` with this bot's input for the next step. */
-export function botInput(g: Hoops, bot: BotName, m: BotMemory, out: HoopsInput): HoopsInput {
+/** Fills `out` with this bot's input for the next step, playing actor `who`
+ * (1 only in local versus, where both sides take inputs). */
+export function botInput(g: Hoops, bot: BotName, m: BotMemory, out: HoopsInput, who: 0 | 1 = 0): HoopsInput {
   out.mx = out.mz = 0;
   out.move = false;
   out.charge = undefined;
   out.shoot = false;
   if (bot === "passive" || g.over) return out;
-  const p = g.p,
-    r = g.r,
+  const p = actorOf(g, who),
+    r = actorOf(g, who ? 0 : 1),
     b = g.ball;
+  const prevShoot = who ? g.prevShoot2 : g.prevShoot;
   const solo = g.mode !== "1v1";
-  const mine = b.phase === "held" && b.holder === 0;
+  const mine = b.phase === "held" && b.holder === who;
   const d = dist(p.x, p.z) || 1;
   const ux = (HOOP_X - p.x) / d,
     uz = (HOOP_Z - p.z) / d;
@@ -50,7 +52,7 @@ export function botInput(g: Hoops, bot: BotName, m: BotMemory, out: HoopsInput):
       return out;
     }
     const press = () => {
-      out.shoot = !g.prevShoot;
+      out.shoot = !prevShoot;
     };
     if (bot === "statue") {
       press();
@@ -101,7 +103,7 @@ export function botInput(g: Hoops, bot: BotName, m: BotMemory, out: HoopsInput):
     out.mz = b.z - p.z;
     return out;
   }
-  if (b.phase === "held" && b.holder === 1) {
+  if (b.phase === "held" && b.holder !== who) {
     // A human's reaction: guard where he was 0.2 s ago.
     const [hx, hz] = delayedHolder(g, 0.2);
     const rd = dist(hx, hz) || 1;
@@ -119,7 +121,7 @@ export function botInput(g: Hoops, bot: BotName, m: BotMemory, out: HoopsInput):
       }
       if (m.jumpAt > 0 && g.t >= m.jumpAt) {
         m.jumpAt = -1;
-        out.shoot = !g.prevShoot;
+        out.shoot = !prevShoot;
       }
     }
     void RIVALS;

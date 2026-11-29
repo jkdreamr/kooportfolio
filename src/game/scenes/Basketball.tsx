@@ -34,6 +34,7 @@ import {
   jumpHeight,
   newHoops,
   stepHoops,
+  check,
   type Hoops,
   type HoopsEvent,
   type HoopsMode,
@@ -47,6 +48,7 @@ import { footstep, sound } from "../core/sound";
 import { BasketballPlayers, courtPose } from "./BasketballPlayer";
 import { useJuice, juice } from "./juice/Juice";
 import { CourtBall, CourtBlock as Box, CourtDeck, CourtSidelines, HoopHardware, courtBallMaterial } from "./CourtDetails";
+import { freshPad, keyboardPlausible, loadVersus, LOCAL_LABEL, versus } from "../core/localVersus";
 import "./basketball.css";
 
 export const MODES: Readonly<Record<HoopsMode, { label: string; blurb: string }>> = {
@@ -55,10 +57,12 @@ export const MODES: Readonly<Record<HoopsMode, { label: string; blurb: string }>
   shoot: { label: "Shootaround", blurb: "No clock, no defender. Find your shot." },
 };
 
-export const useBasketOptions = create<{ mode: HoopsMode; rival: RivalId; round: number }>(() => ({
+export const useBasketOptions = create<{ mode: HoopsMode; rival: RivalId; round: number; versus: boolean }>(() => ({
   mode: "1v1",
   rival: "classmate",
   round: 0,
+  /** "2 players · same keyboard" picked in the lobby. */
+  versus: false,
 }));
 
 export type CourtResult = {
@@ -88,7 +92,10 @@ export const useBasketHud = create<{
   /** For the live region: the last score line. */
   announce: string;
   result: CourtResult | null;
+  /** Local versus: the two players' colours while a versus game is up. */
+  duo: null | readonly [string, string];
 }>(() => ({
+  duo: null,
   score: [0, 0],
   points: 0,
   timeLeft: 0,
@@ -122,6 +129,10 @@ const control = {
   shift: false,
   done: false,
 };
+/** Local versus: Player 2's input, both pads, who gets the first ball next, QA bots. */
+const input2 = freshInput();
+const pads = [freshPad(), freshPad()] as const;
+const duel = { on: false, first: 0 as 0 | 1, bots: null as null | [BotName, BotName], mem2: botMemory(), legend: -1 };
 /** The ladder in one sitting (MVP): beaten rivals, and whether you lost. */
 const sitting = { beaten: new Set<RivalId>(), lost: false };
 
@@ -138,6 +149,58 @@ const meter = {
 export function bindTags(odds: HTMLElement | null, intent: HTMLElement | null) {
   meter.odds = odds;
   meter.intent = intent;
+}
+/** Versus: the "P1" / "P2" tags over the players' heads. */
+const heads: [HTMLElement | null, HTMLElement | null] = [null, null];
+const headAt = new Int32Array(4);
+export function bindHeads(p1: HTMLElement | null, p2: HTMLElement | null) {
+  heads[0] = p1;
+  heads[1] = p2;
+  headAt.fill(-1);
+}
+function pinHead(i: 0 | 1, camera: THREE.Camera, w: number, h: number, x: number, y: number, z: number) {
+  const el = heads[i];
+  if (!el) return;
+  proj.set(x, y, z).project(camera);
+  const px = Math.round((proj.x * 0.5 + 0.5) * w),
+    py = Math.round((-proj.y * 0.5 + 0.5) * h);
+  if (px === headAt[i * 2] && py === headAt[i * 2 + 1]) return;
+  headAt[i * 2] = px;
+  headAt[i * 2 + 1] = py;
+  el.style.left = px + "px";
+  el.style.top = py + "px";
+}
+/** Both pads (or the QA bots) into the two inputs. */
+function duelInput(g: Hoops) {
+  if (duel.bots) {
+    botInput(g, duel.bots[0], control.mem, input, 0);
+    botInput(g, duel.bots[1], duel.mem2, input2, 1);
+    return;
+  }
+  const api = versus.api;
+  if (!api) return;
+  for (const p of [0, 1] as const) {
+    const pad = api.read(p, pads[p]),
+      inp = p ? input2 : input;
+    inp.mx = pad.x;
+    inp.mz = pad.y;
+    // A tap shorter than a step still presses (and releases next step).
+    inp.shoot = pad.a || pad.aDown;
+    inp.move = pad.bDown;
+    inp.charge = undefined;
+  }
+}
+/** Versus legends: the second line flips with possession. */
+function duelLegend(g: Hoops) {
+  const api = versus.api;
+  if (!api || duel.legend === g.offense) return;
+  duel.legend = g.offense;
+  const k = api.key;
+  const row = (p: 0 | 1) =>
+    g.offense === p
+      ? ([[k(p, "move"), "move"], [k(p, "a"), "hold to shoot"], [k(p, "b"), "juke · drive"]] as const)
+      : ([[k(p, "move"), "guard"], [k(p, "a"), "jump · block"], [k(p, "b"), "steal"]] as const);
+  api.hud({ legends: [row(0), row(1)] });
 }
 /** First-time coaching: move, shoot, then juke / steal. */
 const TUT_KEYS = ["WASD to move. Run at the hoop.", "Hold Space, let go in the green.", "Shift sideways jukes, toward the rim drives. On D, Shift steals when he crosses over."];
@@ -184,11 +247,20 @@ export function pressMove() {
   control.move = true;
 }
 
-export function beginRound(mode = useBasketOptions.getState().mode, rival = useBasketOptions.getState().rival) {
+export function beginRound(mode = useBasketOptions.getState().mode, rival = useBasketOptions.getState().rival, two = false) {
   if (useGameMode.getState().active?.id !== "basketball" && !startGameMode("basketball")) return false;
   keys.clear();
   runtime.shoot = runtime.shooting = runtime.moving = false;
-  court = newHoops(mode, rival, (Date.now() & 0xffff) + 1);
+  court = newHoops(two ? "1v1" : mode, rival, (Date.now() & 0xffff) + 1, two);
+  duel.on = two;
+  duel.legend = -1;
+  if (two) {
+    // First ball alternates between rematches.
+    if (duel.first) check(court, 1, false);
+    duel.first ^= 1;
+    duel.mem2 = botMemory();
+    if (versus.api) versus.api.qa.state = qaState;
+  }
   control.done = false;
   control.charge = undefined;
   control.move = control.tapRelease = false;
@@ -200,22 +272,55 @@ export function beginRound(mode = useBasketOptions.getState().mode, rival = useB
     points: 0,
     timeLeft: court.timeLeft,
     shotClock: 12,
-    offense: 0,
+    offense: court.offense,
     holding: true,
     takeBack: false,
     fire: false,
     heat: 0,
     streak: 0,
     feedback: "",
-    announce: mode === "1v1" ? `First to 15 against ${RIVALS[rival].name}. Your ball.` : `${MODES[mode].label}. Go.`,
+    announce: two
+      ? `First to 11. Player ${court.offense + 1}'s ball.`
+      : mode === "1v1" ? `First to 15 against ${RIVALS[rival].name}. Your ball.` : `${MODES[mode].label}. Go.`,
     result: null,
+    duo: two ? (versus.api?.colours() ?? null) : null,
   });
   tut.touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  coachStep(coached ? -1 : 0);
+  coachStep(coached || two ? -1 : 0);
   tags.oddsKey = tags.intent = -1;
   useBasketOptions.setState((s) => ({ mode, rival, round: s.round + 1 }));
   return true;
 }
+
+/** "2 players · same keyboard": the setup card, then a versus game. */
+export function openVersus() {
+  if (!keyboardPlausible()) return;
+  void loadVersus().then((v) =>
+    v.start({
+      game: "basketball",
+      title: "Blacktop",
+      rules: "1v1 half court, first to 11. Twos and threes, loser's ball, 12 second shot clock. Offence and defence use the same two buttons.",
+      rows: [
+        { label: "Move", buttons: ["move"] },
+        { label: "Shoot (hold, let go in the green) · on D: jump to block", buttons: ["a"] },
+        { label: "Juke, or toward the rim to drive · on D: steal", buttons: ["b"] },
+      ],
+      mode: "basketball",
+      ownScore: true,
+      onGo: () => {
+        beginRound("1v1", useBasketOptions.getState().rival, true);
+      },
+      onBack: () => {
+        duel.on = false;
+        duel.bots = null;
+        useBasketHud.setState({ duo: null });
+        closeCourt();
+      },
+    }),
+  );
+}
+/** The lobby's Play: the ladder, or the versus card. */
+const play = () => (useBasketOptions.getState().versus ? openVersus() : beginRound());
 
 function closeCourt() {
   if (useGameMode.getState().active?.id !== "basketball") return;
@@ -254,6 +359,7 @@ function qaState() {
     r: [+g.r.x.toFixed(2), +g.r.z.toFixed(2)],
     result: useBasketHud.getState().result,
     playing: useGameMode.getState().active?.id === "basketball",
+    versus: g.versus,
   };
 }
 function qaAct(name: string, value?: unknown) {
@@ -265,6 +371,9 @@ function qaAct(name: string, value?: unknown) {
   else if (name === "auto") control.bot = BOTS.includes(value as BotName) ? (value as BotName) : null;
   else if (name === "shoot") control.charge = Math.max(0, Math.min(1, Number((value as { charge?: number })?.charge ?? value ?? 0.62)));
   else if (name === "move") control.move = true;
+  else if (name === "versus") openVersus();
+  else if (name === "auto2") duel.bots = Array.isArray(value) ? (value as [BotName, BotName]) : null;
+  else if (name === "score" && Array.isArray(value)) [court.score[0], court.score[1]] = value as [number, number];
   else if (name === "close") closeCourt();
 }
 
@@ -272,9 +381,10 @@ function qaAct(name: string, value?: unknown) {
 
 export function CourtControls({ hidePlay = false }: { hidePlay?: boolean } = {}) {
   const playing = useGameMode((s) => s.active?.id === "basketball");
-  const { mode, rival } = useBasketOptions();
+  const { mode, rival, versus: two } = useBasketOptions();
   const bests = useGame((s) => s.save.bests);
   if (playing) return null;
+  const keyboard = keyboardPlausible();
   return (
     <div
       className="basketball-controls bt-lobby"
@@ -287,12 +397,17 @@ export function CourtControls({ hidePlay = false }: { hidePlay?: boolean } = {})
     >
       <nav aria-label="Court mode">
         {(Object.keys(MODES) as HoopsMode[]).map((m) => (
-          <button key={m} aria-pressed={m === mode} onClick={() => useBasketOptions.setState({ mode: m })}>
+          <button key={m} aria-pressed={m === mode && !two} onClick={() => useBasketOptions.setState({ mode: m, versus: false })}>
             {MODES[m].label}
           </button>
         ))}
+        <button aria-pressed={two} disabled={!keyboard} onClick={() => useBasketOptions.setState({ versus: true })}>
+          {keyboard ? LOCAL_LABEL : "2 players · needs a keyboard"}
+        </button>
       </nav>
-      {mode === "1v1" ? (
+      {two ? (
+        <p className="bt-mode-blurb">First to 11. Loser&apos;s ball. 12 second shot clock. Two friends, one keyboard: left half against right half.</p>
+      ) : mode === "1v1" ? (
         <div className="bt-ladder" role="radiogroup" aria-label="Rival">
           {RIVAL_ORDER.map((id, i) => {
             const beaten = (bests?.[`basketball.wins.${id}`] ?? 0) > 0;
@@ -318,7 +433,7 @@ export function CourtControls({ hidePlay = false }: { hidePlay?: boolean } = {})
       )}
       <div className="basketball-lobby-actions">
         {!hidePlay && (
-          <button className="basketball-play" onClick={() => beginRound()}>
+          <button className="basketball-play" onClick={play}>
             Play
           </button>
         )}
@@ -332,13 +447,14 @@ export function CourtControls({ hidePlay = false }: { hidePlay?: boolean } = {})
 
 export function Basketball() {
   const playing = useGameMode((s) => s.active?.id === "basketball");
-  useLauncher("basketball", "basketball", "Play", () => beginRound(), { enabled: !playing, hint: "Enter" });
+  useLauncher("basketball", "basketball", "Play", play, { enabled: !playing, hint: "Enter" });
   useEffect(() => {
     window.addEventListener("interior-game-close", closeCourt);
     const unQa = registerGameQa("basketball", { state: qaState, act: qaAct });
     // Escape pauses the game instead of ending it.
     const unEsc = claimEscape("basketball", () => {
-      if (useBasketHud.getState().result) return false;
+      // Versus: outside live play (result, Ready hold) Escape leaves the game.
+      if (useBasketHud.getState().result || (duel.on && !versus.live)) return false;
       useGame.setState({ paused: true });
     });
     return () => {
@@ -380,6 +496,13 @@ const EV_TEXT: Partial<Record<HoopsEvent["k"], string>> = {
 function finish(g: Hoops) {
   if (control.done) return;
   control.done = true;
+  if (g.versus) {
+    // Versus never records bests, medals, Daily runs or coaching.
+    versus.api?.result({ winner: g.winner === 1 ? 1 : 0, score: `${g.score[0]}–${g.score[1]}`, detail: `First to ${g.to}` });
+    sound("win", { delay: 0.3 });
+    juice.confetti(28);
+    return;
+  }
   const game = useGame.getState();
   const bests = game.save.bests ?? {};
   let result: CourtResult;
@@ -450,12 +573,13 @@ function BasketballCourt({ playing }: { playing: boolean }) {
   const poses = useMemo(() => [courtPose(), courtPose()], []);
   const save = useGame((s) => s.save);
   const rival = useBasketOptions((s) => s.rival);
+  const duo = useBasketHud((s) => s.duo);
   const colors = useMemo(
     () => [
       { shirt: save.color, hat: save.hat },
-      { shirt: RIVALS[rival].shirt, hat: false, pants: "#2c2c38" },
+      { shirt: duo?.[1] ?? RIVALS[rival].shirt, hat: false, pants: "#2c2c38" },
     ],
-    [save.color, save.hat, rival],
+    [save.color, save.hat, rival, duo],
   );
   const fx = useJuice();
   const st = useRef({
@@ -478,8 +602,10 @@ function BasketballCourt({ playing }: { playing: boolean }) {
 
   const onEvent = useCallback(
     (e: HoopsEvent, g: Hoops) => {
-      const mine = e.who === 0;
-      const setFeedback = (text: string) => useBasketHud.setState({ feedback: text });
+      // Versus: every event is a player's own, named "P1 · …" / "P2 · …".
+      const mine = e.who === 0 || g.versus;
+      const me = e.who ? g.r : g.p;
+      const setFeedback = (text: string) => useBasketHud.setState({ feedback: g.versus && text ? `P${e.who + 1} · ${text}` : text });
       switch (e.k) {
         case "release":
         case "dunk": {
@@ -493,13 +619,13 @@ function BasketballCourt({ playing }: { playing: boolean }) {
           } else if (mine && e.label === "Late") setFeedback("Late");
           else sound("swish", { gain: 0.45 });
           if (mine && g.mode === "1v1" && !g.ball.pure) {
-            const [x, y] = fx.at([g.p.x, 2.5, g.p.z]);
+            const [x, y] = fx.at([me.x, 2.5, me.z]);
             if (g.ball.contest >= 0.5) fx.pop("Contested!", x, y, "miss");
             else if (g.ball.contest <= 0.1) fx.pop("Open!", x, y, "good");
           }
           // The shot that wins it flies in slow motion.
           const s = g.score[e.who] + g.ball.value;
-          if (g.mode === "1v1" && g.ball.made && s >= 15) juice.slowMo(0.4, Math.min(2000, g.ball.T * 1000 * 2.5));
+          if (g.mode === "1v1" && g.ball.made && s >= g.to) juice.slowMo(0.4, Math.min(2000, g.ball.T * 1000 * 2.5));
           if (g.ball.buzzer || (g.mode === "hot" && g.timeLeft < 1)) juice.slowMo(0.35, 1500);
           if (e.k === "dunk") st.current.pushAt = performance.now();
           break;
@@ -586,7 +712,7 @@ function BasketballCourt({ playing }: { playing: boolean }) {
           setFeedback(mine ? "Shot clock" : "Shot clock: your ball");
           break;
         case "check":
-          useBasketHud.setState({ announce: `${g.score[0]} to ${g.score[1]}. ${e.who === 0 ? "Your ball" : "His ball"}.` });
+          useBasketHud.setState({ announce: `${g.score[0]} to ${g.score[1]}. ${g.versus ? `Player ${e.who + 1}'s ball` : e.who === 0 ? "Your ball" : "His ball"}.` });
           break;
         case "rebound":
           if (mine && e.v) setFeedback("Board. Take it back");
@@ -659,14 +785,17 @@ function BasketballCourt({ playing }: { playing: boolean }) {
     }
     const g = court;
     const frameDt = Math.min(delta, 0.1);
-    s.acc += juice.clock.scaled(frameDt) * control.speed;
+    // Versus holds the court on the card, in pause and in the Ready beat.
+    if (duel.on && !versus.live) s.acc = 0;
+    else s.acc += juice.clock.scaled(frameDt) * control.speed;
     let steps = 0;
     while (s.acc >= 1 / 60 && steps < 400) {
       s.acc -= 1 / 60;
       steps++;
       if (g.over) break;
       // Input: a bot, or the keys / touch.
-      if (control.bot) botInput(g, control.bot, control.mem, input);
+      if (duel.on) duelInput(g);
+      else if (control.bot) botInput(g, control.bot, control.mem, input);
       else {
         const [mx, mz] = movement();
         input.mx = mx;
@@ -692,7 +821,7 @@ function BasketballCourt({ playing }: { playing: boolean }) {
         input.charge = inHand ? control.charge : undefined;
         if (inHand) control.charge = undefined;
       }
-      stepHoops(g, input);
+      stepHoops(g, input, 1 / 60, duel.on ? input2 : undefined);
       for (let i = 0; i < g.events.length; i++) onEvent(g.events[i], g);
       if (g.over) finish(g);
     }
@@ -773,13 +902,16 @@ function BasketballCourt({ playing }: { playing: boolean }) {
     }
     if (arcGlow.current) arcGlow.current.visible = g.takeBack && b.phase === "held" && b.holder === 0;
     if (ring.current) ring.current.position.set(g.p.x, 0.155, g.p.z);
-    // Shot odds: a coloured ring under you and "Layup · 82%" by your feet.
-    previewShot(g, preview);
+    // Shot odds: a coloured ring under you and "Layup · 82%" by your feet
+    // (under whoever has the ball in versus).
+    const oddsWho = g.versus && b.phase === "held" && b.holder === 1 ? 1 : 0;
+    const oh = actors[oddsWho];
+    previewShot(g, preview, oddsWho);
     if (tut.step === 0 && Math.hypot(g.p.x - 0, g.p.z - 2) > 1.4) coachStep(1);
     if (tut.step === 2 && g.t - tut.at > 14) coachStep(3);
     if (oddsRing.current && oddsMat.current) {
       oddsRing.current.visible = preview.on && !g.over;
-      oddsRing.current.position.set(g.p.x, 0.16, g.p.z);
+      oddsRing.current.position.set(oh.x, 0.16, oh.z);
       const c = preview.chance;
       oddsMat.current.color.setHex(c >= 0.65 ? 0x7fdc6a : c >= 0.42 ? 0xffd25a : 0xff7a52);
     }
@@ -793,13 +925,13 @@ function BasketballCourt({ playing }: { playing: boolean }) {
           meter.odds.dataset.tier = preview.chance >= 0.65 ? "good" : preview.chance >= 0.42 ? "ok" : "bad";
         }
       }
-      if (key) pin(meter.odds, camera, size.width, size.height, g.p.x, -0.15, g.p.z, 0);
+      if (key) pin(meter.odds, camera, size.width, size.height, oh.x, -0.15, oh.z, 0);
     }
     if (meter.intent) {
       const r = g.r,
         m = g.brain;
       let k = 0;
-      if (g.mode === "1v1" && !g.over && g.t >= g.checkUntil && b.phase === "held") {
+      if (g.mode === "1v1" && !g.versus && !g.over && g.t >= g.checkUntil && b.phase === "held") {
         if (b.holder === 1) {
           if (r.gatherAt >= 0) k = 8;
           else if (g.t < r.exposedUntil + 0.15) k = 7;
@@ -820,8 +952,15 @@ function BasketballCourt({ playing }: { playing: boolean }) {
       if (k) pin(meter.intent, camera, size.width, size.height, r.x, 2.35 + jumpHeight(g, r), r.z, 1);
     }
     // Meter (DOM, written here).
+    if (g.versus) {
+      pinHead(0, camera, size.width, size.height, g.p.x, 2.3 + jumpHeight(g, g.p), g.p.z);
+      pinHead(1, camera, size.width, size.height, g.r.x, 2.3 + jumpHeight(g, g.r), g.r.z);
+    }
     if (meter.root) {
-      const p = g.p;
+      // The meter belongs to whoever is gathering (Player 2 too in versus).
+      const p = g.versus && g.r.gatherAt >= 0 ? g.r : g.p;
+      const mw = p === g.r ? "1" : "0";
+      if (meter.root.dataset.p !== mw) meter.root.dataset.p = mw;
       const c = p.gatherAt >= 0 ? charge(g, p) : -1;
       const on = c >= 0 ? "true" : "false";
       if (meter.root.dataset.on !== on) {
@@ -851,6 +990,7 @@ function BasketballCourt({ playing }: { playing: boolean }) {
     // HUD at 10 Hz.
     if (now - s.hud > 100 || g.over) {
       s.hud = now;
+      if (duel.on) duelLegend(g);
       const h = useBasketHud.getState();
       const holding = b.phase === "held" && b.holder === 0;
       if (h.score[0] !== g.score[0] || h.score[1] !== g.score[1] || h.points !== g.points || h.holding !== holding || h.takeBack !== g.takeBack || h.fire !== g.fire || h.offense !== g.offense || h.streak !== g.streak || Math.ceil(h.timeLeft) !== Math.ceil(g.timeLeft))
@@ -867,8 +1007,9 @@ function BasketballCourt({ playing }: { playing: boolean }) {
         });
     }
     // Camera: fixed axis, the hoop always in frame (§2.1).
-    const px = g.p.x,
-      pz = g.p.z;
+    // Versus: frame the pair (their midpoint), not player 1.
+    const px = g.versus ? (g.p.x + g.r.x) / 2 : g.p.x,
+      pz = g.versus ? (g.p.z + g.r.z) / 2 : g.p.z;
     const push = Math.max(0, 1 - (now - s.pushAt) / 300) * 0.08;
     const back = portrait ? 1.35 : 1;
     target.set(0.5 * px, 6.2 * (portrait ? 1.25 : 1), (0.35 * pz + 9.5) * back);
