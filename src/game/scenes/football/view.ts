@@ -403,10 +403,11 @@ function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
     cross(g, lx, ly, C.stop);
     if (a.to >= T1) ring(g, viewX(v, s.y[a.to]), viewY(v, s.x[a.to]), C.stop, 9);
   }
-  // Coach words above the receiver's badge, so they cover neither.
+  // Coach words under the marker (the tutorial card sits over the top of the field), else above the receiver's badge.
   if (a.kind === 1 && v.coach) {
-    const above = Math.min(my, a.to >= T1 ? viewY(v, s.x[a.to]) : my) - CELL - 20;
-    const top = above >= FIELD_TOP ? above : Math.max(my, a.to >= T1 ? viewY(v, s.x[a.to]) : my) + 8;
+    const ry = a.to >= T1 ? viewY(v, s.x[a.to]) : my;
+    const below = Math.max(my + 6, ry >= my && ry - my < CELL + 20 ? ry + 4 : 0);
+    const top = below <= LH - 12 ? below : Math.min(my, ry) - CELL - 20;
     label(g, a.state === 2 ? "LET GO" : a.state === 3 ? "LATE" : a.state === 4 ? "TOO LONG" : "HOLD", mx, top, a.state === 2 ? C.go : a.state === 4 ? C.stop : C.chalk);
   }
 }

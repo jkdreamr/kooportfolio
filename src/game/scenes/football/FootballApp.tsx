@@ -139,7 +139,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
   const charged = bests?.["football.charged"] ?? 0;
   const chargedRef = useRef(charged);
   chargedRef.current = charged;
-  /** Hold prompt: −1 not this game, 0 armed (waits for a first-down snap), else its wall start (ms); −2 done. */
+  /** Hold prompt: −1 not this game, 0 armed (waits for a first-down snap), > 0 showing (1 + seconds shown, frame clock capped like the view's); −2 done. */
   const holdAt = useRef(-1);
   /** Charge sound edges: the last fill third and aim state. */
   const chargeEdge = useRef({ third: 0, state: 0 });
@@ -412,11 +412,12 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
         if (tutorial.current === 1 && s.phase === "live" && s.firstOpen >= 0) dt *= 0.35;
         // The hold prompt: on the first first-down snap, slow time until a charge is released or 6 s pass.
         if (holdAt.current === 0 && s.phase === "live" && s.down === 1) {
-          holdAt.current = performance.now();
+          holdAt.current = 1;
           setHoldPrompt(true);
         }
         if (holdAt.current > 0) {
-          if ((performance.now() - holdAt.current > 6000 && ctl.chargeAt < 0) || s.phase !== "live") {
+          holdAt.current += rawDt;
+          if ((holdAt.current > 7 && ctl.chargeAt < 0) || s.phase !== "live") {
             holdAt.current = -2;
             setHoldPrompt(false);
           } else dt *= 0.35;
