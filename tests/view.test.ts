@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
 import { aimCamera } from "../src/game/engine/camera";
 import {
-  BOOM_LAST_RESORT,
-  BOOM_MAX_ELEVATION,
   BOOM_MIN_DISTANCE,
   EXPLORE_ELEVATION,
   EXPLORE_FOV,
@@ -80,23 +78,26 @@ describe("explore pose", () => {
       12,
     );
     expect(Math.asin(pose.direction.y)).toBeCloseTo(EXPLORE_ELEVATION, 12);
-    expect(pose.target.y).toBeCloseTo(0.18 + 1.4, 12);
+    expect(pose.target.y).toBeCloseTo(0.18 + 1.05 + 0.35, 12);
     // Shifted to screen-right: the player sits left of centre.
     const right = new Vector3(Math.cos(azimuthOf(offset)), 0, -Math.sin(azimuthOf(offset)));
-    expect(pose.target.clone().sub(new Vector3(4, 1.58, 9)).dot(right)).toBeCloseTo(0.8, 9);
+    expect(pose.target.clone().sub(new Vector3(4, 1.58, 9)).dot(right)).toBeCloseTo(0.45, 9);
+    // At the minimum boom the look point is the pivot itself (no shoulder).
+    const close = explorePose(makeViewPose(), { x: 4, y: 0.18, z: 9 }, offset, BOOM_MIN_DISTANCE, EXPLORE_FOV);
+    expect(close.target.toArray()).toEqual([4, 0.18 + 1.05, 9]);
     expect(cameraPosition(pose).y).toBeGreaterThan(3);
   });
   it("uses a wider lens and longer boom on a phone in portrait", () => {
-    expect(exploreLens(390, 844)).toEqual({ fov: 50, distanceScale: 1.1 });
-    expect(exploreLens(1440, 900)).toEqual({ fov: 42, distanceScale: 1 });
-    expect(exploreLens(844, 390).fov).toBe(42);
+    expect(exploreLens(390, 844)).toEqual({ fov: 58, distanceScale: 1.1 });
+    expect(exploreLens(1440, 900)).toEqual({ fov: 50, distanceScale: 1 });
+    expect(exploreLens(844, 390).fov).toBe(50);
   });
-  it("frames the character at 14–18% of the viewport height by default", () => {
-    // Measured on 1440×900 renders: the character with its hat spans 16.2–16.4%
-    // of the height at the default 10-unit boom, i.e. ~1.26 world units.
+  it("frames the character at 19–25% of the viewport height by default", () => {
+    // Measured on a 1440×900 walk-view render: the character with its hat
+    // spans 16.5% of the height at a 6-unit boom (fov 50), ~0.92 units.
     const visible = 2 * DEFAULT_EXPLORE_DISTANCE * Math.tan((EXPLORE_FOV * Math.PI) / 360);
-    expect(1.26 / visible).toBeGreaterThan(0.14);
-    expect(1.26 / visible).toBeLessThan(0.18);
+    expect(0.92 / visible).toBeGreaterThan(0.19);
+    expect(0.92 / visible).toBeLessThan(0.25);
   });
 });
 
@@ -153,14 +154,14 @@ describe("boom safety", () => {
     expect(out.distance).toBeLessThan(6.5);
     expect(out.distance).toBeGreaterThanOrEqual(BOOM_MIN_DISTANCE);
     expect(out.elevation).toBe(EXPLORE_ELEVATION);
-    // A wall closer than the minimum boom: shortest length, then up.
+    // A low wall close behind: the boom rises and looks over it.
     const close = (x: number, z: number, y: number) =>
       x * Math.sin(azimuth) + z * Math.cos(azimuth) > 1.5 && y < 2.4;
     const raised = clearBoom({ distance: 0, elevation: 0 }, target, azimuth, 10, close);
-    expect(raised.distance).toBe(BOOM_MIN_DISTANCE);
+    expect(raised.distance).toBeGreaterThan(BOOM_MIN_DISTANCE);
     expect(raised.elevation).toBeGreaterThan(EXPLORE_ELEVATION);
     const boxed = clearBoom({ distance: 0, elevation: 0 }, target, azimuth, 10, () => true);
-    expect(boxed).toEqual({ distance: BOOM_LAST_RESORT, elevation: BOOM_MAX_ELEVATION });
+    expect(boxed.distance).toBe(BOOM_MIN_DISTANCE);
   });
   it("stays out of tree crowns and trunks, but not the crown over the player", () => {
     const dir = { x: Math.sin(azimuth), z: Math.cos(azimuth) };
@@ -199,7 +200,7 @@ describe("camera write", () => {
 });
 
 describe("view state", () => {
-  it("toggles and dollies the explore boom within 6–16", () => {
+  it("toggles and dollies the explore boom within 3.5–12", () => {
     toggleView();
     expect(useWorldView.getState().view).toBe("explore");
     for (let i = 0; i < 30; i++) dollyExplore(1.25);
@@ -273,6 +274,10 @@ describe("boom avoids props (A9)", () => {
           const blocked = (bx: number, bz: number, by: number) => terrainHeightAt(bx, bz, world) > by - 0.6;
           const safe = clearBoom({ distance: 0, elevation: 0 }, pose.target, azimuth, DEFAULT_EXPLORE_DISTANCE, blocked);
           const camera = cameraPosition(explorePose(makeViewPose(), { x, y: feetY + 0.18, z }, offset, safe.distance, EXPLORE_FOV, safe.elevation));
+          // Backed against a footprint even the minimum boom is inside its
+          // padding: the walk view hides the player there (and the walk
+          // camera turns away as they move; tests/walkCam.test.ts).
+          if (safe.distance === BOOM_MIN_DISTANCE) continue;
           for (let i = 1; i < 60; i++) {
             const p = camera.clone().lerp(pose.target, i / 60);
             const hit = list.find((o) => obstacleAt([o], p.x, p.z, p.y));

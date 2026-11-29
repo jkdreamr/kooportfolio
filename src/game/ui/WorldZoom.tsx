@@ -18,9 +18,9 @@ import {
   orbitRelease,
   setView,
   toggleView,
-  walkLook,
-  walkLookDrag,
 } from "../core/worldView";
+import { walkLook, walkLookDrag } from "../core/walkLook";
+import { lookPrefs } from "../core/lookPrefs";
 import "./world-zoom.css";
 
 function canZoom() {
@@ -151,7 +151,9 @@ export function WorldZoomInput() {
       }
       if (
         press.id !== -1 ||
-        !event.isPrimary ||
+        // A finger on the canvas while another holds the stick (a DOM
+        // element, not in `touches`) still looks around.
+        (!event.isPrimary && !(event.pointerType === "touch" && touches.size === 1)) ||
         event.button !== 0 ||
         !canOrbit()
       )
@@ -209,7 +211,11 @@ export function WorldZoomInput() {
         grab();
       }
       if (walking())
-        walkLookDrag(event.clientX - press.lastX, event.clientY - press.lastY);
+        walkLookDrag(
+          event.clientX - press.lastX,
+          event.clientY - press.lastY,
+          event.pointerType === "touch" ? "touch" : "mouse",
+        );
       else
         orbitDrag(
           event.clientX - press.lastX,
@@ -322,6 +328,16 @@ function useViewCoach(view: string) {
   return fresh && shown && live && view === "diorama";
 }
 
+const finePointer = () =>
+  typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+/** The walk view's look hint, by input type and look mode. */
+function lookHintText() {
+  if (!finePointer()) return "Drag to look · stick to walk";
+  if (lookPrefs.mode === "lock") return "Click to capture the mouse · Esc releases";
+  return lookPrefs.mode === "follow"
+    ? "Point the mouse to turn · W walks where you look"
+    : "Drag to look · W walks where you look";
+}
 /** The walk view's look hint: the first few seconds of each session's
  * first walk view, on every input type. */
 let lookHintDone = false;
@@ -332,7 +348,7 @@ function useLookHint(explore: boolean) {
     if (!explore || !live || lookHintDone) return;
     lookHintDone = true;
     setShown(true);
-    const timer = window.setTimeout(() => setShown(false), 5000);
+    const timer = window.setTimeout(() => setShown(false), 8000);
     return () => {
       window.clearTimeout(timer);
       setShown(false);
@@ -364,6 +380,11 @@ export function WorldZoomControls() {
         className="world-view-toggle"
         aria-pressed={explore}
         aria-keyshortcuts="V"
+        aria-description={
+          explore && lookPrefs.mode === "follow" && finePointer()
+            ? "The view turns toward the mouse pointer"
+            : undefined
+        }
         title={explore ? "Back to the village view (V)" : "Walk behind your character (V)"}
         onClick={(event) => {
           toggleView();
@@ -414,7 +435,7 @@ export function WorldZoomControls() {
             <path d="M4 12h16M4 12l3-3M4 12l3 3M20 12l-3-3M20 12l-3 3" />
             <circle cx="12" cy="12" r="2.2" />
           </svg>
-          Drag to look
+          {lookHintText()}
         </p>
       )}
       <div className="world-zoom" role="group" aria-label="World zoom">

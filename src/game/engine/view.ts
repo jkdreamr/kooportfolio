@@ -45,23 +45,39 @@ export function copyViewPose(out: ViewPose, from: ViewPose) {
 }
 
 /** Explore lens and boom (desktop / landscape). */
-export const EXPLORE_FOV = 42;
+export const EXPLORE_FOV = 50;
 /** Mobile portrait: wider lens, slightly longer boom. */
-export const EXPLORE_FOV_PORTRAIT = 50;
+export const EXPLORE_FOV_PORTRAIT = 58;
 export const EXPLORE_PORTRAIT_DISTANCE_SCALE = 1.1;
-export const EXPLORE_ELEVATION = (12 * Math.PI) / 180;
-/** Look point above the player's feet and its shift to screen-right, so the
- * character sits left of centre with the horizon in the upper third. */
-export const EXPLORE_LOOK_HEIGHT = 1.4;
-export const EXPLORE_LOOK_RIGHT = 0.8;
-/** Boom safety limits. */
-export const BOOM_MIN_DISTANCE = 2.2;
-export const BOOM_MAX_ELEVATION = (30 * Math.PI) / 180;
-/** Seconds for a full view toggle (reduced motion: 0.15). */
+export const EXPLORE_ELEVATION = (14 * Math.PI) / 180;
+/** The boom's pivot above the player's feet (0.84 of the ~1.25 character
+ * with its hat), the look point's lift above it and its shift to
+ * screen-right (an over-the-shoulder frame). Lift and shift fade out as the
+ * boom shortens, so a squeezed camera looks at the head, never past it. */
+export const EXPLORE_LOOK_HEIGHT = 1.05;
+export const EXPLORE_LOOK_UP = 0.35;
+export const EXPLORE_LOOK_RIGHT = 0.45;
+/** Boom safety limits: never closer than this to the pivot. */
+export const BOOM_MIN_DISTANCE = 1.1;
+/** Under this the walk view hides the player (Hub; hysteresis to 1.6). */
+export const BOOM_HIDE_DISTANCE = 1.45;
+/** A short boom rises toward this elevation (looks down over the head). */
+export const BOOM_RISE_ELEVATION = (34 * Math.PI) / 180;
+export const BOOM_MAX_ELEVATION = (50 * Math.PI) / 180;
+/** Shoulder (and look-lift) weight for a boom length: 0 at the minimum. */
+export const shoulderWeight = (distance: number) =>
+  Math.min(1, Math.max(0, (distance - BOOM_MIN_DISTANCE) / 1.9));
+/** Elevation a boom of `distance` wants: rest, rising to BOOM_RISE_ELEVATION
+ * as it shortens from 3 to the minimum. */
+export const riseFor = (distance: number, rest: number) =>
+  Math.max(rest, rest + (BOOM_RISE_ELEVATION - rest) * Math.min(1, Math.max(0, (3 - distance) / 1.9)));
 /** The explore boom follows its collision-safe length and pitch on a
  * critically damped spring that settles (to 1%) in this long: no velocity
- * jump when an obstacle appears, no cut when it goes. */
-export const BOOM_SPRING_SECONDS = 0.25;
+ * jump when an obstacle appears, no cut when it goes. Pulling in is faster
+ * (BOOM_PULL_SECONDS) and the applied length is clamped to the safe one, so
+ * the spring may lag outward, never into a wall. */
+export const BOOM_SPRING_SECONDS = 0.45;
+export const BOOM_PULL_SECONDS = 0.08;
 /** ωt at which a critically damped spring is within 1% of its target. */
 const SPRING_SETTLE = 6.64;
 export type Spring = { value: number; velocity: number };
@@ -79,6 +95,9 @@ export function stepSpring(spring: Spring, target: number, dt: number, settle = 
   spring.velocity = (spring.velocity - omega * k * dt) * decay;
   return spring.value;
 }
+/** The boom spring: in fast, out slow. */
+export const stepBoomSpring = (spring: Spring, target: number, dt: number) =>
+  stepSpring(spring, target, dt, target < spring.value ? BOOM_PULL_SECONDS : BOOM_SPRING_SECONDS);
 
 export const VIEW_BLEND_SECONDS = 0.9;
 export const VIEW_BLEND_SECONDS_REDUCED = 0.15;
@@ -129,9 +148,9 @@ export const azimuthOf = (offset: THREE.Vector3Like) =>
   Math.atan2(offset.x, offset.z);
 
 /**
- * The explore pose behind `player` (feet position), looking along the
- * diorama azimuth of `offset`. `distance` is the boom length, `elevation`
- * the boom angle (EXPLORE_ELEVATION unless the boom is being kept clear).
+ * The explore pose behind `player` (feet position), the camera on the
+ * azimuth of `offset`. `distance` is the boom length, `elevation` the boom
+ * angle (EXPLORE_ELEVATION unless the boom is being kept clear).
  */
 export function explorePose(
   out: ViewPose,
@@ -140,15 +159,19 @@ export function explorePose(
   distance: number,
   fov: number,
   elevation = EXPLORE_ELEVATION,
+  /** 0–1: the shoulder shift (0 in a lane too narrow for it). */
+  shoulder = 1,
 ) {
   const azimuth = azimuthOf(offset);
   // Screen-right of a camera looking along -direction (horizontal).
   const rightX = Math.cos(azimuth),
     rightZ = -Math.sin(azimuth);
+  const w = shoulderWeight(distance),
+    right = EXPLORE_LOOK_RIGHT * w * shoulder;
   out.target.set(
-    player.x + rightX * EXPLORE_LOOK_RIGHT,
-    player.y + EXPLORE_LOOK_HEIGHT,
-    player.z + rightZ * EXPLORE_LOOK_RIGHT,
+    player.x + rightX * right,
+    player.y + EXPLORE_LOOK_HEIGHT + EXPLORE_LOOK_UP * w,
+    player.z + rightZ * right,
   );
   directionFor(out.direction, azimuth, elevation);
   out.distance = distance;
@@ -213,21 +236,22 @@ export function stepViewProgress(
     : Math.max(toward, progress - step);
 }
 
-/** Candidate boom fractions, longest first. */
-const BOOM_STEPS = [1, 0.85, 0.7, 0.55, 0.42, 0.3, 0.18, 0] as const;
-/** Elevations tried at the shortest boom, lowest first. */
-const BOOM_RISE_STEPS = [0.25, 0.5, 0.75, 1] as const;
 /** One boom sample every this many metres (thin props are not skipped). */
-const BOOM_SAMPLE_SPACING = 0.4;
+const BOOM_SAMPLE_SPACING = 0.25;
+/** The four outer rays sit this far off the centre line (the lens's size). */
+const BOOM_RAY_OFFSET = 0.3;
+/** Kept between the lens and the first hit along a ray. */
+const BOOM_HIT_MARGIN = 0.3;
 const boomDirection = new THREE.Vector3();
 
 /** Tall props and footprints the boom must stay out of, for the current
- * world ([cx, cz, halfX, halfZ, topY]); the engine sets it per world, on top
- * of whatever the caller's `blocked` test knows. */
+ * world ([cx, cz, halfX, halfZ, topY(, bottomY)]); the engine sets it per
+ * world, on top of whatever the caller's `blocked` test knows. */
 let boomObstacles: readonly FlightObstacleBox[] = [];
 export function setBoomObstacles(list: typeof boomObstacles) {
   boomObstacles = list;
 }
+export const boomObstacleList = () => boomObstacles;
 export function obstacleAt(
   list: typeof boomObstacles,
   x: number,
@@ -240,42 +264,98 @@ export function obstacleAt(
   }
   return false;
 }
+type Blocked = (x: number, z: number, y: number) => boolean;
+const solidAt = (blocked: Blocked, x: number, z: number, y: number) =>
+  blocked(x, z, y) || obstacleAt(boomObstacles, x, z, y);
 
-function boomClear(
-  target: THREE.Vector3Like,
-  azimuth: number,
-  length: number,
-  elevation: number,
-  blocked: (x: number, z: number, y: number) => boolean,
+/** Distance along one ray to its first solid (refined by bisection), or
+ * `reach` if it is clear; -1 when its origin is already inside a solid. */
+function rayHit(
+  ox: number,
+  oy: number,
+  oz: number,
+  reach: number,
+  blocked: Blocked,
 ) {
-  directionFor(boomDirection, azimuth, elevation);
-  const samples = Math.max(5, Math.ceil(length / BOOM_SAMPLE_SPACING));
-  for (let i = 1; i <= samples; i++) {
-    const s = (length * i) / samples;
-    const x = target.x + boomDirection.x * s;
-    const z = target.z + boomDirection.z * s;
-    const y = target.y + boomDirection.y * s;
-    if (blocked(x, z, y) || obstacleAt(boomObstacles, x, z, y)) return false;
+  const d = boomDirection;
+  if (solidAt(blocked, ox, oz, oy)) return -1;
+  const steps = Math.max(1, Math.ceil(reach / BOOM_SAMPLE_SPACING));
+  let clear = 0;
+  for (let i = 1; i <= steps; i++) {
+    const s = (reach * i) / steps;
+    if (solidAt(blocked, ox + d.x * s, oz + d.z * s, oy + d.y * s)) {
+      let hit = s;
+      for (let k = 0; k < 3; k++) {
+        const mid = (clear + hit) / 2;
+        if (solidAt(blocked, ox + d.x * mid, oz + d.z * mid, oy + d.y * mid)) hit = mid;
+        else clear = mid;
+      }
+      return hit;
+    }
+    clear = s;
   }
-  return true;
+  return reach;
 }
 
 /**
- * Longest clear boom for the explore camera. `blocked(x, z, y)` reports a
- * solid (building footprint, raised relief, tree) at a sample point; the
- * world's tall props (setBoomObstacles) are tested too. A blocked boom first
- * comes closer at the same angle (never under BOOM_MIN_DISTANCE) and only
- * then rises (up to BOOM_MAX_ELEVATION), so the frame stays a low
- * over-the-shoulder view wherever it can. Writes `out` and returns it.
+ * Longest clear boom up to `wanted` at one elevation: five rays (the centre
+ * line and four offset across the lens), each marched and refined, minus a
+ * margin. Continuous in the wall's distance; never under BOOM_MIN_DISTANCE.
+ */
+export function castBoom(
+  target: THREE.Vector3Like,
+  azimuth: number,
+  elevation: number,
+  wanted: number,
+  blocked: Blocked,
+) {
+  directionFor(boomDirection, azimuth, elevation);
+  const reach = wanted + BOOM_HIT_MARGIN;
+  // Camera right (horizontal) and up (perpendicular to the boom).
+  const rx = Math.cos(azimuth),
+    rz = -Math.sin(azimuth);
+  const sinE = Math.sin(elevation),
+    ux = -sinE * Math.sin(azimuth),
+    uy = Math.cos(elevation),
+    uz = -sinE * Math.cos(azimuth);
+  let best = rayHit(target.x, target.y, target.z, reach, blocked);
+  if (best < 0) return BOOM_MIN_DISTANCE;
+  for (let r = 0; r < 4; r++) {
+    // Side rays at the near plane's half-width (0.2); the low ray closer
+    // still, so it does not catch a bench the lens clears.
+    const side = BOOM_RAY_OFFSET * (2 / 3),
+      o = r < 2 ? (r & 1 ? -side : side) : r & 1 ? -BOOM_RAY_OFFSET / 2 : BOOM_RAY_OFFSET;
+    const h =
+      r < 2
+        ? rayHit(target.x + rx * o, target.y, target.z + rz * o, reach, blocked)
+        : rayHit(target.x + ux * o, target.y + uy * o, target.z + uz * o, reach, blocked);
+    if (h >= 0 && h < best) best = h;
+  }
+  return best >= reach
+    ? wanted
+    : Math.max(BOOM_MIN_DISTANCE, Math.min(wanted, best - BOOM_HIT_MARGIN));
+}
+
+/**
+ * Collision-safe boom for the explore camera. `blocked(x, z, y)` reports a
+ * solid (building, prop, raised relief, tree) at a point; the world's tall
+ * props (setBoomObstacles) are tested too. A blocked boom comes in to just
+ * short of the hit (never under BOOM_MIN_DISTANCE); a short one rises toward
+ * BOOM_RISE_ELEVATION, so it looks down over the head instead of into the
+ * back of it. Writes `out` and returns it.
  */
 export function clearBoom(
   out: { distance: number; elevation: number },
   target: THREE.Vector3Like,
   azimuth: number,
   distance: number,
-  blocked: (x: number, z: number, y: number) => boolean,
-  /** The boom's resting pitch (the walk look-around tilts it). */
+  blocked: Blocked,
+  /** The boom's resting pitch (the walk look tilts it). */
   base = EXPLORE_ELEVATION,
+  /** The look point with no shoulder shift or lift (explorePose at the
+   * minimum boom): a shorter boom looks from nearer it, so the result is
+   * re-checked from there. */
+  pivot?: THREE.Vector3Like,
 ) {
   // Called every frame: while nothing that decides the answer has moved (a
   // player standing still), reuse it instead of sampling the world again.
@@ -297,7 +377,36 @@ export function clearBoom(
     out.elevation = memo.outElevation;
     return out;
   }
-  searchBoom(out, target, azimuth, distance, blocked, base);
+  base = Math.min(BOOM_MAX_ELEVATION, base);
+  out.distance = castBoom(target, azimuth, base, distance, blocked);
+  out.elevation = base;
+  const rise = riseFor(out.distance, base);
+  if (rise > base) {
+    // Squeezed: look down over the head if that is longer...
+    const raised = castBoom(target, azimuth, rise, distance, blocked);
+    // (Boxed in at every angle: stay at rest and look ahead, not down at
+    // the ground; the player is hidden there.)
+    if (raised > out.distance) {
+      out.distance = raised;
+      out.elevation = rise;
+    }
+    // ...or level under a roof (an arcade, a gate's arch, a canopy).
+    const level = Math.min(base, 0);
+    if (level < base) {
+      const under = castBoom(target, azimuth, level, distance, blocked);
+      if (under > out.distance + 0.5) {
+        out.distance = under;
+        out.elevation = level;
+      }
+    }
+  }
+  if (pivot && out.distance < distance) {
+    const w = shoulderWeight(out.distance);
+    settleTarget.x = pivot.x + (target.x - pivot.x) * w;
+    settleTarget.y = pivot.y + (target.y - pivot.y) * w;
+    settleTarget.z = pivot.z + (target.z - pivot.z) * w;
+    out.distance = Math.min(out.distance, castBoom(settleTarget, azimuth, out.elevation, out.distance, blocked));
+  }
   memo.age = 0;
   memo.base = base;
   memo.blocked = blocked;
@@ -311,10 +420,11 @@ export function clearBoom(
   memo.outElevation = out.elevation;
   return out;
 }
+const settleTarget = { x: 0, y: 0, z: 0 };
 const BOOM_MEMO_FRAMES = 30;
 const boomMemo = {
   age: 0,
-  blocked: null as ((x: number, z: number, y: number) => boolean) | null,
+  blocked: null as Blocked | null,
   obstacles: boomObstacles,
   azimuth: NaN,
   base: NaN,
@@ -329,47 +439,6 @@ const boomMemo = {
 export function resetBoomMemo() {
   boomMemo.blocked = null;
 }
-
-function searchBoom(
-  out: { distance: number; elevation: number },
-  target: THREE.Vector3Like,
-  azimuth: number,
-  distance: number,
-  blocked: (x: number, z: number, y: number) => boolean,
-  base: number,
-) {
-  base = Math.min(BOOM_MAX_ELEVATION, base);
-  const span = Math.max(0, distance - BOOM_MIN_DISTANCE);
-  for (let step = 0; step < BOOM_STEPS.length; step++) {
-    const length = BOOM_MIN_DISTANCE + span * BOOM_STEPS[step];
-    if (boomClear(target, azimuth, length, base, blocked)) {
-      out.distance = length;
-      out.elevation = base;
-      return out;
-    }
-  }
-  out.distance = BOOM_MIN_DISTANCE;
-  for (const rise of BOOM_RISE_STEPS) {
-    const elevation = base + (BOOM_MAX_ELEVATION - base) * rise;
-    out.elevation = elevation;
-    if (boomClear(target, azimuth, BOOM_MIN_DISTANCE, elevation, blocked)) return out;
-  }
-  // Last resort (backed against a tall wall): stop short of whatever is in
-  // the way, rather than put the lens inside it.
-  directionFor(boomDirection, azimuth, BOOM_MAX_ELEVATION);
-  let reach = BOOM_LAST_RESORT;
-  for (let s = 0.1; s <= BOOM_MIN_DISTANCE; s += 0.1) {
-    const x = target.x + boomDirection.x * s;
-    const z = target.z + boomDirection.z * s;
-    const y = target.y + boomDirection.y * s;
-    if (blocked(x, z, y) || obstacleAt(boomObstacles, x, z, y)) break;
-    reach = Math.max(BOOM_LAST_RESORT, s - 0.2);
-  }
-  out.distance = reach;
-  return out;
-}
-/** Shortest boom of all, only when even the minimum boom is inside a wall. */
-export const BOOM_LAST_RESORT = 0.6;
 
 /**
  * Write a pose to a perspective camera, recording the equivalent old ortho
@@ -394,7 +463,9 @@ export function applyViewPose(
     pose.fov,
   );
   camera.userData.viewDistance = distance;
-  const near = Math.max(0.1, distance * 0.04);
+  // Walk view: a near plane that clips whatever touches the lens (NPCs,
+  // thin props) instead of smearing it; the far diorama keeps its own.
+  const near = Math.max(Math.min(0.3, Math.max(0.12, distance * 0.05)), distance * 0.04 - 0.5);
   const far = distance + 700;
   if (camera.fov !== pose.fov || camera.near !== near || camera.far !== far) {
     camera.fov = pose.fov;

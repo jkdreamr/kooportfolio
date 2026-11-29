@@ -3,6 +3,7 @@ import { runtime, useGame } from "./store";
 import { escapeGameMode } from "./gameMode";
 import { gameInputEnabled, useStage } from "../../stage/contract";
 import { held, is, useWalkHand } from "./keymap";
+import { walkLook } from "./walkLook";
 export const keys = new Set<string>();
 /** Controls whose own Space/Enter activation must not be cancelled. */
 const ACTIVATABLE = "button, a, [role=button], summary";
@@ -57,7 +58,8 @@ export function useInput(interact: () => void) {
         e.preventDefault();
       keys.add(k);
       if (e.repeat) return;
-      if (k === "escape") {
+      // Some browsers also deliver the Escape that released pointer lock.
+      if (k === "escape" && performance.now() - walkLook.unlockedAt > 200) {
         const s = useGame.getState();
         if (s.panel !== "none") useGame.setState({ panel: "none" });
         else useGame.setState({ paused: !s.paused });

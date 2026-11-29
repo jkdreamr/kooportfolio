@@ -4,11 +4,12 @@ export const MIN_WORLD_ZOOM = 0.8;
 export const MAX_WORLD_ZOOM = 14;
 
 /** Explore (walk) view: third-person camera behind the player. */
-export const MIN_EXPLORE_DISTANCE = 6;
-export const MAX_EXPLORE_DISTANCE = 16;
-/** Measured at 1440×900: the character (with hat) spans ~16.3% of the
- * viewport height at 10 (target 14–18%). */
-export const DEFAULT_EXPLORE_DISTANCE = 10;
+export const MIN_EXPLORE_DISTANCE = 3.5;
+export const MAX_EXPLORE_DISTANCE = 12;
+/** A few character-heights back: at 1440×900 (fov 50) the character with
+ * its hat spans ~20% of the viewport height (16.5% measured at 6; target
+ * 19–25%). */
+export const DEFAULT_EXPLORE_DISTANCE = 5;
 
 export type WorldViewMode = "diorama" | "explore";
 
@@ -80,8 +81,8 @@ export function toggleView() {
  * Village-view look-around: yaw around the island (radians, 0 = the painted
  * three-quarter overview) and a small pitch nudge on top of its elevation.
  * Non-reactive and mutated in place; WorldZoomInput writes drags, Hub's
- * frame steps inertia and reads the pose. The walk view always uses the
- * unrotated heading, so its controls never change under the player.
+ * frame steps inertia and reads the pose. The walk view has its own yaw
+ * (walkLook below).
  */
 export const ORBIT_PITCH_MIN = -0.1;
 export const ORBIT_PITCH_MAX = 0.14;
@@ -180,59 +181,4 @@ export function stepOrbit(dt: number, key: number, reduced: boolean) {
   orbit.yaw = wrap(orbit.yaw + orbit.velocity * dt);
   orbit.velocity *= Math.exp(-dt * ORBIT_FRICTION);
   if (Math.abs(orbit.velocity) < 0.01) orbit.velocity = 0;
-}
-
-/**
- * Walk-view look-around: a yaw and a small pitch on top of the walk camera's
- * fixed heading. Drags (WorldZoomInput) and keymap's WALK_LOOK_KEYS (Hub) write it; after
- * WALK_LOOK_RETURN_SECONDS of walking it eases back behind the player. Keys
- * and the stick keep the unrotated heading, so the controls never change
- * under the player; the camera comes back to them instead.
- */
-export const walkLook = {
-  yaw: 0,
-  pitch: 0,
-  dragging: false,
-  /** Seconds walked since the last hand turn. */
-  walked: 0,
-  /** This frame's turn is the ease back, not the visitor's hand. */
-  easing: false,
-};
-export const WALK_LOOK_PITCH_MIN = -0.08;
-export const WALK_LOOK_PITCH_MAX = 0.22;
-export const WALK_LOOK_RETURN_SECONDS = 1.5;
-
-export function walkLookDrag(dx: number, dy: number) {
-  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-  walkLook.yaw = wrap(walkLook.yaw - dx * ORBIT_YAW_PER_PIXEL);
-  walkLook.pitch = Math.max(
-    WALK_LOOK_PITCH_MIN,
-    Math.min(WALK_LOOK_PITCH_MAX, walkLook.pitch + dy * ORBIT_PITCH_PER_PIXEL),
-  );
-  walkLook.walked = 0;
-}
-
-/** One frame: keys (-1..1, + turns the view right), and the ease back. */
-export function stepWalkLook(dt: number, key: number, moving: boolean) {
-  walkLook.easing = false;
-  if (key !== 0) {
-    walkLook.yaw = wrap(walkLook.yaw - key * ORBIT_KEY_SPEED * dt);
-    walkLook.walked = 0;
-    return;
-  }
-  if (walkLook.dragging) return;
-  walkLook.walked = moving ? walkLook.walked + dt : 0;
-  if (walkLook.walked < WALK_LOOK_RETURN_SECONDS) return;
-  if (walkLook.yaw === 0 && walkLook.pitch === 0) return;
-  walkLook.easing = true;
-  const k = 1 - Math.exp(-dt * 3);
-  walkLook.yaw *= 1 - k;
-  walkLook.pitch *= 1 - k;
-  if (Math.abs(walkLook.yaw) < 1e-3 && Math.abs(walkLook.pitch) < 1e-3)
-    walkLook.yaw = walkLook.pitch = 0;
-}
-
-export function walkLookReset() {
-  walkLook.yaw = walkLook.pitch = walkLook.walked = 0;
-  walkLook.dragging = walkLook.easing = false;
 }

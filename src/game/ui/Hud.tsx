@@ -63,6 +63,7 @@ import { useLandmarkReading } from "../core/landmarkReading";
 import { KeyHint } from "./KeyHint";
 import { glyph, useWalkHand } from "../core/keymap";
 const LandmarkCard = lazy(() => import("./LandmarkCard"));
+const LookSettings = lazy(() => import("./LookSettings"));
 
 /** QA builds only: how often the HUD commits (C11 measures it). */
 let hudCommits = 0;
@@ -1054,6 +1055,9 @@ export function Hud({ interact }: { interact: () => void }) {
             <Icon name="arrow" size={17} />
           </button>
           <SoundSettings />
+          <Suspense fallback={null}>
+            <LookSettings />
+          </Suspense>
           <QualitySetting />
           <p className="local-note">
             Saved in this browser only. Back up your save to keep a copy.
@@ -1124,8 +1128,11 @@ export function Hud({ interact }: { interact: () => void }) {
                 {" "}
                 or hold <kbd>J</kbd> / <kbd>L</kbd>
               </span>
-              ; in the walk view, drag the scene<span className="keyboard-hint"> or hold J / L</span> to look around you (it eases
-              back behind you as you walk). Scroll or pinch to zoom.
+              . In the walk view, point the mouse left or right of centre to
+              turn (or drag; on a phone, drag the scene and walk with the
+              stick)<span className="keyboard-hint">, or hold <kbd>J</kbd> / <kbd>L</kbd></span>;
+              W walks where you look. Settings › Walk view changes how the
+              mouse looks. Scroll or pinch to zoom.
               <span className="keyboard-hint">
                 {" "}
                 <kbd>V</kbd> switches to the walk view.

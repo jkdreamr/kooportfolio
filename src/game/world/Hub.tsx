@@ -5,7 +5,9 @@ import { aimCamera, viewZoom } from "../engine/camera";
 import {
   applyViewPose,
   azimuthOf,
+  boomObstacleList,
   clearBoom,
+  obstacleAt,
   dioramaPose,
   easeView,
   exploreLens,
@@ -13,11 +15,15 @@ import {
   makeViewPose,
   mixView,
   stepViewProgress,
+  stepBoomSpring,
   stepSpring,
   buildTreeGrid,
   emptyTreeGrid,
   treeBlocked,
   EXPLORE_ELEVATION,
+  EXPLORE_LOOK_HEIGHT,
+  BOOM_HIDE_DISTANCE,
+  BOOM_MIN_DISTANCE,
   VIEW_BLEND_SECONDS,
   VIEW_BLEND_SECONDS_REDUCED,
 } from "../engine/view";
@@ -84,16 +90,16 @@ import { Bulletin } from "./Bulletin";
 import { roomFor } from "../core/room";
 import { avatarMode, useGameMode } from "../core/gameMode";
 import { gymStationAt } from "../core/gymStations";
+import { orbit, orbitReset, stepOrbit, useWorldView, viewRuntime } from "../core/worldView";
 import {
-  orbit,
-  orbitReset,
-  stepOrbit,
+  PAINTED_HEADING,
   stepWalkLook,
-  useWorldView,
-  viewRuntime,
+  walkInput,
   walkLook,
   walkLookReset,
-} from "../core/worldView";
+  walkRig,
+} from "../core/walkLook";
+import { exposeQa, qaEnabled } from "../../stage/qa";
 import {
   islandCenter,
   islandZoom,
@@ -208,6 +214,9 @@ function boomBlocked(x: number, z: number, y: number) {
     if (y < top && Math.abs(x - cx) < hx && Math.abs(z - cz) < hz) return true;
   }
   if (treeBlocked(treeGrid, x, z, y, boomOrigin.x, boomOrigin.z)) return true;
+  // Every other walk solid with a height, and the roofs you walk under
+  // (core/cameraSolids, via the lazy walk rig).
+  if (walkRig.blocked?.(x, z, y)) return true;
   // The stargazing hill's mound (three stacked tiers): the boom stays out.
   const [hx, hz] = hillCentre(boomWorld);
   const r = Math.hypot(x - hx, z - hz - HILL.footZ);
@@ -215,6 +224,53 @@ function boomBlocked(x: number, z: number, y: number) {
     return true;
   return terrainHeightAt(x, z, boomWorld) > y - 0.6;
 }
+
+/** The walk rig (cursor follow, pointer lock, camera solids) is its own
+ * chunk, imported from here so it shares the engine's modules. */
+let walkRigRequested = false;
+function loadWalkRig() {
+  if (walkRigRequested) return;
+  walkRigRequested = true;
+  void import("./walkRig").catch(() => (walkRigRequested = false));
+}
+const ISLAND_CAMERA_OFFSET_V = {
+  x: ISLAND_CAMERA_OFFSET[0],
+  y: ISLAND_CAMERA_OFFSET[1],
+  z: ISLAND_CAMERA_OFFSET[2],
+};
+/** QA: the walk camera as last framed (`__qa.walkCam()`). */
+const walkCam = { yaw: 0, pitch: 0, distance: 0, safe: 0, elevation: 0, hidden: false, blend: 0 };
+if (qaEnabled())
+  exposeQa({
+    walkCam: () => {
+      const camera = (window as unknown as { __qa: { camera?: THREE.Camera } }).__qa.camera;
+      const p = camera?.position;
+      return {
+        ...walkCam,
+        inSolid: p ? boomBlocked(p.x, p.z, p.y) || obstacleAt(boomObstacleList(), p.x, p.z, p.y) : null,
+        camera: p ? [p.x, p.y, p.z] : null,
+        base: azimuthOf(ISLAND_CAMERA_OFFSET_V),
+      };
+    },
+    /** Which part of the boom test blocks a point. */
+    boomProbe: (x: number, z: number, y: number) => {
+      const out: string[] = [];
+      const solids = solidsFor(boomWorld);
+      for (const [cx, cz, hx, hz, top] of solids)
+        if (y < top && Math.abs(x - cx) < hx && Math.abs(z - cz) < hz) out.push(`door ${cx},${cz}`);
+      if (treeBlocked(treeGrid, x, z, y, boomOrigin.x, boomOrigin.z)) out.push("tree");
+      if (walkRig.blocked?.(x, z, y)) out.push("cameraSolid");
+      if (terrainHeightAt(x, z, boomWorld) > y - 0.6) out.push(`terrain ${terrainHeightAt(x, z, boomWorld).toFixed(2)}`);
+      if (obstacleAt(boomObstacleList(), x, z, y)) out.push("obstacle");
+      if (boomBlocked(x, z, y) && !out.length) out.push("hill");
+      return out;
+    },
+    /** Point the walk camera from azimuth `az` (target → camera). */
+    setWalkAzimuth: (az: number) => {
+      walkLook.yaw = az - azimuthOf(ISLAND_CAMERA_OFFSET_V);
+      walkLook.idle = 0;
+    },
+  });
 
 export function Walker({
   interior = false,
@@ -231,7 +287,7 @@ export function Walker({
   // False while the hub is parked behind an interior: no movement, no camera.
   const active = useWorldActive();
   const playing = useGameMode((s) => !!s.active && !avatarMode(s.active.id));
-  const { camera, size } = useThree();
+  const { camera, size, gl } = useThree();
   const follow = useRef(new THREE.Vector3()),
     desired = useRef(new THREE.Vector3()),
     offset = useRef(new THREE.Vector3()),
@@ -252,6 +308,7 @@ export function Walker({
     mixed: makeViewPose(),
     focus: new THREE.Vector3(),
     feet: new THREE.Vector3(),
+    pivot: new THREE.Vector3(),
     // Boom length and pitch ride critically damped springs (B13).
     boomDistance: { value: 10, velocity: 0 },
     boomElevation: { value: EXPLORE_ELEVATION, velocity: 0 },
@@ -264,9 +321,12 @@ export function Walker({
      * returns goes straight to the saved view instead of ramping up from
      * the far diorama pose. */
     handedOff: false,
-    /** The walk look-around as last framed (a hand turn this frame?). */
-    lookYaw: 0,
-    lookPitch: 0,
+    /** The player is hidden: the boom is too short to frame them. */
+    hidden: false,
+    /** Seconds the boom has been squeezed while walking (whiskers). */
+    squeezed: 0,
+    /** Over-the-shoulder shift, eased to 0 in a narrow lane. */
+    shoulder: 1,
   });
   // The first frame faces the landing heading (a hero spot's, B14) instead
   // of turning to it.
@@ -333,16 +393,16 @@ export function Walker({
     if (Math.hypot(dx, dz) > 0.1) {
       runtime.target = null;
       runtime.path = [];
-      const x = dx;
-      dx = x * 0.83 + dz * 0.55;
-      dz = dz * 0.83 - x * 0.55;
-      // Turned village view: keys stay screen-relative.
-      const turn = interior ? 0 : orbit.yaw * (1 - viewRuntime.blend);
-      if (turn !== 0) {
-        const tx = dx;
-        dx = yawX(tx, dz, turn);
-        dz = yawZ(tx, dz, turn);
-      }
+      // Keys are screen-relative in either view: W walks where the camera
+      // looks (the village view's turn, the walk view's own yaw).
+      [dx, dz] = walkInput(
+        dx,
+        dz,
+        interior
+          ? 0
+          : orbit.yaw * (1 - viewRuntime.blend) +
+              (walkLook.yaw + azimuthOf(ISLAND_CAMERA_OFFSET_V) - PAINTED_HEADING) * viewRuntime.blend,
+      );
     } else if (runtime.target) {
       const [tx, tz] = runtime.target,
         distance = Math.hypot(tx - runtime.x, tz - runtime.z);
@@ -549,13 +609,29 @@ export function Walker({
           )
         : 0;
       stepOrbit(dt, key, !!reducedMotion?.matches);
-      // Walk view: drags turn it, and WALK_LOOK_KEYS (J/L).
-      const walkKey =
-        lookable && !villageView
-          ? Number(WALK_LOOK_KEYS.left.some((k) => keys.has(k))) -
-            Number(WALK_LOOK_KEYS.right.some((k) => keys.has(k)))
-          : 0;
-      stepWalkLook(dt, walkKey, runtime.moving);
+      // Walk view: drags, the cursor (walk rig) and WALK_LOOK_KEYS (J/L).
+      const walkView = lookable && !villageView;
+      const walkKey = walkView
+        ? Number(WALK_LOOK_KEYS.left.some((k) => keys.has(k))) -
+          Number(WALK_LOOK_KEYS.right.some((k) => keys.has(k)))
+        : 0;
+      const reduced = !!reducedMotion?.matches;
+      if (useWorldView.getState().view === "explore") loadWalkRig();
+      walkRig.step?.(dt, {
+        canvas: gl.domElement,
+        world: state.world,
+        live: walkView && !state.traveling && viewRuntime.blend === 1,
+        moving: runtime.moving,
+        reduced,
+      });
+      stepWalkLook(
+        dt,
+        walkKey,
+        runtime.moving && walkView,
+        runtime.heading,
+        azimuthOf(offset.current),
+        !reduced && !walkRig.locked?.(),
+      );
       const [ox, oy, oz] = ISLAND_CAMERA_OFFSET;
       const flat = Math.hypot(ox, oz),
         reach = Math.hypot(flat, oy),
@@ -626,6 +702,7 @@ export function Walker({
         perspective.updateProjectionMatrix();
       }
       v.ownsLens = false;
+      hideFigure(false);
       aimCamera(camera, look.current, turned, nextZoom, size.height);
       return;
     }
@@ -635,14 +712,25 @@ export function Walker({
       useWorldView.getState().exploreDistance * lens.distanceScale;
     v.feet.set(px, 0.18 + l.floor, pz);
     const snap = wasIdle || changedScene || v.resumed;
-    v.resumed = false;
-    if (changedScene) walkLookReset();
     if (snap) v.focus.copy(v.feet);
     else v.focus.lerp(v.feet, 1 - Math.exp(-dt * 10));
     boomWorld = state.world;
     boomOrigin.x = v.focus.x;
     boomOrigin.z = v.focus.z;
     refreshTreeGrid();
+    const baseAzimuth = azimuthOf(offset.current);
+    if (snap) {
+      // Start where the boom is clear: from a turned village view keep its
+      // heading (no swing); after a door, a landing or a handoff, behind the
+      // player unless that is inside a wall.
+      const preferred =
+        wasIdle && !changedScene && !v.resumed
+          ? baseAzimuth + orbit.yaw
+          : runtime.heading + Math.PI;
+      look.current.set(v.focus.x, v.focus.y + EXPLORE_LOOK_HEIGHT, v.focus.z);
+      walkLookReset((walkRig.clearAzimuth?.(look.current, preferred, reach, boomBlocked) ?? preferred) - baseAzimuth);
+    }
+    v.resumed = false;
     const walk = walkOffset.current.set(
       yawX(offset.current.x, offset.current.z, walkLook.yaw),
       offset.current.y,
@@ -650,7 +738,20 @@ export function Walker({
     );
     const restPitch = EXPLORE_ELEVATION + walkLook.pitch;
     explorePose(v.explore, v.focus, walk, reach, lens.fov);
-    clearBoom(v.safe, v.explore.target, azimuthOf(walk), reach, boomBlocked, restPitch);
+    // A lane too narrow for the over-the-shoulder shift: centre the look
+    // point on the player (eased) so the boom starts in free air.
+    const t = v.explore.target;
+    const room = !boomBlocked(t.x, t.z, t.y) ? 1 : 0;
+    v.shoulder = snap ? room : v.shoulder + (room - v.shoulder) * (1 - Math.exp(-dt * 6));
+    if (v.shoulder < 0.999) explorePose(v.explore, v.focus, walk, reach, lens.fov, EXPLORE_ELEVATION, v.shoulder < 0.02 ? 0 : v.shoulder);
+    v.pivot.set(v.focus.x, v.focus.y + EXPLORE_LOOK_HEIGHT, v.focus.z);
+    clearBoom(v.safe, v.explore.target, azimuthOf(walk), reach, boomBlocked, restPitch, v.pivot);
+    // Whiskers: grinding along a wall (an alley, a doorway) while walking
+    // and not turning by hand, ease toward the side with more room.
+    v.squeezed = v.safe.distance < 2.5 && runtime.moving ? v.squeezed + dt : 0;
+    if (v.squeezed > 0.4 && walkLook.idle > 1 && !reducedMotion?.matches && !walkRig.locked?.()) {
+      walkLook.yaw += (walkRig.whisker?.(v.explore.target, azimuthOf(walk), restPitch, reach, boomBlocked) ?? 0) * 0.6 * dt;
+    }
     if (snap) {
       // Only where nothing of the explore pose is on screen yet (blend
       // starting from the diorama, a new scene under the rig's blend).
@@ -658,23 +759,23 @@ export function Walker({
       v.boomElevation.value = v.safe.elevation;
       v.boomDistance.velocity = v.boomElevation.velocity = 0;
     } else {
-      // An obstacle entering or leaving the boom's path eases the camera in
-      // or out over BOOM_SPRING_SECONDS, from rest: never a cut, never a jerk.
-      stepSpring(v.boomDistance, v.safe.distance, dt);
-      stepSpring(v.boomElevation, v.safe.elevation, dt);
-      // Turning by hand swings the boom across solids faster than the
-      // spring follows: never let it lag inside one.
-      if (
-        !walkLook.easing &&
-        (walkLook.yaw !== v.lookYaw || walkLook.pitch !== v.lookPitch)
-      ) {
-        v.boomDistance.value = v.safe.distance;
-        v.boomElevation.value = v.safe.elevation;
-        v.boomDistance.velocity = v.boomElevation.velocity = 0;
-      }
+      // In fast (0.08 s), out slow (0.45 s), from rest: never a cut.
+      stepBoomSpring(v.boomDistance, v.safe.distance, dt);
+      stepSpring(v.boomElevation, v.safe.elevation, dt, 0.25);
     }
-    v.lookYaw = walkLook.yaw;
-    v.lookPitch = walkLook.pitch;
+    // The spring may lag outward, never into a wall, and never under the
+    // minimum boom.
+    if (v.boomDistance.value < BOOM_MIN_DISTANCE) {
+      v.boomDistance.value = BOOM_MIN_DISTANCE;
+      v.boomDistance.velocity = Math.max(0, v.boomDistance.velocity);
+    }
+    if (v.boomDistance.value > v.safe.distance) {
+      v.boomDistance.value = v.safe.distance;
+      v.boomDistance.velocity = Math.min(0, v.boomDistance.velocity);
+    }
+    // Too close to frame the player: hide them rather than fill the screen
+    // with a hat (hysteresis: no flicker at the edge).
+    hideFigure(blend > 0.5 && v.boomDistance.value < (v.hidden ? 1.6 : BOOM_HIDE_DISTANCE));
     explorePose(
       v.explore,
       v.focus,
@@ -682,12 +783,29 @@ export function Walker({
       v.boomDistance.value,
       lens.fov,
       v.boomElevation.value,
+      v.shoulder,
     );
     mixView(v.mixed, v.diorama, v.explore, blend);
     v.ownsLens = true;
     applyViewPose(perspective, v.mixed, size.height);
     applyQaCamera(perspective);
+    if (qaEnabled()) {
+      walkCam.yaw = walkLook.yaw;
+      walkCam.pitch = walkLook.pitch;
+      walkCam.distance = v.boomDistance.value;
+      walkCam.safe = v.safe.distance;
+      walkCam.elevation = v.boomElevation.value;
+      walkCam.hidden = v.hidden;
+      walkCam.blend = blend;
+    }
   });
+  function hideFigure(hide: boolean) {
+    const v = views.current;
+    if (hide === v.hidden) return;
+    v.hidden = hide;
+    const figure = avatar.current?.children[0];
+    if (figure) figure.visible = !hide;
+  }
   /** Another controller (travel, train, a game mode) takes the hub camera:
    * drop the explore blend at once and let the rig smooth the cut. */
   function leaveExplore() {
@@ -696,6 +814,7 @@ export function Walker({
     v.progress = 0;
     v.ownsLens = false;
     v.handedOff = true;
+    hideFigure(false);
     walkLookReset();
     viewRuntime.blend = 0;
     viewRuntime.effective = "diorama";
