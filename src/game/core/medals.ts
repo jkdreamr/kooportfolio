@@ -176,13 +176,14 @@ export const MEDALS: Readonly<Record<MedalGame, MedalSpec>> = {
     ],
   },
   gym: {
-    name: "Bench",
+    name: "Gym",
     top: "Spotter Not Needed",
+    // The most reps in one go, on any exercise.
     tiers: [
-      atLeast("gym.reps", 8, "8 reps"),
-      atLeast("gym.reps", 14, "14 reps"),
-      atLeast("gym.reps", 20, "20 reps"),
-      atLeast("gym.reps", 30, "30 reps"),
+      atLeast("gym.reps", 8, "8 reps in one go"),
+      atLeast("gym.reps", 14, "14 reps in one go"),
+      atLeast("gym.reps", 20, "20 reps in one go"),
+      atLeast("gym.reps", 30, "30 reps in one go"),
     ],
   },
   pong: {

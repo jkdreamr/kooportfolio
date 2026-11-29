@@ -79,6 +79,7 @@ import { KoreaWorldEnvironment } from "./KoreaWorldEnvironment";
 import { Bulletin } from "./Bulletin";
 import { roomFor } from "../core/room";
 import { avatarMode, useGameMode } from "../core/gameMode";
+import { gymStationAt } from "../core/gymStations";
 import {
   orbit,
   orbitReset,
@@ -430,10 +431,11 @@ export function Walker({
               boathouse: "race",
               office: "read",
               cognition: "desk",
-              gym: "lift",
             } as Record<string, string>
           )[state.scene] ?? "";
       }
+      const station = state.scene === "gym" ? gymStationAt(runtime.x, runtime.z) : undefined;
+      if (station) near = `gym:${station.id}`;
       if (
         state.scene === "secret" &&
         !state.save.memories.includes(HOOVER_STASH) &&

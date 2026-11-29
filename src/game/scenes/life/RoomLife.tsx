@@ -46,14 +46,14 @@ import { playerSeat } from "../../core/seats";
  */
 
 const SHAPES: Shape[] = ["box", "slab", "cyl", "ball", "cone"];
-const GEOMETRY: Record<Shape, THREE.BufferGeometry> = {
+export const GEOMETRY: Record<Shape, THREE.BufferGeometry> = {
   box: chamferBoxGeometry(0.06),
   slab: new THREE.BoxGeometry(1, 1, 1),
   cyl: new THREE.CylinderGeometry(1, 1, 1, 10),
   ball: new THREE.IcosahedronGeometry(1, 1),
   cone: new THREE.ConeGeometry(1, 1, 8),
 };
-const pieceMaterial = sculptedMaterial({ roughness: 0.8 });
+export const pieceMaterial = sculptedMaterial({ roughness: 0.8 });
 const glowGeometry = new THREE.IcosahedronGeometry(1, 1);
 const glowMaterial = new THREE.MeshBasicMaterial({ color: "#ffdc9c", toneMapped: false });
 const poolMaterial = contactBlobMaterial(0.3);

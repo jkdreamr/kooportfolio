@@ -1,4 +1,4 @@
-import { Ball, Box, Cylinder, Flowers, Ring } from "../world/Models";
+import { Ball, Box, Cylinder, Flowers } from "../world/Models";
 import type { PlaceId } from "../core/world";
 import { roomFor } from "../core/room";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -92,29 +92,6 @@ export function RoomDressing({ scene }: { scene: PlaceId }) {
           ))}
           <Flowers p={[0, 1.2, 0]} />
         </group>
-      </>
-    );
-  if (scene === "gym")
-    return (
-      <>
-        <RoomDetails scene={scene} />
-        {[-flank, flank].map((x) => (
-          <group key={x} position={[x, 0, rear + 3]}>
-            <Box p={[0, 0.12, 0]} s={[3, 0.16, 5.5]} c="#3c554e" />
-            <Cylinder p={[0, 0.3, 0]} s={[0.9, 0.25, 0.9]} c="#7c8372" />
-            <Cylinder p={[0, 2.2, 0]} s={[0.18, 4, 0.18]} c="#c3c7b6" />
-            <Cylinder p={[0, 2.1, 0]} s={[0.62, 2.4, 0.62]} c="#a44b35" />
-            {[1.05, 3.15].map((y) => (
-              <Ring
-                key={y}
-                p={[0, y, 0]}
-                radius={0.63}
-                tube={0.055}
-                c="#d0b06b"
-              />
-            ))}
-          </group>
-        ))}
       </>
     );
   return null;
@@ -307,66 +284,6 @@ function roomDetails(scene: PlaceId, solids: FloorSolid[] = []) {
         ["#a35e46", "#b3a375", "#5f766e"][i],
       );
   }
-  if (scene === "gym") {
-    // A complete bench-press station and stretch bay occupy the new forward wings.
-    solid(7.3, 10.8, 2.4, 3);
-    solid(7.3, 1.85, 3.6, 3.6);
-    box([7.3, 0.1, 11], [4.5, 0.12, 5.5], "#405c55");
-    box([7.3, 0.8, 11], [0.85, 0.25, 2.8], "#7c5540");
-    for (const z of [10, 12]) box([7.3, 0.4, z], [0.65, 0.8, 0.16], steel);
-    cylinder([7.3, 1.65, 9.65], [0.065, 2.6, 0.065], "#bfc5b8", [
-      0,
-      0,
-      Math.PI / 2,
-    ]);
-    for (const side of [-1, 1]) {
-      box([7.3 + side * 0.85, 0.82, 9.65], [0.14, 1.65, 0.14], steel);
-      cylinder([7.3 + side * 1.08, 1.65, 9.65], [0.43, 0.18, 0.43], "#34494a", [
-        0,
-        0,
-        Math.PI / 2,
-      ]);
-    }
-    for (const z of [10, 14]) {
-      box([-7.4, 0.1, z], [2.8, 0.1, 2.6], z === 10 ? "#6b7969" : "#567469");
-      cylinder([-8.2, 0.4, z + 0.7], [0.28, 1.1, 0.28], "#a79b75", [
-        0,
-        0,
-        Math.PI / 2,
-      ]);
-    }
-    box([9.6, 2.3, -1.5], [0.18, 2.8, 5.8], steel);
-    box([9.48, 2.3, -1.5], [0.05, 2.5, 5.5], "#8aa4a1");
-    box([7.3, 0.08, 1.8], [4.3, 0.1, 5], "#405c55");
-    for (const z of [0.2, 3.5]) box([7.3, 0.7, z], [3.8, 0.14, 0.25], steel);
-    for (const x of [5.6, 9]) box([x, 0.58, 1.8], [0.16, 1.16, 3.6], steel);
-    for (let row = 0; row < 2; row++)
-      for (let i = 0; i < 4; i++) {
-        const x = 6 + i * 0.84,
-          z = 0.25 + row * 3.2;
-        cylinder([x, 0.94, z], [0.055, 0.65, 0.055], "#bbc0ae", [
-          0,
-          0,
-          Math.PI / 2,
-        ]);
-        for (const side of [-1, 1])
-          cylinder([x + side * 0.27, 0.94, z], [0.22, 0.14, 0.22], "#34494a", [
-            0,
-            0,
-            Math.PI / 2,
-          ]);
-      }
-    cabinet(-7.5, 2, 3);
-    bench(-7.5, 4.2, 3.6);
-    for (let i = 0; i < 4; i++)
-      cylinder(
-        [-8.6 + i * 0.7, 2.97, 2],
-        [0.21, 0.58, 0.21],
-        i % 2 ? "#c8cbbb" : "#a6b6a4",
-        [0, 0, Math.PI / 2],
-      );
-    box([-7.5, 0.13, 6.2], [3.8, 0.14, 1.7], "#567469");
-  }
   return out;
 }
 
@@ -409,7 +326,7 @@ export function roomDressingSolids(scene: string): FloorSolid[] {
     add(-2.5, -4, 4.1, 1.35);
     add(-2.5, -2.77, 1.7, 0.8);
   }
-  if (scene !== "boathouse" && scene !== "office" && scene !== "cognition" && scene !== "gym") return solids;
+  if (scene !== "boathouse" && scene !== "office" && scene !== "cognition") return solids;
   roomDetails(scene as PlaceId, solids);
   if (scene === "boathouse") for (const x of [-flank, flank]) add(x, rear + 4, 2.8, 6.8);
   if (scene === "office" || scene === "cognition") {
@@ -417,7 +334,6 @@ export function roomDressingSolids(scene: string): FloorSolid[] {
     add(flank, 0, 3.2, 3.2);
     for (const side of [-1, 1]) add(flank, side * 2.3, 2.4, 0.8);
   }
-  if (scene === "gym") for (const x of [-flank, flank]) add(x, rear + 3, 1.3, 1.3);
   return solids;
 }
 

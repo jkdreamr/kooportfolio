@@ -39,6 +39,7 @@ const STAMP_GAME: Readonly<Record<string, MedalGame>> = {
   "stanford.skate": "skate",
   "stanford.lights": "math",
   "stanford.bench": "gym",
+  "stanford.circuit": "gym",
   "stanford.kappa": "pong",
 };
 const OPENED = "passport:opened";

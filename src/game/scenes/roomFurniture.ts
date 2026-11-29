@@ -1,6 +1,7 @@
 import type { Solid } from "./life/kit";
 import { roomFor } from "../core/room";
 import { THEATER_SEAT_X, THEATER_SEAT_Z } from "../core/theaterScreen";
+import { gymSolids } from "../core/gymStations";
 
 /**
  * Floor footprints of the big furniture the per-room components draw outside
@@ -94,12 +95,8 @@ export function roomFurnitureSolids(scene: string): Solid[] {
       ];
     }
     case "gym":
-      return [
-        box(0, -2.3, 4.4, 3), // bench press, rack and plates
-        box(-4.1, -2.6, 1.1, 3.2), // dumbbell racks
-        box(4.1, -2.6, 1.1, 3.2),
-        box(0, -5.65, 6.6, 0.3), // mirror wall
-      ];
+      // The equipment (scenes/gym), one footprint list with its stations.
+      return gymSolids();
     default:
       return [];
   }

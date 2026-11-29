@@ -5,7 +5,7 @@
  * both read it.
  *
  * `walk: true` means the game only starts once you stand on the spot (the
- * boathouse race picker, the gym bench, the two labs); otherwise the room's
+ * boathouse race picker, the two labs); otherwise the room's
  * launcher starts it from anywhere and the label is a shortcut to it.
  */
 import { TOWN_HALL_TABLE } from "./houseRooms";
@@ -27,7 +27,6 @@ export type GameSpot = {
 
 export const GAME_SPOTS: Partial<Record<Scene, GameSpot>> = {
   boathouse: { x: 0, z: -2, y: 0.15, radius: 1.2, title: "Regatta", reach: 2.5, walk: true },
-  gym: { x: 0, z: -2, y: 0.15, radius: 1.2, title: "Bench press", reach: 2.5, walk: true },
   music: { x: 0, z: -2, y: 0.28, radius: 1.3, title: "Beat Lab", reach: 8, walk: true },
   math: { x: 0, z: -2, y: 0.33, radius: 1.3, title: "Math Lab", reach: 8, walk: true },
   // Launcher games: the ring marks where the game happens; the label starts it.

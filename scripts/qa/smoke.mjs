@@ -318,10 +318,11 @@ const launcherList = (page, scene) =>
  * launcher has left the registry (the cinema seat is not a game mode).
  * Returns the launcher ids that started. */
 async function playLaunchers(page, scene, world, shots) {
+  if (scene === "gym") return trainAtGym(page, world, shots);
   let launchers = await launcherList(page, scene);
   if (!launchers.length) {
-    // Rooms with a machine (gym, beat lab, math lab) offer their game only
-    // near it; the machine stands at the room's centre.
+    // Rooms with a machine (beat lab, math lab) offer their game only near
+    // it; the machine stands at the room's centre.
     await page.evaluate(() => {
       const r = window.__qa.runtime;
       r.path = [];
@@ -523,6 +524,43 @@ async function visitWorld(page, gate, world, { quick }) {
     await sceneByStore(page, gate, world, "secret");
     await recover(page);
   }
+}
+
+/** The gym has no game: walk up to the dumbbell rack, start it with the
+ * interact key, do three reps with Space, switch exercise, stop with Escape. */
+async function trainAtGym(page, world, shots) {
+  const done = [];
+  await step(
+    `play ${world}`,
+    "gym › dumbbell rack",
+    async () => {
+      await page.evaluate(() => {
+        const r = window.__qa.runtime;
+        r.path = [];
+        r.target = null;
+        r.x = 0;
+        r.z = -16.4;
+      });
+      await waitForState(page, () => window.__qa.game.getState().near === "gym:dumbbells", null, 30000);
+      await page.keyboard.press("e");
+      await waitForState(page, () => window.__qa.gym?.state().set?.reps === 0, null, 30000);
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press(" ");
+        await frames(page, 2);
+      }
+      const reps = await page.evaluate(() => window.__qa.gym.state().set?.reps);
+      if (reps !== 3) throw new Error(`3 presses counted ${reps} reps`);
+      await page.keyboard.press("l");
+      const after = await page.evaluate(() => window.__qa.gym.state());
+      if (shots) await shot(page, path.join(OUT, `play-${world}-gym-dumbbells.png`));
+      await page.keyboard.press("Escape");
+      await waitForState(page, () => window.__qa.useGameMode.getState().active === null, null, 30000);
+      done.push("dumbbells");
+      return `switched to ${after.exercise} after 3 reps`;
+    },
+    { page },
+  );
+  return done;
 }
 
 /** Scenes without a door in the Places list. */

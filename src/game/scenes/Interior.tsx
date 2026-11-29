@@ -15,7 +15,7 @@ import { GameSpotMarker } from "./GameSpot";
 import { useGame, walkTo } from "../core/store";
 import { useGameMode } from "../core/gameMode";
 import { doors } from "../core/world";
-import { CognitionFurnishings, GymFurnishings } from "./CognitionGym";
+import { CognitionFurnishings } from "./CognitionGym";
 import { CognitionPlaque } from "./CognitionWordmark";
 import { HouseInterior } from "./HouseInterior";
 import { KitchenInterior } from "./KitchenInterior";
@@ -24,6 +24,7 @@ import { RoomDressing } from "./RoomDressing";
 import {
   BeatLabInterior,
   GoInterior,
+  GymFloor,
   MathLabInterior,
   StadiumInterior,
 } from "./lazyModes";
@@ -171,6 +172,7 @@ export function Interior() {
         {scene !== "badminton" &&
           scene !== "go" &&
           scene !== "townhall" &&
+          scene !== "gym" &&
           !theater && (
             <>
               <Box
@@ -224,7 +226,6 @@ export function Interior() {
         {cognition && <CognitionFurnishings />}
         {scene === "kappa" && <HouseInterior />}
         {scene === "kitchen" && <KitchenInterior />}
-        {scene === "gym" && <GymFurnishings />}
         <Suspense fallback={null}>
           {scene === "music" && <BeatLabInterior />}
           {scene === "math" && <MathLabInterior />}
@@ -272,6 +273,7 @@ export function Interior() {
         )}
       </StaticBatch>
       {life.kit && <RoomLifeLive kit={life.kit} roomId={life.roomId} />}
+      <Suspense fallback={null}>{scene === "gym" && <GymFloor />}</Suspense>
       {!badmintonActive && (
         <Walker interior locked={theater && theaterSeated} />
       )}

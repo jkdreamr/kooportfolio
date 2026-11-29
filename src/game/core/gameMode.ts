@@ -53,10 +53,10 @@ const rooms: Record<GameModeId, Scene> = {
   workout: "hub",
   ferry: "hub",
 };
-/** Hub modes that keep the player's avatar on screen (the Walker places it
- * at runtime.x/z/heading instead of hiding it). */
+/** Modes that keep the player's avatar on screen (the Walker places it at
+ * runtime.x/z/heading instead of hiding it): the gym, the yard, the ferry. */
 export const avatarMode = (id: GameModeId | undefined) =>
-  id === "workout" || id === "ferry";
+  id === "workout" || id === "ferry" || id === "gym";
 function clearInput() {
   keys.clear();
   touch.x = touch.z = 0;

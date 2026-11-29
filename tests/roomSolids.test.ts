@@ -5,6 +5,7 @@ import { roomFor } from "../src/game/core/room";
 import { ROOM_LIFE, buildRoomLife } from "../src/game/scenes/life/rooms";
 import { roomDressingSolids } from "../src/game/scenes/RoomDressing";
 import { roomFurnitureSolids } from "../src/game/scenes/roomFurniture";
+import { GYM_DECOR, GYM_REACH, GYM_STATIONS, gymWorld } from "../src/game/core/gymStations";
 
 /** What RoomLife registers for a room: its kit plus the older dressing. */
 const solidsOf = (id: string) => [
@@ -68,7 +69,7 @@ describe("furniture is solid", () => {
     expect(near(0, room.doorZ - 0.6, 0.6)).toBe(true);
     // (The Go table and the bench press stand on that spot; their prompts
     // reach 2.5 m from it.)
-    if (scene !== "secret") expect(near(0, -2, scene === "go" || scene === "gym" ? 2.4 : 1.2)).toBe(true);
+    if (scene !== "secret") expect(near(0, -2, scene === "go" ? 2.4 : 1.2)).toBe(true);
     // No reachable cell is inside a footprint.
     expect(cells.filter(([x, z]) => inFurniture(scene, x, z))).toEqual([]);
   });
@@ -168,11 +169,9 @@ describe("oriented footprints", () => {
 function fixedMats(scene: string): [number, number, number, number][] {
   const room = roomFor(scene);
   const mats: [number, number, number, number][] = [[0, room.doorZ, 3, 2]];
-  if (!["badminton", "go", "theater"].includes(scene)) mats.push([0, -2, 4.2, 3]);
+  if (!["badminton", "go", "theater", "gym"].includes(scene)) mats.push([0, -2, 4.2, 3]);
   if (scene === "kappa") mats.push([-5, 6.8, 9.6, 9.1], [6.5, 6.3, 6.9, 8.7]);
   if (scene === "boathouse") mats.push([0, -14.4, 5, 6]);
-  if (scene === "gym")
-    mats.push([-13.5, -15.4, 3, 5.5], [13.5, -15.4, 3, 5.5], [13.3, 11, 4.5, 5.5], [-13.4, 10, 2.8, 2.6], [-13.4, 14, 2.8, 2.6], [13.3, 1.8, 4.3, 5], [-13.5, 6.2, 3.8, 1.7]);
   return mats;
 }
 
@@ -226,7 +225,7 @@ describe("the rooms' own furniture", () => {
     ["secret", -6.2, -6, "the platinum display"],
     ["music", -7.7, -8, "a stage speaker"],
     ["math", 14, -16.2, "a proof machine"],
-    ["gym", 0, -2.5, "the bench press"],
+    ["gym", 0, -18.2, "the dumbbell rack"],
   ] as const)("%s: (%d, %d) is solid: %s", (scene, x, z, what) => {
     const id = Object.keys(ROOM_LIFE).find((room) => sceneOf(room) === scene)!;
     setRoomSolids(scene, solidsOf(id));
@@ -236,5 +235,22 @@ describe("the rooms' own furniture", () => {
     const [, stop] = moveInterior(scene, x, Math.min(room.maxZ, z + 6), 0, -6);
     expect(inFurniture(scene, x, stop)).toBe(false);
     expect(stop).toBeGreaterThan(z);
+  });
+});
+
+describe("the packed gym", () => {
+  it("every station's prompt is reachable on foot, past all the equipment and decor", () => {
+    setRoomSolids("gym", solidsOf("gym"));
+    const cells = reachable("gym");
+    const far = GYM_STATIONS.filter((st) => {
+      const [x, z] = gymWorld(st, ...st.prompt);
+      return !cells.some(([cx, cz]) => Math.hypot(cx - x, cz - z) < GYM_REACH - 0.2);
+    }).map((st) => st.id);
+    expect(far).toEqual([]);
+    // The centre aisle from the door to the divider stays open.
+    for (let z = -4; z <= 16; z += 1) expect(inFurniture("gym", 0, z), `aisle z ${z}`).toBe(false);
+    // Decor stands on the floor, in the hall.
+    const room = roomFor("gym");
+    for (const [kind, x, z] of GYM_DECOR) expect(Math.abs(x) <= room.walkX + 0.5 && z >= room.minZ - 0.5 && z <= room.maxZ, kind).toBe(true);
   });
 });

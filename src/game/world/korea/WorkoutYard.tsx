@@ -19,6 +19,8 @@ import {
 } from "../../core/workout";
 import type { Pose } from "../character/locomotion";
 import { playerPose } from "../character/playerPose";
+import { frame, reachArm, solveBody, toWorld } from "../character/exercisePose";
+import { restPose } from "../character/skeleton";
 import { screenOverlayNoOcclude } from "../screenOverlay";
 import { ModeCamera } from "./modeCamera";
 import { beam, WorldSceneryParts, type SceneryPart } from "../WorldSceneryParts";
@@ -75,13 +77,25 @@ const WALK_KEYS = new Set(["w", "a", "s", "d", "arrowup", "arrowdown", "arrowlef
 // --- Poses (character units: hip at 0.8, the player drawn at 0.65) ---------
 const SCALE = 0.65,
   BASE_Y = 0.18,
-  SHOULDER_Y = 1.255,
   UPPER = 0.27,
   FORE = 0.245;
 const units = (worldY: number) => (worldY - BASE_Y) / SCALE;
-const BAR_HAND = units(1.6) - 0.04,
-  DIP_HAND = units(0.95) + 0.04,
-  MAT = units(0.3);
+const MAT = units(0.3);
+/** Hands onto a bar (station-local x either side, world height y): solved
+ * against the body as posed so far (exercisePose), then eased in. */
+const reachPose = restPose(),
+  grip = new THREE.Vector3();
+function gripBar(p: Pose, id: ExerciseId, x: number, y: number) {
+  const e = exercise(id);
+  frame.x = e.spot[0];
+  frame.z = e.spot[1];
+  frame.heading = e.heading;
+  Object.assign(reachPose, p);
+  solveBody(reachPose);
+  reachArm(reachPose, 1, toWorld(x, y, 0, grip));
+  reachArm(reachPose, -1, toWorld(-x, y, 0, grip));
+  for (const key of ["armL", "armR", "spreadL", "spreadR", "elbowL", "elbowR"] as const) put(p, key, reachPose[key]);
+}
 /** Two-bone arm reach: [upper-arm offset from the target line, elbow bend]. */
 const ik = { alpha: 0, elbow: 0 };
 function reach(distance: number) {
@@ -115,7 +129,7 @@ function legs(p: Pose, hip: number, knee: number, ankle: number) {
 
 const STILL = ["sway", "bank", "hipRoll", "hipYaw", "chestYaw", "chestRoll", "headYaw", "headRoll", "walk"] as const;
 /** The player's pose for the running set (runs inside the Character). */
-function workoutPose(p: Pose) {
+export function workoutPose(p: Pose) {
   const { set, since } = useWorkout.getState();
   if (!set) return;
   const now = performance.now();
@@ -127,26 +141,18 @@ function workoutPose(p: Pose) {
   const breathe = Math.sin(now / (lift > 0 ? 160 : 420)) * 0.012;
   put(p, "breath", 1 + breathe);
   if (set.id === "pullup") {
-    const bob = 0.335 + (0.755 - 0.335) * lift;
-    const shoulder = SHOULDER_Y + bob,
-      dx = 0.1;
-    reach(Math.hypot(BAR_HAND - shoulder, dx));
-    put(p, "bob", bob);
+    put(p, "bob", 0.37 + (0.72 - 0.37) * lift);
     put(p, "lean", 0.04);
     put(p, "chestPitch", -0.12 * lift);
     put(p, "headPitch", -0.22 * lift);
-    arms(p, Math.PI - ik.alpha, ik.elbow, Math.atan2(dx, BAR_HAND - shoulder));
+    gripBar(p, set.id, 0.2, 1.6);
     legs(p, 0.25 + 0.15 * lift, 0.55 + 0.25 * lift, 0.35);
   } else if (set.id === "dip") {
-    const bob = 0.525 - (0.525 - 0.245) * lift;
-    const shoulder = SHOULDER_Y + bob,
-      dx = 0.055;
-    reach(Math.hypot(shoulder - DIP_HAND, dx));
-    put(p, "bob", bob);
+    put(p, "bob", 0.48 - (0.48 - 0.245) * lift);
     put(p, "lean", 0.08 + 0.22 * lift);
     put(p, "chestPitch", 0.05 * lift);
     put(p, "headPitch", 0.05);
-    arms(p, -ik.alpha, ik.elbow, Math.atan2(dx, shoulder - DIP_HAND));
+    gripBar(p, set.id, 0.19, 0.945);
     legs(p, 0.3, 1.25, 0.3);
   } else if (set.id === "pushup") {
     // Toes fixed on the mat; the body pivots down about them.

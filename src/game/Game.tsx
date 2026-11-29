@@ -60,7 +60,7 @@ import { endGameMode, useGameMode } from "./core/gameMode";
 import { doors, doorsInWorld, isInterior } from "./core/world";
 import { FLIGHT_OBSTACLES } from "./core/heroSpots";
 import type { WorldId } from "../shared/worlds";
-import { useGym } from "./scenes/CognitionGym";
+import { gymHooks } from "./core/gymStations";
 import { interactWithNpc } from "./core/npcState";
 import { GameSpotMarker } from "./scenes/GameSpot";
 import { WorldAmbience } from "./world/WorldAmbience";
@@ -704,6 +704,8 @@ export default function Game({ autoEnter = true }: { autoEnter?: boolean } = {})
   const interact = useCallback(() => {
     const g = useGame.getState();
     if (!gameInputEnabled(useStage.getState())) return;
+    // At the gym the interact key starts a station, then does one rep.
+    if (useGameMode.getState().active?.id === "gym") return void gymHooks.rep?.();
     if (interactWithNpc()) return;
     if (
       g.paused ||
@@ -725,7 +727,7 @@ export default function Game({ autoEnter = true }: { autoEnter?: boolean } = {})
     else if (g.near === "photo") openPhotoBooth();
     else if (g.near === "stargazing") useGame.setState({ panel: "telescope" });
     else if (g.near === "desk") useGame.setState({ panel: "desk" });
-    else if (g.near === "lift") useGym.getState().startSession();
+    else if (g.near.startsWith("gym:")) gymHooks.begin?.(g.near.slice(4));
     else if (g.near === "hoover-key") {
       useGame.setState({
         save: collectHooverKey(g.save),

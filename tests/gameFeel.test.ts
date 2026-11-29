@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { freshTally, isPerfectRelease, tallyShot } from "../src/game/core/basketball";
-import { GYM_STREAK_CHEER, nextGymStreak } from "../src/game/scenes/gymGame";
 import { raceClock } from "../src/game/scenes/Rowing";
 
 describe("basketball session tally (D8)", () => {
@@ -19,16 +18,6 @@ describe("basketball session tally (D8)", () => {
     expect(isPerfectRelease(0.66)).toBe(true);
     expect(isPerfectRelease(0.7)).toBe(false);
     expect(isPerfectRelease(0.5)).toBe(false);
-  });
-});
-
-describe("gym lift streak (D8)", () => {
-  it("clean and perfect extend, a miss resets", () => {
-    let s = 0;
-    for (const j of ["Clean", "Perfect", "Clean", "Clean", "Perfect"] as const) s = nextGymStreak(s, j);
-    expect(s).toBe(GYM_STREAK_CHEER);
-    expect(nextGymStreak(s, "Miss")).toBe(0);
-    expect(nextGymStreak(3, "")).toBe(0);
   });
 });
 

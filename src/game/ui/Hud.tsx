@@ -26,6 +26,7 @@ import { profile } from "../../content/profile";
 import { ownerLinkGroups } from "../../content/links";
 import { WorldLabels } from "../world/Labels";
 import { roomFor } from "../core/room";
+import { gymStation } from "../core/gymStations";
 import { endGameMode, useGameMode } from "../core/gameMode";
 import { SKATE_EXIT } from "../core/skate";
 import { RoomStory } from "./RoomStory";
@@ -853,8 +854,8 @@ export function Hud({ interact }: { interact: () => void }) {
                                   ? "Meet Joshua"
                                   : g.near === "desk"
                                     ? "Desk"
-                                    : g.near === "lift"
-                                      ? "Bench press"
+                                    : g.near.startsWith("gym:")
+                                      ? gymStation(g.near.slice(4))?.name
                                       : g.near === "npc"
                                         ? npcName()
                                         : doors.find((d) => d.id === g.near)
@@ -894,8 +895,8 @@ export function Hud({ interact }: { interact: () => void }) {
                                 ? "Read"
                                 : g.near === "desk"
                                   ? "Open"
-                                  : g.near === "lift"
-                                    ? "Play"
+                                  : g.near.startsWith("gym:")
+                                    ? "Train"
                                     : g.near === "npc"
                                       ? "Talk"
                                       : "Enter"}{" "}

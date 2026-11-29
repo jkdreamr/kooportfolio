@@ -7,18 +7,6 @@ import type { Kit } from "../kit";
 import * as f from "../furniture";
 import type { RoomBuilder } from "./common";
 
-function barbell(k: Kit) {
-  k.cyl([0, 0.24, 0], [0.035, 2.2, 0.035], "#bfc5b8", [0, 0, Math.PI / 2]);
-  for (const x of [-0.9, 0.9]) {
-    k.cyl([x, 0.24, 0], [0.24, 0.08, 0.24], "#34494a", [0, 0, Math.PI / 2]);
-    k.cyl([x + Math.sign(x) * 0.1, 0.24, 0], [0.18, 0.06, 0.18], "#a44b35", [0, 0, Math.PI / 2]);
-  }
-}
-function plateTree(k: Kit) {
-  k.cyl([0, 0.04, 0], [0.34, 0.07, 0.34], f.STEEL);
-  k.cyl([0, 0.6, 0], [0.05, 1.1, 0.05], f.STEEL);
-  for (let i = 0; i < 4; i++) k.cyl([0, 0.16 + i * 0.12, 0], [0.3 - i * 0.04, 0.1, 0.3 - i * 0.04], i % 2 ? "#a44b35" : "#34494a");
-}
 function oarTrestle(k: Kit) {
   for (const x of [-1.6, 1.6]) {
     k.slab([x, 0.45, -0.3], [0.08, 0.95, 0.08], f.DARK_WOOD, [0.3, 0, 0]);
@@ -120,26 +108,6 @@ export const EXTRAS: Record<string, RoomBuilder> = {
     k.at(-10.4, 13.2, 0, () => f.plinth(k, () => f.candles(k), "#65472f"));
     k.at(4.2, 11.6, 0, () => f.pouf(k, "#36543c"));
     k.at(13.4, 3.6, 0, () => f.plant(k, 2, 1.2));
-  },
-  gym(k) {
-    k.at(7.4, 5.2, 0, () => {
-      f.rug(k, 5.4, 4.2, "#3c554e", "#2a3d38");
-      barbell(k);
-      k.at(2, -1.2, 0, () => plateTree(k));
-      k.at(-1.8, 1.2, 0.3, () => f.bench(k, 2, "#7c5540"));
-    });
-    k.at(-7.4, 2.6, 0, () => {
-      f.rug(k, 4.6, 3.6, "#567469", "#2a3d38");
-      k.slab([0, 0.13, 0], [1, 0.04, 2.6], "#c98a4b", [0, 0.2, 0]);
-      for (const [x, c] of [[1.3, "#7a5578"], [1.7, "#4f86a0"]] as const) k.box([x, 0.2, -0.8], [0.3, 0.2, 0.5], c);
-      k.at(-1.5, 0.9, 0, () => f.pouf(k, "#a44b35", 0.42));
-    });
-    k.at(3.6, 12.6, 0, () => plateTree(k));
-    k.at(-10.6, 16.6, 0.2, () => f.storageCorner(k, 4));
-    k.at(0.4, -13.6, 0, () => {
-      f.rug(k, 4, 3, "#3c554e", "#2a3d38");
-      for (const [x, s] of [[-1, 0.9], [0.1, 0.7], [1, 0.5]] as const) k.box([x, s / 2, 0], [s, s, s], x > 0.5 ? "#c5a373" : "#a98250");
-    });
   },
   boathouse(k) {
     k.at(8.6, -2.4, Math.PI / 2, () => oarTrestle(k));
