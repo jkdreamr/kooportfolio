@@ -791,7 +791,7 @@ export function Hud({ interact }: { interact: () => void }) {
               {g.scene === "secret"
                 ? "Hoover vault"
                 : g.scene === "subway"
-                ? "Subway · 지하철 5"
+                ? <>Subway · <span style={{ whiteSpace: "nowrap" }}>지하철 5</span></>
                 : doors.find((door) => door.id === g.scene)?.name}
             </h1>
             <button

@@ -143,7 +143,6 @@ export function stationParts(): Part[] {
     // Solid walls outside the flights, down to the platform.
     add(b([s * (PS.x1 + 5.05) / 2, FLOOR.concourse / 2, (PS.z0 + PS.z1) / 2], [5.05 - PS.x1, FLOOR.concourse, PS.z1 - PS.z0], C.concrete));
   }
-  add(b([-6.8, FLOOR.concourse / 2, (PS.z0 + PS.z1) / 2], [3.4, FLOOR.concourse, PS.z1 - PS.z0], C.concrete));
   add(sloped(0, 3.9, PS.z0, -0.2, PS.z1, FLOOR.concourse - 0.2, 0.2, C.dark));
   for (const x of [-1.85, 0, 1.85]) add(sloped(x, 0.16, PS.z0, 0.1, PS.z1, FLOOR.concourse + 0.1, 0.95, x ? C.granite : C.steel));
   // --- Platform: deck, edges, the west (out of service) track.
@@ -151,12 +150,15 @@ export function stationParts(): Part[] {
   add(b([0, -0.05, (PLATFORM.z0 + PLATFORM.z1) / 2 - 0.6], [10, 0.1, PLATFORM.z1 - PLATFORM.z0 + 2.4], C.granite));
   for (const s of [-1, 1]) {
     const xc = s * 6.75;
-    add(b([xc, -1.35, -13.5], [3.5, 0.1, 19.4], C.trench));
-    for (const dx of [-0.75, 0.75]) add(b([xc + dx, -1.22, -13.5], [0.08, 0.16, 19.4], C.rail));
-    for (let z = -4.4; z > -23; z -= 0.8) add(b([xc, -1.27, z], [2.3, 0.08, 0.22], C.sleeper));
+    // The west track runs on under the concourse (no wall facing the camera).
+    const zc = s < 0 ? -10.5 : -13.5,
+      len = s < 0 ? 25.4 : 19.4;
+    add(b([xc, -1.35, zc], [3.5, 0.1, len], C.trench));
+    for (const dx of [-0.75, 0.75]) add(b([xc + dx, -1.22, zc], [0.08, 0.16, len], C.rail));
+    for (let z = s < 0 ? 1.8 : -4.4; z > -23; z -= 0.8) add(b([xc, -1.27, z], [2.3, 0.08, 0.22], C.sleeper));
   }
   // The track wall behind the west track (posters and names painted on it).
-  add(b([-8.6, 1.9, -13.5], [0.2, 6.6, 19.4], C.wall));
+  add(b([-8.6, 1.9, -10.6], [0.2, 6.6, 25.2], C.wall));
   // The near cut wall of the east trench (low).
   add(b([8.6, -0.7, -13.5], [0.2, 1.4, 19.4], C.cut));
   // End wall with the tunnel mouth of the west track.

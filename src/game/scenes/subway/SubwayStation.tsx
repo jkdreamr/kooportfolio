@@ -901,7 +901,7 @@ export function SubwayStation() {
       const next = findPrompt();
       return JSON.stringify(old) === JSON.stringify(next) ? old : next;
     });
-    const showChips = !ride && t.present && t.phase >= T_OPEN && t.phase < T_CLOSE - 0.5 && (onPlatform(runtime.x, runtime.z) || aboard(runtime.x, runtime.z));
+    const showChips = !ride && !playerSeat.seat && t.present && t.phase >= T_OPEN && t.phase < T_CLOSE - 0.5 && (onPlatform(runtime.x, runtime.z) || aboard(runtime.x, runtime.z));
     setChips((old) => {
       if (!showChips) return null;
       const door = DOORS.reduce((a, d) => (Math.abs(d - runtime.z) < Math.abs(a - runtime.z) ? d : a), DOORS[0]);
@@ -1115,7 +1115,17 @@ export function SubwayStation() {
         </Html>
       )}
       {chips && (
-        <Html position={[4.4, 2.9, chips.door]} center zIndexRange={[19, 0]}>
+        <Html
+          position={[4.4, 2.9, chips.door]}
+          center
+          zIndexRange={[19, 0]}
+          // Phones: a bottom sheet above the dock and stick, off the car and doors.
+          calculatePosition={(el, camera, size) => {
+            if (size.width < 700) return [size.width / 2, size.height - 190];
+            const v = new THREE.Vector3().setFromMatrixPosition(el.matrixWorld).project(camera);
+            return [((v.x + 1) / 2) * size.width, ((1 - v.y) / 2) * size.height];
+          }}
+        >
           <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center", pointerEvents: "auto" }} onPointerDown={(e) => e.stopPropagation()}>
             <div style={{ font: "600 12px/1.2 var(--font-ui, system-ui)", color: "#fff", background: "rgba(32,48,79,0.92)", padding: "4px 10px", borderRadius: 999, whiteSpace: "nowrap" }}>
               Ride to · 어디로 가세요?
