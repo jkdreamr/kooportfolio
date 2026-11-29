@@ -23,7 +23,8 @@ export const HOME_GARDEN_WALKS: readonly GroundFootprint[] = [
   [-32.5, -8, 3, 20],
   [18, -11.5, 2.8, 13],
   [-13, 3.5, 2.2, 17],
-  [-13, 3.5, 24, 1.6],
+  // Ends at the flag bench (Landscape), which stands across its old tail.
+  [-14.5, 3.5, 21, 1.6],
 ];
 
 const existing = villageGardenPlots("home");

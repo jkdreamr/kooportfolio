@@ -35,6 +35,8 @@ import { HOME_COMMUNITY_OBSTACLES } from "../world/CommunityScenery";
 import { villageGardenSolids } from "./villageGardens";
 import { HOME_GARDEN_OBSTACLES } from "./homeGardens";
 import { HOME_DESTINATION_CENTERS } from "./homeLayout";
+import { BUILDING_PROPS, propFootprint } from "./buildingProps";
+import { FISHING_SPOTS } from "./regionalActivities";
 import {
   TOWN_HALL_DOOR,
   TOWN_HALL_FOOTPRINT,
@@ -416,6 +418,108 @@ const DRAWN_HALF_SIZE: Partial<Record<string, readonly [number, number]>> = {
   skate: [14.6, 11],
   badminton: [3.9, 4.2],
 };
+/** What stands in front of a landmark's walls, in its frame (before its
+ * scale): door slabs, window sills, column plinths, planters, each
+ * [cx, cz, halfX, halfZ] and reaching the visible face, so the walker stops
+ * against the door (its prompt is in reach there) instead of inside it. */
+const HOUSE_FRONT: readonly Solid[] = [
+  // Study / Boathouse (Models House): riveted door, window sills, planters.
+  [0, 2.175, 0.92, 0.075],
+  [-1.75, 2.325, 0.65, 0.225],
+  [1.75, 2.325, 0.65, 0.225],
+  [-2.7, 2.72, 0.35, 0.35],
+  [2.7, 2.72, 0.35, 0.35],
+];
+const LAB_FRONT: readonly Solid[] = [[0, 2.305, 0.8, 0.205]];
+const arcadeColumns = (z: number, xs: readonly number[]): Solid[] =>
+  xs.map((x) => [x, z, 0.25, 0.25]);
+const DRAWN_FRONT: Partial<Record<string, readonly Solid[]>> = {
+  office: HOUSE_FRONT,
+  boathouse: HOUSE_FRONT,
+  kitchen: [
+    [0, 2.08, 0.73, 0.13],
+    [-1.5, 2.15, 0.65, 0.2],
+    [1.5, 2.15, 0.65, 0.2],
+    [-2.3, 2.1, 0.35, 0.35],
+    [2.3, 1.6, 0.35, 0.55],
+  ],
+  music: LAB_FRONT,
+  math: [...LAB_FRONT, ...arcadeColumns(3.4, [-3, -1.1, 1.1, 3])],
+  gym: [
+    [0, 2.63, 0.73, 0.13],
+    [-1.85, 2.69, 0.7, 0.19],
+    [1.85, 2.69, 0.7, 0.19],
+    ...arcadeColumns(3.5, [-2.75, -1.05, 1.05, 2.75]),
+  ],
+  kappa: [
+    [-1.65, 2.9, 0.325, 0.35],
+    [1.65, 2.9, 0.325, 0.35],
+  ],
+};
+/** Models.Bench at (x, z) turned `turn`: its legs, slats and back, as
+ * three boxes along its length so a turned bench's corners stay tight. */
+function benchSolids(x: number, z: number, turn: number): Solid[] {
+  const c = Math.cos(turn),
+    s = Math.sin(turn);
+  const out: Solid[] = [];
+  const parts = Math.abs(s) < 1e-6 || Math.abs(c) < 1e-6 ? 1 : 3;
+  for (let i = 0; i < parts; i++) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const lx of [-0.85 + (1.7 * i) / parts, -0.85 + (1.7 * (i + 1)) / parts])
+      for (const lz of [-0.4, 0.28]) {
+        const wx = x + lx * c + lz * s,
+          wz = z - lx * s + lz * c;
+        x0 = Math.min(x0, wx);
+        x1 = Math.max(x1, wx);
+        z0 = Math.min(z0, wz);
+        z1 = Math.max(z1, wz);
+      }
+    const r = (n: number) => Math.round(n * 1000) / 1000 + 0;
+    out.push([r((x0 + x1) / 2), r((z0 + z1) / 2), r((x1 - x0) / 2), r((z1 - z0) / 2)]);
+  }
+  return out;
+}
+/** Furniture and fittings drawn outside any building (benches, the garden
+ * fountain's pots, the pond's end stones, the rail platform, the terminal's
+ * front step), each matching its drawing. The parked jet stays walkable:
+ * its stairs are boarded on foot. */
+function fittingSolids(world?: WorldId): Solid[] {
+  if (!world) return [];
+  // The two benches by the flag on every island (Landscape).
+  const out: Solid[] = [...benchSolids(-2.7, 3.4, 0), ...benchSolids(2.8, -2.9, Math.PI)];
+  if (world === "home") {
+    // The fountain garden (OutdoorLife Garden): its benches and twelve pots.
+    out.push(...benchSolids(-3, 1.8, 0.4), ...benchSolids(3, 1.8, -0.4));
+    for (let i = 0; i < 12; i++)
+      out.push([
+        Math.round(Math.sin((i * Math.PI) / 6) * 2050) / 1000 + 0,
+        Math.round(Math.cos((i * Math.PI) / 6) * 2050) / 1000 + 0,
+        0.35,
+        0.35,
+      ]);
+  } else {
+    // The pond's rim stones reach past its solid at either end.
+    for (const side of [-1, 1]) out.push([POND.x + side * 6.3, POND.z, 0.5, 0.45]);
+  }
+  for (const door of doorsInWorld(world))
+    if (door.id === "basketball")
+      out.push(...benchSolids(door.footprint[0] + 3.8, door.footprint[1] + 0.4, -Math.PI / 2));
+  if (world !== "korea") {
+    // The rail station's platform deck (IslandTrain), 0.85 high.
+    const [sx, sz] = railForWorld(world).station;
+    out.push([sx - 4.7, sz, 6.2, 2.25]);
+  }
+  if (world === "korea") {
+    // The fishing rods' stands (RegionalActivities), 0.5 square.
+    for (const [x, z] of FISHING_SPOTS) out.push([x + 0.9, z, 0.25, 0.25]);
+    // Two head-high shrubs on open lawn (measured from the scene: 1.35 tall).
+    out.push([-29.5, -31.08, 1.05, 1.31], [68.3, 29.73, 1.2, 0.9]);
+  }
+  // The terminal's raised front step (WorldTravel Airport), 0.46 high.
+  const [gx, gz] = journeyGate("plane", world);
+  out.push([gx, gz - 4, 2, 1]);
+  return out;
+}
 /** A world's solids by source, so audits can name what each one is. */
 const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   [
@@ -478,7 +582,33 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   ],
   ["homeCommunity", world === "home" ? HOME_COMMUNITY_OBSTACLES : []],
   ["homeGardens", world === "home" ? HOME_GARDEN_OBSTACLES : []],
+  ["buildingProps", world === "home" || world === "stanford" ? buildingPropSolids(world) : []],
+  ["buildingFronts", world ? buildingFrontSolids(world) : []],
+  ["fittings", fittingSolids(world)],
 ];
+/** DRAWN_FRONT in each building group's frame and scale. */
+function buildingFrontSolids(world: WorldId): Solid[] {
+  return doorsInWorld(world).flatMap((door) =>
+    (DRAWN_FRONT[door.id] ?? []).map(([x, z, hw, hd]): Solid => {
+      const [sx, , sz] = "scale" in door ? door.scale : [1, 1, 1];
+      const [fx, fz] = door.footprint;
+      return [fx + x * sx, fz + z * sz, hw * sx, hd * sz];
+    }),
+  );
+}
+/** Barrels, crates, tubs and the rowboat beside the landmarks, from the list
+ * that draws them, in each building group's frame and scale. */
+function buildingPropSolids(world: "home" | "stanford"): Solid[] {
+  return doorsInWorld(world).flatMap((door) =>
+    (BUILDING_PROPS[world][door.id] ?? []).flatMap((prop) => {
+      const f = propFootprint(prop);
+      if (!f) return [];
+      const [sx, , sz] = "scale" in door ? door.scale : [1, 1, 1];
+      const [fx, fz] = door.footprint;
+      return [[fx + f[0] * sx, fz + f[1] * sz, f[2] * sx, f[3] * sz]];
+    }),
+  );
+}
 const obstaclesFor = (world?: WorldId): ReadonlyArray<Solid> =>
   solidGroupsFor(world).flatMap(([, solids]) => solids);
 const regionalObstacles = {
@@ -500,7 +630,7 @@ export const solidSourcesInWorld = (world?: WorldId) =>
 export const WALK_PAD = 0.3;
 if (qaEnabled())
   exposeQa({
-    walk: { solidsInWorld, solidSourcesInWorld, canStand, terrainHeightAt, WALK_PAD },
+    walk: { solidsInWorld, solidSourcesInWorld, canStand, walkHeightAt, terrainHeightAt, WALK_PAD },
   });
 /** Walkable floor, ignoring the stargazing hill (see canWalk / canStand). */
 function onFloor(x: number, z: number, world?: WorldId) {

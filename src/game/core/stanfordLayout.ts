@@ -68,8 +68,9 @@ export const STANFORD_NPC_WALKS: Record<string, [number, number][]> = {
   ],
   boathouse: [
     [-8, 47],
-    [-3, 47],
-    [-3, 36.5],
+    // Between the Boathouse's tubs and its rowboat (solid since they are drawn).
+    [-1.2, 47],
+    [-1.2, 36.5],
     [-14, 36.5],
     [-14, 47],
   ],

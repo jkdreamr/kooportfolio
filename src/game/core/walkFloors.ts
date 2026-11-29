@@ -107,6 +107,43 @@ export function houseStepAt(id: string, lx: number, lz: number): number | undefi
   return undefined;
 }
 
+/** Other landmarks' front steps, in each building's frame (before its
+ * scale): [x0, x1, z0, z1, top], the higher tread first. */
+type Tread = readonly [number, number, number, number, number];
+const CABIN_STOOP: readonly Tread[] = [
+  // House in world/Models: upper block 1.8 × 1 at z 2.58, lower 2.1 × 0.7 at z 3.
+  [-0.9, 0.9, 2.08, 3.08, 0.52],
+  [-1.05, 1.05, 2.65, 3.35, 0.28],
+];
+const LAB_STEPS: readonly Tread[] = [
+  // LabDoor in world/LabBuildings.
+  [-0.95, 0.95, 1.935, 2.785, 0.42],
+  [-1.15, 1.15, 2.05, 3.35, 0.275],
+];
+export const FRONT_STEPS: Readonly<Record<string, readonly Tread[]>> = {
+  office: CABIN_STOOP,
+  boathouse: CABIN_STOOP,
+  music: LAB_STEPS,
+  math: LAB_STEPS,
+  go: [
+    [-1.15, 1.15, 2.3, 3.1, 0.525],
+    [-1.3, 1.3, 2.8, 3.5, 0.295],
+  ],
+  writing: [
+    [-1, 1, 2.4, 3.2, 0.465],
+    [-1.2, 1.2, 2.55, 3.65, 0.33],
+  ],
+  stadium: [[-1.15, 1.15, 3.1, 4.2, 0.45]],
+  // One 0.53 block (MovieTheater): the walker treads it at MAX_STEP, its
+  // shoes a few centimetres into the top.
+  theater: [[-1.8, 1.8, 4, 5.4, 0.45]],
+};
+/** Floor height on a landmark's front steps (its frame), or undefined. */
+export function frontStepAt(id: string, lx: number, lz: number): number | undefined {
+  for (const [x0, x1, z0, z1, top] of FRONT_STEPS[id] ?? [])
+    if (lx >= x0 && lx <= x1 && lz >= z0 && lz <= z1) return top;
+  return undefined;
+}
 
 type StepDoor = { id: string; footprint: readonly number[]; scale: readonly number[] };
 const stepDoors = new Map<string, readonly StepDoor[]>();
@@ -114,7 +151,9 @@ function stepDoorsIn(world?: WorldId): readonly StepDoor[] {
   const key = world ?? "all";
   let list = stepDoors.get(key);
   if (!list) {
-    list = (world ? doorsInWorld(world) : doors).filter((door) => door.id in HOUSE_STEPS) as readonly StepDoor[];
+    list = (world ? doorsInWorld(world) : doors).filter(
+      (door) => door.id in HOUSE_STEPS || door.id in FRONT_STEPS,
+    ) as readonly StepDoor[];
     stepDoors.set(key, list);
   }
   return list;
@@ -128,10 +167,12 @@ export function walkFloorAt(x: number, z: number, world?: WorldId): number | und
   if (hill !== undefined) return hill;
   for (const door of stepDoorsIn(world)) {
     const [fx, fz, , hz] = door.footprint;
-    if (Math.abs(z - fz) > hz + 2 || Math.abs(x - fx) > 3) continue;
+    if (Math.abs(z - fz) > hz + 2.5 || Math.abs(x - fx) > 3) continue;
     // Shells are drawn scaled (the larger houses 1.5× wide, 1.2× tall).
     const [h, v] = door.scale;
-    const step = houseStepAt(door.id, (x - fx) / h, (z - fz) / h);
+    const lx = (x - fx) / h,
+      lz = (z - fz) / h;
+    const step = houseStepAt(door.id, lx, lz) ?? frontStepAt(door.id, lx, lz);
     if (step !== undefined) return step * v;
   }
   return undefined;

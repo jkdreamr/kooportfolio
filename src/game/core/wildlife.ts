@@ -7,11 +7,12 @@ type Point = readonly [number, number];
 export const HOME_ANIMALS: readonly Animal[] = [
   {
     kind: "dog",
+    // Round the garden fountain's pots, not through them.
     route: [
       [0, 7],
       [2, 7],
-      [2, 2],
-      [0, 2],
+      [2, 3.4],
+      [0, 3.4],
     ],
     speed: 0.9,
     rest: 2.5,

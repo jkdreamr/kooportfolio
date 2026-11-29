@@ -3,8 +3,12 @@ import { readFileSync } from "node:fs";
 import {
   WALK_PAD,
   canStand,
+  doorsInWorld,
   solidSourcesInWorld,
+  walkHeightAt,
 } from "../src/game/core/world";
+import { BUILDING_PROPS, propFootprint } from "../src/game/core/buildingProps";
+import { installWalkFloors } from "../src/game/core/walkFloors";
 import { KOREA_MARKET, KOREA_PICNIC } from "../src/game/core/koreaDistrict";
 import { HOME_AIRPORT_GATE } from "../src/game/core/homeIsland";
 
@@ -98,4 +102,82 @@ describe("former invisible walls are open", () => {
   ];
   for (const [name, world, x, z] of open)
     it(name, () => expect(canStand(x, z, world)).toBe(true));
+});
+
+/**
+ * The opposite error: something drawn at body height where the walker can
+ * stand (a barrel, a stoop, a door slab). tests/fixtures/walk-open.json is
+ * written by the same script's open pass; every touching cluster of 0.25 m
+ * cells it finds (four cells or more) must be listed here with a reason.
+ */
+type Open = { cells: number; box: number[]; low: number; what: string[] };
+const openFixture = JSON.parse(
+  readFileSync(new URL("./fixtures/walk-open.json", import.meta.url), "utf8"),
+) as Record<(typeof WORLDS)[number], Open[]>;
+const OPEN_REVIEWED: { why: string; match: (c: Open) => boolean }[] = [
+  {
+    why: "overhead: tree crowns, eaves, awnings, signs and the Sungnyemun arch at or above 1.25 m (the avatar stands 1.31 m; canopy is soft)",
+    match: (c) => c.low >= 1.25,
+  },
+  {
+    why: "Stanford's raised oval lawn and the Hangang decks: flat floors 0.35–0.37 m up that the shoes meet",
+    match: (c) => c.low <= 0.38 && c.what.every((w) => /(Cylinder 13\.68x|Icosahedron 0\.9|Box 3\.6x0\.05|Cylinder 1\.[13]\dx0\.\d+x1\.\d+)/.test(w)),
+  },
+  {
+    why: "the Han River's own life and grounds (vendors, bins, its park), owned by the river work",
+    match: (c) => c.what.some((w) => /han-river|hangang/.test(w)),
+  },
+  {
+    why: "the parked jet: boarded on foot up its stairs (tests/journey walks into the cabin), so it stays open",
+    match: (c) => /^(passenger-stairs<)?island-airport (Box #356a67|Box #d6d4c5|Box #a9b2b9|Buffer #a9b2b9|Sphere #ece5cf)/.test(c.what[0]),
+  },
+  {
+    why: "the badminton court's 0.6 m plinth edge: Stanford's frontage street and the court's door run along it (layout tests)",
+    match: (c) => c.what[0].startsWith("- Box #bca67c 7.5x0.15x9.5"),
+  },
+  {
+    why: "Memorial Church's low front step (0.42 m, under a step's height): its reading spot stands there",
+    match: (c) => c.what[0].startsWith("- Box 4.29x0.26x0.52"),
+  },
+  {
+    why: "a bush's skirt on the north bank, 0.93 m up: soft foliage brushed past",
+    match: (c) => c.cells <= 8 && c.what[0].startsWith("korea-environment Buffer 1.89x1.45x2.13"),
+  },
+];
+
+installWalkFloors();
+describe("nothing drawn at body height where the walker stands", () => {
+  for (const world of WORLDS)
+    it(`${world}: every open cluster is fixed or reviewed`, () => {
+      const bad = openFixture[world].filter(
+        (c) => c.cells >= 4 && !OPEN_REVIEWED.some((entry) => entry.match(c)),
+      );
+      expect(bad).toEqual([]);
+    });
+
+  it("every barrel, crate, tub and boat beside a landmark is solid out to its rim", () => {
+    for (const world of ["home", "stanford"] as const)
+      for (const door of doorsInWorld(world))
+        for (const prop of BUILDING_PROPS[world][door.id] ?? []) {
+          const f = propFootprint(prop);
+          if (!f) continue;
+          const [sx, , sz] = door.scale;
+          const x = door.footprint[0] + f[0] * sx,
+            z = door.footprint[1] + f[1] * sz;
+          const reach = [f[2] * sx + WALK_PAD - 0.05, f[3] * sz + WALK_PAD - 0.05];
+          for (const [dx, dz] of [[0, 0], [reach[0], 0], [-reach[0], 0], [0, reach[1]], [0, -reach[1]]])
+            expect(canStand(x + dx, z + dz, world), `${world} ${door.id} ${prop.kind}`).toBe(false);
+        }
+  });
+
+  it("the Study's blue door stops the walker at its face, on the stoop, with the door in reach", () => {
+    const study = doorsInWorld("home").find((door) => door.id === "office")!;
+    const [fx, fz] = study.footprint;
+    // The riveted leaf's face: 2.25 in the cabin's frame, scaled 1.5.
+    const face = fz + 2.25 * 1.5;
+    expect(canStand(fx, face + WALK_PAD - 0.05, "home")).toBe(false);
+    expect(canStand(fx, face + WALK_PAD + 0.05, "home")).toBe(true);
+    expect(walkHeightAt(fx, face + WALK_PAD + 0.05, "home")).toBeGreaterThan(0.4);
+    expect(Math.hypot(study.x - fx, study.z - face - WALK_PAD)).toBeLessThan(1.9);
+  });
 });

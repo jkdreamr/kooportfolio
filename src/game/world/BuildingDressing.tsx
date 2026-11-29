@@ -13,6 +13,19 @@ import {
   tub,
   type KitPiece,
 } from "./ArchitectureKit";
+import { BUILDING_PROPS, type BuildingProp } from "../core/buildingProps";
+
+/** Kit pieces for a landmark's clutter (core/buildingProps: drawn and walked
+ * from the same list). */
+function propPieces(props: readonly BuildingProp[] = []): KitPiece[] {
+  return props.flatMap((prop) => {
+    const p: [number, number, number] = [...prop.p];
+    if (prop.kind === "barrel") return barrel(p, prop.rot);
+    if (prop.kind === "rowboat") return rowboat(p, prop.rot);
+    if (prop.kind === "tub") return tub(p, prop.radius, prop.height, prop.water);
+    return crate(p, prop.size, prop.rot, prop.color);
+  });
+}
 
 /**
  * Per-building craft layer: board cladding with per-plank variance, riveted
@@ -78,19 +91,8 @@ export function houseCraft(study: boolean): Spec {
   );
   s.stone.push(...flagstones(0, 3.4, 5.6, 0.22, 1.5));
   s.wood.push(
-    ...tub([2.75, 0.2, 2.75], 0.36, 0.38),
-    ...crate([-3.25, 0.2, 1.4], 0.55, 0.3),
-    ...crate([-3.2, 0.75, 1.45], 0.42, -0.2, "#b48a5a"),
+    ...propPieces(study ? BUILDING_PROPS.home.office : BUILDING_PROPS.stanford.boathouse),
   );
-  if (!study) {
-    s.wood.push(
-      ...rowboat([4.1, 0.2, -0.6], 0.15),
-      ...barrel([-3.4, 0.2, -0.6]),
-      ...tub([3.4, 0.2, 2.1], 0.3, 0.32),
-    );
-  } else {
-    s.wood.push(...barrel([-3.35, 0.2, -0.4], 0.4));
-  }
   return s;
 }
 
@@ -110,9 +112,7 @@ const HOME: Record<string, () => Spec> = {
           color: "#b07a48",
         }),
       ),
-      ...barrel([-2.7, 0.2, 1.2], 0.6),
-      ...crate([-2.75, 0.2, 0.3], 0.5, 0.2, "#b98b52"),
-      ...tub([2.75, 0.2, 0.2], 0.32, 0.36, false),
+      ...propPieces(BUILDING_PROPS.home.kitchen),
     );
     s.paint.push(
       ...shutters({ p: [-1.5, 1.8, 2.0], width: 0.8, color: "#5f7a46" }),
@@ -137,9 +137,7 @@ const HOME: Record<string, () => Spec> = {
           board: 0.34,
         }),
       ),
-      ...crate([3.95, 0.2, 1.7], 0.6, 0.4),
-      ...crate([3.9, 0.8, 1.75], 0.45, -0.1, "#c29a66"),
-      ...barrel([-3.95, 0.2, 1.6], 0.2),
+      ...propPieces(BUILDING_PROPS.home.writing),
     );
     s.paint.push(
       ...shutters({
@@ -172,8 +170,7 @@ const HOME: Record<string, () => Spec> = {
           color: "#a4623b",
         }),
       ),
-      ...crate([-3.55, 0.2, 1.5], 0.55, 0.25, "#7f5f9a"),
-      ...tub([3.6, 0.2, 1.5], 0.33, 0.36),
+      ...propPieces(BUILDING_PROPS.home.music),
     );
     s.stone.push(...flagstones(0, 3.0, 4.9, 0.22, 1.4));
     return s;
@@ -193,8 +190,7 @@ const HOME: Record<string, () => Spec> = {
           board: 0.26,
         }),
       ),
-      ...barrel([3.75, 0.2, 1.7], 0.1),
-      ...barrel([3.75, 0.2, 0.95], 1.1),
+      ...propPieces(BUILDING_PROPS.home.go),
     );
     s.stone.push(...chimney([-2.2, 3.7, -1.3], 1.5, "#8d8478"));
     s.stone.push(...flagstones(0, 3.25, 5.1, 0.22, 1.5));
@@ -202,10 +198,7 @@ const HOME: Record<string, () => Spec> = {
   },
   theater: () => {
     const s = empty();
-    s.wood.push(
-      ...crate([-5.4, 0.2, 2.9], 0.6, 0.2, "#8a5a46"),
-      ...barrel([5.4, 0.2, 2.9]),
-    );
+    s.wood.push(...propPieces(BUILDING_PROPS.home.theater));
     return s;
   },
 };
@@ -218,10 +211,7 @@ const STANFORD: Record<string, () => Spec> = {
       ...arcade({ z: 2.1, columns: [-3.0, -1.1, 1.1, 3.0], height: 2.3 }),
     );
     s.stone.push(...flagstones(0, 3.6, 5.2, 0.22, 1.6));
-    s.wood.push(
-      ...barrel([-3.6, 0.2, -1.2]),
-      ...crate([3.6, 0.2, -1.4], 0.55, 0.3),
-    );
+    s.wood.push(...propPieces(BUILDING_PROPS.stanford.math));
     return s;
   },
   gym: () => {
@@ -234,7 +224,7 @@ const STANFORD: Record<string, () => Spec> = {
         depth: 1.1,
       }),
     );
-    s.wood.push(...crate([-3.3, 0.2, 1.8], 0.55, 0.3, "#5f7d8a"));
+    s.wood.push(...propPieces(BUILDING_PROPS.stanford.gym));
     return s;
   },
 };
