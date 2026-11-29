@@ -176,9 +176,11 @@ body {
   transform-origin: 50% 62%;
   will-change: transform;
 }
-/* Pulled before the world is ready: the counter of the "o" (its exact
-   shape, from the glyph) fills with sky from the bottom as it loads. The
-   controller sets the mask, its box and --pp-load (0..1). */
+/* Held or pulled before the world is ready: the counter of the "o" (its
+   exact shape, from the glyph) shades in from the bottom as it loads, like
+   pencil on the paper. No colour: nothing of the world shows before a
+   crack. The controller sets the mask, its box and --pp-load (0..1), and
+   takes the shading away when the letter is let go. */
 .loose-letter::after {
   content: "";
   position: absolute;
@@ -186,7 +188,7 @@ body {
   top: var(--pp-fy, 0);
   width: var(--pp-fw, 0);
   height: var(--pp-fh, 0);
-  background: var(--sky);
+  background: rgb(31 35 33 / 0.13);
   -webkit-mask: var(--pp-fill-mask, none) 0 0 / 100% 100% no-repeat;
   mask: var(--pp-fill-mask, none) 0 0 / 100% 100% no-repeat;
   clip-path: inset(calc((1 - var(--pp-load, 0)) * 100%) 0 0 0);
@@ -196,6 +198,24 @@ body {
 }
 .loose-letter[data-loading="true"]::after {
   opacity: 1;
+}
+/* A press before the paper's own painter has arrived (it loads on first
+   input): the dimple is shaded here, at once. Paper white, darker toward
+   the light's side; no fill. */
+.loose-letter::before {
+  content: "";
+  position: absolute;
+  inset: 14% -22%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side at 40% 36%, rgb(31 35 33 / 0.18), rgb(31 35 33 / 0.06) 55%, transparent);
+  opacity: 0;
+  transition: opacity 320ms linear;
+  pointer-events: none;
+}
+.loose-letter[data-press]::before {
+  opacity: 1;
+  transition-duration: 60ms;
 }
 .loose-letter:active {
   cursor: grabbing;

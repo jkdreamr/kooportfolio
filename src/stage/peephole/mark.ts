@@ -53,10 +53,10 @@ function slit(ctx: Ctx, seam: Seam, fronts: Fronts, open: number, grow = 0) {
 }
 
 /** A soft crescent: only the blurred shadow of an off-canvas arc is kept. */
-function crescent(ctx: Ctx, dpr: number, radius: number, toward: number, alpha: number) {
+function crescent(ctx: Ctx, dpr: number, radius: number, toward: number, alpha: number, rgb = INK) {
   const far = 4000;
   ctx.save();
-  ctx.shadowColor = `rgba(${INK},${alpha.toFixed(3)})`;
+  ctx.shadowColor = `rgba(${rgb},${alpha.toFixed(3)})`;
   ctx.shadowBlur = radius * 0.3 * dpr;
   ctx.shadowOffsetX = far * dpr;
   ctx.lineWidth = radius * 0.3;
@@ -102,6 +102,8 @@ function drawMark(
       ctx.fillRect(-R * 1.15, -R * 1.15, R * 2.3, R * 2.3);
     }
     crescent(ctx, dpr, R, d > 0 ? LIGHT : LIGHT + Math.PI, Math.min(0.4, 0.3 * Math.abs(d)));
+    // The far wall catches the light: paper white over the grain and the ink.
+    crescent(ctx, dpr, R, d > 0 ? LIGHT + Math.PI : LIGHT, Math.min(0.6, 0.5 * Math.abs(d)), "255,255,255");
   }
   if (!seam || !mark) return;
 

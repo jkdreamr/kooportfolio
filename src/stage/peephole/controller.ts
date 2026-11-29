@@ -504,6 +504,8 @@ export class PeepholeController {
   private beginPress(x: number, y: number, key: string | null) {
     this.dropPress();
     this.sim.press();
+    // Until the mark's painter is here, CSS shades the dimple (style.css).
+    if (!this.marker && this.button) this.button.dataset.press = "";
     this.press = { x, y, key, timer: window.setTimeout(this.beginPull, key === null ? TAP_MS : KEY_TAP_MS) };
   }
   /** The press was not a tap after all (it moved, or it is being held). */
@@ -521,6 +523,7 @@ export class PeepholeController {
     if (this.press) window.clearTimeout(this.press.timer);
     this.press = null;
     this.sim.lift();
+    if (this.button) delete this.button.dataset.press;
   }
 
   /** The look-down pose that frames the village in the hole. */
@@ -620,6 +623,8 @@ export class PeepholeController {
       /* not captured */
     }
     this.sim.release();
+    // Let go before the world is ready: the loading shade leaves the letter.
+    if (!this.armedFlag && this.button) delete this.button.dataset.loading;
     const tap = !!this.press && e.type === "pointerup";
     this.dropPress();
     if (tap) this.tapped();
@@ -699,6 +704,7 @@ export class PeepholeController {
       e.preventDefault();
       this.auto = null;
       this.sim.release();
+      if (!this.armedFlag && this.button) delete this.button.dataset.loading;
     }
   };
   private onWindowKey = (e: KeyboardEvent) => {
