@@ -1,52 +1,40 @@
 /**
- * Builds the sprite atlas (every frame × facing × team) and the 120-yard
- * field strip once per game, from the palette-indexed data in sprites.ts.
- * No image files, no network. Day palette only (dusk/night were cut).
+ * Builds the sprite atlas (every frame × facing × team × skin) and the
+ * side-on field strip once per game, from the palette strings in sprites.ts
+ * and the two teams' kits. No image files, no network.
  */
-import { drawBig, bigWidth, drawMicro } from "./font";
-import { BALL, FRAMES, POLE, SHADOW, SPRITE_H, SPRITE_W, spriteRows, type FrameName } from "./sprites";
-import { PX_PER_YD } from "./camera";
+import { kitFor, type Kit, type NflTeam } from "../../core/football";
+import { drawBig, bigWidth } from "./font";
+import { BALL_FRAMES, CELL, FLAT, FRAMES, SHADOW, spriteRows, type FrameName } from "./sprites";
+import { CAM_MIN, FIELD_H, PX_PER_YD } from "./camera";
 
 /** Our fixed palette. */
 export const C = {
   ink: "#10283e",
+  night: "#0b1622",
+  navy: "#14243a",
   chalk: "#f3ead2",
   chalkDim: "#cfd8b9",
   amber: "#f8d45c",
-  amberDim: "#4a3f22",
-  brick: "#ac2537",
-  brickDark: "#7e1a2a",
+  amberDim: "#3a3220",
+  gold: "#b3995d",
+  red: "#aa0000",
   turfA: "#3f7a3a",
   turfB: "#4a8842",
-  turfEdge: "#35652f",
-  sideline: "#2d5429",
-  losBlue: "#8fc6e8",
-  shadow: "#1d3a1c",
+  turfDark: "#376b33",
+  sideline: "#2f5a2b",
+  losBlue: "#7fc1ff",
+  shadow: "#22401f",
   ball: "#7a4227",
+  ballDark: "#552c18",
   lace: "#f3ead2",
-  face: "#8f9aa0",
+  face: "#9aa4aa",
   shoe: "#1b1f27",
-  crowdA: "#24364a",
-  crowdB: "#5b6e80",
-  crowdC: "#c79a3a",
-  bench: "#6b4a2e",
   post: "#f8d45c",
 };
 
-export type Team = { id: string; board: string; word: string; jersey: string; jerseyShade: string; helmet: string; helmetShade: string; stripe: string; pants: string; pantsShade: string; number: string };
-export const TEAMS: Readonly<Record<string, Team>> = {
-  lanterns: { id: "lanterns", board: "LANTERNS", word: "LANTERNS", jersey: C.brick, jerseyShade: C.brickDark, helmet: C.amber, helmetShade: "#c9a23c", stripe: C.ink, pants: C.chalk, pantsShade: "#d6c9a6", number: C.chalk },
-  gulls: { id: "gulls", board: "GULLS", word: "GULLS", jersey: "#dfe7ea", jerseyShade: "#aebdc4", helmet: "#6f8794", helmetShade: "#50656f", stripe: C.chalk, pants: "#6f8794", pantsShade: "#50656f", number: "#3c5260" },
-  foxes: { id: "foxes", board: "FOXES", word: "FOXES", jersey: "#d0662b", jerseyShade: "#9e4a1d", helmet: "#2c2a27", helmetShade: "#1a1917", stripe: C.chalk, pants: "#2c2a27", pantsShade: "#1a1917", number: C.chalk },
-  herons: { id: "herons", board: "HERONS", word: "HERONS", jersey: "#3f7f8f", jerseyShade: "#2b5c68", helmet: "#dfe7ea", helmetShade: "#aebdc4", stripe: "#3f7f8f", pants: "#dfe7ea", pantsShade: "#aebdc4", number: C.chalk },
-  coyotes: { id: "coyotes", board: "COYOTES", word: "COYOTES", jersey: "#b88a4a", jerseyShade: "#8a6533", helmet: "#5a3b26", helmetShade: "#3e2819", stripe: "#e0cda6", pants: "#e0cda6", pantsShade: "#bba67d", number: "#3e2819" },
-  owls: { id: "owls", board: "OWLS", word: "OWLS", jersey: "#5b4a8b", jerseyShade: "#3f3364", helmet: "#2a2140", helmetShade: "#1a1429", stripe: C.amber, pants: "#cfc6e0", pantsShade: "#a49ac0", number: C.amber },
-  "night-trains": { id: "night-trains", board: "TRAINS", word: "TRAINS", jersey: "#1f2a38", jerseyShade: "#131b25", helmet: "#3a4756", helmetShade: "#27313c", stripe: "#e8a33c", pants: "#3a4756", pantsShade: "#27313c", number: "#e8a33c" },
-};
 /** Skin tones, assigned by slot so a roster is not one tone. */
 const SKIN = ["#e0b48c", "#b97f57", "#8a5a3b", "#f0c9a2", "#a06a48"];
-
-const ROW = 36; // sprites per atlas row
 
 function makeCanvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement("canvas");
@@ -55,171 +43,249 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
   return c;
 }
 
-function paint(ctx: CanvasRenderingContext2D, rows: readonly string[], x: number, y: number, colours: Record<string, string>) {
-  for (let r = 0; r < rows.length; r++)
-    for (let c = 0; c < rows[r].length; c++) {
-      const ch = rows[r][c];
+function paint(ctx: CanvasRenderingContext2D, rows: readonly string[], x: number, y: number, colours: Record<string, string>, mirror = false) {
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c];
       if (ch === ".") continue;
       ctx.fillStyle = colours[ch] ?? C.ink;
-      ctx.fillRect(x + c, y + r, 1, 1);
+      ctx.fillRect(x + (mirror ? row.length - 1 - c : c), y + r, 1, 1);
     }
+  }
 }
 
 export type Atlas = {
   canvas: HTMLCanvasElement;
-  /** Source x/y of sprite (team, skin, facing, frame). */
+  /** Source x/y of sprite index. */
   sx: Int16Array;
   sy: Int16Array;
   ballX: number;
   ballY: number;
   shadowX: number;
   shadowY: number;
-  poleX: number;
-  poleY: number;
-  index: (team: number, skin: number, up: boolean, frame: FrameName) => number;
+  kits: [Kit, Kit];
+  /** Sprite index of (team 0/1, skin slot, facing right?, frame). */
+  index: (team: number, skin: number, right: boolean, frame: FrameName) => number;
 };
 
-/** Teams packed into the atlas: 0 = us, 1 = the rival. */
-export function buildAtlas(rivalId: string): Atlas {
-  const teams = [TEAMS.lanterns, TEAMS[rivalId] ?? TEAMS.gulls];
-  const n = teams.length * SKIN.length * 2 * FRAMES.length;
+const ROW = 34; // cells per atlas row
+const frameIndex = new Map(FRAMES.map((f, i) => [f, i]));
+
+/** Teams packed into the atlas: 0 = the 49ers, 1 = the opponent. */
+export function buildAtlas(teams: readonly [NflTeam, NflTeam]): Atlas {
+  const kits: [Kit, Kit] = [kitFor(teams[0]), kitFor(teams[1])];
+  const n = 2 * SKIN.length * 2 * FRAMES.length;
   const rowsN = Math.ceil(n / ROW) + 1;
-  const canvas = makeCanvas(ROW * SPRITE_W, rowsN * SPRITE_H);
+  const canvas = makeCanvas(ROW * CELL, rowsN * CELL);
   const ctx = canvas.getContext("2d")!;
   const sx = new Int16Array(n),
     sy = new Int16Array(n);
+  const rows = SKIN.map((_, s) => FRAMES.map((f) => spriteRows(f, s)));
   let k = 0;
-  const frameIndex = new Map(FRAMES.map((f, i) => [f, i]));
-  for (let t = 0; t < teams.length; t++)
+  for (let t = 0; t < 2; t++)
     for (let s = 0; s < SKIN.length; s++)
       for (let f = 0; f < 2; f++)
-        for (const name of FRAMES) {
-          const tm = teams[t];
-          const x = (k % ROW) * SPRITE_W,
-            y = Math.floor(k / ROW) * SPRITE_H;
-          paint(ctx, spriteRows(name, f === 0), x, y, {
-            K: C.ink,
-            H: tm.helmet,
-            h: tm.helmetShade,
-            T: tm.stripe,
-            F: C.face,
-            S: SKIN[s],
-            J: tm.jersey,
-            j: tm.jerseyShade,
-            W: tm.number,
-            P: tm.pants,
-            p: tm.pantsShade,
-            B: C.shoe,
-          });
+        for (let fi = 0; fi < FRAMES.length; fi++) {
+          const kit = kits[t];
+          const x = (k % ROW) * CELL,
+            y = Math.floor(k / ROW) * CELL;
+          const flat = FLAT.has(FRAMES[fi]);
+          const w = flat ? CELL : 16;
+          paint(
+            ctx,
+            rows[s][fi],
+            x + ((CELL - w) >> 1),
+            y,
+            {
+              K: C.ink,
+              H: kit.helmet,
+              h: kit.helmetShade,
+              T: kit.stripe,
+              F: C.face,
+              S: SKIN[s],
+              J: kit.jersey,
+              j: kit.jerseyShade,
+              W: kit.number,
+              P: kit.pants,
+              p: kit.pantsShade,
+              B: C.shoe,
+            },
+            f === 1,
+          );
           sx[k] = x;
           sy[k] = y;
           k++;
         }
-  const extraY = (rowsN - 1) * SPRITE_H;
-  paint(ctx, BALL, 0, extraY, { b: C.ball, w: C.lace });
-  paint(ctx, SHADOW, 6, extraY, { d: C.shadow });
-  paint(ctx, POLE, 20, extraY, { A: C.amber, K: C.ink });
+  const extraY = (rowsN - 1) * CELL;
+  BALL_FRAMES.forEach((b, i) => paint(ctx, b, i * 6, extraY, { b: C.ball, w: C.lace }));
+  paint(ctx, SHADOW, 26, extraY, { d: C.shadow });
   return {
     canvas,
     sx,
     sy,
     ballX: 0,
     ballY: extraY,
-    shadowX: 6,
+    shadowX: 26,
     shadowY: extraY,
-    poleX: 20,
-    poleY: extraY,
-    index: (team, skin, up, frame) => ((team * SKIN.length + (skin % SKIN.length)) * 2 + (up ? 0 : 1)) * FRAMES.length + (frameIndex.get(frame) ?? 0),
+    kits,
+    index: (team, skin, right, frame) => ((team * SKIN.length + (skin % SKIN.length)) * 2 + (right ? 0 : 1)) * FRAMES.length + (frameIndex.get(frame) ?? 0),
   };
 }
 
 /* ------------------------------------------------------------ field strip */
-export const STRIP_W = 216;
-export const STRIP_H = 120 * PX_PER_YD;
-/** Left edge of the field of play inside the strip. */
-export const FIELD_X0 = (STRIP_W - 28 * PX_PER_YD) / 2;
-/** Strip y (px) of field y (yd): 110 at the top, −10 at the bottom. */
-export const stripY = (y: number) => Math.round((110 - y) * PX_PER_YD);
+/** The strip spans field y CAM_MIN … 111 (122 yd) and the field's 28 yd plus both sidelines. */
+export const STRIP_X0_YD = CAM_MIN;
+export const STRIP_W = (111 - CAM_MIN) * PX_PER_YD;
+/** Strip rows: far sideline (8), field (140), near sideline (6). */
+export const FAR_H = 8;
+export const NEAR_H = 6;
+export const STRIP_H = FAR_H + FIELD_H + NEAR_H;
+/** Strip x of field y. */
+export const stripX = (y: number) => Math.round((y - STRIP_X0_YD) * PX_PER_YD);
 
-/** Paints the whole field once per game: turf bands, chalk, numbers, end zones, sidelines. */
-export function buildField(rivalId: string): HTMLCanvasElement {
+/** Paints `text` turned 90° (reading bottom to top) centred on (cx, cy). */
+function vertical(g: CanvasRenderingContext2D, text: string, cx: number, cy: number, colour: string, scale: number, shadow?: string) {
+  const w = bigWidth(text, scale),
+    h = 7 * scale;
+  const tmp = makeCanvas(w + 1, h + 1);
+  const t = tmp.getContext("2d")!;
+  if (shadow) drawBig(t, text, 1, 1, shadow, scale);
+  drawBig(t, text, 0, 0, colour, scale);
+  g.save();
+  g.translate(Math.round(cx - h / 2), Math.round(cy + w / 2));
+  g.rotate(-Math.PI / 2);
+  g.drawImage(tmp, 0, 0);
+  g.restore();
+}
+
+/** The end zone word: the team name at 2× when it fits, else smaller. */
+const zoneWord = (t: NflTeam) => t.name.toUpperCase();
+
+/** Paints the whole field once per game: turf bands, chalk, numbers, end zones, goalposts, sidelines. */
+export function buildField(teams: readonly [NflTeam, NflTeam]): HTMLCanvasElement {
   const canvas = makeCanvas(STRIP_W, STRIP_H);
   const g = canvas.getContext("2d")!;
-  const X0 = FIELD_X0,
-    W = 28 * PX_PER_YD;
-  // Sideline grass, then the dithered crowd band along both edges.
+  const top = FAR_H,
+    H = FIELD_H;
+  const kits = [kitFor(teams[0]), kitFor(teams[1])];
+  // Sidelines: dark grass, a bench strip far side, a chalk border near side.
   g.fillStyle = C.sideline;
   g.fillRect(0, 0, STRIP_W, STRIP_H);
-  for (let y = 0; y < STRIP_H; y++)
-    for (let x = 0; x < 8; x++) {
-      const v = (x * 7 + y * 3 + ((y >> 1) & 3)) % 5;
-      g.fillStyle = v === 0 ? C.crowdC : v < 3 ? C.crowdA : C.crowdB;
-      g.fillRect(x, y, 1, 1);
-      g.fillRect(STRIP_W - 1 - x, y, 1, 1);
-    }
-  // Turf: 5-yard mowing bands.
+  g.fillStyle = C.turfDark;
+  for (let x = 0; x < STRIP_W; x += 2) g.fillRect(x + ((x >> 1) & 1), (x * 7) % FAR_H, 1, 1);
+  // Turf: 5-yard mowing bands with a light grain.
   for (let yd = -10; yd < 110; yd += 5) {
-    g.fillStyle = Math.floor((yd + 10) / 5) % 2 ? C.turfA : C.turfB;
-    g.fillRect(X0, stripY(yd + 5), W, 5 * PX_PER_YD);
+    const x0 = stripX(yd);
+    const band = Math.floor((yd + 10) / 5) % 2;
+    g.fillStyle = band ? C.turfA : C.turfB;
+    g.fillRect(x0, top, 5 * PX_PER_YD, H);
+    g.fillStyle = band ? "#43803d" : "#447f3d";
+    for (let y = 0; y < H; y += 3) for (let x = (y * 5) % 7; x < 5 * PX_PER_YD; x += 7) g.fillRect(x0 + x, top + y, 1, 1);
   }
-  // End zones in team colour with a wordmark.
-  const home = TEAMS.lanterns,
-    away = TEAMS[rivalId] ?? TEAMS.gulls;
-  for (const [team, y0] of [
-    [home, -10],
-    [away, 100],
+  // End zones in team colour, the team name in our font across them.
+  for (const [i, y0] of [
+    [0, -10],
+    [1, 100],
   ] as const) {
-    const top = stripY(y0 + 10);
-    g.fillStyle = team.jerseyShade;
-    g.fillRect(X0, top, W, 10 * PX_PER_YD);
-    // Diagonal pinstripes.
-    g.fillStyle = team.jersey;
-    for (let y = 0; y < 10 * PX_PER_YD; y++) for (let x = (y % 6) - 6; x < W; x += 6) if (x >= 0) g.fillRect(X0 + x, top + y, 2, 1);
-    const word = team.word;
-    const scale = bigWidth(word, 2) <= W - 8 ? 2 : 1;
-    drawBig(g, word, X0 + Math.round((W - bigWidth(word, scale)) / 2), top + Math.round((10 * PX_PER_YD - 7 * scale) / 2), C.chalk, scale);
+    const x0 = stripX(y0),
+      w = 10 * PX_PER_YD;
+    const team = teams[i],
+      kit = kits[i];
+    const base = team.primary;
+    g.fillStyle = base;
+    g.fillRect(x0, top, w, H);
+    // A darker diagonal weave.
+    g.fillStyle = kit.white ? kit.helmetShade : kit.jerseyShade;
+    for (let y = 0; y < H; y++) for (let x = (y % 8) - 8; x < w; x += 8) if (x >= 0) g.fillRect(x0 + x, top + y, 1, 1);
+    const word = zoneWord(team);
+    const scale = bigWidth(word, 2) <= H - 12 ? 2 : 1;
+    const trim = team.id === "sf" ? C.gold : team.trim;
+    vertical(g, word, x0 + w / 2 + (i === 0 ? 0 : 0), top + H / 2, trim, scale, C.night);
   }
   // Chalk: sidelines, end lines, goal lines, yard lines every 5, hashes every yard.
   g.fillStyle = C.chalk;
-  g.fillRect(X0 - 1, 0, 1, STRIP_H);
-  g.fillRect(X0 + W, 0, 1, STRIP_H);
-  for (let yd = 0; yd <= 100; yd += 5) g.fillRect(X0, stripY(yd), W, 1);
-  g.fillRect(X0, stripY(-10), W, 1);
-  g.fillRect(X0, stripY(110), W, 1);
+  g.fillRect(stripX(-10), top - 1, stripX(110) - stripX(-10) + 1, 1);
+  g.fillRect(stripX(-10), top + H, stripX(110) - stripX(-10) + 1, 1);
+  for (let yd = 0; yd <= 100; yd += 5) g.fillRect(stripX(yd), top, 1, H);
+  g.fillRect(stripX(0) - 1, top, 1, H);
+  g.fillRect(stripX(100) + 1, top, 1, H);
+  g.fillRect(stripX(-10), top, 1, H);
+  g.fillRect(stripX(110), top, 1, H);
   g.fillStyle = C.chalkDim;
   for (let yd = 1; yd < 100; yd++) {
     if (yd % 5 === 0) continue;
-    const y = stripY(yd);
-    g.fillRect(X0, y, 2, 1);
-    g.fillRect(X0 + W - 2, y, 2, 1);
-    g.fillRect(X0 + Math.round(W * 0.38), y, 2, 1);
-    g.fillRect(X0 + Math.round(W * 0.62) - 2, y, 2, 1);
+    const x = stripX(yd);
+    g.fillRect(x, top + 1, 1, 2);
+    g.fillRect(x, top + H - 3, 1, 2);
+    g.fillRect(x, top + Math.round(H * 0.38) - 1, 1, 2);
+    g.fillRect(x, top + Math.round(H * 0.62) - 1, 1, 2);
   }
-  // Yard numbers every 10 (to midfield and back), both sides.
+  // Yard numbers every 10 near both sidelines, 2× in our font, with a goal-side arrow.
   for (let yd = 10; yd <= 90; yd += 10) {
     const label = String(yd <= 50 ? yd : 100 - yd);
-    const y = stripY(yd) - 2;
-    drawMicro(g, label, X0 + 8, y, C.chalk);
-    drawMicro(g, label, X0 + W - 8 - label.length * 4 + 1, y, C.chalk);
+    const w = bigWidth(label, 2);
+    const x = stripX(yd) - Math.round(w / 2);
+    for (const y of [top + 8, top + H - 22]) {
+      drawBig(g, label, x, y, "#d4dcc0", 2);
+      if (yd !== 50) {
+        // A small arrow pointing at the nearer goal.
+        const ax = yd < 50 ? x - 4 : x + w + 2;
+        const dir = yd < 50 ? -1 : 1;
+        for (let k = 0; k < 3; k++) g.fillRect(ax + (dir < 0 ? k : 2 - k), y + 7 - k, 1, 1 + 2 * k);
+      }
+    }
   }
-  // Goal posts at both end lines: a ¾-view fork, drawn as bars.
+  // Goalposts at both end lines, side-on: a padded base, the gooseneck, the bar and one upright.
   for (const yd of [-10, 110]) {
-    const y = stripY(yd);
-    const cx = X0 + W / 2;
+    const x = stripX(yd);
+    const base = top + Math.round(H / 2);
+    const dir = yd < 0 ? 1 : -1;
     g.fillStyle = C.ink;
-    g.fillRect(cx - 9, y - 1, 19, 3);
+    g.fillRect(x - 2, base - 6, 5, 8);
+    g.fillStyle = "#c8c8c8";
+    g.fillRect(x - 1, base - 5, 3, 6);
     g.fillStyle = C.post;
-    g.fillRect(cx - 9, y, 19, 1);
-    g.fillRect(cx - 9, y - (yd > 0 ? 8 : 0), 1, 8);
-    g.fillRect(cx + 9, y - (yd > 0 ? 8 : 0), 1, 8);
-    g.fillRect(cx, y + (yd > 0 ? 0 : -2), 1, 3);
+    g.fillRect(x, base - 26, 1, 21);
+    g.fillRect(x, base - 26, 4 * dir || 1, 1);
+    g.fillRect(x + 4 * dir, base - 52, 1, 27);
+    g.fillRect(x + 4 * dir - 1, base - 26, 3, 1);
+    g.fillStyle = "#c79a2e";
+    g.fillRect(x + 4 * dir + (dir > 0 ? 1 : -1), base - 50, 1, 25);
   }
-  // Benches on both sidelines around midfield.
-  for (const x of [9, STRIP_W - 13]) {
-    g.fillStyle = C.ink;
-    g.fillRect(x, stripY(62), 4, 24 * PX_PER_YD / 2);
-    g.fillStyle = C.bench;
-    g.fillRect(x + 1, stripY(62) + 1, 2, 24 * PX_PER_YD / 2 - 2);
+  // Near sideline: the chalk border and a dashed coaching box line.
+  g.fillStyle = C.chalk;
+  for (let x = stripX(-10); x < stripX(110); x += 6) g.fillRect(x, top + H + 3, 3, 1);
+  return canvas;
+}
+
+/** The far-side crowd band over the top of the far sideline: two frames, wide enough for 0.6× parallax. */
+export const CROWD_H = 6;
+export const CROWD_W = Math.ceil(STRIP_W * 0.6) + 320;
+export function buildCrowd(home: NflTeam): HTMLCanvasElement {
+  const canvas = makeCanvas(CROWD_W, CROWD_H * 2);
+  const g = canvas.getContext("2d")!;
+  const tones = [home.primary, C.gold, C.chalk, "#3a4a5e", home.primary, "#c47a5a", "#7d5236", C.gold];
+  for (let f = 0; f < 2; f++) {
+    const y0 = f * CROWD_H;
+    g.fillStyle = C.night;
+    g.fillRect(0, y0, CROWD_W, CROWD_H);
+    // Two rows of heads and shoulders, a seeded jumble; frame 1 is everyone up.
+    let seed = 0x5f3759df;
+    const rnd = () => {
+      seed = (Math.imul(seed ^ (seed >>> 13), 0x5bd1e995) + 0x6d2b79f5) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let row = 0; row < 2; row++)
+      for (let x = row; x < CROWD_W; x += 2) {
+        const c = tones[Math.floor(rnd() * tones.length)];
+        const up = f === 1 && rnd() < 0.7 ? 1 : 0;
+        const y = y0 + 1 + row * 2 - up;
+        g.fillStyle = c;
+        g.fillRect(x, y + 1, 2, Math.min(3, y0 + CROWD_H - y - 1));
+        g.fillStyle = SKIN[Math.floor(rnd() * SKIN.length)];
+        g.fillRect(x, y, 1, 1);
+      }
   }
   return canvas;
 }

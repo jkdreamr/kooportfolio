@@ -73,7 +73,7 @@ export const STAMPS: readonly Stamp[] = [
   { id: "home.keep", world: "home", name: "Keep Taker", how: "Win Banner Rush with all three banners", when: best("banner-rush.three-banners", 1) },
   { id: "home.ground", world: "home", name: "Palace Court", how: "Reach 300 Ribbons in Banner Rush", when: best("banner-rush.ribbons", 300) },
   { id: "home.touchdown", world: "home", name: "Touchdown", how: "Score a touchdown in the stadium", when: best("football.td", 1) },
-  { id: "home.league", world: "home", name: "League Champions", how: "Beat all six football rivals", when: best("football.season", 1) },
+  { id: "home.league", world: "home", name: "League Champions", how: "Win a football season", when: best("football.season", 1) },
   { id: "home.market", world: "home", name: "Market Day", how: "Take three baskets to the market" },
   { id: "home.post", world: "home", name: "Post Round", how: "Deliver all four parcels" },
   { id: "home.cat", world: "home", name: "Cat Friend", how: "Pet the cat" },

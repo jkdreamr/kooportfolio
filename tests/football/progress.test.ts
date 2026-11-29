@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestsFor, dailyScore, RIVALS, starsFor, unlocked } from "../../src/game/core/football";
+import { backfillBests, bestsFor, dailyScore, RIVALS, starsFor, starsHeld, unlocked } from "../../src/game/core/football";
 import { medalFor } from "../../src/game/core/medals";
 import { stampById, stampEarned } from "../../src/game/core/passport";
 import { dailyTask, DAILY_POOL } from "../../src/game/core/daily";
@@ -18,10 +18,11 @@ describe("stars, bests, medals, stamps, daily", () => {
     expect(starsFor(true, 13, 0)).toBe(2);
     expect(starsFor(true, 14, 0)).toBe(3);
   });
-  it("a win writes wins, stars, td, points, and unlocks the next rival", () => {
-    const b = apply({}, bestsFor(game(0, 21, 10), {}));
-    expect(b["football.wins.gulls"]).toBe(1);
-    expect(b["football.stars.gulls"]).toBe(2);
+  it("a win writes wins, stars, td, points, and unlocks the next week", () => {
+    const b = apply({}, bestsFor({ ...game(0, 21, 10), team: "ari" }, {}));
+    expect(b["football.wins.w0"]).toBe(1);
+    expect(b["football.stars.w0"]).toBe(2);
+    expect(b["football.beat.ari"]).toBe(1);
     expect(b["football.td"]).toBe(2);
     expect(b["football.points"]).toBe(21);
     expect(b["football.stars-total"]).toBe(2);
@@ -29,18 +30,39 @@ describe("stars, bests, medals, stamps, daily", () => {
     expect(unlocked(b, 2)).toBe(false);
     expect(medalFor("football", b)).toBe(1);
   });
-  it("medal tiers: Coyotes, season, Dynasty", () => {
+  it("medal tiers: Week 4, The Championship, Dynasty", () => {
     const b: Record<string, number> = {};
     for (let i = 0; i < 4; i++) apply(b, bestsFor(game(i, 17, 10), b));
     expect(medalFor("football", b)).toBe(2);
     for (let i = 4; i < 6; i++) apply(b, bestsFor(game(i, 17, 10), b));
     expect(b["football.season"]).toBe(1);
+    expect(b["football.seasons"]).toBe(1);
     expect(b["football.stars-total"]).toBe(12);
     expect(medalFor("football", b)).toBe(3);
     for (let i = 0; i < 6; i++) apply(b, bestsFor(game(i, 28, 7), b));
     expect(b["football.stars-total"]).toBe(18);
     expect(medalFor("football", b)).toBe(4);
     expect(RIVALS).toHaveLength(6);
+  });
+  it("old saves: the fictional league's ids still count, and backfill copies them (idempotent)", () => {
+    const old: Record<string, number> = { "football.wins.gulls": 1, "football.wins.foxes": 1, "football.wins.herons": 1, "football.wins.coyotes": 1, "football.stars.coyotes": 3, "football.season": 0 };
+    expect(unlocked(old, 4)).toBe(true);
+    expect(unlocked(old, 5)).toBe(false);
+    expect(starsHeld(old, 3)).toBe(3);
+    const rows = backfillBests(old);
+    for (const [k, v] of rows) old[k] = Math.max(old[k] ?? 0, v);
+    expect(old["football.wins.w3"]).toBe(1);
+    expect(old["football.stars.w3"]).toBe(3);
+    expect(backfillBests(old)).toEqual([]);
+    expect(medalFor("football", old)).toBe(2);
+    const fresh = apply({}, bestsFor({ ...game(3, 20, 3), team: "gb" }, {}));
+    expect(medalFor("football", fresh)).toBe(2);
+  });
+  it("exhibitions write td, points and beat.<team>, never weeks or stars", () => {
+    const b = apply({}, bestsFor({ ...game(5, 30, 3), mode: "exhibition", team: "kc" }, {}));
+    expect(b["football.beat.kc"]).toBe(1);
+    expect(b["football.points"]).toBe(30);
+    expect(Object.keys(b).some((k) => k.startsWith("football.wins.") || k.startsWith("football.stars"))).toBe(false);
   });
   it("the two stamps", () => {
     const td = stampById("home.touchdown")!,

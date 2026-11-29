@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import type { Phase } from "../../core/football";
 import type { LastInput } from "./input";
+import { KeyHint } from "../../ui/KeyHint";
 
 const Cursor = () => (
   <svg className="fb-icon" viewBox="0 0 12 12" aria-hidden="true">
@@ -19,13 +20,13 @@ const Finger = () => (
 );
 const PullBack = () => (
   <svg className="fb-icon" viewBox="0 0 12 12" aria-hidden="true">
-    <path d="M6 1v7M3 5.5 6 8.5l3-3" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-    <circle cx="6" cy="10.5" r="1.1" fill="currentColor" />
+    <path d="M11 6H4M6.5 3 3.5 6l3 3" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+    <circle cx="1.5" cy="6" r="1.1" fill="currentColor" />
   </svg>
 );
 const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
 
-type Lines = { presnap: ReactNode; live: ReactNode; run: ReactNode; wait: ReactNode };
+type Lines = { presnap: ReactNode; live: ReactNode; run: ReactNode; kick: ReactNode; wait: ReactNode };
 const LINES: Record<LastInput, Lines> = {
   keys: {
     presnap: (
@@ -36,14 +37,19 @@ const LINES: Record<LastInput, Lines> = {
     ),
     live: (
       <>
-        <K>J</K>
-        <K>L</K> receiver · hold <K>Space</K> throw · <K>Shift</K> sprint
+        <KeyHint action="optionPrev" />
+        <KeyHint action="optionNext" /> receiver · hold <K>Space</K> throw · <KeyHint action="interact" /> quick · <K>WASD</K> move
       </>
     ),
     run: (
       <>
-        <K>A</K>
-        <K>D</K> steer · <K>Space</K> juke · <K>S</K>+<K>Space</K> dive
+        <K>W</K>
+        <K>S</K> steer · <K>Space</K> juke · <KeyHint action="interact" /> dive · <K>Shift</K> sprint
+      </>
+    ),
+    kick: (
+      <>
+        <K>Space</K> power, <K>Space</K> again to aim
       </>
     ),
     wait: (
@@ -55,17 +61,22 @@ const LINES: Record<LastInput, Lines> = {
   pointer: {
     presnap: (
       <>
-        <Cursor /> Click a play · click Snap
+        <Cursor /> Pick a play · click the field to snap
       </>
     ),
     live: (
       <>
-        <Cursor /> Click a receiver, or <PullBack /> drag back and release
+        <Cursor /> Click a receiver, or <PullBack /> drag back and let go
       </>
     ),
     run: (
       <>
-        <Cursor /> Move to steer · click to juke · double-click to dive
+        <Cursor /> Point up or down to steer · click to juke · double-click to dive
+      </>
+    ),
+    kick: (
+      <>
+        <Cursor /> Click for power, click again to aim
       </>
     ),
     wait: (
@@ -87,7 +98,12 @@ const LINES: Record<LastInput, Lines> = {
     ),
     run: (
       <>
-        <Finger /> Drag to steer · tap to juke · two fingers to dive
+        <Finger /> Drag to steer · flick to juke · flick right to dive
+      </>
+    ),
+    kick: (
+      <>
+        <Finger /> Tap for power, tap again to aim
       </>
     ),
     wait: (
@@ -100,7 +116,7 @@ const LINES: Record<LastInput, Lines> = {
 
 export function Hint({ last, phase, short = false }: { last: LastInput; phase: Phase; short?: boolean }) {
   const l = LINES[last];
-  const line = phase === "presnap" ? l.presnap : phase === "live" || phase === "air" ? l.live : phase === "run" || phase === "dead" ? l.run : phase === "rival" ? l.wait : null;
+  const line = phase === "presnap" ? l.presnap : phase === "live" || phase === "air" ? l.live : phase === "run" || phase === "dead" ? l.run : phase === "rival" ? l.wait : phase === "kick" ? l.kick : null;
   if (!line) return null;
   return <span className={short ? "fb-hint-line fb-hint-short" : "fb-hint-line"}>{line}</span>;
 }

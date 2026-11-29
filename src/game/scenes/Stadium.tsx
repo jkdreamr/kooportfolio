@@ -36,9 +36,7 @@ import { StadiumArchitecture } from "./StadiumArchitecture";
 import { StadiumView } from "./StadiumView";
 import { StadiumGameHud, type StadiumOutcome, type StadiumPhase } from "./StadiumGameHud";
 import { claimEscape, startGameMode, endGameMode, useGameMode } from "../core/gameMode";
-import { attemptFor } from "../core/stadiumChallenge";
 import { FootballGame, loadFootball } from "./lazyModes";
-import type { KickSpec } from "./football/FootballApp";
 import "./stadium.css";
 
 export { StadiumBuilding } from "./StadiumArchitecture";
@@ -148,8 +146,6 @@ type Flight = {
   slowed: boolean;
 };
 
-/** One football kick handed to the 3D kicker (PAT, field goal, tie-break). */
-type KickJob = { attempt: Attempt; label: string; resolve: (result: string) => void };
 
 /** Complete room-sized outdoor stadium. Mount instead of the generic room shell. */
 export function StadiumInterior() {
@@ -157,11 +153,9 @@ export function StadiumInterior() {
   const fieldGoals = useGameMode((state) => state.active?.id === "stadium");
   const football = useGameMode((state) => state.active?.id === "football");
   const hidePanels = useGame((state) => state.paused || state.panel !== "none");
-  const [kickJob, setKickJob] = useState<KickJob | null>(null);
-  const kickJobRef = useRef<KickJob | null>(null);
   const [footballBoard, setFootballBoard] = useState("");
-  // The kick code runs for field goals, and for one football kick at a time.
-  const playing = fieldGoals || (football && kickJob !== null);
+  // The kick code runs for field goals only (football kicks in its own frame).
+  const playing = fieldGoals;
   const busy = fieldGoals || football;
   const hosted = useLauncherHosted("stadium");
   useLauncher("stadium", "football", "Play football", () => playFootball(), { enabled: !busy, hint: "Enter" });
@@ -296,7 +290,6 @@ export function StadiumInterior() {
       if (elapsed > swingWindow(attempt.rung)) return;
       kick(resolveAttempt(attempt, powerT.current, elapsed));
     } else if (p === "result") {
-      if (kickJobRef.current) return;
       if (drive.current.over) begin(drive.current.mode);
       else snap(currentAttempt(drive.current));
     }
@@ -331,31 +324,6 @@ export function StadiumInterior() {
   function playFootball() {
     startGameMode("football");
   }
-  /** Football asks for one kick: the kick code runs it, then hands the result back. */
-  const requestKick = useCallback((spec: KickSpec, label: string) => {
-    return new Promise<string>((resolve) => {
-      const job: KickJob = { attempt: attemptFor(spec.seed, spec.rung, spec.kickNo, spec.yards), label, resolve };
-      kickJobRef.current = job;
-      setKickJob(job);
-    });
-  }, []);
-  function endKickJob(result: string) {
-    const job = kickJobRef.current;
-    if (!job) return;
-    kickJobRef.current = null;
-    flight.current = null;
-    setKickJob(null);
-    job.resolve(result);
-  }
-  // A job starts the kick: snap its attempt once the kick code is live.
-  useEffect(() => {
-    if (kickJob) snap(kickJob.attempt);
-  }, [kickJob]);
-  // Leaving football mid-kick resolves it as blocked.
-  useEffect(() => {
-    if (!football && kickJobRef.current) endKickJob("Blocked");
-  });
-
   function cancelFlight() {
     if (!playing) return;
     flight.current = null;
@@ -418,7 +386,7 @@ export function StadiumInterior() {
           // "lock" at a time into the current bar (s); default = now.
           else if (name === "lock") actRef.current(typeof value === "number" ? value : undefined);
           else if (name === "perfect") {
-            const t = perfectTimes(kickJobRef.current?.attempt ?? currentAttempt(drive.current));
+            const t = perfectTimes(currentAttempt(drive.current));
             actRef.current(phaseRef.current === "power" ? t.powerT : t.aimT);
           } else if (name === "next") actRef.current();
           else if (name === "land" && flight.current) flight.current.time = 99;
@@ -430,9 +398,7 @@ export function StadiumInterior() {
   function finishKick(f: Flight) {
     const result = f.result;
     const d = drive.current;
-    const job = kickJobRef.current;
-    // A football kick scores nothing here: its result goes back to the game.
-    const points = job ? 0 : recordKick(d, attempt, result);
+    const points = recordKick(d, attempt, result);
     if (result === "Good") {
       sound(attempt.gameWinner ? "win" : "cheer");
       fx.banner(f.hit ? "Doink… it's good!" : attempt.gameWinner ? "Game-winner!" : "It's good!", "great");
@@ -453,14 +419,6 @@ export function StadiumInterior() {
       fx.banner(result === "Doink" ? "Doink! No good" : result, "miss");
     }
     setLast({ result, hit: f.hit, points, overswing: !!last?.overswing });
-    if (job) {
-      moveTo("result");
-      flight.current = null;
-      setTimeout(() => {
-        if (kickJobRef.current === job) endKickJob(result);
-      }, 1200);
-      return;
-    }
     if (d.over) {
       const g = useGame.getState();
       const yards = d.longest > 0 ? g.recordBest("stadium.yards", d.longest) : null;
@@ -582,7 +540,7 @@ export function StadiumInterior() {
   });
 
   const made = phase === "result" && last?.result === "Good";
-  const board = kickJob ? kickJob.label : football ? footballBoard : playing ? `${attempt.yards}-YARD ATTEMPT` : "";
+  const board = football ? footballBoard : playing ? `${attempt.yards}-YARD ATTEMPT` : "";
   return (
     <StaticBatch id="StadiumInterior">
       <group>
@@ -638,12 +596,11 @@ export function StadiumInterior() {
         </group>
         {football && (
           <Suspense fallback={null}>
-            <FootballGame onExit={close} requestKick={requestKick} hidden={hidePanels} setBoard={setFootballBoard} />
+            <FootballGame onExit={close} hidden={hidePanels} setBoard={setFootballBoard} />
           </Suspense>
         )}
         {playing && (
           <StadiumGameHud
-            context={kickJob?.label}
             attempt={attempt}
             drive={drive.current}
             phase={phase}
@@ -656,7 +613,7 @@ export function StadiumInterior() {
             clockBar={bindClock}
             readElapsed={() => clock.current}
             onAction={act}
-            onClose={kickJob ? () => endKickJob("Blocked") : close}
+            onClose={close}
           />
         )}
       </group>

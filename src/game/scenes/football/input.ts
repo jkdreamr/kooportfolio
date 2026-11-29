@@ -1,24 +1,58 @@
 /**
- * Devices → the rules' tick input. Mac first: trackpad/mouse (click a
- * receiver, or click-drag back and release), a complete keyboard scheme,
- * and touch. Records `last` ("keys" | "pointer" | "touch") from keydown and
- * pointerdown only; pointer moves never switch it.
+ * Devices → the rules' tick input, in the landscape frame: downfield is
+ * screen-right, across is screen-down (every conversion goes through
+ * camera.ts). Trackpad/mouse (click a receiver, or click-drag back and let
+ * go: a slingshot), a complete keyboard scheme (FB_KEYS, PLAN_KEYS'
+ * bindings) and touch. Records `last` ("keys" | "pointer" | "touch") from
+ * keydown and pointerdown only; pointer moves never switch it.
  */
 import { keys } from "../../core/input";
-import { KEYMAP as RIGHT } from "../../core/keymap";
-import { AUTO_TAP_MS, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, POWER_FILL_S, QB, T1, TARGETS, type GameState, type TickInput } from "../../core/football";
-import { fieldAtX, fieldAtY, receiverAt, type Aim, type ViewState } from "./view";
+import { KEYMAP } from "../../core/keymap";
+import { AUTO_TAP_MS, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, PERFECT_BAND, POWER_FILL_S, QB, T1, TARGETS, type GameState, type TickInput } from "../../core/football";
+import { fieldXAt, fieldYAt, LW, moveFromKeys, toFrame, type Layout } from "./camera";
+import { receiverAt, type Aim, type ViewState } from "./view";
 
 export type LastInput = "keys" | "pointer" | "touch";
-const HIT_CSS = 22;
+
+/**
+ * Every football key, in one table, built from core/keymap (PLAN_KEYS: the
+ * right hand rests on J K L; Space stays the main key). Keys are
+ * `event.key.toLowerCase()`.
+ */
+export const FB_KEYS = {
+  up: KEYMAP.up,
+  down: KEYMAP.down,
+  left: KEYMAP.left,
+  right: KEYMAP.right,
+  sprint: KEYMAP.sprint,
+  /** Snap, hold to throw, juke, kick. */
+  act: KEYMAP.act,
+  /** Quick throw, snap, kick: the keymap's interact (K, E) and Enter as before. */
+  confirm: [...KEYMAP.interact, "enter"],
+  /** Runner: dive (K, E). */
+  dive: KEYMAP.interact,
+  /** Previous / next receiver (J / L, Q / E; Shift+Tab / Tab too). */
+  prev: KEYMAP.optionPrev,
+  next: KEYMAP.optionNext,
+  receiver: ["1", "2", "3", "4"],
+} as const;
+type FbAction = keyof typeof FB_KEYS;
+const is = (a: FbAction, k: string) => (FB_KEYS[a] as readonly string[]).includes(k);
+const held = (a: FbAction) => FB_KEYS[a].some((k) => keys.has(k));
+
+/** CSS px: receiver hit radius, drag dead zone, tap limits, swipe. */
+export const HIT_CSS = 24;
 const DRAG_CSS = 12;
 const TAP_MS = 250;
 const TAP_CSS = 10;
-const FULL_DRAG = 0.38;
+const SWIPE_CSS = 28;
+/** Logical px of slingshot pull for full range. */
+export const FULL_DRAG = 90;
 
 const IGNORE = "button, input, select, textarea, a, [contenteditable]";
 const scratch = new Float64Array(2);
 const rxOut = new Float64Array(2);
+const mv = { moveX: 0, moveY: 0 };
 
 export class FootballInput {
   last: LastInput = "keys";
@@ -32,37 +66,41 @@ export class FootballInput {
   private throwX = 0;
   private throwY = 0;
   private throwP = -1;
+  private kickPress = false;
   /** Keyboard power hold (performance.now ms), −1 when not held. */
   spaceAt = -1;
-  /** Pointer gesture. */
+  /** Pointer gesture (client px for distances, frame px for aims). */
   private down = false;
   private pid = -1;
   private sx = 0;
   private sy = 0;
-  private cx = 0;
-  private cy = 0;
+  private fx0 = 0;
+  private fy0 = 0;
+  private fx = 0;
+  private fy = 0;
   private t0 = 0;
   private onRx = 0;
+  private onQb = false;
   dragging = false;
   private touches = 0;
   /** Click-to-move target (field yd). */
   private moveOn = false;
   private mx = 0;
   private my = 0;
-  /** Runner steering: mouse field x (NaN = none) and touch relative steer. */
+  /** Runner steering: pointer field x (NaN = none) and touch relative steer. */
   private steerX = NaN;
   private touchSteer = 0;
+  private swiped = false;
   private lastTap = 0;
-  readonly aim: Aim = { kind: 0, x: 0, y: 0, power: 0, pStar: 0 };
+  readonly aim: Aim = { kind: 0, x: 0, y: 0, power: 0, pStar: 0, mx: 0, my: 0, magnet: false, perfect: false };
   hover = 0;
-  /** Rect of the canvas in CSS px, and the frame size, for pointer mapping. */
-  rect = { left: 0, top: 0, width: 1, height: 1 };
 
   constructor(
     private readonly state: () => GameState | null,
     private readonly view: () => ViewState | null,
     /** True while the game takes input (not paused, not hidden, not a menu). */
     private readonly enabled: () => boolean,
+    private readonly layout: () => Layout,
   ) {}
 
   private setLast(l: LastInput) {
@@ -72,6 +110,10 @@ export class FootballInput {
   }
   private sel(s: GameState) {
     return this.select || s.selected;
+  }
+  private cycle(s: GameState, back: boolean) {
+    const cur = this.sel(s);
+    this.select = ((cur - T1 + (back ? TARGETS - 1 : 1)) % TARGETS) + T1;
   }
 
   /* ------------------------------------------------------------ keyboard */
@@ -88,39 +130,44 @@ export class FootballInput {
     const s = this.state();
     if (!s) return;
     const ph = s.phase;
-    if (k >= "1" && k <= "4") {
+    const act = is("act", k) || e.code === "Space";
+    if (ph === "kick") {
+      if ((act || is("confirm", k)) && !e.repeat) this.kickPress = true;
+      if (act) e.preventDefault();
+      return;
+    }
+    if (is("receiver", k)) {
       this.select = Number(k);
       return;
     }
-    // Tab / Shift+Tab, or the right hand's L / J, cycle the receiver.
-    const step = k === "tab" ? (e.shiftKey ? -1 : 1) : k === RIGHT.optionPrev[0] ? -1 : k === RIGHT.optionNext[0] ? 1 : 0;
-    if (step && (ph === "live" || ph === "presnap")) {
+    if ((k === "tab" || is("prev", k) || is("next", k)) && (ph === "live" || ph === "presnap")) {
       e.preventDefault();
-      const cur = this.sel(s);
-      this.select = ((cur - T1 + TARGETS + step) % TARGETS) + T1;
+      this.cycle(s, is("prev", k) || (k === "tab" && e.shiftKey));
       return;
     }
-    const space = k === " " || e.code === "Space";
     if (ph === "presnap") {
-      if (k === "arrowleft" || k === "a") this.pick = Math.max(0, s.pick - 1);
-      else if (k === "arrowright" || k === "d") this.pick = Math.min(2, s.pick + 1);
-      else if ((space || k === "enter") && !e.repeat) this.snap = true;
-      if (space || k.startsWith("arrow")) e.preventDefault();
+      if (is("left", k)) this.pick = Math.max(0, s.pick - 1);
+      else if (is("right", k)) this.pick = Math.min(2, s.pick + 1);
+      else if ((act || is("confirm", k)) && !e.repeat) this.snap = true;
+      if (act || k.startsWith("arrow")) e.preventDefault();
       return;
     }
     if (ph === "live") {
-      if (space) {
+      if (act) {
         e.preventDefault();
         if (!e.repeat && this.spaceAt < 0) this.spaceAt = performance.now();
-      } else if ((k === "enter" || k === RIGHT.interact[0]) && !e.repeat) this.queueThrow(this.sel(s), 0, 0, -1);
+      } else if (is("confirm", k) && !e.repeat) this.queueThrow(this.sel(s), 0, 0, -1);
+      if (k.startsWith("arrow")) e.preventDefault();
       return;
     }
-    if (ph === "run" && space && !e.repeat) {
-      e.preventDefault();
-      this.action = keys.has("s") || keys.has("arrowdown") ? 2 : 1;
+    if (ph === "run" && !e.repeat) {
+      if (act) {
+        e.preventDefault();
+        this.action = 1;
+      } else if (is("dive", k)) this.action = 2;
       return;
     }
-    if (ph === "rival" && (space || k === "enter") && !e.repeat) {
+    if (ph === "rival" && (act || is("confirm", k)) && !e.repeat) {
       e.preventDefault();
       this.snap = true;
     }
@@ -129,11 +176,11 @@ export class FootballInput {
     const space = e.key === " " || e.code === "Space";
     if (!space || this.spaceAt < 0) return;
     const s = this.state();
-    const held = performance.now() - this.spaceAt;
+    const ms = performance.now() - this.spaceAt;
     this.spaceAt = -1;
     if (!s || s.phase !== "live" || !this.enabled()) return;
     e.preventDefault();
-    this.queueThrow(this.sel(s), 0, 0, held < AUTO_TAP_MS ? -1 : Math.min(1, held / 1000 / POWER_FILL_S));
+    this.queueThrow(this.sel(s), 0, 0, ms < AUTO_TAP_MS ? -1 : Math.min(1, ms / 1000 / POWER_FILL_S));
   };
 
   private queueThrow(target: number, x: number, y: number, power: number) {
@@ -142,7 +189,7 @@ export class FootballInput {
     this.throwY = y;
     this.throwP = power;
   }
-  /** QA / HUD entry points. */
+  /** HUD / QA entry points. */
   queueSnap() {
     this.snap = true;
   }
@@ -152,38 +199,39 @@ export class FootballInput {
   queueTarget(i: number) {
     this.queueThrow(i, 0, 0, -1);
   }
+  queueAction(n: 1 | 2) {
+    this.action = n;
+  }
+  queueKick() {
+    this.kickPress = true;
+  }
+  /** The kick screen reads (and clears) one press per frame. */
+  takeKickPress() {
+    const p = this.kickPress;
+    this.kickPress = false;
+    return p;
+  }
   cancel() {
     this.down = this.dragging = false;
     this.spaceAt = -1;
     this.aim.kind = 0;
+    this.kickPress = false;
   }
 
   /* ------------------------------------------------------------- pointer */
-  private toFrame(clientX: number, clientY: number, out: Float64Array) {
-    const v = this.view();
-    const r = this.rect;
-    out[0] = ((clientX - r.left) * (v?.LW ?? 1)) / r.width;
-    out[1] = ((clientY - r.top) * (v?.LH ?? 1)) / r.height;
-    return out;
+  private frame(clientX: number, clientY: number) {
+    return toFrame(clientX, clientY, this.layout(), scratch);
   }
   /** CSS px → frame px. */
   private css(n: number) {
-    const v = this.view();
-    return (n * (v?.LW ?? 1)) / this.rect.width;
+    return (n * LW) / this.layout().cssW;
   }
-  private receiverNear(clientX: number, clientY: number): number {
-    const s = this.state(),
-      v = this.view();
-    if (!s || !v) return 0;
-    const p = this.toFrame(clientX, clientY, scratch);
-    const px = p[0],
-      py = p[1];
+  private near(s: GameState, v: ViewState, fx: number, fy: number, from: number, to: number): number {
     let best = this.css(HIT_CSS),
-      who = 0;
-    const out = rxOut;
-    for (let i = T1; i < T1 + TARGETS; i++) {
-      receiverAt(v, s, i, out);
-      const d = Math.hypot(out[0] - px, out[1] - py);
+      who = -1;
+    for (let i = from; i < to; i++) {
+      receiverAt(v, s, i, rxOut);
+      const d = Math.hypot(rxOut[0] - fx, rxOut[1] - fy);
       if (d < best) {
         best = d;
         who = i;
@@ -191,13 +239,27 @@ export class FootballInput {
     }
     return who;
   }
+  /** Receiver (1–4) under a client point, or 0. */
+  receiverNear(clientX: number, clientY: number): number {
+    const s = this.state(),
+      v = this.view();
+    if (!s || !v) return 0;
+    const p = this.frame(clientX, clientY);
+    return Math.max(0, this.near(s, v, p[0], p[1], T1, T1 + TARGETS));
+  }
 
   pointerDown = (e: PointerEvent) => {
     if (!this.enabled()) return;
-    const s = this.state();
-    if (!s) return;
+    const s = this.state(),
+      v = this.view();
+    if (!s || !v) return;
     this.setLast(e.pointerType === "mouse" ? "pointer" : "touch");
     if (e.pointerType === "touch") this.touches++;
+    if (s.phase === "kick") {
+      this.kickPress = true;
+      e.preventDefault();
+      return;
+    }
     if (this.down) {
       // A second finger while one is down: dive (runner).
       if (s.phase === "run" && this.touches >= 2) this.action = 2;
@@ -205,11 +267,16 @@ export class FootballInput {
     }
     this.down = true;
     this.pid = e.pointerId;
-    this.sx = this.cx = e.clientX;
-    this.sy = this.cy = e.clientY;
+    this.sx = e.clientX;
+    this.sy = e.clientY;
+    const p = this.frame(e.clientX, e.clientY);
+    this.fx0 = this.fx = p[0];
+    this.fy0 = this.fy = p[1];
     this.t0 = performance.now();
     this.dragging = false;
-    this.onRx = s.phase === "live" ? this.receiverNear(e.clientX, e.clientY) : 0;
+    this.swiped = false;
+    this.onRx = s.phase === "live" ? Math.max(0, this.near(s, v, p[0], p[1], T1, T1 + TARGETS)) : 0;
+    this.onQb = s.phase === "live" && !this.onRx && this.near(s, v, p[0], p[1], QB, QB + 1) === QB;
     this.touchSteer = 0;
     e.preventDefault();
   };
@@ -217,18 +284,39 @@ export class FootballInput {
     const s = this.state(),
       v = this.view();
     if (!s || !v) return;
+    const p = this.frame(e.clientX, e.clientY);
     if (e.pointerType === "mouse" && !this.down) {
-      this.hover = s.phase === "live" ? this.receiverNear(e.clientX, e.clientY) : 0;
-      this.steerX = fieldAtX(v, this.toFrame(e.clientX, e.clientY, scratch)[0]);
+      this.hover = s.phase === "live" ? Math.max(0, this.near(s, v, p[0], p[1], T1, T1 + TARGETS)) : 0;
+      this.steerX = fieldXAt(p[1]);
       return;
     }
     if (!this.down || e.pointerId !== this.pid) return;
-    this.cx = e.clientX;
-    this.cy = e.clientY;
-    const moved = Math.hypot(this.cx - this.sx, this.cy - this.sy);
+    this.fx = p[0];
+    this.fy = p[1];
+    const moved = Math.hypot(e.clientX - this.sx, e.clientY - this.sy);
     if (s.phase === "run") {
-      if (e.pointerType === "mouse") this.steerX = fieldAtX(v, this.toFrame(e.clientX, e.clientY, scratch)[0]);
-      else this.touchSteer = Math.max(-1, Math.min(1, (this.cx - this.sx) / 40));
+      if (e.pointerType === "mouse") this.steerX = fieldXAt(p[1]);
+      else {
+        // Drag up/down steers; a fast flick up/down jukes, a flick right dives.
+        const dy = (p[1] - this.fy0) / this.css(40),
+          dx = p[0] - this.fx0;
+        this.touchSteer = Math.max(-1, Math.min(1, dy));
+        const quick = performance.now() - this.t0 < TAP_MS;
+        if (!this.swiped && quick && moved > SWIPE_CSS) {
+          this.swiped = true;
+          if (dx > Math.abs(p[1] - this.fy0) * 1.5) this.action = 2;
+          else {
+            this.touchSteer = dy > 0 ? 1 : -1;
+            this.action = 1;
+          }
+        }
+      }
+      return;
+    }
+    if (s.phase === "live" && this.onQb) {
+      this.moveOn = true;
+      this.mx = fieldXAt(p[1]);
+      this.my = fieldYAt(p[0], v.camY);
       return;
     }
     if (s.phase === "live" && moved > DRAG_CSS) this.dragging = true;
@@ -255,19 +343,21 @@ export class FootballInput {
     }
     if (s.phase === "run") {
       this.touchSteer = 0;
-      if (moved < TAP_CSS) {
+      if (moved < TAP_CSS && !this.swiped) {
         const now = performance.now();
-        // Double-click / double-tap dives; one click jukes.
+        // Double-click / double-tap dives; one click jukes (toward the pointer's side).
         this.action = now - this.lastTap < 320 ? 2 : 1;
         this.lastTap = now;
       }
       return;
     }
     if (s.phase !== "live") return;
+    if (this.onQb && !quick) return;
     if (wasDrag) {
       if (moved < DRAG_CSS) return; // dragged back inside the dead zone: cancelled
-      this.aimPoint(s, v);
-      this.queueThrow(-1, this.aim.x, this.aim.y, Math.min(1, Math.hypot(this.aim.x - s.x[QB], this.aim.y - s.y[QB]) / MAX_RANGE));
+      this.aimPoint(s);
+      // The pull sets direction and power; the rules magnetise the target and judge the power.
+      this.queueThrow(-1, this.aim.x, this.aim.y, this.aim.power);
       return;
     }
     if (this.onRx) {
@@ -275,10 +365,10 @@ export class FootballInput {
       return;
     }
     if (quick) {
-      const p = this.toFrame(e.clientX, e.clientY, scratch);
+      const p = this.frame(e.clientX, e.clientY);
       this.moveOn = true;
-      this.mx = fieldAtX(v, p[0]);
-      this.my = fieldAtY(v, p[1]);
+      this.mx = fieldXAt(p[1]);
+      this.my = fieldYAt(p[0], v.camY);
     }
   };
   /** A capture lost without a pointerup (e.g. the window lost focus) ends the gesture. */
@@ -291,43 +381,50 @@ export class FootballInput {
     this.touches = 0;
   };
 
-  /** The slingshot's landing point: opposite the drag, full range at FULL_DRAG of the canvas height. */
-  private aimPoint(s: GameState, v: ViewState) {
-    const dx = this.sx - this.cx,
-      dy = this.sy - this.cy;
-    const len = Math.hypot(dx, dy) || 1;
-    const yards = Math.min(MAX_RANGE, (len / (FULL_DRAG * this.rect.height)) * MAX_RANGE);
-    let x = s.x[QB] + (dx / len) * yards,
-      y = s.y[QB] - (dy / len) * yards;
-    // Show where the magnet will take it.
+  /** The slingshot: opposite the pull, full range at FULL_DRAG logical px; shows the receiver the magnet will take and whether the power is perfect. */
+  private aimPoint(s: GameState) {
+    // Screen pull reversed: screen right is downfield (field y), screen down is across (field x).
+    const dxs = this.fx0 - this.fx,
+      dys = this.fy0 - this.fy;
+    const len = Math.hypot(dxs, dys) || 1;
+    const yards = Math.min(MAX_RANGE, (len / FULL_DRAG) * MAX_RANGE);
+    const x = s.x[QB] + (dys / len) * yards,
+      y = s.y[QB] + (dxs / len) * yards;
     const magnet = s.rival >= 4 ? MAGNET_HARD : MAGNET;
-    let best = magnet;
+    let best = magnet,
+      who = 0;
     for (let i = T1; i < T1 + TARGETS; i++) {
       const l = leadPoint(s, i);
       const d = Math.hypot(l[0] - x, l[1] - y);
       if (d < best) {
         best = d;
-        this.hover = i;
+        who = i;
       }
     }
-    if (best < magnet) {
-      const l = leadPoint(s, this.hover);
-      x = l[0];
-      y = l[1];
+    const a = this.aim;
+    a.x = x;
+    a.y = y;
+    a.power = Math.min(1, yards / MAX_RANGE);
+    a.magnet = who > 0;
+    a.perfect = false;
+    if (who) {
+      this.hover = who;
+      const l = leadPoint(s, who);
+      a.mx = l[0];
+      a.my = l[1];
+      a.pStar = Math.min(1, l[3] / MAX_RANGE);
+      a.perfect = Math.abs(a.power - a.pStar) <= PERFECT_BAND;
     }
-    void v;
-    this.aim.x = x;
-    this.aim.y = y;
   }
 
   /** Fills this tick's input. */
   fill(out: TickInput, s: GameState) {
-    const v = this.view();
     const on = this.enabled();
-    const kx = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
-    const ky = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
+    moveFromKeys(held("up"), held("down"), held("left"), held("right"), mv);
+    const kx = mv.moveX,
+      ky = mv.moveY;
     out.moveX = out.moveY = 0;
-    out.sprint = on && keys.has("shift");
+    out.sprint = on && held("sprint");
     if (on && s.phase === "live") {
       if (kx || ky) {
         this.moveOn = false;
@@ -337,7 +434,7 @@ export class FootballInput {
         const dx = this.mx - s.x[QB],
           dy = this.my - s.y[QB];
         const d = Math.hypot(dx, dy);
-        if (d < 0.35) this.moveOn = false;
+        if (d < 0.35) this.moveOn = this.down && this.onQb;
         else {
           out.moveX = dx / d;
           out.moveY = dy / d;
@@ -349,7 +446,7 @@ export class FootballInput {
         out.moveX = kx;
         out.moveY = ky;
       } else if (this.last === "touch") out.moveX = this.touchSteer;
-      else if (this.last === "pointer" && Number.isFinite(this.steerX)) out.moveX = Math.max(-1, Math.min(1, (this.steerX - s.x[s.carrier]) / 2.5));
+      else if (this.last === "pointer" && Number.isFinite(this.steerX) && s.carrier >= 0) out.moveX = Math.max(-1, Math.min(1, (this.steerX - s.x[s.carrier]) / 2.5));
     }
     out.snap = this.snap;
     out.pick = this.pick;
@@ -372,9 +469,9 @@ export class FootballInput {
       this.aim.y = l[1];
       this.aim.pStar = neededPowerFor(s, s.selected);
       this.aim.power = Math.min(1, (performance.now() - this.spaceAt) / 1000 / POWER_FILL_S);
-    } else if (s.phase === "live" && this.dragging && v) {
+    } else if (s.phase === "live" && this.dragging) {
       this.aim.kind = 2;
-      this.aimPoint(s, v);
+      this.aimPoint(s);
     } else this.aim.kind = 0;
     if (s.phase !== "live") this.hover = 0;
     return out;

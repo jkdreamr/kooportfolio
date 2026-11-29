@@ -207,16 +207,16 @@ export const MEDALS: Readonly<Record<MedalGame, MedalSpec>> = {
       atLeast("blackjack.stack", 800, "A stack of 800"),
     ],
   },
-  // Written by Lantern League (scenes/football): wins per rival, the
-  // season (all six beaten) and the stars summed over the six rivals.
+  // Written by football (scenes/football): wins per week (w0…w5), the
+  // season (all six weeks won) and the stars summed over the six weeks.
   football: {
     name: "Football",
     top: "Dynasty",
     tiers: [
       atLeast("football.wins.*", 1, "Win a game"),
-      atLeast("football.wins.coyotes", 1, "Beat the Coyotes"),
-      atLeast("football.season", 1, "Beat all six rivals"),
-      atLeast("football.stars-total", 18, "Three stars against every rival"),
+      atLeast("football.wins.w3", 1, "Win Week 4"),
+      atLeast("football.season", 1, "Win The Championship"),
+      atLeast("football.stars-total", 18, "Three stars in every week"),
     ],
   },
   // Written by golf (scenes/golf/finish.ts): the best full round per
