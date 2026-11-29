@@ -34,7 +34,7 @@ export type Aim = {
   mx: number;
   my: number;
   magnet: boolean;
-  /** The last release's pop text: grade (2 perfect, 4 long, 5 pump fake, 6 short; −1 none), when (performance.now ms), where (field yd). */
+  /** The last release's pop text: grade (2 perfect, 4 long, 5 pump fake, 6 short; −1 none), when (view clock s; −1 = not drawn yet), where (field yd). */
   pop: number;
   popAt: number;
   popX: number;
@@ -295,7 +295,7 @@ function drawVsTags(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
 /** A ground ellipse of half-width w (whole pixels, no allocation). */
 function ellipse(g: CanvasRenderingContext2D, cx: number, cy: number, colour: string, w: number) {
   const h = Math.max(2, Math.round(w * 0.4));
-  const n = Math.max(12, w * 4);
+  const n = Math.max(16, w * 8);
   g.fillStyle = colour;
   for (let k = 0; k < n; k++) {
     const t = (k / n) * Math.PI * 2;
@@ -348,14 +348,15 @@ function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
   const d = Math.min(MAX_RANGE, Math.hypot(ex - qx, ey - qy));
   const T = flightTime(d);
   const colour = a.state === 2 ? C.go : off ? C.stop : a.kind === 1 ? C.amber : C.chalk;
-  // Charge: dots up to the fill are bright, the rest dim; the slingshot is lit all along.
+  // Charge: dots up to the fill are bright, the rest dim; the slingshot is lit all along. A dot every ~3 px.
   const lit = a.kind === 1 && a.state === 1 ? Math.min(1, a.fill) : 1;
-  for (let n = 1; n <= 20; n++) {
-    const t = (n / 20) * T;
-    const k = n / 20;
+  const N = Math.max(20, Math.min(60, Math.round((Math.hypot(ex - qx, ey - qy) * PX_PER_YD) / 3)));
+  for (let n = 1; n <= N; n++) {
+    const t = (n / N) * T;
+    const k = n / N;
     const x = viewX(v, qy + (ey - qy) * k),
       y = viewY(v, qx + (ex - qx) * k);
-    if (n % 2 === 0) {
+    if (n % 3 === 0) {
       g.fillStyle = C.shadow;
       g.fillRect(x, y, 1, 1);
     }
@@ -394,20 +395,28 @@ function drawAim(g: CanvasRenderingContext2D, s: GameState, v: ViewState) {
     if (a.kind === 1 && a.state === 1) ellipse(g, mx, my, C.amber, 8 + Math.round(12 * (1 - Math.min(1, a.fill))));
   }
   if (off) {
-    const lx = viewX(v, a.landY),
-      ly = viewY(v, a.landX);
+    // Where it comes down (kept inside the frame when it sails out of bounds).
+    const lx = Math.max(6, Math.min(LW - 7, viewX(v, a.landY))),
+      ly = Math.max(FIELD_TOP + 3, Math.min(LH - 4, viewY(v, a.landX)));
     ellipse(g, lx, ly, C.stop, 5);
     cross(g, lx, ly, C.stop);
     if (a.to >= T1) ring(g, viewX(v, s.y[a.to]), viewY(v, s.x[a.to]), C.stop, 9);
   }
-  if (a.kind === 1 && v.coach) label(g, a.state === 2 ? "LET GO" : a.state === 3 ? "LATE" : a.state === 4 ? "TOO LONG" : "HOLD", mx, my - 34, a.state === 2 ? C.go : a.state === 4 ? C.stop : C.chalk);
+  // Coach words above the receiver's badge, so they cover neither.
+  if (a.kind === 1 && v.coach) {
+    const above = Math.min(my, a.to >= T1 ? viewY(v, s.x[a.to]) : my) - CELL - 20;
+    const top = above >= FIELD_TOP ? above : Math.max(my, a.to >= T1 ? viewY(v, s.x[a.to]) : my) + 8;
+    label(g, a.state === 2 ? "LET GO" : a.state === 3 ? "LATE" : a.state === 4 ? "TOO LONG" : "HOLD", mx, top, a.state === 2 ? C.go : a.state === 4 ? C.stop : C.chalk);
+  }
 }
 
 /** 0.7 s after a release: PERFECT / LONG / SHORT at the landing point, PUMP FAKE at the QB. */
 function drawPop(g: CanvasRenderingContext2D, v: ViewState) {
   const a = v.aim;
   if (a.pop < 0) return;
-  if (performance.now() - a.popAt > 700) {
+  // The view's clock (capped per frame), so a hitch cannot swallow the text.
+  if (a.popAt < 0) a.popAt = v.time;
+  if (v.time - a.popAt > 0.7) {
     a.pop = -1;
     return;
   }

@@ -416,7 +416,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
           setHoldPrompt(true);
         }
         if (holdAt.current > 0) {
-          if (performance.now() - holdAt.current > 6000 || s.phase !== "live") {
+          if ((performance.now() - holdAt.current > 6000 && ctl.chargeAt < 0) || s.phase !== "live") {
             holdAt.current = -2;
             setHoldPrompt(false);
           } else dt *= 0.35;
@@ -463,6 +463,8 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
         }
         if (acc.current > DT * 30) acc.current = 0;
       }
+      // The charge's aim every frame (smooth in slow motion), not just on ticks.
+      if (!bot.current) ctl.track(s);
     }
     v.throwT += rawDt;
     v.catchT += rawDt;
@@ -704,6 +706,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
             lastGrade: ctl.lastGrade,
             sweet: s && s.phase === "live" ? [1, 2, 3, 4].map((i) => +sweetS(neededPowerFor(s, i)).toFixed(3)) : [],
             perfect: s?.perfect ?? false,
+            thrownTo: s?.thrownTo ?? 0,
             charged: chargedRef.current,
             holdPrompt: holdAt.current > 0,
           };
@@ -733,6 +736,7 @@ export default function FootballApp({ onExit, hidden, setBoard }: FootballProps)
           } else if (name === "pause") qa.current.setPaused(!!value);
           else if (name === "menu") qa.current.toMenu((value as Screen) ?? "home");
           else if (name === "upright") qa.current.goUpright();
+          else if (name === "hold") ctl.qaHold = value === null || value === undefined ? -1 : Number(value);
           else if (name === "rate") rate.current = Math.max(0.03, Math.min(1, Number(value) || 1));
         },
       });

@@ -48,6 +48,8 @@ const SWIPE_CSS = 28;
 /** Logical px of slingshot pull for full range. */
 export const FULL_DRAG = 90;
 
+/** When the event happened (its timeStamp, same clock as performance.now), so a slow frame does not stretch a hold. */
+const when = (e: Event) => (e.timeStamp > 0 && e.timeStamp <= performance.now() ? e.timeStamp : performance.now());
 const IGNORE = "button, input, select, textarea, a, [contenteditable]";
 const scratch = new Float64Array(2);
 const rxOut = new Float64Array(2);
@@ -75,11 +77,12 @@ export class FootballInput {
   chargeAt = -1;
   chargeTo = 0;
   private chargeBy = "";
-  /** A released charge, graded in fill() against the tick's own state (hold s, −1 = none). */
-  private relHold = -1;
-  private relTo = 0;
+  /** The hold the running charge shows (s): it advances at most 0.1 s a frame, so a hitch cannot pump-fake a key already let go. */
+  private shown = 0;
   /** Charged releases (grade ≥ 1) and pump fakes, for the save and the sounds. */
   onRelease: ((grade: number) => void) | null = null;
+  /** QA only: a fixed hold (s) for still captures; −1 = the clock. */
+  qaHold = -1;
   /** The last charged release's grade (−1 none), for QA. */
   lastGrade = -1;
   /** Pointer gesture (client px for distances, frame px for aims). */
@@ -154,7 +157,10 @@ export class FootballInput {
       this.select = n;
       // Live: the number throws. A press starts the charge; a second number while charging moves it.
       if (ph === "live" && !e.repeat) {
-        if (this.chargeAt < 0) this.chargeAt = performance.now();
+        if (this.chargeAt < 0) {
+          this.chargeAt = when(e);
+          this.shown = 0;
+        }
         this.chargeTo = n;
         this.chargeBy = e.code;
       }
@@ -177,7 +183,8 @@ export class FootballInput {
       if (act) {
         e.preventDefault();
         if (!e.repeat && this.chargeAt < 0) {
-          this.chargeAt = performance.now();
+          this.chargeAt = when(e);
+          this.shown = 0;
           this.chargeTo = this.sel(s);
           this.chargeBy = e.code || "Space";
         }
@@ -200,16 +207,34 @@ export class FootballInput {
   keyUp = (e: KeyboardEvent) => {
     if (this.chargeAt < 0 || this.chargeBy === "ptr" || (e.code || "Space") !== this.chargeBy) return;
     if (e.code === "Space") e.preventDefault();
-    this.release();
+    this.release(when(e));
   };
   /** Ends the charge; fill() grades it on the next tick. */
-  private release() {
+  private release(at: number) {
     const s = this.state();
-    const hold = (performance.now() - this.chargeAt) / 1000;
+    const hold = this.qaHold >= 0 ? this.qaHold : (at - this.chargeAt) / 1000;
     this.chargeAt = -1;
     if (!s || s.phase !== "live" || !this.enabled()) return;
-    this.relHold = hold;
-    this.relTo = this.chargeTo;
+    // Graded against the state the next tick steps from, so a perfect power is exactly its p*.
+    const to = this.chargeTo;
+    const a = this.aim;
+    a.kind = 0;
+    const pStar = neededPowerFor(s, to);
+    const g = gradeCharge(hold, pStar);
+    const power = chargePower(g, hold, pStar);
+    const l = leadPoint(s, to);
+    const lx = l[0],
+      ly = l[1];
+    if (g === G_PUMP) this.pop(G_PUMP, s.x[QB], s.y[QB]);
+    else {
+      this.queueThrow(to, 0, 0, power);
+      if (g === G_OVER) {
+        this.landAt(s, lx, ly, power);
+        this.pop(g, a.landX, a.landY);
+      } else if (g === G_PERFECT) this.pop(g, lx, ly);
+    }
+    this.lastGrade = g;
+    if (g >= 1) this.onRelease?.(g);
   }
 
   private queueThrow(target: number, x: number, y: number, power: number) {
@@ -242,7 +267,7 @@ export class FootballInput {
   }
   cancel() {
     this.down = this.dragging = false;
-    this.chargeAt = this.relHold = -1;
+    this.chargeAt = -1;
     this.aim.kind = 0;
     this.kickPress = false;
   }
@@ -301,7 +326,7 @@ export class FootballInput {
     const p = this.frame(e.clientX, e.clientY);
     this.fx0 = this.fx = p[0];
     this.fy0 = this.fy = p[1];
-    this.t0 = performance.now();
+    this.t0 = when(e);
     this.dragging = false;
     this.swiped = false;
     this.onRx = s.phase === "live" ? Math.max(0, this.near(s, v, p[0], p[1], T1, T1 + TARGETS)) : 0;
@@ -309,6 +334,7 @@ export class FootballInput {
     // Press and hold on a receiver: the same charge as a held number.
     if (this.onRx) {
       this.chargeAt = this.t0;
+      this.shown = 0;
       this.chargeTo = this.onRx;
       this.chargeBy = "ptr";
     }
@@ -405,7 +431,7 @@ export class FootballInput {
       return;
     }
     if (this.onRx) {
-      if (this.chargeAt >= 0 && this.chargeBy === "ptr") this.release();
+      if (this.chargeAt >= 0 && this.chargeBy === "ptr") this.release(when(e));
       return;
     }
     if (quick) {
@@ -479,9 +505,43 @@ export class FootballInput {
   private pop(grade: number, x: number, y: number) {
     const a = this.aim;
     a.pop = grade;
-    a.popAt = performance.now();
+    a.popAt = -1; // the view stamps it with its clock on the first frame drawn
     a.popX = x;
     a.popY = y;
+  }
+
+  /** The running charge: its aim (also called every frame, so the fill moves smoothly in slow motion) and the pump fake. */
+  track(s: GameState) {
+    const a = this.aim;
+    if (this.chargeAt < 0 || s.phase !== "live" || !this.enabled()) {
+      if (a.kind === 1) a.kind = 0;
+      return;
+    }
+    const to = this.chargeTo;
+    const raw = this.qaHold >= 0 ? this.qaHold : (performance.now() - this.chargeAt) / 1000;
+    const hold = this.qaHold >= 0 ? raw : Math.min(raw, this.shown + 0.1);
+    this.shown = hold;
+    const pStar = neededPowerFor(s, to);
+    const g = gradeCharge(hold, pStar);
+    if (g === G_PUMP) {
+      // Held far too long: the QB pump-fakes and nothing is thrown (press again to throw).
+      this.chargeAt = -1;
+      if (this.chargeBy === "ptr") this.onRx = 0;
+      this.pop(G_PUMP, s.x[QB], s.y[QB]);
+      this.lastGrade = G_PUMP;
+      this.onRelease?.(G_PUMP);
+    } else {
+      const l = leadPoint(s, to);
+      a.kind = 1;
+      a.to = to;
+      a.x = a.mx = l[0];
+      a.y = a.my = l[1];
+      a.pStar = pStar;
+      a.fill = chargeFill(hold, pStar);
+      a.state = g === G_PERFECT ? 2 : g === 3 ? 3 : g === G_OVER ? 4 : 1;
+      a.power = g === G_OVER ? chargePower(g, hold, pStar) : pStar;
+      if (g === G_OVER) this.landAt(s, a.x, a.y, a.power);
+    }
   }
 
   /** Fills this tick's input. */
@@ -489,55 +549,8 @@ export class FootballInput {
     const on = this.enabled();
     const a = this.aim;
     a.kind = 0;
-    if (on && s.phase === "live") {
-      if (this.relHold >= 0) {
-        // Grade the release against this tick's state: a perfect power is exactly this tick's p*.
-        const to = this.relTo,
-          hold = this.relHold;
-        this.relHold = -1;
-        const pStar = neededPowerFor(s, to);
-        const g = gradeCharge(hold, pStar);
-        const power = chargePower(g, hold, pStar);
-        const l = leadPoint(s, to);
-        if (g === G_PUMP) this.pop(G_PUMP, s.x[QB], s.y[QB]);
-        else {
-          this.queueThrow(to, 0, 0, power);
-          if (g === G_OVER) {
-            this.landAt(s, l[0], l[1], power);
-            this.pop(g, a.landX, a.landY);
-          } else if (g === G_PERFECT) this.pop(g, l[0], l[1]);
-        }
-        this.lastGrade = g;
-        if (g >= 1) this.onRelease?.(g);
-      } else if (this.chargeAt >= 0) {
-        const to = this.chargeTo;
-        const hold = (performance.now() - this.chargeAt) / 1000;
-        const pStar = neededPowerFor(s, to);
-        const g = gradeCharge(hold, pStar);
-        if (g === G_PUMP) {
-          // Held far too long: the QB pump-fakes and nothing is thrown (press again to throw).
-          this.chargeAt = -1;
-          if (this.chargeBy === "ptr") this.onRx = 0;
-          this.pop(G_PUMP, s.x[QB], s.y[QB]);
-          this.lastGrade = G_PUMP;
-          this.onRelease?.(G_PUMP);
-        } else {
-          const l = leadPoint(s, to);
-          a.kind = 1;
-          a.to = to;
-          a.x = a.mx = l[0];
-          a.y = a.my = l[1];
-          a.pStar = pStar;
-          a.fill = chargeFill(hold, pStar);
-          a.state = g === G_PERFECT ? 2 : g === 3 ? 3 : g === G_OVER ? 4 : 1;
-          a.power = g === G_OVER ? chargePower(g, hold, pStar) : pStar;
-          if (g === G_OVER) this.landAt(s, a.x, a.y, a.power);
-        }
-      }
-    } else {
-      this.relHold = -1;
-      if (s.phase !== "live") this.chargeAt = -1;
-    }
+    if (on && s.phase === "live") this.track(s);
+    else if (s.phase !== "live") this.chargeAt = -1;
     moveFromKeys(held("up"), held("down"), held("left"), held("right"), mv);
     const kx = mv.moveX,
       ky = mv.moveY;
