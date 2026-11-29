@@ -357,12 +357,14 @@ EXTRA["banner-rush"] = async (browser) => {
     await page.keyboard.press("Space");
     await page.keyboard.press("Enter");
     await sleep(3000);
-    const units = await page.evaluate(() => window.__qa.bannerRush.state().units);
-    const mine = units.filter((u) => u.side === 0 && u.y > 14).length,
-      theirs = units.filter((u) => u.side === 1 && u.y < 14).length;
+    const st = await page.evaluate(() => window.__qa.bannerRush.state());
+    const mine = st.units.filter((u) => u.side === 0 && u.y > 14).length,
+      theirs = st.units.filter((u) => u.side === 1 && u.y < 14).length;
     await snap(page, "banner-rush-placed");
-    if (!mine || !theirs) throw new Error(`units: P1 ${mine}, P2 ${theirs} (${units.length - n0} new)`);
-    return `P1 ${mine}, P2 ${theirs} on their own halves`;
+    // Each placed something: a troop on its own half, or a spell (P2's pick may be one): Glow was spent.
+    const spent = [st.glow[0] < 9.9, st.glow[1] < 9.9];
+    if (!mine || !spent[1]) throw new Error(`P1 units ${mine}; Glow ${st.glow.map((g) => g.toFixed(1)).join(" / ")} (${st.units.length - n0} new units)`);
+    return `P1 ${mine} unit(s) on its half; P2 ${theirs} unit(s); Glow ${st.glow.map((g) => g.toFixed(1)).join(" / ")}`;
   }, { gate, page });
   await finish(page, gate, group, "banner-rush", store0, prog0, async () => {
     await page.evaluate(() => {

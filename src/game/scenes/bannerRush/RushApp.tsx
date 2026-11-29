@@ -476,7 +476,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
       });
       const mins = Math.floor(end.seconds / 60);
       window.setTimeout(
-        () => vsApi.current?.result({ winner: w, score: `${end.banners[0]}–${end.banners[1]}`, detail: `Banners · ${mins}:${String(end.seconds % 60).padStart(2, "0")}` }),
+        () => vsApi.current?.result({ winner: w, score: `${end.banners[0]}–${end.banners[1]}`, detail: `Banners · ${mins}:${String(end.seconds % 60).padStart(2, "0")} played` }),
         reduced() ? 600 : 2600,
       );
       return;
