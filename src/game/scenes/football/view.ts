@@ -200,7 +200,8 @@ export function drawFrame(g: CanvasRenderingContext2D, s: GameState, v: ViewStat
   if (live && v.keys) ring(g, viewX(v, s.y[s.selected]), viewY(v, s.x[s.selected]), C.amber, 8);
   if (live && v.hover >= T1) {
     // Pointer and touch: the hover ring carries the coverage tint (no badges there).
-    const open = !v.keys && s.phase === "live" && tintFor(s.mode, s.rival, true) ? throwOpenness(s, v.hover) : 1;
+    // Not while aiming: then red means "too long".
+    const open = !v.keys && s.phase === "live" && v.aim.kind === 0 && tintFor(s.mode, s.rival, true) ? throwOpenness(s, v.hover) : 1;
     ring(g, viewX(v, s.y[v.hover]), viewY(v, s.x[v.hover]), open >= OPEN_SAFE ? C.go : open < 0.5 ? C.stop : C.chalk, 9);
   }
   // Keyboard, before a press: a faint ground line to where the selected receiver will be.
