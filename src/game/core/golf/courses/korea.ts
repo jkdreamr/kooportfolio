@@ -47,8 +47,8 @@ const firstTerrace: Hole = {
   paths: [{ pts: [[8, 4], [24, -60], [26, -130], [28, -300]] }],
   rocks: [{ x: -25, z: -95, r: 2.6, h: 1.5 }],
   trees: [
-    { pts: [[-36, 0], [-70, 0], [-70, -340], [-36, -340]], species: "pine", density: 0.45, seed: 31 },
-    { pts: [[28, -110], [60, -110], [60, -340], [28, -340]], species: "pine", density: 0.45, seed: 32 },
+    { pts: [[-36, 0], [-70, 0], [-70, -340], [-36, -340]], species: "pine", density: 0.6, seed: 31 },
+    { pts: [[28, -110], [60, -110], [60, -340], [28, -340]], species: "pine", density: 0.6, seed: 32 },
   ],
   frame: PINES,
   green: { x: -8, z: -320, rx: 13, rz: 14, rot: 0.1, fringe: 1.4, tilt: [0, 0], tiers: [], mounds: [], bowl: 0.22 },
@@ -104,8 +104,8 @@ const lantern: Hole = {
     { x: 29, z: -94, r: 2.4, h: 1.4 },
   ],
   trees: [
-    { pts: [[-34, 10], [-70, 10], [-70, -170], [-48, -170]], species: "maple", density: 0.45, seed: 33 },
-    { pts: [[34, 10], [70, 10], [70, -170], [44, -170]], species: "pine", density: 0.45, seed: 34 },
+    { pts: [[-34, 10], [-70, 10], [-70, -170], [-48, -170]], species: "maple", density: 0.6, seed: 33 },
+    { pts: [[34, 10], [70, 10], [70, -170], [44, -170]], species: "pine", density: 0.6, seed: 34 },
   ],
   frame: PINES,
   green: { x: 0, z: -135, rx: 13, rz: 11, rot: 0, fringe: 1.4, tilt: [0, -0.014], tiers: [], mounds: [] },
@@ -155,7 +155,7 @@ const switchback: Hole = {
   paths: [{ pts: [[-8, 4], [-30, -100], [-28, -240], [20, -350]] }],
   rocks: [],
   trees: [
-    { pts: [[30, -120], [80, -120], [90, -250], [50, -250]], species: "pine", density: 0.55, seed: 35 },
+    { pts: [[30, -120], [80, -120], [90, -250], [50, -250]], species: "pine", density: 0.65, seed: 35 },
     { pts: [[-30, 0], [-70, 0], [-70, -330], [-30, -330]], species: "pine", density: 0.4, seed: 36 },
   ],
   frame: PINES,
@@ -200,7 +200,7 @@ const dragonsBack: Hole = {
     { x: -1, z: -318, r: 5, h: 2.8 },
     { x: 4, z: -331, r: 3, h: 1.8 },
   ],
-  trees: [{ pts: [[30, -20], [70, -20], [70, -500], [30, -500]], species: "pine", density: 0.45, seed: 37 }],
+  trees: [{ pts: [[30, -20], [70, -20], [70, -500], [30, -500]], species: "pine", density: 0.6, seed: 37 }],
   frame: PINES,
   green: { x: 20, z: -480, rx: 12, rz: 14, rot: 0.1, fringe: 1.4, tilt: [-0.008, 0.008], tiers: [], mounds: [] },
   pins: [
@@ -242,8 +242,8 @@ const pagoda: Hole = {
   paths: [{ pts: [[8, 4], [36, -70], [34, -170]] }],
   rocks: [],
   trees: [
-    { pts: [[-34, 10], [-70, 10], [-70, -200], [-36, -200]], species: "maple", density: 0.45, seed: 39 },
-    { pts: [[34, 10], [70, 10], [70, -200], [36, -200]], species: "pine", density: 0.45, seed: 40 },
+    { pts: [[-34, 10], [-70, 10], [-70, -200], [-36, -200]], species: "maple", density: 0.6, seed: 39 },
+    { pts: [[34, 10], [70, 10], [70, -200], [36, -200]], species: "pine", density: 0.6, seed: 40 },
   ],
   frame: PINES,
   green: { x: 0, z: -166, rx: 15, rz: 13.5, rot: 0, fringe: 1.4, tilt: [0, -0.006], tiers: [], mounds: [], falseFront: { h: 0.22, w: 3.5 } },
@@ -292,7 +292,7 @@ const nightLights: Hole = {
   paths: [{ pts: [[8, 4], [26, -80], [26, -360]] }],
   rocks: [],
   trees: [
-    { pts: [[-36, 0], [-70, 0], [-70, -330], [-36, -330]], species: "pine", density: 0.45, seed: 41 },
+    { pts: [[-36, 0], [-70, 0], [-70, -330], [-36, -330]], species: "pine", density: 0.6, seed: 41 },
     { pts: [[30, 0], [70, 0], [70, -380], [36, -380]], species: "maple", density: 0.4, seed: 42 },
   ],
   frame: PINES,

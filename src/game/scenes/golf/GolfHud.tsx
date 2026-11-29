@@ -64,7 +64,7 @@ function TeeSheet({ course }: { course: CourseId }) {
   return (
     <section className="golf-sheet" aria-labelledby="golf-sheet-title">
       <header>
-        <small>{course === "korea" ? "Night golf · metres" : "Parkland · yards"}</small>
+        <small>{course === "korea" ? "Mountain course · metres" : "Parkland · yards"}</small>
         <h1 id="golf-sheet-title">{c.name}</h1>
         <p>
           {c.holes.length} holes · par {par}
@@ -112,23 +112,22 @@ function TeeSheet({ course }: { course: CourseId }) {
 /** Play in the light of the visit, or hold the golden hour (dusk under the
  * lamps at Pine Terraces). Released when you leave the course. */
 function LightRow({ course }: { course: CourseId }) {
-  const [golden, setGolden] = useState(() => daylightClock.heldBy === "golf");
+  const [golden, setGolden] = useState(() => daylightClock.heldBy === "golf" && daylightClock.hour > 16);
+  void course;
   const set = (on: boolean) => {
-    if (on) {
-      if (daylightClock.heldBy && daylightClock.heldBy !== "golf") return;
-      daylightClock.heldBy = "golf";
-      daylightClock.hour = course === "korea" ? 18.9 : 17.7;
-    } else if (daylightClock.heldBy === "golf") daylightClock.heldBy = null;
+    if (daylightClock.heldBy && daylightClock.heldBy !== "golf") return;
+    daylightClock.heldBy = "golf";
+    daylightClock.hour = on ? 17.6 : 14.8;
     setGolden(on);
   };
   return (
     <div className="golf-sheet-row">
       <span>Light</span>
       <button className={`golf-chip${!golden ? " is-on" : ""}`} aria-pressed={!golden} onClick={() => set(false)}>
-        Now
+        Afternoon
       </button>
       <button className={`golf-chip${golden ? " is-on" : ""}`} aria-pressed={golden} onClick={() => set(true)}>
-        {course === "korea" ? "Dusk" : "Golden hour"}
+        Golden hour
       </button>
     </div>
   );

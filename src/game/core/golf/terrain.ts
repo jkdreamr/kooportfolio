@@ -536,16 +536,25 @@ export function treesOf(hole: Hole): Tree[] {
       minZ = Math.min(minZ, z);
       maxZ = Math.max(maxZ, z);
     }
-    const spacing = 10 / Math.sqrt(zone.density);
-    let k = 0;
-    for (let gx = minX; gx <= maxX; gx += spacing)
-      for (let gz = minZ; gz <= maxZ; gz += spacing) {
+    // Groves, not a grid: clusters of three to seven trees of mixed sizes,
+    // as many trees in all as the zone's density asks for.
+    const area = (maxX - minX) * (maxZ - minZ);
+    const want = Math.round((area * zone.density) / 100);
+    let k = 0,
+      made = 0;
+    for (let c = 0; made < want && c < want * 3; c++) {
+      const cx = minX + hash2(c, 21, zone.seed) * (maxX - minX),
+        cz = minZ + hash2(c, 22, zone.seed) * (maxZ - minZ);
+      if (polygonDistance(zone.pts, cx, cz) > 0) continue;
+      const n = 3 + Math.floor(hash2(c, 23, zone.seed) * 5);
+      const spread = 5 + hash2(c, 24, zone.seed) * 8;
+      for (let t = 0; t < n && made < want; t++) {
         k++;
-        const jx = (hash2(k, 1, zone.seed) - 0.5) * spacing * 0.9,
-          jz = (hash2(k, 2, zone.seed) - 0.5) * spacing * 0.9;
-        const x = gx + jx,
-          z = gz + jz;
-        if (polygonDistance(zone.pts, x, z) > 0) continue;
+        const ang = hash2(k, 1, zone.seed) * Math.PI * 2;
+        const r = spread * Math.sqrt(hash2(k, 2, zone.seed));
+        const x = cx + Math.cos(ang) * r,
+          z = cz + Math.sin(ang) * r;
+        if (polygonDistance(zone.pts, x, z) > 3) continue;
         const surf = surfaceAt(hole, x, z);
         if (surf !== "rough" && surf !== "deep" && surf !== "ob") continue;
         const { s, d } = stationOf(hole, x, z);
@@ -553,8 +562,13 @@ export function treesOf(hole: Hole): Tree[] {
         const p = SPECIES[zone.species];
         if (Math.abs(d) < hw + p.crx * 0.6 + 2) continue;
         if (greenOut(hole, tab(hole), x, z) < hole.green.fringe + 5) continue;
-        add(x, z, zone.species, 0.8 + hash2(k, 3, zone.seed) * 0.45, hash2(k, 4, zone.seed));
+        if (out.some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 9)) continue;
+        // The middle of a grove grows tallest.
+        const size = (0.7 + hash2(k, 3, zone.seed) * 0.45) * (1.15 - (0.3 * r) / spread);
+        add(x, z, zone.species, size, hash2(k, 4, zone.seed));
+        made++;
       }
+    }
   }
   // Tree lines framing the hole just beyond its bounds, both sides.
   const frame = hole.frame ?? (hole.trees[0] ? [hole.trees[0].species] : []);

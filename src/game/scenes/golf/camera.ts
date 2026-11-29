@@ -32,15 +32,18 @@ export function address(out: Pose, h: H, x: number, z: number, aim: number, reac
   // Behind and a little above the ball, pitched down so the ball sits in
   // the lower third (above the meter) and the hole runs up to the horizon.
   void reach;
-  const back = portrait ? 5.6 : 5.1;
+  const back = portrait ? 6.4 : 5.1;
   const up = portrait ? 2 : 1.65;
   const pitch = (portrait ? 12.5 : 8.5) * (Math.PI / 180);
-  out.px = x - dx * back;
-  out.pz = z - dz * back;
+  // Off to the right of the line, so the golfer (left of the ball) frames
+  // the shot instead of hiding it.
+  const side = portrait ? 0.35 : 1.5;
+  out.px = x - dx * back - dz * side;
+  out.pz = z - dz * back + dx * side;
   out.py = Math.max(y + up, h(out.px, out.pz) + 1.2);
   const far = 60;
-  out.tx = out.px + dx * Math.cos(pitch) * far;
-  out.tz = out.pz + dz * Math.cos(pitch) * far;
+  out.tx = x + dx * (Math.cos(pitch) * far - back);
+  out.tz = z + dz * (Math.cos(pitch) * far - back);
   out.ty = out.py - Math.sin(pitch) * far;
   return out;
 }

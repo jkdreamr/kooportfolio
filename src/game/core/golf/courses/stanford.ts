@@ -50,9 +50,9 @@ const arboretum: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[-44, 10], [-90, 10], [-92, -360], [-46, -360]], species: "oak", density: 0.42, seed: 3 },
-    { pts: [[44, -10], [80, -10], [80, -350], [46, -350]], species: "eucalyptus", density: 0.5, seed: 4 },
-    { pts: [[-40, -335], [40, -335], [40, -380], [-40, -380]], species: "oak", density: 0.35, seed: 5 },
+    { pts: [[-44, 10], [-90, 10], [-92, -360], [-46, -360]], species: "oak", density: 0.29, seed: 3 },
+    { pts: [[44, -10], [80, -10], [80, -350], [46, -350]], species: "eucalyptus", density: 0.35, seed: 4 },
+    { pts: [[-40, -335], [40, -335], [40, -380], [-40, -380]], species: "oak", density: 0.24, seed: 5 },
   ],
   specimens: [
     { x: -27, z: -226, species: "oak", size: 1.25 },
@@ -134,9 +134,9 @@ const dish: Hole = {
     { x: 34, z: -104, r: 1.8, h: 0.7 },
   ],
   trees: [
-    { pts: [[-36, 0], [-75, 0], [-75, -170], [-36, -170]], species: "oak", density: 0.4, seed: 7 },
-    { pts: [[36, 10], [70, 10], [70, -170], [36, -170]], species: "eucalyptus", density: 0.45, seed: 8 },
-    { pts: [[-30, -160], [30, -160], [30, -190], [-30, -190]], species: "oak", density: 0.35, seed: 9 },
+    { pts: [[-36, 0], [-75, 0], [-75, -170], [-36, -170]], species: "oak", density: 0.28, seed: 7 },
+    { pts: [[36, 10], [70, 10], [70, -170], [36, -170]], species: "eucalyptus", density: 0.32, seed: 8 },
+    { pts: [[-30, -160], [30, -160], [30, -190], [-30, -190]], species: "oak", density: 0.24, seed: 9 },
   ],
   specimens: [{ x: -22, z: -150, species: "oak", size: 1.3 }],
   green: {
@@ -214,10 +214,10 @@ const longValley: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[-18, -170], [-58, -190], [-96, -300], [-70, -322], [-26, -266]], species: "oak", density: 0.25, seed: 11 },
-    { pts: [[-40, 0], [-90, 0], [-100, -160], [-48, -160]], species: "oak", density: 0.35, seed: 12 },
-    { pts: [[44, -20], [84, -20], [84, -300], [40, -300]], species: "eucalyptus", density: 0.4, seed: 13 },
-    { pts: [[-140, -380], [-180, -380], [-180, -500], [-140, -500]], species: "oak", density: 0.4, seed: 14 },
+    { pts: [[-18, -170], [-58, -190], [-96, -300], [-70, -322], [-26, -266]], species: "oak", density: 0.17, seed: 11 },
+    { pts: [[-40, 0], [-90, 0], [-100, -160], [-48, -160]], species: "oak", density: 0.24, seed: 12 },
+    { pts: [[44, -20], [84, -20], [84, -300], [40, -300]], species: "eucalyptus", density: 0.28, seed: 13 },
+    { pts: [[-140, -380], [-180, -380], [-180, -500], [-140, -500]], species: "oak", density: 0.28, seed: 14 },
   ],
   specimens: [
     { x: -36, z: -232, species: "oak", size: 1.35 },
@@ -282,9 +282,9 @@ const sandstone: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[30, -150], [80, -150], [100, -260], [60, -260]], species: "eucalyptus", density: 0.22, seed: 15 },
-    { pts: [[-36, 0], [-80, 0], [-80, -330], [-36, -330]], species: "oak", density: 0.35, seed: 16 },
-    { pts: [[30, -360], [100, -360], [100, -390], [30, -390]], species: "oak", density: 0.35, seed: 17 },
+    { pts: [[30, -150], [80, -150], [100, -260], [60, -260]], species: "eucalyptus", density: 0.15, seed: 15 },
+    { pts: [[-36, 0], [-80, 0], [-80, -330], [-36, -330]], species: "oak", density: 0.24, seed: 16 },
+    { pts: [[30, -360], [100, -360], [100, -390], [30, -390]], species: "oak", density: 0.24, seed: 17 },
   ],
   green: {
     x: 62,
@@ -342,8 +342,8 @@ const eucalyptus: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[-44, 10], [-80, 10], [-80, -200], [-44, -200]], species: "eucalyptus", density: 0.35, seed: 19 },
-    { pts: [[44, 10], [80, 10], [80, -200], [44, -200]], species: "eucalyptus", density: 0.35, seed: 20 },
+    { pts: [[-44, 10], [-80, 10], [-80, -200], [-44, -200]], species: "eucalyptus", density: 0.24, seed: 19 },
+    { pts: [[44, 10], [80, 10], [80, -200], [44, -200]], species: "eucalyptus", density: 0.24, seed: 20 },
   ],
   green: {
     x: 0,
@@ -415,8 +415,8 @@ const homecoming: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[-40, 0], [-80, 0], [-80, -300], [-44, -300]], species: "oak", density: 0.4, seed: 23 },
-    { pts: [[-40, -300], [30, -300], [30, -330], [-40, -330]], species: "oak", density: 0.3, seed: 24 },
+    { pts: [[-40, 0], [-80, 0], [-80, -300], [-44, -300]], species: "oak", density: 0.28, seed: 23 },
+    { pts: [[-40, -300], [30, -300], [30, -330], [-40, -330]], species: "oak", density: 0.21, seed: 24 },
   ],
   specimens: [{ x: 22, z: -150, species: "eucalyptus", size: 1.2 }],
   green: {

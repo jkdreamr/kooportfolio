@@ -519,7 +519,7 @@ function World({ tier }: { tier: Tier }) {
         args={[
           backdrop,
           presented === "hub" ? 300 : presented === "golf" ? 320 : 65,
-          presented === "hub" ? 500 : presented === "golf" ? 1900 : presented === "rowing" ? 120 : 160,
+          presented === "hub" ? 500 : presented === "golf" ? 2600 : presented === "rowing" ? 120 : 160,
         ]}
       />
       <hemisphereLight

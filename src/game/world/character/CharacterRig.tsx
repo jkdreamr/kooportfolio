@@ -180,6 +180,7 @@ export function Character({
   palette,
   outfit,
   seed = 7,
+  marker = true,
 }: {
   npc?: boolean;
   player?: boolean;
@@ -191,6 +192,8 @@ export function Character({
   /** A full wardrobe outfit (overrides color/hat/palette). */
   outfit?: Outfit;
   seed?: number;
+  /** The player's locator arrow (off where the camera frames the player). */
+  marker?: boolean;
 }) {
   const root = useRef<THREE.Group>(null);
   const gait = useRef<Gait>(createGait(seed));
@@ -310,7 +313,7 @@ export function Character({
           <RigMeshes batch={batch} />
         )}
       </group>
-      {player && !npc && <PlayerMarker />}
+      {player && !npc && marker && <PlayerMarker />}
     </group>
   );
 }

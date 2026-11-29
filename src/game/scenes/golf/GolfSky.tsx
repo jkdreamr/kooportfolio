@@ -16,17 +16,21 @@ const white = new THREE.Color("#ffffff");
 
 function cloudGeometry() {
   const out: number[] = [];
+  // A cumulus: a heaped crown of rounded lobes over a flat base.
   const parts = [
-    [0, 0, 0, 1, 0.42, 0.7],
-    [0.7, -0.05, 0.2, 0.7, 0.32, 0.55],
-    [-0.75, -0.06, -0.1, 0.65, 0.3, 0.5],
-    [0.2, 0.18, -0.25, 0.55, 0.34, 0.45],
-    [-0.3, 0.1, 0.35, 0.5, 0.28, 0.4],
+    [0, 0.05, 0, 0.62, 0.5, 0.55],
+    [0.55, -0.02, 0.15, 0.5, 0.4, 0.45],
+    [-0.6, -0.04, -0.05, 0.5, 0.38, 0.45],
+    [0.15, 0.32, -0.12, 0.42, 0.42, 0.4],
+    [-0.25, 0.25, 0.25, 0.4, 0.36, 0.36],
+    [1.0, -0.1, -0.1, 0.36, 0.28, 0.34],
+    [-1.0, -0.12, 0.1, 0.34, 0.26, 0.32],
+    [0.4, 0.15, 0.4, 0.34, 0.3, 0.3],
   ];
   for (const [x, y, z, sx, sy, sz] of parts) {
-    const g = new THREE.IcosahedronGeometry(1, 2).toNonIndexed();
+    const g = new THREE.IcosahedronGeometry(1, 1).toNonIndexed();
     const a = g.attributes.position;
-    for (let i = 0; i < a.count; i++) out.push(a.getX(i) * sx + x, Math.max(a.getY(i) * sy + y, y - sy * 0.35), a.getZ(i) * sz + z);
+    for (let i = 0; i < a.count; i++) out.push(a.getX(i) * sx + x, a.getY(i) * sy * (a.getY(i) < 0 ? 0.45 : 1) + y, a.getZ(i) * sz + z);
     g.dispose();
   }
   const g = new THREE.BufferGeometry();
@@ -43,6 +47,70 @@ function birdGeometry() {
   g.setAttribute("position", new THREE.Float32BufferAttribute(both, 3));
   return g;
 }
+
+/** A sky dome: horizon (the fog's colour, so the ranges melt into it) to a
+ * deeper blue overhead. Inside-out sphere, vertex colours, no fog. */
+function SkyDome({ cx, cz }: { cx: number; cz: number }) {
+  const geo = useMemo(() => {
+    // A hemisphere seen from inside: rings from just below the horizon to a
+    // cap vertex overhead, wound to face inward.
+    const seg = 48,
+      rings = 12;
+    const pos: number[] = [];
+    for (let j = 0; j <= rings; j++) {
+      const el = -0.08 + (j / rings) * (Math.PI / 2 - 0.02 + 0.08);
+      for (let i = 0; i <= seg; i++) {
+        const az = (i / seg) * Math.PI * 2;
+        pos.push(Math.cos(el) * Math.sin(az) * 3200, Math.sin(el) * 3200, Math.cos(el) * Math.cos(az) * 3200);
+      }
+    }
+    const idx: number[] = [];
+    for (let j = 0; j < rings; j++)
+      for (let i = 0; i < seg; i++) {
+        const a = j * (seg + 1) + i,
+          b = a + seg + 1;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+    g.setIndex(idx);
+    return g;
+  }, []);
+  useEffect(() => () => geo.dispose(), [geo]);
+  const last = useMemo(() => ({ hex: -1, t: 0 }), []);
+  const horizon = useMemo(() => new THREE.Color(), []),
+    zenith = useMemo(() => new THREE.Color(), []),
+    c = useMemo(() => new THREE.Color(), []);
+  useFrame(({ scene }, dt) => {
+    last.t += dt;
+    if (last.t < 0.5) return;
+    last.t = 0;
+    const fog = scene.fog as THREE.Fog | null;
+    if (!fog) return;
+    const hex = fog.color.getHex();
+    if (hex === last.hex) return;
+    last.hex = hex;
+    // A clear sky: a bright, slightly lifted horizon to a deep blue overhead.
+    horizon.copy(fog.color).lerp(WHITE, 0.12);
+    zenith.copy(fog.color).lerp(DEEP, 0.88);
+    const pos = geo.attributes.position,
+      col = geo.attributes.color as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const u = Math.max(0, pos.getY(i) / 3200);
+      c.copy(horizon).lerp(zenith, Math.pow(Math.min(1, u * 3), 0.6));
+      col.setXYZ(i, c.r, c.g, c.b);
+    }
+    col.needsUpdate = true;
+  });
+  return (
+    <mesh geometry={geo} position={[cx, -60, cz]} renderOrder={-1} frustumCulled={false}>
+      <meshBasicMaterial vertexColors fog={false} depthWrite={false} toneMapped={false} />
+    </mesh>
+  );
+}
+const DEEP = new THREE.Color("#3a86d8");
+const WHITE = new THREE.Color("#ffffff");
 
 export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
   const clouds = useRef<THREE.InstancedMesh>(null);
@@ -73,12 +141,12 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
       for (let i = 0; i < CLOUDS; i++) {
         const a = i * 2.4 + 0.3;
         // Cumulus banked over the hills round the horizon, drifting slowly.
-        const r = 820 + (i % 3) * 160;
+        const r = 900 + (i % 3) * 220;
         const drift = Math.sin(t * 0.004 + i) * 60;
-        dummy.position.set(cx + Math.sin(a) * r + drift, 210 + (i % 4) * 40, cz - Math.cos(a) * r);
+        dummy.position.set(cx + Math.sin(a) * r + drift, 260 + (i % 4) * 55, cz - Math.cos(a) * r);
         dummy.rotation.set(0, a, 0);
-        const s = 90 + (i % 5) * 30;
-        dummy.scale.set(s, s * 0.8, s * 0.75);
+        const s = 110 + (i % 5) * 35;
+        dummy.scale.set(s, s * 0.75, s * 0.7);
         dummy.updateMatrix();
         c.setMatrixAt(i, dummy.matrix);
       }
@@ -103,8 +171,9 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
   });
   return (
     <group>
+      <SkyDome cx={cx} cz={cz} />
       <instancedMesh ref={clouds} args={[cg, undefined, CLOUDS]} frustumCulled={false}>
-        <meshStandardMaterial roughness={1} emissive={tint} emissiveIntensity={0.55} />
+        <meshStandardMaterial roughness={1} emissive={tint} emissiveIntensity={0.6} fog={false} />
       </instancedMesh>
       <instancedMesh ref={birds} args={[bg, undefined, BIRDS]} frustumCulled={false}>
         <meshBasicMaterial color="#2c312e" toneMapped={false} />

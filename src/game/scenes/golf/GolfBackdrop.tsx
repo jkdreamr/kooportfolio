@@ -1,10 +1,11 @@
 /**
- * The world around a hole (PLAN_GOLF §7.1): one vertex-coloured ridge ring
- * and one batch of far landmarks, as generic silhouettes (no real course,
- * no logos). The Foothills: golden hills with oak patches, a radio dish on
- * the ridge, a sandstone tower and red roofs far off. Pine Terraces:
- * forested granite peaks, a pagoda, a slim tower on a hill, and the
- * floodlight masts that light the course at night.
+ * The world around a hole (PLAN_GOLF §7.1): three vertex-coloured ridge
+ * rings, each paler and bluer with distance (aerial perspective), and one
+ * batch of far landmarks as generic silhouettes (no real course, no logos).
+ * The Foothills: rolling golden foothills with oak-dark folds, a sandstone
+ * tower and red roofs in the valley. Pine
+ * Terraces: forested granite ranges, a pagoda and temple halls on the near
+ * ridge, a slim tower on the middle one.
  */
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
@@ -15,54 +16,62 @@ import { holeBounds } from "../../core/golf/terrain";
 import type { CourseId, Hole } from "../../core/golf/types";
 import { apronHeight } from "./GolfHole";
 
-const RIDGE: Record<CourseId, { low: string; high: string; patch: string; peak: string; base: number; amp: number }> = {
-  stanford: { low: "#b39a5c", high: "#c9b273", patch: "#5f7040", peak: "#a89564", base: 26, amp: 46 },
-  korea: { low: "#3f5d3a", high: "#4c6b42", patch: "#2f4a2e", peak: "#8d8b82", base: 60, amp: 110 },
+type Layer = { r: number; base: number; amp: number; sharp: number; freq: number; seed: number; low: string; high: string; fold: string; haze: number };
+const HAZE: Record<CourseId, string> = { stanford: "#cbd8de", korea: "#bccbd4" };
+const LAYERS: Record<CourseId, Layer[]> = {
+  stanford: [
+    { r: 1, base: 16, amp: 48, sharp: 0.15, freq: 3, seed: 0.2, low: "#b9a462", high: "#d2bd7c", fold: "#5f7a3e", haze: 0.06 },
+    { r: 1.7, base: 45, amp: 80, sharp: 0.3, freq: 4, seed: 1.7, low: "#8f9a6a", high: "#a7a983", fold: "#6c7f58", haze: 0.4 },
+    { r: 2.5, base: 90, amp: 130, sharp: 0.35, freq: 5, seed: 3.1, low: "#9eaab0", high: "#aab6bc", fold: "#97a3a6", haze: 0.7 },
+  ],
+  korea: [
+    { r: 1, base: 18, amp: 38, sharp: 0.3, freq: 4, seed: 1.3, low: "#4a7a43", high: "#5e8a4c", fold: "#355f34", haze: 0.12 },
+    { r: 1.75, base: 70, amp: 120, sharp: 0.55, freq: 5, seed: 2.6, low: "#4f7a5a", high: "#6e8e78", fold: "#3f6449", haze: 0.3 },
+    { r: 2.7, base: 110, amp: 190, sharp: 0.8, freq: 6, seed: 4.4, low: "#7d919c", high: "#a3b1b8", fold: "#8799a2", haze: 0.6 },
+  ],
 };
 
-/** Height of the ridge ring at bearing `a` and ring position u (0 inner, 1 outer). */
-function ridgeY(course: CourseId, a: number, u: number, floor: number) {
-  const R = RIDGE[course];
+/** Ridge height at bearing a: layered sines with sharpened (ridged) peaks. */
+function ridge(L: Layer, a: number) {
+  const s = L.seed;
+  // Whole-number frequencies only: the ring closes without a seam.
+  const f = L.freq;
   const n =
-    0.55 +
-    0.3 * Math.sin(a * 3 + (course === "korea" ? 1.3 : 0.2)) +
-    0.2 * Math.sin(a * 7 + 2.1) +
-    0.12 * Math.sin(a * 13 + 0.7) +
-    0.06 * Math.sin(a * 29);
-  const crest = Math.sin(Math.min(1, u * 1.35) * Math.PI * 0.5);
-  const fall = u > 0.75 ? 1 - (u - 0.75) * 1.6 : 1;
-  return floor + (R.base + R.amp * n) * crest * fall;
+    0.5 +
+    0.3 * Math.sin(a * Math.round(f * 0.5) + s) +
+    0.22 * Math.sin(a * Math.round(f * 1.3) + s * 2.1) +
+    0.12 * Math.sin(a * Math.round(f * 3.1) + s * 0.7);
+  const peak = 1 - Math.abs(Math.sin(a * Math.round(f * 0.9) * 0.5 + s * 1.9));
+  return Math.max(0, n + L.sharp * (peak * peak - 0.3));
+}
+function ridgeY(L: Layer, a: number, u: number, floor: number) {
+  const crest = Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5);
+  const fall = u > 0.72 ? Math.max(0, 1 - (u - 0.72) * 2) : 1;
+  return floor + (L.base + L.amp * ridge(L, a)) * crest * fall;
 }
 
-/** Far ranges, paler with distance (aerial perspective). */
-const FAR: Record<CourseId, { low: string; high: string; patch: string; peak: string; base: number; amp: number }> = {
-  stanford: { low: "#a9a888", high: "#a5aea0", patch: "#8e9a7c", peak: "#b4bcb6", base: 60, amp: 90 },
-  korea: { low: "#4f6658", high: "#5e7468", patch: "#465c50", peak: "#9aa19e", base: 150, amp: 230 },
-};
-
-function ridgeGeometry(course: CourseId, cx: number, cz: number, r0: number, floor: number, far = false) {
-  const R = far ? FAR[course] : RIDGE[course];
-  const seg = 120,
+function ridgeGeometry(course: CourseId, L: Layer, cx: number, cz: number, r0: number, floor: number) {
+  const seg = 160,
     rows = 7;
   const pos: number[] = [],
     colors: number[] = [];
   const c = new THREE.Color(),
-    tmp = new THREE.Color();
+    tmp = new THREE.Color(),
+    haze = new THREE.Color(HAZE[course]);
   for (let i = 0; i <= seg; i++) {
     const a = (i / seg) * Math.PI * 2;
-    // Ridge height: a few octaves round the ring.
     for (let j = 0; j <= rows; j++) {
       const u = j / rows;
-      const r = r0 + u * r0 * 0.9;
-      // Rises from the apron to the crest, then falls away behind it.
-      const crest = Math.sin(Math.min(1, u * 1.35) * Math.PI * 0.5);
-      const fall = u > 0.75 ? 1 - (u - 0.75) * 1.6 : 1;
-      const y = far ? floor + (R.base + R.amp * (0.5 + 0.3 * Math.sin(a * 2 + 0.9) + 0.25 * Math.sin(a * 5.3 + 1.7) + 0.15 * Math.abs(Math.sin(a * 11.1)))) * crest * fall : ridgeY(course, a, u, floor);
+      const r = r0 * L.r * (1 + u * 0.55);
+      const y = ridgeY(L, a, u, floor);
       pos.push(cx + Math.sin(a) * r, y, cz - Math.cos(a) * r);
-      const k = y > floor + (R.base + R.amp) * 0.75 ? 1 : 0;
-      c.set(R.low).lerp(tmp.set(R.high), crest * 0.6);
-      if (Math.sin(a * 23 + j * 2.3) + Math.sin(a * 7.7 - j) * 0.6 > 0.45 && k === 0) c.lerp(tmp.set(R.patch), 0.8);
-      if (k) c.lerp(tmp.set(R.peak), 0.6);
+      const h = (y - floor) / (L.base + L.amp);
+      c.set(L.low).lerp(tmp.set(L.high), Math.min(1, h * 1.1));
+      // Darker folds (wooded gullies) running down the slopes.
+      const fold = Math.sin(a * 41 + L.seed * 5) * 0.6 + Math.sin(a * 17 - j * 0.8) * 0.4;
+      if (fold > 0.35) c.lerp(tmp.set(L.fold), 0.55 * Math.min(1, (fold - 0.35) * 3));
+      // Paler with distance and toward the foot (haze settles low).
+      c.lerp(haze, Math.min(0.9, L.haze + (1 - h) * 0.12));
       colors.push(c.r, c.g, c.b);
     }
   }
@@ -82,56 +91,59 @@ function ridgeGeometry(course: CourseId, cx: number, cz: number, r0: number, flo
 }
 
 function Landmarks({ course, cx, cz, r, floor }: { course: CourseId; cx: number; cz: number; r: number; floor: number }) {
-  // Positions on the ring, by bearing from the hole's centre.
-  // On the ground at a bearing and ring position (u < 0: on the apron).
-  const at = (bearing: number, u: number): [number, number, number] => {
-    const dist = r * (1 + Math.max(u, -0.3) * 0.9);
-    return [cx + Math.sin(bearing) * dist, (u > 0 ? ridgeY(course, bearing, u, floor) : floor) - 1, cz - Math.cos(bearing) * dist];
+  // On the ground of a layer at a bearing and ring position (u < 0: on the apron).
+  const at = (layer: number, bearing: number, u: number): [number, number, number] => {
+    const L = LAYERS[course][layer];
+    const dist = r * L.r * (1 + Math.max(u, -0.3) * 0.55);
+    return [cx + Math.sin(bearing) * dist, (u > 0 ? ridgeY(L, bearing, u, floor) : floor) - 0.5, cz - Math.cos(bearing) * dist];
   };
   if (course === "stanford") {
-    const dish = at(-0.55, 0.5);
-    const tower = at(0.9, -0.06);
+    const tower = at(0, 0.9, -0.08);
     return (
       <>
-        {/* The radio dish on the ridge: a tilted bowl on a frame. */}
-        <group position={dish} rotation={[0, 0.6, 0]} scale={0.6}>
-          <Cylinder p={[0, 7, 0]} s={[2.2, 14, 2.2]} c="#d9d6cc" />
-          <Cylinder p={[0, 19, 0]} s={[26, 1.6, 26]} r={[0.7, 0, 0]} c="#e7e4da" />
-          <Cylinder p={[0, 21, 6]} s={[0.8, 9, 0.8]} r={[0.7, 0, 0]} c="#cfccc2" />
-        </group>
-        {/* A sandstone tower and red roofs in the valley. */}
         <group position={tower}>
-          <Box p={[0, 22, 0]} s={[9, 44, 9]} c="#d9c39b" />
-          <Box p={[0, 46, 0]} s={[10.5, 4, 10.5]} c="#cfb68a" />
-          <Cone p={[0, 52, 0]} s={[7, 9, 7]} c="#b5533c" />
+          <Box p={[0, 22, 0]} s={[9, 44, 9]} c="#ddc8a0" />
+          <Box p={[0, 46, 0]} s={[10.5, 4, 10.5]} c="#d2b98e" />
+          <Cone p={[0, 52, 0]} s={[7, 9, 7]} c="#b5553c" />
           {[-30, -15, 16, 34, 52].map((x, i) => (
             <group key={x} position={[x, 0, (i % 2) * 14 - 8]}>
-              <Box p={[0, 5, 0]} s={[16, 10, 11]} c="#e3d2ad" />
-              <Box p={[0, 11.5, 0]} s={[17.5, 3, 12.5]} r={[0, 0, 0]} c="#b85a3e" />
+              <Box p={[0, 5, 0]} s={[16, 10, 11]} c="#e6d6b3" />
+              <Box p={[0, 11.5, 0]} s={[17.5, 3, 12.5]} c="#b85a3e" />
             </group>
           ))}
         </group>
       </>
     );
   }
-  const pagoda = at(0.75, -0.08);
-  const towerHill = at(-0.62, 0.3);
+  const pagoda = at(0, 0.7, 0.62);
+  const halls = at(0, 0.82, 0.6);
+  const towerHill = at(1, -0.62, 0.62);
   return (
     <>
-      {/* A five-roof pagoda on the slope. */}
+      {/* A five-roof pagoda on the near ridge, with its temple halls. */}
       <group position={pagoda}>
+        <Box p={[0, 1.5, 0]} s={[14, 3, 14]} c="#a7a197" />
         {[0, 1, 2, 3, 4].map((k) => {
           const w = 12 - k * 1.8;
           return (
-            <group key={k} position={[0, 4 + k * 7, 0]}>
-              <Box p={[0, 0, 0]} s={[w * 0.62, 5.5, w * 0.62]} c="#8e4a36" />
-              <Box p={[0, 3.2, 0]} s={[w, 1, w]} c="#4c4f52" />
+            <group key={k} position={[0, 6 + k * 7, 0]}>
+              <Box p={[0, 0, 0]} s={[w * 0.6, 5.5, w * 0.6]} c="#9b4a33" />
+              <Box p={[0, 3.2, 0]} s={[w * 1.05, 1, w * 1.05]} c="#4c5055" />
             </group>
           );
         })}
-        <Cylinder p={[0, 41, 0]} s={[0.5, 6, 0.5]} c="#c9a54a" />
+        <Cylinder p={[0, 43, 0]} s={[0.5, 6, 0.5]} c="#c9a54a" />
       </group>
-      {/* A slim tower on its hill. */}
+      <group position={halls} rotation={[0, 0.4, 0]}>
+        {[0, 22].map((x) => (
+          <group key={x} position={[x, 0, x * 0.3]}>
+            <Box p={[0, 1.5, 0]} s={[22, 3, 12]} c="#a7a197" />
+            <Box p={[0, 6, 0]} s={[18, 6, 8]} c="#8f3e2c" />
+            <Box p={[0, 10, 0]} s={[26, 1.4, 14]} c="#454a50" />
+            <Box p={[0, 12, 0]} s={[18, 2, 8]} c="#4c5157" />
+          </group>
+        ))}
+      </group>
       <group position={towerHill}>
         <Cylinder p={[0, 30, 0]} s={[3.2, 60, 3.2]} c="#e6e6e2" />
         <Cylinder p={[0, 62, 0]} s={[11, 5, 11]} c="#d8d8d4" />
@@ -146,18 +158,17 @@ export function GolfBackdrop({ course, hole }: { course: CourseId; hole: Hole })
   const b = holeBounds(hole, 0);
   const cx = (b.minX + b.maxX) / 2,
     cz = (b.minZ + b.maxZ) / 2;
-  const r0 = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 0.5 + 220;
+  const r0 = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 0.5 + 330;
   const floor = apronHeight(hole);
   const material = useMemo(() => sculptedMaterial({ vertexColors: true, roughness: 1 }, "ground"), []);
-  const geo = useMemo(() => ridgeGeometry(course, cx, cz, r0, floor), [course, cx, cz, r0, floor]);
-  const farGeo = useMemo(() => ridgeGeometry(course, cx, cz, r0 * 1.95, floor, true), [course, cx, cz, r0, floor]);
-  useEffect(() => () => geo.dispose(), [geo]);
-  useEffect(() => () => farGeo.dispose(), [farGeo]);
+  const geos = useMemo(() => LAYERS[course].map((L) => ridgeGeometry(course, L, cx, cz, r0, floor)), [course, cx, cz, r0, floor]);
+  useEffect(() => () => geos.forEach((g) => g.dispose()), [geos]);
   useEffect(() => () => material.dispose(), [material]);
   return (
     <group>
-      <mesh geometry={geo} material={material} />
-      <mesh geometry={farGeo} material={material} />
+      {geos.map((g, i) => (
+        <mesh key={i} geometry={g} material={material} />
+      ))}
       <StaticBatch id={`golf-bd-${course}`}>
         <Landmarks course={course} cx={cx} cz={cz} r={r0} floor={floor} />
       </StaticBatch>

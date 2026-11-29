@@ -25,6 +25,7 @@ import { GolfBall, ballView } from "./GolfBall";
 import { GolfBackdrop } from "./GolfBackdrop";
 import { GolfGreenGrid } from "./GolfGreenGrid";
 import { GolfSky } from "./GolfSky";
+import { GolfGolfer } from "./GolfGolfer";
 import * as cam from "./camera";
 import {
   aimAt,
@@ -49,6 +50,9 @@ import { golfAim, heldAim, useGolfKeys } from "./input";
 import { keys } from "../../core/input";
 import { golfSound } from "./sfx";
 
+/** The hour golf holds by default, and the golden-hour option. */
+export const GOLF_DAY = 14.8;
+export const GOLF_GOLDEN = 17.6;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const INTRO_MS = 3500;
 const REST_MS = 1100;
@@ -196,20 +200,12 @@ export function Golf() {
   useEffect(() => {
     useGolf.setState({ view: "sheet", round: null, course: golfCourseFor(useGame.getState().world), paused: false, overview: false, label: "" });
     const unQa = registerGameQa("golf", { state: qaState, act: qaAct });
-    // Golden hour at The Foothills when the visit is at night; Korea plays
-    // under its lamps at dusk (night golf), held so the ball stays readable.
-    const h = daylightClock.hour;
-    let held = false;
-    if (!daylightClock.heldBy) {
-      if (golfCourseFor(useGame.getState().world) === "stanford" && (h < 6.5 || h > 19)) {
-        daylightClock.heldBy = "golf";
-        daylightClock.hour = 17.6;
-        held = true;
-      } else if (golfCourseFor(useGame.getState().world) === "korea" && (h < 6.5 || h > 19.3)) {
-        daylightClock.heldBy = "golf";
-        daylightClock.hour = 18.8;
-        held = true;
-      }
+    // Golf plays in bright afternoon light by default (golden hour is an
+    // option on the tee sheet); the hold is released on the way out.
+    const held = !daylightClock.heldBy || daylightClock.heldBy === "golf";
+    if (held) {
+      daylightClock.heldBy = "golf";
+      daylightClock.hour = GOLF_DAY;
     }
     return () => {
       unQa();
@@ -223,7 +219,7 @@ export function Golf() {
   useEffect(() => {
     const far = camera.far,
       near = camera.near;
-    camera.far = 3200;
+    camera.far = 3800;
     camera.near = 0.15;
     camera.updateProjectionMatrix();
     return () => {
@@ -477,6 +473,7 @@ export function Golf() {
       <GolfBackdrop key={`bd-${courseId}`} course={courseId} hole={hole} />
       <GolfBall key={`ball-${hole.id}-${pinIndex}`} field={field} pin={pin} tier={tier} />
       <GolfGreenGrid key={`grid-${hole.id}`} field={field} />
+      <GolfGolfer field={field} />
       <GolfSky hole={hole} tint={courseId === "korea" ? "#e9edf2" : "#fbf6ee"} />
     </group>
   );

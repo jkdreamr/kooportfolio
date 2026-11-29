@@ -137,6 +137,22 @@ export const PREWARM_ACTIVITIES: Activity[] = [
     ],
   },
   {
+    // Golf (scenes/golf): the terrain's vertex-coloured sculpted ground, the
+    // sky dome (vertex colours, no fog) and the fog-free lit clouds.
+    id: "golf",
+    scenes: "golf entry 6 (Stanford, high)",
+    entries: [
+      { live: { key: "sculpted-surface", side: THREE.FrontSide }, colors: true },
+      { make: () => new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, toneMapped: false }), colors: true },
+      { make: () => new THREE.MeshStandardMaterial({ fog: false }), instanced: true, instanceColor: true },
+      { make: () => new THREE.MeshStandardMaterial(), instanced: true, instanceColor: true },
+      { make: () => new THREE.MeshBasicMaterial({ toneMapped: false }), instanced: true },
+      // The golfer (the player rig, instanced sculpted) and plain instanced parts.
+      { live: { key: "sculpted-surface", side: THREE.DoubleSide }, instanced: true },
+      { make: () => new THREE.MeshStandardMaterial(), instanced: true },
+    ],
+  },
+  {
     // Travel arrivals: what Stanford and Korea draw that Home does not
     // (measured: 3–5 links at the swap). The journey also compiles the new
     // world behind its full veil (veilCompile.ts); this makes most of that
