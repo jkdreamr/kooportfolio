@@ -46,6 +46,8 @@ import {
 import { registerGameQa } from "../core/gameQa";
 import { dayNumber, reportRun } from "../core/daily";
 import "./skate-park.css";
+import { is, KEYMAP } from "../core/keymap";
+import { KeyHint } from "../ui/KeyHint";
 
 const S = SKATE.worldScale;
 const ridingKeys = new Set([
@@ -58,9 +60,9 @@ const ridingKeys = new Set([
   "arrowleft",
   "arrowright",
   " ",
-  "q",
-  "e",
   "shift",
+  ...KEYMAP.optionPrev,
+  ...KEYMAP.optionNext,
 ]);
 type Hold = "left" | "right" | "push" | "brake" | "grind";
 function snapshot(g: SkateState) {
@@ -284,8 +286,8 @@ export function SkateParkInterior() {
       held.current.add(key);
       if (e.repeat) return;
       if (key === " ") input.current.jump = true;
-      if (key === "q" || key === "e")
-        input.current.trick = key === "q" ? "kickflip" : "shove-it";
+      if (is("optionPrev", key)) input.current.trick = "kickflip";
+      else if (is("optionNext", key)) input.current.trick = "shove-it";
     };
     const up = (e: KeyboardEvent) => {
       held.current.delete(e.key.toLowerCase());
@@ -773,10 +775,10 @@ export function SkateParkInterior() {
                         Ollie <kbd>Space</kbd>
                       </button>
                       <button {...tap("kickflip")}>
-                        Kickflip <kbd>Q</kbd>
+                        Kickflip <KeyHint action="optionPrev" />
                       </button>
                       <button {...tap("shove-it")}>
-                        Shove-it <kbd>E</kbd>
+                        Shove-it <KeyHint action="optionNext" />
                       </button>
                       <button
                         {...hold("grind")}

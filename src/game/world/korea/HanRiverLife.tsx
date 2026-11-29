@@ -35,6 +35,8 @@ import { screenOverlayNoOcclude } from "../screenOverlay";
 import { ModeCamera } from "./modeCamera";
 import { exposeQa } from "../../../stage/qa";
 import "./workout.css";
+import { is } from "../../core/keymap";
+import { KeyHint } from "../../ui/KeyHint";
 
 /**
  * Han River life in two instanced meshes (boxes and cylinders, two draws,
@@ -421,7 +423,7 @@ export function HanRiverLife() {
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.key.toLowerCase() !== "e" ||
+        !is("interact", e.key) ||
         e.repeat ||
         e.isComposing ||
         (e.target instanceof HTMLElement && (e.target.matches("input,textarea,select") || e.target.isContentEditable)) ||
@@ -466,7 +468,7 @@ export function HanRiverLife() {
             onClick={act}
           >
             {label}
-            {enabled && <kbd>E</kbd>}
+            {enabled && <KeyHint action="interact" />}
           </button>
         </Html>
       )}

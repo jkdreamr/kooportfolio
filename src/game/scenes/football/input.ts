@@ -5,6 +5,7 @@
  * pointerdown only; pointer moves never switch it.
  */
 import { keys } from "../../core/input";
+import { KEYMAP as RIGHT } from "../../core/keymap";
 import { AUTO_TAP_MS, leadPoint, MAGNET, MAGNET_HARD, MAX_RANGE, neededPowerFor, POWER_FILL_S, QB, T1, TARGETS, type GameState, type TickInput } from "../../core/football";
 import { fieldAtX, fieldAtY, receiverAt, type Aim, type ViewState } from "./view";
 
@@ -91,10 +92,12 @@ export class FootballInput {
       this.select = Number(k);
       return;
     }
-    if (k === "tab" && (ph === "live" || ph === "presnap")) {
+    // Tab / Shift+Tab, or the right hand's L / J, cycle the receiver.
+    const step = k === "tab" ? (e.shiftKey ? -1 : 1) : k === RIGHT.optionPrev[0] ? -1 : k === RIGHT.optionNext[0] ? 1 : 0;
+    if (step && (ph === "live" || ph === "presnap")) {
       e.preventDefault();
       const cur = this.sel(s);
-      this.select = ((cur - T1 + (e.shiftKey ? TARGETS - 1 : 1)) % TARGETS) + T1;
+      this.select = ((cur - T1 + TARGETS + step) % TARGETS) + T1;
       return;
     }
     const space = k === " " || e.code === "Space";
@@ -109,7 +112,7 @@ export class FootballInput {
       if (space) {
         e.preventDefault();
         if (!e.repeat && this.spaceAt < 0) this.spaceAt = performance.now();
-      } else if (k === "enter" && !e.repeat) this.queueThrow(this.sel(s), 0, 0, -1);
+      } else if ((k === "enter" || k === RIGHT.interact[0]) && !e.repeat) this.queueThrow(this.sel(s), 0, 0, -1);
       return;
     }
     if (ph === "run" && space && !e.repeat) {

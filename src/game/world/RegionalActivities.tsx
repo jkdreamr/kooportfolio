@@ -44,6 +44,8 @@ import { cue } from "../core/audio/cues";
 import { showToast } from "../ui/toasts";
 import { roomStories } from "../../content/room-stories";
 import { exposeQa } from "../../stage/qa";
+import { is } from "../core/keymap";
+import { KeyHint } from "../ui/KeyHint";
 
 /** Session play state for the side activities and the carry layer ("Hands"). */
 export const useActivities = create<{
@@ -429,7 +431,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.key.toLowerCase() === "q" &&
+        is("drop", e.key) &&
         !e.repeat &&
         available(world) &&
         !(e.target instanceof HTMLElement && (e.target.matches("input,textarea,select") || e.target.isContentEditable)) &&
@@ -440,7 +442,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
         return;
       }
       if (
-        e.key.toLowerCase() !== "e" ||
+        !is("interact", e.key) ||
         e.repeat ||
         e.isComposing ||
         (e.target instanceof HTMLElement &&
@@ -629,7 +631,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
                 className="side-quest-action"
               >
                 Pick up {ITEM_NAMES[dropped.kind].toLowerCase()}
-                <kbd>E</kbd>
+                <KeyHint action="interact" />
               </button>
             </Html>
           )}
@@ -656,7 +658,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
             className="side-quest-action"
           >
             {label}
-            {!disabled && <kbd>E</kbd>}
+            {!disabled && <KeyHint action="interact" />}
           </button>
         </Html>
       )}

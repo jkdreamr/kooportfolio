@@ -16,6 +16,7 @@ import { useGame } from "../core/store";
 import { NpcIllustration } from "./NpcIllustration";
 import { prefersReducedMotion } from "./motion";
 import "./npc-conversation.css";
+import { is } from "../core/keymap";
 
 /** Characters revealed per second by the typewriter. */
 const REVEAL_RATE = 48;
@@ -102,7 +103,7 @@ export function NpcDialog() {
         closeConversation();
         return;
       }
-      if (k === "e" || ((k === " " || k === "enter") && !onButton)) {
+      if (is("interact", k) || ((k === " " || k === "enter") && !onButton)) {
         event.preventDefault();
         event.stopPropagation();
         advanceConversation();

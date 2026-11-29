@@ -7,6 +7,8 @@ import type { WorldId } from "../core/worlds";
 import { landmarkCardAt, type LandmarkCard } from "../core/landmarkHistory";
 import { useLandmarkReading } from "../core/landmarkReading";
 import { cue } from "../core/audio/cues";
+import { is } from "../core/keymap";
+import { KeyHint } from "../ui/KeyHint";
 
 function free(world: WorldId) {
   const g = useGame.getState();
@@ -51,7 +53,7 @@ export function LandmarkHistory({ world }: { world: WorldId }) {
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.key.toLowerCase() !== "e" ||
+        !is("interact", e.key) ||
         e.repeat ||
         e.isComposing ||
         (e.target instanceof HTMLElement &&
@@ -85,7 +87,7 @@ export function LandmarkHistory({ world }: { world: WorldId }) {
         aria-label={`Read about ${card.name}`}
       >
         Read · {card.name}
-        <kbd>E</kbd>
+        <KeyHint action="interact" />
       </button>
     </Html>
   );

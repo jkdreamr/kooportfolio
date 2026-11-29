@@ -27,6 +27,8 @@ import { beam, WorldSceneryParts, type SceneryPart } from "../WorldSceneryParts"
 import * as THREE from "three";
 import { exposeQa } from "../../../stage/qa";
 import "./workout.css";
+import { is } from "../../core/keymap";
+import { KeyHint } from "../../ui/KeyHint";
 
 export const useWorkout = create<{
   set: WorkoutSet | null;
@@ -242,7 +244,7 @@ function WorkoutHud() {
       if (!workoutActive() || e.isComposing) return;
       const k = e.key.toLowerCase();
       if (WALK_KEYS.has(k)) return stop();
-      if (e.repeat || (k !== " " && k !== "e")) return;
+      if (e.repeat || (k !== " " && !is("interact", k))) return;
       if (e.target instanceof HTMLElement && e.target.closest("button,input,textarea,select,a"))
         return;
       setTouch(false);
@@ -358,7 +360,7 @@ export function WorkoutYard() {
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.key.toLowerCase() !== "e" ||
+        !is("interact", e.key) ||
         e.repeat ||
         e.isComposing ||
         (e.target instanceof HTMLElement &&
@@ -389,7 +391,7 @@ export function WorkoutYard() {
             onClick={() => begin(near.id)}
           >
             {near.name} · Train
-            <kbd>E</kbd>
+            <KeyHint action="interact" />
           </button>
         </Html>
       )}

@@ -33,6 +33,7 @@ import {
   type Topping,
 } from "./kitchenRush";
 import "./kitchen-rush.css";
+import { is } from "../core/keymap";
 
 const pct = (heat: number) => `${(Math.min(heat, METER) / METER) * 100}%`;
 /** The meter's bands, as CSS positions (static). */
@@ -359,7 +360,7 @@ export function PapaKitchenGame() {
       if (/^[1-9]$/.test(k)) press(Number(k) - 1);
       else if (k === "ArrowRight" || k === "ArrowDown") setCursorPick((cursor + 1 + slots.length) % slots.length);
       else if (k === "ArrowLeft" || k === "ArrowUp") setCursorPick((Math.max(0, cursor) - 1 + slots.length) % slots.length);
-      else if (k === "e" || k === "E" || ((k === " " || k === "Enter") && !onButton)) press(Math.max(0, cursor));
+      else if (is("interact", k) || ((k === " " || k === "Enter") && !onButton)) press(Math.max(0, cursor));
       else if (k === "p" || k === "P") setPaused(true);
       else handled = false;
       if (handled) {

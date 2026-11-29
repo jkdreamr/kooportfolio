@@ -37,6 +37,7 @@ import { HitPad, MovePad } from "./BadmintonControls";
 import { BadmintonGym } from "./BadmintonGym";
 import { gameIsActive } from "./InteriorProps";
 import "./badminton.css";
+import { glyph, is, KEYMAP, useWalkHand } from "../core/keymap";
 
 // Enlarge only the horizontal playing surface; avatars retain village scale.
 const COURT_SCALE = 1.4;
@@ -470,11 +471,11 @@ const moveKeys = new Set([
   "arrowleft",
   "arrowright",
   " ",
-  "q",
-  "e",
-  "1",
-  "2",
-  "3",
+  ...KEYMAP.optionPrev,
+  ...KEYMAP.optionNext,
+  ...KEYMAP.pick1,
+  ...KEYMAP.pick2,
+  ...KEYMAP.pick3,
 ]);
 
 /** Furnishings for the shared 34×40 hall; the host hides Walker while playing. */
@@ -489,6 +490,7 @@ export function BadmintonCourt({
     movement = useRef({ x: 0, z: 0 });
   const playing = useGameMode((s) => s.active?.id === "badminton");
   const [snapshot, setSnapshot] = useState(() => view(game.current));
+  const arrows = useWalkHand((s) => s.arrows);
   const [record, setRecord] = useState<null | { won: boolean; longest: number; bestRally: number; newRally: boolean; wins: number }>(null);
   const fx = useJuice();
   const [aim, setAim] = useState<-1 | 0 | 1>(0),
@@ -562,15 +564,17 @@ export function BadmintonCourt({
       held.current.add(key);
       if (e.repeat) return;
       if (key === " ") input.current.swing = true;
-      if (["1", "2", "3"].includes(key)) {
-        const next = (["clear", "drop", "smash"] as const)[Number(key) - 1];
+      const pick = (["pick1", "pick2", "pick3"] as const).findIndex((a) => is(a, key));
+      if (pick >= 0) {
+        const next = (["clear", "drop", "smash"] as const)[pick];
         input.current.shot = next;
         setShot(next);
       }
-      if (key === "q" || key === "e") {
+      const side = Number(is("optionNext", key)) - Number(is("optionPrev", key));
+      if (side) {
         const next = Math.max(
           -1,
-          Math.min(1, input.current.aim + (key === "q" ? -1 : 1)),
+          Math.min(1, input.current.aim + side),
         ) as -1 | 0 | 1;
         input.current.aim = next;
         setAim(next);
@@ -871,7 +875,8 @@ export function BadmintonCourt({
                       </small>
                     </section>
                     <p className="badminton-hint">
-                      WASD move · Space hit · Q/E aim · 1/2/3 shot
+                      WASD move · Space hit · {glyph("optionPrev", arrows)}/{glyph("optionNext", arrows)} aim ·{" "}
+                      {glyph("pick1", arrows)}/{glyph("pick2", arrows)}/{glyph("pick3", arrows)} shot
                     </p>
                     <button
                       className="badminton-leave badminton-quiet"

@@ -36,7 +36,8 @@ const LINES: Record<LastInput, Lines> = {
     ),
     live: (
       <>
-        <K>1–4</K> receiver · hold <K>Space</K> throw · <K>Shift</K> sprint
+        <K>J</K>
+        <K>L</K> receiver · hold <K>Space</K> throw · <K>Shift</K> sprint
       </>
     ),
     run: (
