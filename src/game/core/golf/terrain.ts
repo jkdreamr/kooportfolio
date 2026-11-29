@@ -578,6 +578,7 @@ export function treesOf(hole: Hole): Tree[] {
     for (const side of [-1, 1] as const) {
       const kind = side < 0 ? hole.sides.left : hole.sides.right;
       if (kind === "cliff" || kind === "water") continue;
+      // Mixed sizes, so a line never reads as planted.
       for (let s = -10; s < L + 30; s += 7) {
         k++;
         const r1 = hash2(k, 11, hole.base.seed),
@@ -591,7 +592,7 @@ export function treesOf(hole: Hole): Tree[] {
         if (surf !== "rough" && surf !== "deep" && surf !== "ob") continue;
         if (greenOut(hole, tab(hole), x, z) < hole.green.fringe + 6) continue;
         if (out.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 36)) continue;
-        add(x, z, frame[Math.floor(r2 * 97) % frame.length], 0.85 + r1 * 0.45, hash2(k, 13, hole.base.seed));
+        add(x, z, frame[Math.floor(r2 * 97) % frame.length], 0.62 + hash2(k, 15, hole.base.seed) * 0.8, hash2(k, 13, hole.base.seed));
       }
     }
   }

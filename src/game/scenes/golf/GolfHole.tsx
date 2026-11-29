@@ -14,7 +14,7 @@ import { StaticBatch } from "../../world/StaticBatch";
 import { Ball, Box, Cylinder } from "../../world/Models";
 import { fairwayHalf, heightAt, holeBounds, LATTICE, polygonDistance, stationOf, surfaceAt, teeBoxes, treeIndex, treesOf, waterLevelOf } from "../../core/golf/terrain";
 import { cellKey } from "../../core/golf/simulate";
-import type { CourseId, Hole, Surface } from "../../core/golf/types";
+import type { CourseId, Hole, Surface, Tree } from "../../core/golf/types";
 import type { Tier } from "../../../stage/contract";
 
 /* ------------------------------------------------------------ palette */
@@ -33,35 +33,35 @@ type Palette = Record<Surface, string> & {
 export const PALETTES: Record<CourseId, Palette> = {
   stanford: {
     cup: "#2c3a2c",
-    green: "#82d265",
-    greenStripe: "#73c257",
-    fringe: "#9bd677",
-    collar: "#9bd677",
+    green: "#8bdb68",
+    greenStripe: "#74c655",
+    fringe: "#5ca946",
+    collar: "#5ca946",
     bunker: "#f4ead0",
-    water: "#6fb4cc",
+    water: "#5aa8cc",
     penalty: "#9c8b6b",
     rock: "#9a958a",
     path: "#dccfb2",
-    tee: "#8dca5c",
-    fairway: "#94d25f",
-    stripe: "#6fae43",
-    firstCut: "#79ad4a",
-    rough: "#8ea455",
-    roughNear: "#86a352",
-    roughFar: "#bdb472",
-    deep: "#c2b676",
-    ob: "#bfb274",
-    patch: "#a3a861",
-    lip: "#6c9844",
+    tee: "#84cc55",
+    fairway: "#82cf4d",
+    stripe: "#5ca437",
+    firstCut: "#68a541",
+    rough: "#78a443",
+    roughNear: "#72a242",
+    roughFar: "#a9a24e",
+    deep: "#a99f4f",
+    ob: "#aca34f",
+    patch: "#8aa646",
+    lip: "#57903a",
     shore: "#d9cba3",
-    bed: "#7aa59e",
+    bed: "#6aa0a0",
   },
   korea: {
     cup: "#2c3a2c",
-    green: "#7ccd62",
-    greenStripe: "#6dbd55",
-    fringe: "#96d274",
-    collar: "#96d274",
+    green: "#86d668",
+    greenStripe: "#70c055",
+    fringe: "#5aa547",
+    collar: "#5aa547",
     bunker: "#f6f0e0",
     water: "#64a8c0",
     penalty: "#9a917a",
@@ -87,6 +87,19 @@ const col = new THREE.Color(),
   tmp = new THREE.Color();
 const vary = (x: number, z: number) => Math.sin(x * 0.173 + z * 0.091) * 0.5 + Math.sin(x * 0.051 - z * 0.137) * 0.5;
 const fine = (x: number, z: number) => Math.sin(x * 1.37 + z * 0.71) * Math.sin(z * 1.13 - x * 0.53);
+/** 0..1 mown band: soft-edged stripes of `width` metres (no grid staircase). */
+const band = (v: number, width: number) => THREE.MathUtils.smoothstep(Math.sin((v * Math.PI) / width), -0.32, 0.32);
+/** Hill shading baked into the colour: slopes facing the afternoon sun
+ * lighter, the far side darker (reads from the fly-over, where lighting
+ * alone flattens out). */
+function hillShade(hole: Hole, x: number, z: number, k: number) {
+  const e = 0.6;
+  const h0 = heightAt(hole, x, z);
+  const gx = (heightAt(hole, x + e, z) - h0) / e,
+    gz = (heightAt(hole, x, z + e) - h0) / e;
+  // Sun from the south-west (slopes rising toward it face it).
+  return 1 + THREE.MathUtils.clamp((-gx * 0.62 + gz * 0.78) * k, -0.2, 0.16);
+}
 
 function nearWater(hole: Hole, x: number, z: number) {
   let best = Infinity;
@@ -104,16 +117,18 @@ export function groundColor(hole: Hole, course: CourseId, x: number, z: number, 
   const st = stationOf(hole, x, z);
   const hw = fairwayHalf(hole, st.s, st.d >= 0 ? 1 : -1);
   if (s === "fairway") {
-    // Mown bands across the hole, and a faint lengthways cut.
-    const band = Math.floor(st.s / 10) & 1;
-    out.set(band ? P.stripe : P.fairway);
-    if (Math.abs(st.d) > hw - 1.3) out.lerp(tmp.set(P.firstCut), 0.55);
+    // Mown bands across the hole, soft-edged, and a faint lengthways cut.
+    out.set(P.fairway).lerp(tmp.set(P.stripe), band(st.s, 10));
+    out.lerp(tmp.set(P.firstCut), 0.55 * THREE.MathUtils.smoothstep(Math.abs(st.d) - hw, -2, -0.6));
+    out.multiplyScalar(hillShade(hole, x, z, 3));
   } else if (s === "tee") {
-    out.set((Math.floor(x / 2.5) + Math.floor(z / 2.5)) & 1 ? P.stripe : P.tee);
+    out.set(P.tee).lerp(tmp.set(P.stripe), band(x * 0.8 + z * 0.6, 2.5) * 0.7);
   } else if (s === "green") {
-    const band = Math.floor((x * 0.8 + z * 0.6) / 2.5) & 1;
-    out.set(band ? P.greenStripe : P.green);
-  } else if (s === "fringe") out.set(P.collar);
+    out.set(P.green).lerp(tmp.set(P.greenStripe), band(x * 0.8 + z * 0.6, 2.5));
+    out.multiplyScalar(hillShade(hole, x, z, 7));
+  } else if (s === "fringe") {
+    out.set(P.collar).multiplyScalar(hillShade(hole, x, z, 5));
+  }
   else if (s === "firstCut") out.set(P.firstCut);
   else if (s === "bunker") {
     out.set(P.bunker).offsetHSL(0, 0, fine(x * 3, z * 3) * 0.02);
@@ -213,12 +228,48 @@ export function buildTerrain(hole: Hole, course: CourseId, cell: number) {
       colors[k + 1] = col.g;
       colors[k + 2] = col.b;
     }
+  // Level of detail: 2 x 2 blocks of cells well outside the bounds (where
+  // no ball comes to rest) draw as one coarse quad. The midpoints on a
+  // coarse block's edges are pulled onto its edge, so the fine neighbours
+  // meet it without cracks.
+  const bw = Math.floor((nx - 1) / 2),
+    bh = Math.floor((nz - 1) / 2);
+  const far = new Uint8Array(nx * nz);
+  for (let i = 0; i < nx; i += 2)
+    for (let j = 0; j < nz; j += 2) {
+      const x = b.minX + i * cell,
+        z = b.minZ + j * cell;
+      const st = stationOf(hole, x, z);
+      far[i * nz + j] = Math.abs(st.d) > hole.bounds + 10 + cell * 2 && !inDetail(hole, x, z, 10) ? 1 : 0;
+    }
+  const coarse = (bi: number, bj: number) => {
+    const i = bi * 2,
+      j = bj * 2;
+    return far[i * nz + j] && far[(i + 2) * nz + j] && far[i * nz + j + 2] && far[(i + 2) * nz + j + 2];
+  };
   const index: number[] = [];
+  const quad = (a: number, c: number, bb: number, d: number) => index.push(a, c, bb, bb, c, d);
+  const mid = (m: number, p: number, q: number) => {
+    pos[m * 3 + 1] = (pos[p * 3 + 1] + pos[q * 3 + 1]) / 2;
+  };
+  for (let bi = 0; bi < bw; bi++)
+    for (let bj = 0; bj < bh; bj++) {
+      const i = bi * 2,
+        j = bj * 2;
+      const v = (di: number, dj: number) => (i + di) * nz + j + dj;
+      if (coarse(bi, bj)) {
+        quad(v(0, 0), v(0, 2), v(2, 0), v(2, 2));
+        mid(v(1, 0), v(0, 0), v(2, 0));
+        mid(v(1, 2), v(0, 2), v(2, 2));
+        mid(v(0, 1), v(0, 0), v(0, 2));
+        mid(v(2, 1), v(2, 0), v(2, 2));
+      } else for (let di = 0; di < 2; di++) for (let dj = 0; dj < 2; dj++) quad(v(di, dj), v(di, dj + 1), v(di + 1, dj), v(di + 1, dj + 1));
+    }
+  // A last odd row or column of cells, drawn fine.
   for (let i = 0; i + 1 < nx; i++)
     for (let j = 0; j + 1 < nz; j++) {
-      const a = i * nz + j,
-        bb = (i + 1) * nz + j;
-      index.push(a, a + 1, bb, bb, a + 1, bb + 1);
+      if (i < bw * 2 && j < bh * 2) continue;
+      quad(i * nz + j, i * nz + j + 1, (i + 1) * nz + j, (i + 1) * nz + j + 1);
     }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
@@ -369,38 +420,66 @@ function blobs(parts: readonly { p: readonly [number, number, number]; s: readon
   return g;
 }
 /** A broad, billowing crown (live oak, maple, eucalyptus when stretched):
- * a wide low dome of clustered lobes, flatter underneath. */
-const broadCrown = () =>
+ * a wide low dome of clustered lobes, flatter underneath. Two variants so
+ * neighbours differ, and a cheap one for far trees and shrubs. */
+const BROAD: readonly (readonly { p: readonly [number, number, number]; s: readonly [number, number, number] }[])[] = [
+  [
+    { p: [0, 0.05, 0], s: [0.78, 0.62, 0.78] },
+    { p: [0.55, -0.05, 0.15], s: [0.55, 0.45, 0.55] },
+    { p: [-0.5, -0.02, -0.25], s: [0.55, 0.47, 0.55] },
+    { p: [0.1, -0.08, 0.6], s: [0.52, 0.42, 0.5] },
+    { p: [-0.15, 0, -0.62], s: [0.5, 0.44, 0.5] },
+    { p: [0.25, 0.42, -0.1], s: [0.5, 0.42, 0.5] },
+    { p: [-0.3, 0.35, 0.25], s: [0.45, 0.38, 0.45] },
+  ],
+  [
+    { p: [0.1, 0.1, -0.05], s: [0.72, 0.6, 0.7] },
+    { p: [-0.6, -0.1, 0.1], s: [0.5, 0.4, 0.55] },
+    { p: [0.62, 0.02, -0.3], s: [0.5, 0.46, 0.48] },
+    { p: [0.3, -0.06, 0.55], s: [0.55, 0.44, 0.5] },
+    { p: [-0.35, 0.38, -0.3], s: [0.48, 0.42, 0.46] },
+    { p: [0.35, 0.5, 0.2], s: [0.4, 0.34, 0.4] },
+    { p: [-0.1, -0.12, -0.6], s: [0.5, 0.4, 0.45] },
+  ],
+];
+const broadCrown = (v: number) => blobs(BROAD[v], 1, 2);
+const broadLod = () =>
   blobs(
     [
-      { p: [0, 0.05, 0], s: [0.78, 0.62, 0.78] },
-      { p: [0.55, -0.05, 0.15], s: [0.55, 0.45, 0.55] },
-      { p: [-0.5, -0.02, -0.25], s: [0.55, 0.47, 0.55] },
-      { p: [0.1, -0.08, 0.6], s: [0.52, 0.42, 0.5] },
-      { p: [-0.15, 0, -0.62], s: [0.5, 0.44, 0.5] },
-      { p: [0.25, 0.42, -0.1], s: [0.5, 0.42, 0.5] },
-      { p: [-0.3, 0.35, 0.25], s: [0.45, 0.38, 0.45] },
+      { p: [0, 0.08, 0], s: [0.85, 0.66, 0.85] },
+      { p: [0.5, -0.06, 0.3], s: [0.55, 0.45, 0.55] },
+      { p: [-0.45, -0.04, -0.3], s: [0.55, 0.45, 0.55] },
     ],
-    1,
-    2,
+    0,
   );
 /** A Korean red pine's crown: irregular, flat cloud-pads of needles at
  * different heights, reaching out to one side from a crooked trunk. */
-const pineCrown = () => {
-  // Each pad is two overlapping flattened lobes, so it reads as a cloud of
-  // needles rather than a plate.
-  const pads: [number, number, number, number][] = [
+const PADS: readonly (readonly [number, number, number, number][])[] = [
+  [
     [0.25, 0.85, 0.1, 0.5],
     [-0.45, 0.45, 0.25, 0.58],
     [0.55, 0.2, -0.3, 0.64],
     [-0.2, -0.15, -0.35, 0.6],
     [0.15, -0.5, 0.3, 0.8],
     [-0.7, -0.35, 0.05, 0.42],
-  ];
+  ],
+  [
+    [-0.1, 0.9, -0.1, 0.46],
+    [0.5, 0.5, 0.2, 0.55],
+    [-0.55, 0.15, -0.2, 0.62],
+    [0.35, -0.2, 0.4, 0.66],
+    [-0.25, -0.55, 0.1, 0.78],
+    [0.8, -0.45, -0.2, 0.38],
+  ],
+];
+const pineCrown = (v: number, lod = false) => {
+  // Each pad is two overlapping flattened lobes (one when far), so it reads
+  // as a cloud of needles rather than a plate.
   const parts: { p: readonly [number, number, number]; s: readonly [number, number, number] }[] = [];
-  pads.forEach(([x, y, z, r], i) => {
-    parts.push({ p: [x, y, z], s: [r, r * 0.3, r * 0.85] });
-    parts.push({ p: [x + r * 0.45 * (i % 2 ? 1 : -1), y + r * 0.08, z + r * 0.3], s: [r * 0.62, r * 0.26, r * 0.55] });
+  PADS[v].forEach(([x, y, z, r], i) => {
+    if (lod && i === 5) return;
+    parts.push({ p: [x, y, z], s: [r * (lod ? 1.15 : 1), r * 0.3, r * (lod ? 1 : 0.85)] });
+    if (!lod) parts.push({ p: [x + r * 0.45 * (i % 2 ? 1 : -1), y + r * 0.08, z + r * 0.3], s: [r * 0.62, r * 0.26, r * 0.55] });
   });
   return blobs(parts, 1, 0);
 };
@@ -429,7 +508,7 @@ function pineTrunk() {
     const va = new THREE.Vector3(...a),
       vb = new THREE.Vector3(...b);
     const len = va.distanceTo(vb);
-    const g = new THREE.CylinderGeometry(r1, r0, len, 6).translate(0, len / 2, 0);
+    const g = new THREE.CylinderGeometry(r1, r0, len, 6, 1, true).translate(0, len / 2, 0);
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
     g.applyQuaternion(q).translate(a[0], a[1], a[2]);
     const n = g.toNonIndexed();
@@ -452,30 +531,79 @@ const SHRUB_COLORS: Record<CourseId, readonly string[]> = {
   korea: ["#e46a95", "#f3d0dd", "#d9455f", "#f1ede2", "#b986d1"],
 };
 
+const FRAME_DIMS = {
+  oak: { trunkR: 0.38, cy: 4.4, crx: 4.6, cry: 2.7 },
+  eucalyptus: { trunkR: 0.3, cy: 11.5, crx: 3.3, cry: 5.5 },
+  pine: { trunkR: 0.28, cy: 9, crx: 2.9, cry: 3.4 },
+  maple: { trunkR: 0.25, cy: 4.6, crx: 3.2, cry: 2.8 },
+} as const;
+/** Big trees either side ahead of the tee, so the tee shot is framed
+ * rather than an open plain. Scenery only (the ball never comes this
+ * wide: 40 degrees and more off the line), so the course plays as before. */
+function framingTrees(hole: Hole, existing: readonly Tree[]): Tree[] {
+  const frame = hole.frame ?? (hole.trees[0] ? [hole.trees[0].species] : []);
+  if (!frame.length) return [];
+  const t = teeBoxes(hole)[0];
+  const out: Tree[] = [];
+  let k = 0;
+  for (const side of [-1, 1] as const)
+    for (const [a0, b0] of [
+      [16, 15],
+      [26, 23],
+      [42, 35],
+    ] as const) {
+      k++;
+      const r = hash(hole.base.seed * 0.013 + k * 0.17, 5);
+      const a = a0 + r * 5,
+        b = side * (b0 + hash(r, 6) * 4);
+      const x = t.x + t.ux * a - t.uz * b,
+        z = t.z + t.uz * a + t.ux * b;
+      const surf = surfaceAt(hole, x, z);
+      if (surf !== "rough" && surf !== "deep" && surf !== "ob") continue;
+      const species = frame[k % 2 ? 0 : frame.length - 1];
+      const st = stationOf(hole, x, z);
+      if (Math.abs(st.d) < fairwayHalf(hole, st.s, st.d >= 0 ? 1 : -1) + FRAME_DIMS[species].crx + 4) continue;
+      if ([...existing, ...out].some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 20)) continue;
+      const size = 1.05 + r * 0.3,
+        d = FRAME_DIMS[species];
+      out.push({ x, z, y: heightAt(hole, x, z), species, trunkR: d.trunkR * size, trunkH: d.cy * 0.6 * size, cy: d.cy * size, crx: d.crx * size, cry: d.cry * size, tint: hash(r, 7) });
+    }
+  return out;
+}
+
+/** 0..1 hash from a tree's tint (a second, independent draw). */
+const hash = (t: number, k: number) => {
+  const v = Math.sin(t * 12.9898 + k * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+type CrownSet = "broadA" | "broadB" | "broadFar" | "pineA" | "pineB" | "pineFar";
+const SETS: readonly CrownSet[] = ["broadA", "broadB", "broadFar", "pineA", "pineB", "pineFar"];
+
 function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tier }) {
   const trunks = useRef<THREE.InstancedMesh>(null);
   const pineTrunks = useRef<THREE.InstancedMesh>(null);
-  const crowns = useRef<THREE.InstancedMesh>(null);
-  const pines = useRef<THREE.InstancedMesh>(null);
-  const crown = useMemo(broadCrown, []);
-  const pine = useMemo(pineCrown, []);
+  const sets = useRef<Partial<Record<CrownSet, THREE.InstancedMesh | null>>>({});
+  const geos = useMemo<Record<CrownSet, THREE.BufferGeometry>>(
+    () => ({ broadA: broadCrown(0), broadB: broadCrown(1), broadFar: broadLod(), pineA: pineCrown(0), pineB: pineCrown(1), pineFar: pineCrown(0, true) }),
+    [],
+  );
   const crooked = useMemo(pineTrunk, []);
-  useEffect(() => () => crooked.dispose(), [crooked]);
-  const trunk = useMemo(() => new THREE.CylinderGeometry(0.6, 1, 1, 6).translate(0, 0.5, 0), []);
+  const trunk = useMemo(() => new THREE.CylinderGeometry(0.6, 1, 1, 6, 1, true).translate(0, 0.5, 0), []);
   useEffect(
     () => () => {
-      crown.dispose();
-      pine.dispose();
+      for (const g of Object.values(geos)) g.dispose();
+      crooked.dispose();
       trunk.dispose();
     },
-    [crown, pine, trunk],
+    [geos, crooked, trunk],
   );
   const all = useMemo(() => treesOf(hole), [hole]);
-  // Nearest the line first, so a lower tier keeps the trees that matter.
+  // Nearest the line first, so a lower tier keeps the trees that matter;
+  // then the framing trees (scenery only, far wide of any line).
   const shown = useMemo(() => {
     const cap = TREE_CAP[tier];
-    if (all.length <= cap) return all;
-    return [...all].sort((a, b) => Math.abs(stationOf(hole, a.x, a.z).d) - Math.abs(stationOf(hole, b.x, b.z).d)).slice(0, cap);
+    const kept = all.length <= cap ? all : [...all].sort((a, b) => Math.abs(stationOf(hole, a.x, a.z).d) - Math.abs(stationOf(hole, b.x, b.z).d)).slice(0, cap);
+    return [...kept, ...framingTrees(hole, all)];
   }, [all, hole, tier]);
   // Flowering shrubs round each tee and behind the green (scenery only).
   const shrubs = useMemo(() => {
@@ -510,21 +638,44 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
     }
     return out;
   }, [hole, course]);
+  // Which crown set each tree draws with: full crowns (two variants) near
+  // the corridor, cheap ones (no shadow) out past the bounds.
+  const plan = useMemo(() => {
+    const counts: Record<CrownSet, number> = { broadA: 0, broadB: 0, broadFar: shrubs.length, pineA: 0, pineB: 0, pineFar: 0 };
+    const set = shown.map((tr) => {
+      const st = stationOf(hole, tr.x, tr.z);
+      const near = Math.abs(st.d) - Math.max(0, fairwayHalf(hole, st.s, st.d >= 0 ? 1 : -1)) < 30;
+      const pine = tr.species === "pine";
+      const v = hash(tr.tint, 1) < 0.5;
+      const k: CrownSet = pine ? (near ? (v ? "pineA" : "pineB") : "pineFar") : near ? (v ? "broadA" : "broadB") : "broadFar";
+      counts[k]++;
+      return k;
+    });
+    return { set, counts };
+  }, [shown, shrubs, hole]);
   useLayoutEffect(() => {
     const t = trunks.current,
-      pt = pineTrunks.current,
-      c = crowns.current,
-      pc = pines.current;
-    if (!t || !c || !pc || !pt) return;
+      pt = pineTrunks.current;
+    if (!t || !pt) return;
+    const meshes = sets.current;
     const m = new THREE.Object3D();
-    let nc = 0,
-      np = 0,
-      nt = 0,
+    const n: Record<CrownSet, number> = { broadA: 0, broadB: 0, broadFar: 0, pineA: 0, pineB: 0, pineFar: 0 };
+    let nt = 0,
       npt = 0;
-    shown.forEach((tr) => {
+    const put = (k: CrownSet, c: THREE.Color) => {
+      const mesh = meshes[k];
+      if (!mesh) return;
+      m.updateMatrix();
+      mesh.setMatrixAt(n[k], m.matrix);
+      mesh.setColorAt(n[k]++, c);
+    };
+    shown.forEach((tr, i) => {
       const look = TREE_LOOK[tr.species];
       const yaw = tr.tint * 6.28;
-      const leaf = col.set(look.leaf[Math.floor(tr.tint * 97) % look.leaf.length]).offsetHSL(0, 0, (tr.tint - 0.5) * 0.08);
+      const h1 = hash(tr.tint, 2),
+        h2 = hash(tr.tint, 3);
+      const leaf = col.set(look.leaf[Math.floor(tr.tint * 97) % look.leaf.length]).offsetHSL((h2 - 0.5) * 0.02, 0, (tr.tint - 0.5) * 0.1);
+      const k = plan.set[i];
       if (tr.species === "pine") {
         // Crooked trunk to the crown; the crown sits where the trunk ends.
         const hgt = tr.cy + tr.cry * 0.3;
@@ -535,60 +686,69 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
         pt.setMatrixAt(npt, m.matrix);
         pt.setColorAt(npt++, tmp.set(look.trunk));
         m.position.set(tr.x + Math.cos(yaw) * 0.1 * hgt, tr.y + tr.cy, tr.z - Math.sin(yaw) * 0.1 * hgt);
-        m.scale.set(tr.crx * 1.15, tr.cry * 1.1, tr.crx * 1.15);
-        m.updateMatrix();
-        pc.setMatrixAt(np, m.matrix);
-        pc.setColorAt(np++, leaf);
+        m.rotation.set(0, yaw + h1 * 2, 0);
+        m.scale.set(tr.crx * (1 + h1 * 0.3), tr.cry * (0.9 + h2 * 0.4), tr.crx * (1.25 - h1 * 0.25));
+        put(k, leaf);
         return;
       }
       const oak = tr.species === "oak";
+      const tall = tr.species === "eucalyptus";
+      // Gum trees lean and vary in build: never a row of identical poplars.
+      const lean = tall ? (h1 - 0.5) * 0.18 : 0;
       m.position.set(tr.x, tr.y - 0.2, tr.z);
-      m.rotation.set(0, yaw, 0);
+      m.rotation.set(lean, yaw, lean * 0.6);
       m.scale.set(tr.trunkR * (oak ? 1.3 : 1), tr.cy + 0.2, tr.trunkR * (oak ? 1.3 : 1));
       m.updateMatrix();
       t.setMatrixAt(nt, m.matrix);
       t.setColorAt(nt++, tmp.set(look.trunk));
-      m.position.set(tr.x, tr.y + tr.cy, tr.z);
-      const tall = tr.species === "eucalyptus";
-      m.scale.set(tr.crx * (tall ? 0.8 : 1.1), tr.cry * (tall ? 1.35 : oak ? 1.4 : 1.15), tr.crx * (tall ? 0.8 : 1.1));
-      m.updateMatrix();
-      c.setMatrixAt(nc, m.matrix);
-      c.setColorAt(nc++, leaf);
+      m.position.set(tr.x + Math.sin(lean) * tr.cy * Math.sin(yaw), tr.y + tr.cy, tr.z + Math.sin(lean) * tr.cy * Math.cos(yaw));
+      m.rotation.set(lean, yaw, 0);
+      if (tall) m.scale.set(tr.crx * (0.6 + h2 * 0.45), tr.cry * (1.1 + h1 * 0.6), tr.crx * (0.6 + h1 * 0.4));
+      else m.scale.set(tr.crx * (1 + h2 * 0.2), tr.cry * (oak ? 1.25 + h1 * 0.3 : 1.1 + h1 * 0.15), tr.crx * (1.2 - h2 * 0.2));
+      put(k, leaf);
     });
     for (const sh of shrubs) {
       m.position.set(sh.x, heightAt(hole, sh.x, sh.z) + 0.45 * sh.s, sh.z);
       m.rotation.set(0, sh.x, 0);
       m.scale.set(1.1 * sh.s, 0.75 * sh.s, 1.1 * sh.s);
-      m.updateMatrix();
-      c.setMatrixAt(nc, m.matrix);
-      c.setColorAt(nc++, col.set(sh.c));
+      put("broadFar", col.set(sh.c));
     }
     t.count = nt;
     pt.count = npt;
-    c.count = nc;
-    pc.count = np;
-    for (const mesh of [t, pt, c, pc]) {
+    for (const mesh of [t, pt, ...SETS.map((k) => meshes[k])]) {
+      if (!mesh) continue;
+      const k = SETS.find((s) => meshes[s] === mesh);
+      if (k) mesh.count = n[k];
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.computeBoundingSphere();
     }
-  }, [shown, shrubs, hole]);
+  }, [shown, shrubs, hole, plan]);
   const n = Math.max(1, shown.length);
-  const nc = n + shrubs.length;
   return (
     <group>
       <instancedMesh key={`t${n}`} ref={trunks} args={[trunk, undefined, n]} castShadow={tier !== "low"} receiveShadow>
         <meshStandardMaterial roughness={0.9} />
       </instancedMesh>
-      <instancedMesh key={`c${nc}`} ref={crowns} args={[crown, undefined, nc]} castShadow={tier === "high"} receiveShadow>
-        <meshStandardMaterial roughness={0.88} />
-      </instancedMesh>
       <instancedMesh key={`pt${n}`} ref={pineTrunks} args={[crooked, undefined, n]} castShadow={tier !== "low"} receiveShadow>
         <meshStandardMaterial roughness={0.9} />
       </instancedMesh>
-      <instancedMesh key={`p${n}`} ref={pines} args={[pine, undefined, n]} castShadow={tier === "high"} receiveShadow>
-        <meshStandardMaterial roughness={0.88} />
-      </instancedMesh>
+      {SETS.map((k) => {
+        const cap = Math.max(1, plan.counts[k]);
+        return (
+          <instancedMesh
+            key={`${k}${cap}`}
+            ref={(el) => {
+              sets.current[k] = el;
+            }}
+            args={[geos[k], undefined, cap]}
+            castShadow={tier === "high" && !k.endsWith("Far")}
+            receiveShadow
+          >
+            <meshStandardMaterial roughness={0.88} />
+          </instancedMesh>
+        );
+      })}
     </group>
   );
 }
@@ -713,7 +873,7 @@ function Props({ hole, course }: { hole: Hole; course: CourseId }) {
         if (i % 2) return;
         red.push([x, heightAt(hole, x, z), z]);
       });
-    const tees = teeBoxes(hole).map((t, i) => ({ t, color: i ? "#e9e3d2" : course === "korea" ? "#3b6db0" : "#c8463a" }));
+    const tees = teeBoxes(hole).map((t, i) => ({ t, color: i ? "#e9e3d2" : course === "korea" ? "#4f86cc" : "#c8463a" }));
     // Tee furniture beside the first tee: bench, ball washer, hole sign.
     const t0 = teeBoxes(hole)[0];
     const at = (a: number, b: number): [number, number, number] => {
@@ -762,7 +922,17 @@ function Props({ hole, course }: { hole: Hole; course: CourseId }) {
         [-1, 1].map((side) => {
           const x = t.x - t.uz * side * 2.6 + t.ux * 1.5,
             z = t.z + t.ux * side * 2.6 + t.uz * 1.5;
-          return <Ball key={`m${i}${side}`} p={[x, heightAt(hole, x, z) + 0.13, z]} s={[0.16, 0.13, 0.16]} c={color} />;
+          const y = heightAt(hole, x, z);
+          const yaw = Math.atan2(t.ux, t.uz);
+          // A bevelled block on the turf with a soft contact shadow.
+          return (
+            <group key={`m${i}${side}`} position={[x, y, z]} rotation={[0, yaw, 0]}>
+              <Cylinder p={[0, 0.012, 0]} s={[0.3, 0.01, 0.3]} c={course === "korea" ? "#5a8f45" : "#62963e"} />
+              <Box p={[0, 0.045, 0]} s={[0.22, 0.08, 0.12]} c={color} />
+              <Box p={[0, 0.1, 0]} s={[0.17, 0.035, 0.085]} c={color} />
+              <Ball p={[0, 0.125, 0]} s={[0.04, 0.03, 0.04]} c="#f4f1e8" />
+            </group>
+          );
         }),
       )}
       <group position={items.furniture.bench} rotation={[0, items.furniture.yaw + Math.PI / 2, 0]}>

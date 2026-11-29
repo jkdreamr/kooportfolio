@@ -55,10 +55,11 @@ function SkyDome({ cx, cz }: { cx: number; cz: number }) {
     // A hemisphere seen from inside: rings from just below the horizon to a
     // cap vertex overhead, wound to face inward.
     const seg = 48,
-      rings = 12;
+      rings = 16;
     const pos: number[] = [];
     for (let j = 0; j <= rings; j++) {
-      const el = -0.08 + (j / rings) * (Math.PI / 2 - 0.02 + 0.08);
+      // Rings crowd toward the horizon, where the colour changes fastest.
+      const el = -0.08 + (j / rings) ** 1.8 * (Math.PI / 2 - 0.02 + 0.08);
       for (let i = 0; i <= seg; i++) {
         const az = (i / seg) * Math.PI * 2;
         pos.push(Math.cos(el) * Math.sin(az) * 3200, Math.sin(el) * 3200, Math.cos(el) * Math.cos(az) * 3200);
@@ -92,13 +93,14 @@ function SkyDome({ cx, cz }: { cx: number; cz: number }) {
     if (hex === last.hex) return;
     last.hex = hex;
     // A clear sky: a bright, slightly lifted horizon to a deep blue overhead.
-    horizon.copy(fog.color).lerp(WHITE, 0.12);
-    zenith.copy(fog.color).lerp(DEEP, 0.88);
+    horizon.copy(fog.color).lerp(WHITE, 0.3);
+    zenith.copy(fog.color).lerp(DEEP, 0.94);
     const pos = geo.attributes.position,
       col = geo.attributes.color as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const u = Math.max(0, pos.getY(i) / 3200);
-      c.copy(horizon).lerp(zenith, Math.pow(Math.min(1, u * 3), 0.6));
+      // A thin pale band at the horizon, then saturated blue quickly.
+      c.copy(horizon).lerp(zenith, 1 - Math.exp(-u * 12));
       col.setXYZ(i, c.r, c.g, c.b);
     }
     col.needsUpdate = true;
@@ -109,7 +111,7 @@ function SkyDome({ cx, cz }: { cx: number; cz: number }) {
     </mesh>
   );
 }
-const DEEP = new THREE.Color("#3a86d8");
+const DEEP = new THREE.Color("#2a6cd2");
 const WHITE = new THREE.Color("#ffffff");
 
 export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
