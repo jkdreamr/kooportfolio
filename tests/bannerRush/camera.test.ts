@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitCamera, PROBES, safeInsets, screenToTile, setPose, tilePixels, tileToScreen } from "../../src/game/scenes/bannerRush/camera";
+import { fitCamera, PROBES, safeInsets, screenToTile, setPose, tilePixels, tileToScreen, tipPlacement, TIP_LANE } from "../../src/game/scenes/bannerRush/camera";
 
 describe("Banner Rush camera (T-C1)", () => {
   it("reproduces the plan's fits within 5%", () => {
@@ -44,5 +44,26 @@ describe("Banner Rush camera (T-C1)", () => {
         expect(Math.abs(back.x - sx)).toBeLessThan(0.5);
         expect(Math.abs(back.y - sy)).toBeLessThan(0.5);
       }
+    });
+  for (const [w, h] of [
+    [390, 844],
+    [430, 932],
+    [360, 640],
+    [820, 1180],
+    [1440, 900],
+    [1024, 900],
+    [844, 390],
+  ])
+    it(`${w}×${h}: the tip chip has a place off the arena`, () => {
+      const fit = fitCamera(w, h);
+      const place = tipPlacement(w, h);
+      if (place.mode === "side") {
+        // Left margin, at most 300 px wide, 24 px in and 24 px clear of the arena.
+        expect(24 + Math.min(300, place.side - 48)).toBeLessThanOrEqual(fit.box.x0 - 23);
+      } else if (place.mode === "lane") {
+        // Under the top bar (10 + 52 px), above the arena's highest point.
+        expect(TIP_LANE.top).toBeGreaterThanOrEqual(62);
+        expect(TIP_LANE.top + TIP_LANE.height).toBeLessThanOrEqual(fit.box.y0 + 0.5);
+      } else expect(w <= 360 && h <= 700).toBe(true);
     });
 });

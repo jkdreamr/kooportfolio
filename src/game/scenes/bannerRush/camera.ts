@@ -29,20 +29,38 @@ export function layoutFor(width: number, height: number): Layout {
   return width < 600 ? "phone" : "tablet";
 }
 
+/** Height kept clear between the top bar (10 + 52 px) and the arena for the
+ * tip chip, where no side margin is wide enough to hold it. */
+export const TIP_LANE = { top: 66, height: 42 } as const;
+/** Side margin that holds the tip chip beside the arena instead. */
+const TIP_SIDE = 230;
+const sideFor = (width: number, height: number) => Math.max(24, (width - height * 0.62) / 2);
+
+const smallPhone = (width: number, height: number) => width <= 360 && height <= 700;
+
+/** Where the tip chip goes: in the left margin beside the arena, in the lane
+ * under the top bar, or (small phones, where every pixel of height is the
+ * arena's) over the top bar for its few seconds. Never over the arena or tray. */
+export function tipPlacement(width: number, height: number): { mode: "side"; side: number } | { mode: "lane" | "bar" } {
+  const side = sideFor(width, height);
+  const layout = layoutFor(width, height);
+  if (layout === "wide" && side >= TIP_SIDE) return { mode: "side", side };
+  return { mode: layout === "phone" && smallPhone(width, height) ? "bar" : "lane" };
+}
+
 /** Safe insets of §1.2 (without env(safe-area-inset-*), which the caller adds). */
 export function safeInsets(width: number, height: number): Insets {
   const layout = layoutFor(width, height);
+  const lane = TIP_LANE.top + TIP_LANE.height;
   if (layout === "phone") {
-    const small = width <= 360 && height <= 700;
-    return { top: small ? 64 : 78, bottom: small ? 168 : 214, left: 2, right: 2 };
+    const small = smallPhone(width, height);
+    return { top: small ? 64 : lane, bottom: small ? 168 : 214, left: 2, right: 2 };
   }
-  if (layout === "tablet") return { top: 84, bottom: 230, left: 60, right: 60 };
-  if (height < 480) {
-    const side = Math.max(24, (width - height * 0.62) / 2);
-    return { top: 44, bottom: 100, left: side, right: side };
-  }
-  const side = Math.max(24, (width - height * 0.62) / 2);
-  return { top: 64, bottom: 150, left: side, right: side };
+  if (layout === "tablet") return { top: Math.max(84, lane), bottom: 230, left: 60, right: 60 };
+  const side = sideFor(width, height);
+  const top = side >= TIP_SIDE ? null : lane;
+  if (height < 480) return { top: top ?? 44, bottom: 100, left: side, right: side };
+  return { top: top ?? 64, bottom: 150, left: side, right: side };
 }
 
 const cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 5000);

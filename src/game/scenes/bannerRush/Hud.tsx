@@ -17,9 +17,9 @@ import { CARDS, UNIT_SPECS, type CardId } from "../../core/bannerRush/cards";
 import { GLOW_UNIT } from "../../core/bannerRush/constants";
 import { cardLabel, clockText } from "../../core/bannerRush/viewModel";
 import { CardArt, EMOTES, EmoteFace } from "./cardArt";
-import { screenToTile, tileToScreen, screenOut } from "./camera";
+import { screenToTile, tileToScreen, screenOut, tipPlacement } from "./camera";
 import { openCardInfo, softName } from "./cardInfo";
-import { callout, useRushHud } from "./store";
+import { callout, setTipsOff, useRushHud } from "./store";
 import type { Director } from "./director";
 import type { RushRuntime } from "./runtime";
 import type { RushView } from "./view";
@@ -201,21 +201,65 @@ export function PhaseBanner() {
   );
 }
 
+/** Tips and callouts in one compact chip that never covers the arena, the
+ * towers' HP or the hand (camera.ts keeps its place clear). Tips (the
+ * tutorial's steps, plain hints) leave after a few seconds or on a tap, wait
+ * out a drag, and can be turned off; refusals and score lines always show. */
 export function Callout() {
   const text = useRushHud((s) => s.callout);
   const tone = useRushHud((s) => s.calloutTone);
   const key = useRushHud((s) => s.calloutKey);
   const prompt = useRushHud((s) => s.prompt);
-  if (prompt)
+  const dragging = useRushHud((s) => s.dragging);
+  const tipsOff = useRushHud((s) => s.tipsOff);
+  const [place, setPlace] = useState(() => tipPlacement(window.innerWidth, window.innerHeight));
+  const [gone, setGone] = useState("");
+  useEffect(() => {
+    const onResize = () => setPlace(tipPlacement(window.innerWidth, window.innerHeight));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  // A tutorial step reads for longer than a hint: ~1 s per four words, 5–9 s.
+  const words = prompt.replace(/<[^>]+>/g, "").split(/\s+/).length;
+  const promptMs = Math.min(9000, Math.max(5000, words * 260));
+  // The clock runs only while the step can be read: not under the opening
+  // countdown, a pause or a drag.
+  const waiting = useRushHud((s) => s.paused || s.countdown > 0);
+  useEffect(() => {
+    if (!prompt || dragging || waiting) return;
+    const id = window.setTimeout(() => setGone(prompt), promptMs);
+    return () => window.clearTimeout(id);
+  }, [prompt, dragging, waiting, promptMs]);
+  const promptOn = !!prompt && prompt !== gone;
+  const tip = promptOn || tone === "info";
+  if (!(promptOn || text) || (tip && (tipsOff || dragging))) return null;
+  const style: CSSProperties | undefined =
+    place.mode === "side" ? { width: Math.min(300, place.side - 48) } : undefined;
+  const cls = `br-callout ${place.mode} ${promptOn ? "prompt" : tone}`;
+  if (!tip)
     return (
-      <div className="br-callout prompt" role="status">
-        <span dangerouslySetInnerHTML={{ __html: prompt }} />
+      <div key={key} className={cls} style={style} role="status">
+        {text}
       </div>
     );
-  if (!text) return null;
   return (
-    <div key={key} className={`br-callout ${tone}`} role="status">
-      {text}
+    <div
+      key={promptOn ? prompt : key}
+      className={`${cls} br-tip`}
+      style={style}
+      role="status"
+      onClick={() => (promptOn ? setGone(prompt) : useRushHud.setState({ callout: "" }))}
+    >
+      {promptOn ? <span dangerouslySetInnerHTML={{ __html: prompt }} /> : <span>{text}</span>}
+      <button
+        className="br-tip-off"
+        onClick={(e) => {
+          e.stopPropagation();
+          setTipsOff(true);
+        }}
+      >
+        Hide tips
+      </button>
     </div>
   );
 }
@@ -456,8 +500,10 @@ export function Hud(p: HudProps) {
         }
         return;
       }
-      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > DRAG_PX)
+      if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > DRAG_PX) {
         d.moved = true;
+        useRushHud.setState({ dragging: true });
+      }
       if (!d.moved) return;
       const lift = d.touch ? 56 : 0;
       const chip = d.chip;
@@ -478,6 +524,7 @@ export function Hud(p: HudProps) {
       if (!d || e.pointerId !== d.id) return;
       drag.current = null;
       director.sfx.dragging = false;
+      if (d.moved) useRushHud.setState({ dragging: false });
       if (d.chip) d.chip.dataset.on = "";
       const quick = performance.now() - d.t0 < TAP_MS;
       if (!d.moved && quick) {
@@ -511,7 +558,7 @@ export function Hud(p: HudProps) {
     const onControl = (t: EventTarget | null) =>
       t instanceof Element &&
       !!t.closest(
-        ".br-tray, .br-top, .br-emote-wrap, .br-pause-dialog, button, select, input",
+        ".br-tray, .br-top, .br-tip, .br-emote-wrap, .br-pause-dialog, button, select, input",
       );
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || onControl(e.target) || drag.current) return;

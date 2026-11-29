@@ -43,7 +43,7 @@ import { Hud } from "./Hud";
 import type { RushKit } from "./kit";
 import { RushRuntime } from "./runtime";
 import { Stage, camMove } from "./Stage";
-import { callout, useRushHud, type ResultInfo } from "./store";
+import { callout, setTipsOff, useRushHud, type ResultInfo } from "./store";
 import { commanderLook, rivalCommanderLook } from "./troopLooks";
 import { RushView, type Tier } from "./view";
 import { screenOut, tileToScreen } from "./camera";
@@ -646,6 +646,12 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
       perf: () => match?.rt.perf(),
       resetPerf: () => match?.rt.resetPerf(),
       hold: (on: boolean) => match && (match.rt.held = on),
+      /** Show tutorial step i's tip, or a given one (QA: chips are measured). */
+      tip: (i: number | string) => useRushHud.setState({ prompt: typeof i === "string" ? i : (TUTORIAL_BEATS[i] ?? "") }),
+      hud: () => {
+        const { prompt, callout, dragging, tipsOff, paused, countdown } = useRushHud.getState();
+        return { prompt, callout, dragging, tipsOff, paused, countdown };
+      },
     };
     kit.expose({ bannerRush: api });
     kit.registerGameQa?.("banner-rush", { state: api.state, act: (name, ...args) => (api as Record<string, (...a: unknown[]) => unknown>)[name]?.(...args) });
@@ -1230,6 +1236,7 @@ function Result({ kit, onReplay, onNew, onLobby, onExit }: { kit: RushKit; onRep
 
 function PauseDialog({ match, profile, update, onResume, onLeave, onRestart }: { match: Match | null; profile: Profile; update: (fn: (p: Profile) => Profile) => void; onResume: () => void; onLeave: () => void; onRestart: () => void }) {
   const paused = useRushHud((s) => s.paused);
+  const tipsOff = useRushHud((s) => s.tipsOff);
   const resume = useRef<HTMLButtonElement>(null);
   const [confirm, setConfirm] = useState<"" | "leave" | "restart">("");
   useEffect(() => {
@@ -1288,6 +1295,9 @@ function PauseDialog({ match, profile, update, onResume, onLeave, onRestart }: {
                 <input type="checkbox" checked={s[k]} onChange={() => toggle(k)} /> {label}
               </label>
             ))}
+            <label>
+              <input type="checkbox" checked={!tipsOff} onChange={() => setTipsOff(!tipsOff)} /> Show tips
+            </label>
             <label>
               Emotes{" "}
               <select value={s.emotes} onChange={(e) => update((p) => ({ ...p, settings: { ...p.settings, emotes: e.target.value as Profile["settings"]["emotes"] } }))}>
