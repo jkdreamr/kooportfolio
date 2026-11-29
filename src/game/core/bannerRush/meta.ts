@@ -184,8 +184,11 @@ const lookoutWallComet = STARTER_DECKS.lookoutWall.cards.map((c) => (c === "runn
 export const OPPONENTS: readonly Opponent[] = [
   { id: "gardener", name: "Gardener", tier: "sprout", deck: ["runners", "slinger", "shieldbearer", "beekeeper", "haycart", "skater", "gostone", "stall"] },
   { id: "neighbor", name: "Neighbor", tier: "sapling", deck: [...STARTER_DECKS.lawnRush.cards] },
-  { id: "cook", name: "Cook", tier: "villager", deck: ["stall", "shieldbearer", "beekeeper", "slinger", "runners", "haycart", "smash", "gostone"] },
-  { id: "hooper", name: "Hooper", tier: "ranger", deck: ["hoop", "shieldbearer", "skater", "runners", "rowers", "telescope", "smash", "comet"] },
+  // Rungs 3–4 smooth the casual curve (15/16 → 5/16 was a cliff): the Cook
+  // brings Rowers instead of the slow Stall, the Hooper a Go Stone instead of
+  // the Comet. Duels swap decks, so tier-vs-tier proofs barely move.
+  { id: "cook", name: "Cook", tier: "villager", deck: ["rowers", "shieldbearer", "beekeeper", "slinger", "runners", "haycart", "smash", "gostone"] },
+  { id: "hooper", name: "Hooper", tier: "ranger", deck: ["hoop", "shieldbearer", "skater", "runners", "rowers", "telescope", "smash", "gostone"] },
   { id: "coxswain", name: "Coxswain", tier: "captain", deck: ["rowers", "skater", "runners", "slinger", "haycart", "kites", "smash", "gostone"] },
   { id: "researcher", name: "Researcher", tier: "warden", deck: lookoutWallComet },
   { id: "producer", name: "Producer", tier: "maxed", deck: ["kites", "runners", "stall", "balloon", "shieldbearer", "slinger", "gostone", "comet"] },

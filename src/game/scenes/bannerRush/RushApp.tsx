@@ -616,8 +616,9 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
         for (let i = 6; i < 72; i++) if (s.alive[i]) units.push({ kind: s.kind[i], side: s.side[i], x: s.x[i], y: s.y[i], hp: s.hp[i] });
         return { screen: useRushHud.getState().screen, tick: s.tick, phase: s.phase, banners: [s.banners[0], s.banners[1]], glow: [s.glow[0] / 168, s.glow[1] / 168], towers: Array.from(s.hp.subarray(0, 6)).map((h, i) => (s.alive[i] ? h : 0)), units, hand: [0, 1, 2, 3].map((k) => CARD_IDS[s.cards[k]]), winner: s.winner };
       },
-      open: (scr: "lobby" | "match" | "tutorial", o: { seed?: number; tier?: AiTier; deck?: CardId[]; ground?: Ground } = {}) => {
+      open: (scr: "lobby" | "match" | "tutorial", o: { seed?: number; tier?: AiTier; deck?: CardId[]; ground?: Ground; local?: boolean } = {}) => {
         if (scr === "lobby") useRushHud.setState({ screen: "lobby" });
+        else if (o.local && o.deck) start({ seed: o.seed, local: [o.deck, o.deck], ground: o.ground });
         else start({ tutorial: scr === "tutorial", seed: o.seed, tier: o.tier, deck: o.deck, ground: o.ground });
       },
       deploy: (slot: number, x: number, y: number) => match?.rt.deploy(slot, x, y),

@@ -26,11 +26,17 @@ describe("Banner Rush ladder: a casual player", () => {
     }
     return w / games;
   }
-  it("T-L9 wins the first three rungs most of the time and rarely beats the last two", () => {
+  it("T-L9 wins the first rungs most of the time, loses more each rung without a cliff, rarely beats the last two", () => {
     const rates = LADDER.map((_, r) => casual(r, 16));
     console.info(`[T-L9] casual win rate by rung: ${rates.map((x) => `${(x * 100).toFixed(0)}%`).join(" ")}`);
-    for (const r of [0, 1, 2]) expect(rates[r]).toBeGreaterThanOrEqual(0.7);
+    // A smooth curve, no cliff after rung 3 (measured 16,13,10,8,5,4,0,0 of
+    // 16; it was 16,13,15,5,4,4,0,0): the first two most of the time, the
+    // third more often than not, each rung no easier than the one below.
+    for (const r of [0, 1]) expect(rates[r]).toBeGreaterThanOrEqual(0.7);
+    expect(rates[2]).toBeGreaterThanOrEqual(0.55);
     expect(rates[0]).toBeGreaterThanOrEqual(0.9);
+    for (let r = 1; r < rates.length; r++) expect(rates[r]).toBeLessThanOrEqual(rates[r - 1]);
+    for (let r = 1; r < 6; r++) expect(rates[r - 1] - rates[r]).toBeLessThanOrEqual(0.25);
     for (const r of [6, 7]) expect(rates[r]).toBeLessThanOrEqual(0.15);
     // Harder going up: the top half wins less than the bottom half.
     const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
