@@ -1,60 +1,53 @@
 import { CanvasTexture, SRGBColorSpace, type Texture } from "three";
 
 /**
- * The Cognition logo, redrawn as canvas art: six pointy-top hexagons in a
- * staggered 3x2 honeycomb (the second row shifted half a cell), and, for the
- * lockup, "Cognition" in a regular-weight neo-grotesk to the right of it.
+ * The Cognition logo on the facade sign, the wall plaque, the desk badge and
+ * the screen: the owner's own image files, drawn onto each plane's colour.
  *
- * Every sign, plaque, badge and screen gets its texture from
- * `cognitionTexture`. To use the real image files instead, add them at the
- * paths below and make `cognitionTexture` return
- * `new TextureLoader().load(COGNITION_LOGO_FILES[art])` (one line).
+ *   public/brand/cognition-mark.png            black hexagon mark
+ *   public/brand/cognition-wordmark.png        black mark + "Cognition"
+ *   public/brand/cognition-mark-light.png      white / light grey variants,
+ *   public/brand/cognition-wordmark-light.png  for dark planes
+ *
+ * Transparent PNGs, any size: each is scaled to fit with its own aspect
+ * ratio. Until a file loads (or if it is missing) the plane shows a neutral
+ * fallback, the word "Cognition" in a regular-weight neo-grotesk, never a
+ * redrawn mark.
  */
-export const COGNITION_LOGO_FILES = {
-  mark: "/brand/cognition-mark.png",
-  lockup: "/brand/cognition-lockup.png",
-} as const;
+export type CognitionArt = "mark" | "wordmark";
 
-export type CognitionArt = keyof typeof COGNITION_LOGO_FILES;
+export const cognitionLogoFile = (art: CognitionArt, light: boolean) =>
+  `/brand/cognition-${art}${light ? "-light" : ""}.png`;
 
-const ROOT3 = Math.sqrt(3);
-
-/** Draws the six-hexagon mark with its top-left corner at (x, y), `h` tall. */
-export function drawCognitionMark(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  h: number,
-) {
-  // Mark height = 2r (one hexagon) + 1.5r (the row step) = 3.5r.
-  const r = h / 3.5;
-  const cell = ROOT3 * r;
-  const gap = r * 0.13;
-  ctx.beginPath();
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 3; col++) {
-      const cx = x + cell / 2 + col * cell + row * (cell / 2);
-      const cy = y + r + row * 1.5 * r;
-      const rr = r - gap;
-      for (let k = 0; k < 6; k++) {
-        const a = -Math.PI / 2 + (k * Math.PI) / 3;
-        const px = cx + rr * Math.cos(a);
-        const py = cy + rr * Math.sin(a);
-        if (k === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-    }
+// One request per file, shared by every plane that uses it.
+const images = new Map<string, Promise<HTMLImageElement | null>>();
+function loadImage(src: string) {
+  let image = images.get(src);
+  if (!image) {
+    image = new Promise((resolve) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => resolve(img.naturalWidth > 0 ? img : null);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    images.set(src, image);
   }
-  ctx.fill();
+  return image;
 }
 
-/** Width of the mark at height `h` (3.5 cells of root(3) * r, r = h / 3.5). */
-export const cognitionMarkWidth = (h: number) => ROOT3 * h;
+/** Light ink on a dark plane (by the ink's luminance). */
+function isLight(ink: string) {
+  const hex = ink.replace("#", "");
+  const n = parseInt(hex.length === 3 ? hex.replace(/./g, "$&$&") : hex.slice(0, 6), 16);
+  const lum = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
+  return lum > 140;
+}
 
 /**
- * A plane texture of `pxWidth` x `pxHeight` with the logo centred on `bg`
- * in `ink`. `fill` is how much of the height the mark takes.
+ * A plane texture of `pxWidth` x `pxHeight`: `bg`, with the logo centred on
+ * it. `fill` is how much of the height the art may take (it also keeps
+ * clear of the sides).
  */
 export function cognitionTexture(
   art: CognitionArt,
@@ -70,43 +63,36 @@ export function cognitionTexture(
   const ctx = canvas.getContext("2d")!;
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, pxWidth, pxHeight);
+  // Fallback: the name in type, sized to the same box the art would take.
+  const font = (size: number) =>
+    `400 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
+  ctx.font = font(100);
+  const capPer100 = ctx.measureText("C").actualBoundingBoxAscent || 72;
+  let size = ((pxHeight * fill * (art === "mark" ? 0.6 : 0.8)) * 100) / capPer100;
+  ctx.font = font(size);
+  const width = ctx.measureText("Cognition").width;
+  if (width > pxWidth * 0.86) size *= (pxWidth * 0.86) / width;
+  ctx.font = font(size);
   ctx.fillStyle = ink;
-  let h = pxHeight * fill;
-  if (art === "mark") {
-    h = Math.min(h, (pxWidth * 0.8) / cognitionMarkWidth(1));
-    drawCognitionMark(
-      ctx,
-      (pxWidth - cognitionMarkWidth(h)) / 2,
-      (pxHeight - h) / 2,
-      h,
-    );
-  } else {
-    const font = (size: number) =>
-      `400 ${size}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
-    // Size the type so its cap height sits just under the mark's height.
-    ctx.font = font(100);
-    const capPer100 = ctx.measureText("C").actualBoundingBoxAscent || 72;
-    const measure = (markH: number) => {
-      const size = (markH * 0.88 * 100) / capPer100;
-      ctx.font = font(size);
-      const text = ctx.measureText("Cognition").width;
-      return { size, gap: markH * 0.42, text };
-    };
-    let m = measure(h);
-    const total = () => cognitionMarkWidth(h) + m.gap + m.text;
-    if (total() > pxWidth * 0.88) {
-      h *= (pxWidth * 0.88) / total();
-      m = measure(h);
-    }
-    const left = (pxWidth - total()) / 2;
-    const top = (pxHeight - h) / 2;
-    drawCognitionMark(ctx, left, top, h);
-    ctx.font = font(m.size);
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText("Cognition", left + cognitionMarkWidth(h) + m.gap, top + h);
-  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("Cognition", pxWidth / 2, (pxHeight + (size * capPer100) / 100) / 2);
+
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
+  void loadImage(cognitionLogoFile(art, isLight(ink))).then((img) => {
+    if (!img) return;
+    const scale = Math.min(
+      (pxHeight * fill) / img.naturalHeight,
+      (pxWidth * 0.86) / img.naturalWidth,
+    );
+    const w = img.naturalWidth * scale,
+      h = img.naturalHeight * scale;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, pxWidth, pxHeight);
+    ctx.drawImage(img, (pxWidth - w) / 2, (pxHeight - h) / 2, w, h);
+    map.needsUpdate = true;
+  });
   return map;
 }

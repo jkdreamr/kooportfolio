@@ -140,7 +140,7 @@ export function KappaShell() {
   );
 }
 
-/** The facade sign: the Cognition lockup, in the same material as `Sign`. */
+/** The facade sign: the Cognition wordmark, in the same material as `Sign`. */
 function CognitionSign({
   p,
   size,
@@ -151,12 +151,12 @@ function CognitionSign({
   const texture = useMemo(
     () =>
       cognitionTexture(
-        "lockup",
+        "wordmark",
         1024,
         Math.round((1024 * size[1]) / size[0]),
         "#2c3937",
         "#f4efe4",
-        0.5,
+        0.6,
       ),
     [size[0], size[1]],
   );

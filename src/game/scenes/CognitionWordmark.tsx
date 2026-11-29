@@ -18,12 +18,12 @@ function CognitionMark({
     return variant === "screen"
       ? cognitionTexture("mark", px, pxHeight, "#101b24", "#c9d4de", 0.42)
       : cognitionTexture(
-          variant === "wordmark" ? "lockup" : "mark",
+          variant === "wordmark" ? "wordmark" : "mark",
           px,
           pxHeight,
           "#263747",
           "#ffffff",
-          variant === "wordmark" ? 0.5 : 0.62,
+          variant === "wordmark" ? 0.6 : 0.62,
         );
   }, [width, height, variant]);
   useEffect(() => () => texture.dispose(), [texture]);
