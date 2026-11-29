@@ -56,11 +56,16 @@ export function segments(line: readonly (readonly [number, number])[]) {
   return seg;
 }
 
-export function intro(out: Pose, h: H, u: number, line: readonly (readonly [number, number])[], seg: Float64Array, end: Pose) {
+/** Intro timeline: fly back down the hole (to 0.68), settle on the tee
+ * postcard (0.68-0.78), hold it with a slow push-in (to 0.9), then ease
+ * into the address pose. Without a postcard, the fly-back blends straight
+ * into the address over the last 25 %. */
+export const POSTCARD_AT = 0.84;
+export function intro(out: Pose, h: H, u: number, line: readonly (readonly [number, number])[], seg: Float64Array, end: Pose, card: Pose | null = null) {
   const n = line.length - 1;
   const [gx, gz] = line[n];
   const [tx, tz] = line[0];
-  const k = ease(u);
+  const k = ease(card ? u / 0.68 : u);
   // A point travelling green → tee along the centreline.
   let len = 0;
   for (let i = 0; i < n; i++) len += seg[i];
@@ -85,16 +90,29 @@ export function intro(out: Pose, h: H, u: number, line: readonly (readonly [numb
   fx.tx = gx + (cx - gx) * 0.25;
   fx.tz = gz + (cz - gz) * 0.25;
   fx.ty = h(gx, gz);
-  // Settle into the address pose over the last 25%.
-  const m = ease((u - 0.75) / 0.25);
-  if (m > 0) {
-    fx.px += (end.px - fx.px) * m;
-    fx.py += (end.py - fx.py) * m;
-    fx.pz += (end.pz - fx.pz) * m;
-    fx.tx += (end.tx - fx.tx) * m;
-    fx.ty += (end.ty - fx.ty) * m;
-    fx.tz += (end.tz - fx.tz) * m;
+  if (!card) return blend(fx, end, ease((u - 0.75) / 0.25));
+  blend(fx, card, ease((u - 0.68) / 0.1));
+  if (u > 0.78) {
+    // The hold: a slow push-in (0.6 m), so the frame is never frozen.
+    const p = Math.min(1, (u - 0.78) / 0.12) * 0.6;
+    const dx = card.tx - card.px,
+      dy = card.ty - card.py,
+      dz = card.tz - card.pz;
+    const l = Math.hypot(dx, dy, dz) || 1;
+    fx.px += (dx / l) * p;
+    fx.py += (dy / l) * p;
+    fx.pz += (dz / l) * p;
   }
+  return blend(fx, end, ease((u - 0.9) / 0.1));
+}
+function blend(out: Pose, to: Pose, m: number) {
+  if (m <= 0) return out;
+  out.px += (to.px - out.px) * m;
+  out.py += (to.py - out.py) * m;
+  out.pz += (to.pz - out.pz) * m;
+  out.tx += (to.tx - out.tx) * m;
+  out.ty += (to.ty - out.ty) * m;
+  out.tz += (to.tz - out.tz) * m;
   return out;
 }
 

@@ -8,8 +8,11 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { holeBounds } from "../../core/golf/terrain";
 import type { Hole } from "../../core/golf/types";
+import { apronHeight } from "./GolfHole";
 
 const CLOUDS = 14;
+/** Flattened cloud instances lying as valley mist at the far ranges' foot. */
+const MIST = 8;
 const BIRDS = 7;
 const dummy = new THREE.Object3D();
 const white = new THREE.Color("#ffffff");
@@ -114,8 +117,9 @@ function SkyDome({ cx, cz }: { cx: number; cz: number }) {
 const DEEP = new THREE.Color("#2a6cd2");
 const WHITE = new THREE.Color("#ffffff");
 
-export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
+export function GolfSky({ hole, tint, mist }: { hole: Hole; tint: string; mist: string }) {
   const clouds = useRef<THREE.InstancedMesh>(null);
+  const mists = useRef<THREE.InstancedMesh>(null);
   const birds = useRef<THREE.InstancedMesh>(null);
   const cg = useMemo(cloudGeometry, []);
   const bg = useMemo(birdGeometry, []);
@@ -129,10 +133,36 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
   // Instance colours from the start: the same program as every instanced tree.
   useLayoutEffect(() => {
     const c = clouds.current;
-    if (!c) return;
+    const ms = mists.current;
+    if (!c || !ms) return;
     for (let i = 0; i < CLOUDS; i++) c.setColorAt(i, white);
     if (c.instanceColor) c.instanceColor.needsUpdate = true;
-  }, []);
+    // Valley mist: a soft band between the near hills and the far ranges
+    // (a depth step), with a few banks over a cliff side's drop.
+    const b = holeBounds(hole, 0);
+    const mx = (b.minX + b.maxX) / 2,
+      mz = (b.minZ + b.maxZ) / 2;
+    const r0 = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 0.5 + 220;
+    const floor = apronHeight(hole);
+    const cliff = hole.sides.left === "cliff" ? -1 : hole.sides.right === "cliff" ? 1 : 0;
+    // The hole runs toward -Z: its left is -X.
+    const mistC = new THREE.Color(mist);
+    for (let i = 0; i < MIST; i++) {
+      const low = cliff && i < 3;
+      const a = low ? cliff * (Math.PI / 2) + (i - 1) * 0.5 : i * 0.9 + 0.5;
+      const r = low ? r0 * 0.75 : r0 * (1.62 + (i % 3) * 0.08);
+      dummy.position.set(mx + Math.sin(a) * r, floor + (low ? -18 : 14 + (i % 2) * 10), mz - Math.cos(a) * r);
+      dummy.rotation.set(0, a + Math.PI / 2, 0);
+      const s = low ? 70 : 150 + (i % 3) * 40;
+      dummy.scale.set(s * 1.6, s * 0.18, s * 0.8);
+      dummy.updateMatrix();
+      ms.setMatrixAt(i, dummy.matrix);
+      ms.setColorAt(i, mistC);
+    }
+    ms.instanceMatrix.needsUpdate = true;
+    if (ms.instanceColor) ms.instanceColor.needsUpdate = true;
+    ms.computeBoundingSphere();
+  }, [hole, mist]);
   const b = holeBounds(hole, 0);
   const cx = (b.minX + b.maxX) / 2,
     cz = (b.minZ + b.maxZ) / 2;
@@ -145,9 +175,11 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
         // Cumulus banked over the hills round the horizon, drifting slowly.
         const r = 900 + (i % 3) * 220;
         const drift = Math.sin(t * 0.004 + i) * 60;
-        dummy.position.set(cx + Math.sin(a) * r + drift, 260 + (i % 4) * 55, cz - Math.cos(a) * r);
+        // 14-30 degrees up from the course, and never wider than about 28
+        // degrees, so no single cloud becomes a lid across the frame.
+        dummy.position.set(cx + Math.sin(a) * r + drift, r * Math.tan(((14 + (i % 4) * 5.3) * Math.PI) / 180), cz - Math.cos(a) * r);
         dummy.rotation.set(0, a, 0);
-        const s = 110 + (i % 5) * 35;
+        const s = Math.min(110 + (i % 5) * 35, r * 0.19);
         dummy.scale.set(s, s * 0.75, s * 0.7);
         dummy.updateMatrix();
         c.setMatrixAt(i, dummy.matrix);
@@ -174,8 +206,12 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
   return (
     <group>
       <SkyDome cx={cx} cz={cz} />
+      {/* Mist: lit and fogged like the ranges (the trees' program). */}
+      <instancedMesh ref={mists} args={[cg, undefined, MIST]}>
+        <meshStandardMaterial roughness={1} />
+      </instancedMesh>
       <instancedMesh ref={clouds} args={[cg, undefined, CLOUDS]} frustumCulled={false}>
-        <meshStandardMaterial roughness={1} emissive={tint} emissiveIntensity={0.6} fog={false} />
+        <meshStandardMaterial roughness={1} emissive={tint} emissiveIntensity={0.85} fog={false} />
       </instancedMesh>
       <instancedMesh ref={birds} args={[bg, undefined, BIRDS]} frustumCulled={false}>
         <meshBasicMaterial color="#2c312e" toneMapped={false} />

@@ -25,6 +25,7 @@ import { GolfBall, ballView } from "./GolfBall";
 import { GolfBackdrop } from "./GolfBackdrop";
 import { GolfGreenGrid } from "./GolfGreenGrid";
 import { GolfSky } from "./GolfSky";
+import { postcard } from "./compose";
 import { GolfGolfer } from "./GolfGolfer";
 import * as cam from "./camera";
 import {
@@ -54,12 +55,12 @@ import { golfSound } from "./sfx";
 export const GOLF_DAY = 14.8;
 export const GOLF_GOLDEN = 17.6;
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-const INTRO_MS = 3500;
+const INTRO_MS = 4400;
 const REST_MS = 1100;
 const HOLED_MS = 1900;
 
 /** QA: playback speed and the bot that times the presses. */
-const qa = { speed: 1, auto: null as Policy | null, autoAt: 0, rng: mulberry32(7), introU: -1, plan: null as null | { club: string; type: string; power: number; aimDeg: number } };
+const qa = { speed: 1, auto: null as Policy | null, autoAt: 0, rng: mulberry32(7), introU: -1, postcard: null as null | { score: number; groundShare: number; nearest: number }, plan: null as null | { club: string; type: string; power: number; aimDeg: number } };
 
 function qaState() {
   const s = useGolf.getState();
@@ -96,6 +97,7 @@ function qaState() {
     paused: s.paused,
     overview: s.overview,
     plan: qa.plan,
+    postcard: qa.postcard,
   };
 }
 function qaAct(name: string, value?: unknown) {
@@ -389,7 +391,9 @@ export function Golf() {
       cam.copyPose(current, tmpPose);
       cut = "sheet";
     } else if (r.phase === "intro") {
-      cam.intro(tmpPose, h, qa.introU >= 0 ? qa.introU : Math.min(1, (t - s.since) / INTRO_MS), hole.line, seg, addressPose);
+      const pc = postcard(hole, portrait);
+      if (import.meta.env.VITE_QA) qa.postcard = { score: +pc.score.toFixed(3), groundShare: +pc.groundShare.toFixed(3), nearest: +pc.nearest.toFixed(1) };
+      cam.intro(tmpPose, h, qa.introU >= 0 ? qa.introU : Math.min(1, (t - s.since) / INTRO_MS), hole.line, seg, addressPose, pc.pose);
       cam.copyPose(current, tmpPose);
       cut = "intro";
     } else if (s.overview) {
@@ -456,8 +460,12 @@ export function Golf() {
     lookAt.set(current.tx, current.ty, current.tz);
     camera.lookAt(lookAt);
     const fov = portrait ? 62 : 50;
-    if (Math.abs(camera.fov - fov) > 0.01) {
+    // The far ranges sit 0.8-1.8 km out: hold golf's clip planes even if
+    // the scene camera rig re-applies its own after mount (it did under load).
+    if (Math.abs(camera.fov - fov) > 0.01 || camera.far !== 3800 || camera.near !== 0.15) {
       camera.fov = fov;
+      camera.far = 3800;
+      camera.near = 0.15;
       camera.updateProjectionMatrix();
     }
     v.camX = current.px;
@@ -470,11 +478,11 @@ export function Golf() {
   return (
     <group>
       <GolfHole key={`${courseId}-${hole.id}-${tier}`} hole={hole} course={courseId} tier={tier} />
-      <GolfBackdrop key={`bd-${courseId}`} course={courseId} hole={hole} />
+      <GolfBackdrop key={`bd-${courseId}`} course={courseId} hole={hole} tier={tier} />
       <GolfBall key={`ball-${hole.id}-${pinIndex}`} field={field} pin={pin} tier={tier} />
       <GolfGreenGrid key={`grid-${hole.id}`} field={field} />
       <GolfGolfer field={field} />
-      <GolfSky hole={hole} tint={courseId === "korea" ? "#e9edf2" : "#fbf6ee"} />
+      <GolfSky hole={hole} tint={courseId === "korea" ? "#e9edf2" : "#fbf6ee"} mist={courseId === "korea" ? "#eef2f3" : "#f4f5f2"} />
     </group>
   );
 }

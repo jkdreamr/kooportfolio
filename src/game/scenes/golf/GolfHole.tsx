@@ -14,8 +14,9 @@ import { StaticBatch } from "../../world/StaticBatch";
 import { Ball, Box, Cylinder } from "../../world/Models";
 import { fairwayHalf, heightAt, holeBounds, LATTICE, polygonDistance, stationOf, surfaceAt, teeBoxes, treeIndex, treesOf, waterLevelOf } from "../../core/golf/terrain";
 import { cellKey } from "../../core/golf/simulate";
-import type { CourseId, Hole, Surface, Tree } from "../../core/golf/types";
+import type { CourseId, Hole, Surface } from "../../core/golf/types";
 import type { Tier } from "../../../stage/contract";
+import { framingTrees, hash, SUN } from "./compose";
 
 /* ------------------------------------------------------------ palette */
 type Palette = Record<Surface, string> & {
@@ -84,7 +85,8 @@ export const PALETTES: Record<CourseId, Palette> = {
 };
 
 const col = new THREE.Color(),
-  tmp = new THREE.Color();
+  tmp = new THREE.Color(),
+  col2 = new THREE.Color();
 const vary = (x: number, z: number) => Math.sin(x * 0.173 + z * 0.091) * 0.5 + Math.sin(x * 0.051 - z * 0.137) * 0.5;
 const fine = (x: number, z: number) => Math.sin(x * 1.37 + z * 0.71) * Math.sin(z * 1.13 - x * 0.53);
 /** 0..1 mown band: soft-edged stripes of `width` metres (no grid staircase). */
@@ -105,6 +107,32 @@ function nearWater(hole: Hole, x: number, z: number) {
   let best = Infinity;
   for (const w of hole.water) best = Math.min(best, polygonDistance(w.pts, x, z));
   for (const p of hole.penalty) best = Math.min(best, polygonDistance(p.pts, x, z) + 0.5);
+  return best;
+}
+
+/** Per hole: the station where the walk path from the tee ends (12 m
+ * short of the fringe). */
+const pathEnd = new WeakMap<Hole, number>();
+function pathEndOf(hole: Hole) {
+  let e = pathEnd.get(hole);
+  if (e === undefined) {
+    const g = hole.green;
+    e = stationOf(hole, g.x, g.z).s - Math.max(g.rx, g.rz) - g.fringe - 12;
+    pathEnd.set(hole, e);
+  }
+  return e;
+}
+/** 0..1 how far inside the mown tee complex (9 m round each tee box). */
+function teeComplex(hole: Hole, x: number, z: number) {
+  let best = 0;
+  for (const t of teeBoxes(hole)) {
+    const rx = x - t.x,
+      rz = z - t.z;
+    const a = rx * t.ux + rz * t.uz,
+      b = -rx * t.uz + rz * t.ux;
+    const d = Math.hypot(Math.max(0, -9 - a, a - 5), Math.max(0, Math.abs(b) - 5.5));
+    best = Math.max(best, 1 - THREE.MathUtils.smoothstep(d, 5.5 + vary(x * 2, z * 2) * 1.5, 9.5));
+  }
   return best;
 }
 
@@ -143,6 +171,24 @@ export function groundColor(hole: Hole, course: CourseId, x: number, z: number, 
     // Darker, lusher hollows here and there.
     const lush = vary(x * 0.83 + 40, z * 0.61 - 17);
     if (lush > 0.35) out.lerp(tmp.set(P.lip), (lush - 0.35) * 0.9);
+    // Native-grass drifts across a par 3's carry: straw shapes with a
+    // darker rim that lead the eye to the green instead of a plain sheet.
+    const end = pathEndOf(hole);
+    if (hw <= 0 && st.s > end * 0.2 && st.s < end + 6 && Math.abs(st.d) < 45) {
+      const v = vary(x * 1.7 + 3, z * 1.7 - 9) * 0.65 + vary(x * 4.2 - 7, z * 3.8 + 2) * 0.35;
+      const fade = THREE.MathUtils.smoothstep(st.s, end * 0.2, end * 0.3) * (1 - THREE.MathUtils.smoothstep(st.s, end - 8, end + 6));
+      out.lerp(tmp.set(P.roughFar), 0.85 * fade * THREE.MathUtils.smoothstep(v, 0.18, 0.34));
+      out.multiplyScalar(1 - 0.13 * fade * Math.max(0, 1 - Math.abs(v - 0.16) / 0.08));
+    }
+    // The walk off the tee: a mown path up the line, fading out short of
+    // the green (colour only: it still plays as rough).
+    if (st.s > 0 && st.s < end) {
+      const on = (1 - THREE.MathUtils.smoothstep(Math.abs(st.d), 0.9, 1.6)) * (1 - THREE.MathUtils.smoothstep(st.s, end - 25, end));
+      if (on > 0) out.lerp(tmp.set(P.firstCut).lerp(col2.set(P.stripe), 0.2), on * 0.9);
+    }
+    // The mown tee complex round every tee box, with soft bands.
+    const tc = teeComplex(hole, x, z);
+    if (tc > 0) out.lerp(tmp.set(P.firstCut).lerp(col2.set(P.stripe), band(x * 0.8 + z * 0.6, 3.5) * 0.85), tc);
     const w = nearWater(hole, x, z);
     if (w < 3) out.lerp(tmp.set(P.shore), 1 - w / 3);
     // The grass lip round a bunker.
@@ -208,6 +254,22 @@ export function buildTerrain(hole: Hole, course: CourseId, cell: number) {
     colors = new Float32Array(nx * nz * 3);
   const apron = apronHeight(hole);
   const trees = treeIndex(hole);
+  // Baked cloud shadows: a few broad soft blobs, so the rough from the
+  // fly-over has big light and dark shapes instead of speckle.
+  let seed = hole.base.seed * 131 + 17;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const blobs = Array.from({ length: 4 }, () => ({ x: b.minX + rnd() * (b.maxX - b.minX), z: b.minZ + rnd() * (b.maxZ - b.minZ), rx: 30 + rnd() * 30, rz: 22 + rnd() * 24, a: rnd() * 3 }));
+  const cloud = (x: number, z: number) => {
+    let s = 0;
+    for (const c of blobs) {
+      const dx = x - c.x,
+        dz = z - c.z;
+      const u = (dx * Math.cos(c.a) + dz * Math.sin(c.a)) / c.rx,
+        v = (-dx * Math.sin(c.a) + dz * Math.cos(c.a)) / c.rz;
+      s = Math.max(s, 1 - THREE.MathUtils.smoothstep(u * u + v * v, 0.35, 1));
+    }
+    return s;
+  };
   for (let i = 0; i < nx; i++)
     for (let j = 0; j < nz; j++) {
       const x = b.minX + i * cell,
@@ -223,7 +285,8 @@ export function buildTerrain(hole: Hole, course: CourseId, cell: number) {
       groundColor(hole, course, x, z, col);
       // Shade and fallen leaves under the trees, so groves sit on the ground.
       const under = canopyShade(trees, x, z);
-      if (under > 0) col.multiplyScalar(1 - 0.28 * under);
+      if (under > 0) col.multiplyScalar(1 - 0.24 * under);
+      col.multiplyScalar(1 - 0.1 * cloud(x, z));
       colors[k] = col.r;
       colors[k + 1] = col.g;
       colors[k + 2] = col.b;
@@ -398,9 +461,9 @@ function buildWater(hole: Hole, course: CourseId) {
 
 /* ------------------------------------------------------------- trees */
 const TREE_LOOK = {
-  oak: { trunk: "#5a4634", leaf: ["#4f6a32", "#5d7638", "#46602d", "#66803c"] },
+  oak: { trunk: "#5a4634", leaf: ["#587638", "#67833e", "#4e6a31", "#73903f"] },
   eucalyptus: { trunk: "#d6ccb8", leaf: ["#7d9574", "#8aa27e", "#71896a"] },
-  pine: { trunk: "#a65a3b", leaf: ["#4a6e3a", "#557a40", "#41663a", "#5e8445"] },
+  pine: { trunk: "#8f5a41", leaf: ["#4a6e3a", "#557a40", "#41663a", "#5e8445"] },
   maple: { trunk: "#5b4636", leaf: ["#c9522b", "#de8a2e", "#b13a2a", "#e0b040", "#cf6a32"] },
 } as const;
 
@@ -484,27 +547,12 @@ const pineCrown = (v: number, lod = false) => {
   return blobs(parts, 1, 0);
 };
 
-/** A crooked pine trunk, height 1 (instances scale it uniformly): three
- * leaning segments and two bare limbs reaching for the pads. */
-function pineTrunk() {
-  const pts: [number, number, number][] = [
-    [0, 0, 0],
-    [0.09, 0.32, 0.02],
-    [-0.04, 0.62, -0.03],
-    [0.1, 1, 0.02],
-  ];
-  const limbs: [[number, number, number], [number, number, number]][] = [
-    [
-      [-0.04, 0.62, -0.03],
-      [-0.22, 0.78, 0.12],
-    ],
-    [
-      [0.02, 0.45, 0],
-      [0.25, 0.6, -0.12],
-    ],
-  ];
+type P3 = [number, number, number];
+/** Tapered 6-sided segments merged into one trunk geometry, height 1
+ * (instances scale it uniformly). */
+function limbGeometry(spine: P3[], r: number, limbs: [P3, P3, number][]) {
   const out: number[] = [];
-  const seg = (a: [number, number, number], b: [number, number, number], r0: number, r1: number) => {
+  const seg = (a: P3, b: P3, r0: number, r1: number) => {
     const va = new THREE.Vector3(...a),
       vb = new THREE.Vector3(...b);
     const len = va.distanceTo(vb);
@@ -516,13 +564,44 @@ function pineTrunk() {
     g.dispose();
     n.dispose();
   };
-  for (let i = 0; i + 1 < pts.length; i++) seg(pts[i], pts[i + 1], 0.05 - i * 0.01, 0.04 - i * 0.01);
-  for (const [a, b] of limbs) seg(a, b, 0.022, 0.012);
+  for (let i = 0; i + 1 < spine.length; i++) seg(spine[i], spine[i + 1], r * (1 - i * 0.2), r * (0.8 - i * 0.2));
+  for (const [a, b, lr] of limbs) seg(a, b, lr, lr * 0.55);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
   g.computeVertexNormals();
   return g;
 }
+/** A crooked pine trunk: three leaning segments and two bare limbs
+ * reaching for the pads. */
+const pineTrunk = () =>
+  limbGeometry(
+    [
+      [0, 0, 0],
+      [0.09, 0.32, 0.02],
+      [-0.04, 0.62, -0.03],
+      [0.1, 1, 0.02],
+    ],
+    0.05,
+    [
+      [[-0.04, 0.62, -0.03], [-0.22, 0.78, 0.12], 0.022],
+      [[0.02, 0.45, 0], [0.25, 0.6, -0.12], 0.022],
+    ],
+  );
+/** An oak's trunk: a short stout bole that forks at 45 % into limbs
+ * spreading up into the crown. */
+const oakTrunk = () =>
+  limbGeometry(
+    [
+      [0, 0, 0],
+      [0.02, 0.45, 0],
+    ],
+    0.12,
+    [
+      [[0.02, 0.43, 0], [0.3, 1, 0.08], 0.075],
+      [[0.02, 0.43, 0], [-0.26, 0.96, -0.1], 0.07],
+      [[0.02, 0.5, 0], [0.04, 1.02, -0.24], 0.05],
+    ],
+  );
 
 export const TREE_CAP: Record<Tier, number> = { high: 320, medium: 200, low: 110 };
 export const TUFT_CAP: Record<Tier, number> = { high: 1500, medium: 500, low: 0 };
@@ -531,71 +610,29 @@ const SHRUB_COLORS: Record<CourseId, readonly string[]> = {
   korea: ["#e46a95", "#f3d0dd", "#d9455f", "#f1ede2", "#b986d1"],
 };
 
-const FRAME_DIMS = {
-  oak: { trunkR: 0.38, cy: 4.4, crx: 4.6, cry: 2.7 },
-  eucalyptus: { trunkR: 0.3, cy: 11.5, crx: 3.3, cry: 5.5 },
-  pine: { trunkR: 0.28, cy: 9, crx: 2.9, cry: 3.4 },
-  maple: { trunkR: 0.25, cy: 4.6, crx: 3.2, cry: 2.8 },
-} as const;
-/** Big trees either side ahead of the tee, so the tee shot is framed
- * rather than an open plain. Scenery only (the ball never comes this
- * wide: 40 degrees and more off the line), so the course plays as before. */
-function framingTrees(hole: Hole, existing: readonly Tree[]): Tree[] {
-  const frame = hole.frame ?? (hole.trees[0] ? [hole.trees[0].species] : []);
-  if (!frame.length) return [];
-  const t = teeBoxes(hole)[0];
-  const out: Tree[] = [];
-  let k = 0;
-  for (const side of [-1, 1] as const)
-    for (const [a0, b0] of [
-      [16, 15],
-      [26, 23],
-      [42, 35],
-    ] as const) {
-      k++;
-      const r = hash(hole.base.seed * 0.013 + k * 0.17, 5);
-      const a = a0 + r * 5,
-        b = side * (b0 + hash(r, 6) * 4);
-      const x = t.x + t.ux * a - t.uz * b,
-        z = t.z + t.uz * a + t.ux * b;
-      const surf = surfaceAt(hole, x, z);
-      if (surf !== "rough" && surf !== "deep" && surf !== "ob") continue;
-      const species = frame[k % 2 ? 0 : frame.length - 1];
-      const st = stationOf(hole, x, z);
-      if (Math.abs(st.d) < fairwayHalf(hole, st.s, st.d >= 0 ? 1 : -1) + FRAME_DIMS[species].crx + 4) continue;
-      if ([...existing, ...out].some((o) => (o.x - x) ** 2 + (o.z - z) ** 2 < 20)) continue;
-      const size = 1.05 + r * 0.3,
-        d = FRAME_DIMS[species];
-      out.push({ x, z, y: heightAt(hole, x, z), species, trunkR: d.trunkR * size, trunkH: d.cy * 0.6 * size, cy: d.cy * size, crx: d.crx * size, cry: d.cry * size, tint: hash(r, 7) });
-    }
-  return out;
-}
-
-/** 0..1 hash from a tree's tint (a second, independent draw). */
-const hash = (t: number, k: number) => {
-  const v = Math.sin(t * 12.9898 + k * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
 type CrownSet = "broadA" | "broadB" | "broadFar" | "pineA" | "pineB" | "pineFar";
 const SETS: readonly CrownSet[] = ["broadA", "broadB", "broadFar", "pineA", "pineB", "pineFar"];
 
 function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tier }) {
   const trunks = useRef<THREE.InstancedMesh>(null);
   const pineTrunks = useRef<THREE.InstancedMesh>(null);
+  const oakTrunks = useRef<THREE.InstancedMesh>(null);
   const sets = useRef<Partial<Record<CrownSet, THREE.InstancedMesh | null>>>({});
   const geos = useMemo<Record<CrownSet, THREE.BufferGeometry>>(
     () => ({ broadA: broadCrown(0), broadB: broadCrown(1), broadFar: broadLod(), pineA: pineCrown(0), pineB: pineCrown(1), pineFar: pineCrown(0, true) }),
     [],
   );
   const crooked = useMemo(pineTrunk, []);
+  const forked = useMemo(oakTrunk, []);
   const trunk = useMemo(() => new THREE.CylinderGeometry(0.6, 1, 1, 6, 1, true).translate(0, 0.5, 0), []);
   useEffect(
     () => () => {
       for (const g of Object.values(geos)) g.dispose();
       crooked.dispose();
+      forked.dispose();
       trunk.dispose();
     },
-    [geos, crooked, trunk],
+    [geos, crooked, forked, trunk],
   );
   const all = useMemo(() => treesOf(hole), [hole]);
   // Nearest the line first, so a lower tier keeps the trees that matter;
@@ -649,25 +686,40 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
       const v = hash(tr.tint, 1) < 0.5;
       const k: CrownSet = pine ? (near ? (v ? "pineA" : "pineB") : "pineFar") : near ? (v ? "broadA" : "broadB") : "broadFar";
       counts[k]++;
+      // A sunlit cap over each near crown (a second, cheaper instance).
+      if (near) counts[pine ? "pineFar" : "broadFar"]++;
       return k;
     });
     return { set, counts };
   }, [shown, shrubs, hole]);
   useLayoutEffect(() => {
     const t = trunks.current,
-      pt = pineTrunks.current;
+      pt = pineTrunks.current,
+      ot = oakTrunks.current;
     if (!t || !pt) return;
     const meshes = sets.current;
     const m = new THREE.Object3D();
     const n: Record<CrownSet, number> = { broadA: 0, broadB: 0, broadFar: 0, pineA: 0, pineB: 0, pineFar: 0 };
     let nt = 0,
-      npt = 0;
+      npt = 0,
+      not = 0;
     const put = (k: CrownSet, c: THREE.Color) => {
       const mesh = meshes[k];
       if (!mesh) return;
       m.updateMatrix();
       mesh.setMatrixAt(n[k], m.matrix);
       mesh.setColorAt(n[k]++, c);
+    };
+    // The sunlit cap: smaller, higher, shifted toward the sun, lighter, so
+    // a crown reads as a lit top over a shaded skirt instead of a black blob.
+    const cap = (k: CrownSet, leaf: THREE.Color, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, cry: number, crx: number) => {
+      if (k.endsWith("Far")) return;
+      m.position.set(x + SUN[0] * crx * 0.25, y + cry * 0.12, z + SUN[1] * crx * 0.25);
+      m.rotation.set(0, yaw + 0.7, 0);
+      m.scale.set(sx * 0.82, sy * 0.82, sz * 0.82);
+      tmp.copy(leaf).multiplyScalar(1.22);
+      tmp.setRGB(Math.min(1, tmp.r), Math.min(1, tmp.g), Math.min(1, tmp.b));
+      put(k.startsWith("pine") ? "pineFar" : "broadFar", tmp);
     };
     shown.forEach((tr, i) => {
       const look = TREE_LOOK[tr.species];
@@ -689,6 +741,9 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
         m.rotation.set(0, yaw + h1 * 2, 0);
         m.scale.set(tr.crx * (1 + h1 * 0.3), tr.cry * (0.9 + h2 * 0.4), tr.crx * (1.25 - h1 * 0.25));
         put(k, leaf);
+        const { x: px, y: py, z: pz } = m.position,
+          { x: sx, y: sy, z: sz } = m.scale;
+        cap(k, leaf, px, py + tr.cry * 0.15, pz, sx, sy * 1.3, sz, yaw + h1 * 2, tr.cry, tr.crx);
         return;
       }
       const oak = tr.species === "oak";
@@ -697,15 +752,26 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
       const lean = tall ? (h1 - 0.5) * 0.18 : 0;
       m.position.set(tr.x, tr.y - 0.2, tr.z);
       m.rotation.set(lean, yaw, lean * 0.6);
-      m.scale.set(tr.trunkR * (oak ? 1.3 : 1), tr.cy + 0.2, tr.trunkR * (oak ? 1.3 : 1));
-      m.updateMatrix();
-      t.setMatrixAt(nt, m.matrix);
-      t.setColorAt(nt++, tmp.set(look.trunk));
+      if (oak && ot) {
+        // A forked bole whose limbs run up into the crown.
+        m.scale.set(tr.cy + 0.3, tr.cy + 0.3, tr.cy + 0.3);
+        m.updateMatrix();
+        ot.setMatrixAt(not, m.matrix);
+        ot.setColorAt(not++, tmp.set(look.trunk));
+      } else {
+        m.scale.set(tr.trunkR * (oak ? 1.3 : 1), tr.cy + 0.2, tr.trunkR * (oak ? 1.3 : 1));
+        m.updateMatrix();
+        t.setMatrixAt(nt, m.matrix);
+        t.setColorAt(nt++, tmp.set(look.trunk));
+      }
       m.position.set(tr.x + Math.sin(lean) * tr.cy * Math.sin(yaw), tr.y + tr.cy, tr.z + Math.sin(lean) * tr.cy * Math.cos(yaw));
       m.rotation.set(lean, yaw, 0);
       if (tall) m.scale.set(tr.crx * (0.6 + h2 * 0.45), tr.cry * (1.1 + h1 * 0.6), tr.crx * (0.6 + h1 * 0.4));
       else m.scale.set(tr.crx * (1 + h2 * 0.2), tr.cry * (oak ? 1.25 + h1 * 0.3 : 1.1 + h1 * 0.15), tr.crx * (1.2 - h2 * 0.2));
       put(k, leaf);
+      const { x: px, y: py, z: pz } = m.position,
+        { x: sx, y: sy, z: sz } = m.scale;
+      cap(k, leaf, px, py, pz, sx, sy, sz, yaw, tr.cry, tr.crx);
     });
     for (const sh of shrubs) {
       m.position.set(sh.x, heightAt(hole, sh.x, sh.z) + 0.45 * sh.s, sh.z);
@@ -715,7 +781,13 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
     }
     t.count = nt;
     pt.count = npt;
-    for (const mesh of [t, pt, ...SETS.map((k) => meshes[k])]) {
+    if (ot) {
+      // Instance colours even when the hole has no oaks: one program for
+      // every instanced tree mesh.
+      if (!not) ot.setColorAt(0, tmp.set(TREE_LOOK.oak.trunk));
+      ot.count = not;
+    }
+    for (const mesh of [t, pt, ot ?? null, ...SETS.map((k) => meshes[k])]) {
       if (!mesh) continue;
       const k = SETS.find((s) => meshes[s] === mesh);
       if (k) mesh.count = n[k];
@@ -733,6 +805,11 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
       <instancedMesh key={`pt${n}`} ref={pineTrunks} args={[crooked, undefined, n]} castShadow={tier !== "low"} receiveShadow>
         <meshStandardMaterial roughness={0.9} />
       </instancedMesh>
+      {tier !== "low" && (
+        <instancedMesh key={`ot${n}`} ref={oakTrunks} args={[forked, undefined, n]} castShadow receiveShadow>
+          <meshStandardMaterial roughness={0.9} />
+        </instancedMesh>
+      )}
       {SETS.map((k) => {
         const cap = Math.max(1, plan.counts[k]);
         return (
@@ -790,6 +867,35 @@ function Tufts({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
       seed = (seed * 16807) % 2147483647;
       return seed / 2147483647;
     };
+    // A fan of tufts and flower flecks in front of each tee (35 % of the
+    // cap), so the tee view's foreground has texture; the rest along the
+    // fairway edges.
+    const fan = Math.round(cap * 0.3);
+    const flowers = SHRUB_COLORS[course];
+    const tees = teeBoxes(hole);
+    const end = pathEndOf(hole);
+    for (let tries = 0; tries < fan * 10 && n < fan; tries++) {
+      const t = tees[tries % tees.length];
+      const a = 4 + Math.pow(rnd(), 1.6) * 66,
+        w = (rnd() * 2 - 1) * (8 + a * 0.2);
+      const x = t.x + t.ux * a - t.uz * w,
+        z = t.z + t.uz * a + t.ux * w;
+      const s = surfaceAt(hole, x, z);
+      if (s !== "rough" && s !== "deep" && s !== "ob" && s !== "firstCut") continue;
+      if (teeComplex(hole, x, z) > 0.3) continue;
+      const st = stationOf(hole, x, z);
+      if (st.s < end && Math.abs(st.d) < 2.2) continue;
+      const k = rnd();
+      m.position.set(x, heightAt(hole, x, z) - 0.03, z);
+      m.rotation.set((k - 0.5) * 0.25, k * 6.3, (rnd() - 0.5) * 0.25);
+      const flower = n % 9 === 4;
+      m.scale.setScalar((flower ? 0.6 : 0.55 + rnd() * 0.45) * (0.75 + 0.35 * Math.min(1, a / 40)));
+      m.updateMatrix();
+      mesh.setMatrixAt(n, m.matrix);
+      if (flower) col.set(flowers[Math.floor(rnd() * flowers.length)]);
+      else groundColor(hole, course, x, z, col).offsetHSL((rnd() - 0.5) * 0.03, 0.02, 0.03 + (rnd() - 0.5) * 0.05);
+      mesh.setColorAt(n++, col);
+    }
     for (let tries = 0; tries < cap * 12 && n < cap; tries++) {
       const x = b.minX + rnd() * (b.maxX - b.minX),
         z = b.minZ + rnd() * (b.maxZ - b.minZ);
@@ -816,7 +922,8 @@ function Tufts({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
       m.updateMatrix();
       mesh.setMatrixAt(n, m.matrix);
       if (reed) col.set(course === "korea" ? "#4f7d3e" : "#6f8a3e").offsetHSL(0, 0, (rnd() - 0.5) * 0.06);
-      else groundColor(hole, course, x, z, col).offsetHSL((rnd() - 0.5) * 0.03, 0.02, 0.03 + (rnd() - 0.4) * 0.06);
+      // Close to the ground's own colour (dots that stand out read as dirt).
+      else groundColor(hole, course, x, z, col).offsetHSL((rnd() - 0.5) * 0.02, 0.01, 0.012 + (rnd() - 0.4) * 0.025);
       if (reed) m.scale.multiplyScalar(1.8);
       m.updateMatrix();
       mesh.setMatrixAt(n, m.matrix);
@@ -882,7 +989,7 @@ function Props({ hole, course }: { hole: Hole; course: CourseId }) {
       return [x, heightAt(hole, x, z), z];
     };
     const yaw = Math.atan2(t0.ux, t0.uz);
-    const furniture = { bench: at(-3, -6.2), washer: at(-0.5, -5.4), sign: at(-6, 5.6), yaw };
+    const furniture = { bench: at(-3, -6.2), washer: at(-4.4, -7.6), sign: at(2, 9.5), yaw };
     // A clubhouse behind the first and last tees' views.
     const house = hole.id.endsWith("1") || hole.id.endsWith("6") ? at(-44, -26) : null;
     // Korea: stone lanterns by the tee and the green, floodlight masts down
@@ -945,7 +1052,7 @@ function Props({ hole, course }: { hole: Hole; course: CourseId }) {
         <Cylinder p={[0, 0.5, 0]} s={[0.06, 1, 0.06]} c="#3b4a3a" />
         <Box p={[0, 1.05, 0]} s={[0.22, 0.3, 0.16]} c={course === "korea" ? "#3b6db0" : "#c8463a"} />
       </group>
-      <group position={items.furniture.sign} rotation={[0, items.furniture.yaw, 0]}>
+      <group position={items.furniture.sign} rotation={[0, items.furniture.yaw + Math.PI, 0]}>
         <Cylinder p={[-0.35, 0.55, 0]} s={[0.06, 1.1, 0.06]} c="#5a4634" />
         <Cylinder p={[0.35, 0.55, 0]} s={[0.06, 1.1, 0.06]} c="#5a4634" />
         <Box p={[0, 1.15, 0]} s={[1, 0.6, 0.08]} c={course === "korea" ? "#2f3b44" : "#3b4d33"} />
