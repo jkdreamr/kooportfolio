@@ -208,7 +208,8 @@ export function launchFor(input: ShotInput, ctx: LaunchContext): Launch {
     angle *= 1.05;
     mishit = "Fat";
   }
-  if (ac > 1.4 && (ctx.lie.surface === "rough" || ctx.lie.surface === "deep")) {
+  // A shank: a lunge (very early) out of long grass, off the hosel.
+  if (c < -1.4 && (ctx.lie.surface === "rough" || ctx.lie.surface === "deep")) {
     face = 40 * DEG;
     tilt = 0;
     carry *= 0.5;

@@ -513,6 +513,11 @@ async function visitWorld(page, gate, world, { quick }) {
     }
     if (!ok || !entered) await recover(page);
   }
+  // Golf has no door: the starter's pavilion's prompt calls go("golf").
+  if (!quick && (world === "stanford" || world === "korea")) {
+    await sceneByStore(page, gate, world, "golf");
+    await step(group, "golf › leave", async () => void (await backToHub(page)), { gate, page });
+  }
   if (!quick)
     await step(group, "every room has a working door", async () => {
       const missing = ROOMS[world].filter((room) => !enteredRooms.includes(room));

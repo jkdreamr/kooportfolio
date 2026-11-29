@@ -3,7 +3,7 @@
  * flock of birds wheeling over the course. Instanced basic meshes (a
  * program the rooms already link); nothing casts or receives shadows.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { holeBounds } from "../../core/golf/terrain";
@@ -12,6 +12,7 @@ import type { Hole } from "../../core/golf/types";
 const CLOUDS = 14;
 const BIRDS = 7;
 const dummy = new THREE.Object3D();
+const white = new THREE.Color("#ffffff");
 
 function cloudGeometry() {
   const out: number[] = [];
@@ -30,6 +31,7 @@ function cloudGeometry() {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
+  g.computeVertexNormals();
   return g;
 }
 function birdGeometry() {
@@ -54,6 +56,13 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
     },
     [cg, bg],
   );
+  // Instance colours from the start: the same program as every instanced tree.
+  useLayoutEffect(() => {
+    const c = clouds.current;
+    if (!c) return;
+    for (let i = 0; i < CLOUDS; i++) c.setColorAt(i, white);
+    if (c.instanceColor) c.instanceColor.needsUpdate = true;
+  }, []);
   const b = holeBounds(hole, 0);
   const cx = (b.minX + b.maxX) / 2,
     cz = (b.minZ + b.maxZ) / 2;
@@ -95,7 +104,7 @@ export function GolfSky({ hole, tint }: { hole: Hole; tint: string }) {
   return (
     <group>
       <instancedMesh ref={clouds} args={[cg, undefined, CLOUDS]} frustumCulled={false}>
-        <meshBasicMaterial color={tint} toneMapped={false} />
+        <meshStandardMaterial roughness={1} emissive={tint} emissiveIntensity={0.55} />
       </instancedMesh>
       <instancedMesh ref={birds} args={[bg, undefined, BIRDS]} frustumCulled={false}>
         <meshBasicMaterial color="#2c312e" toneMapped={false} />

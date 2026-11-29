@@ -466,7 +466,7 @@ export function surfaceAt(hole: Hole, x: number, z: number, pin?: Vec2 | null): 
     // The broken ground round an outcrop plays as rough.
     if (d2 < r.r * r.r * 2.1) face = true;
   }
-  for (const p of hole.paths) if (polylineDistance(p.pts, x, z) < (p.w ?? 2) / 2) return "path";
+  for (const p of hole.paths) if (polylineDistance(p.pts, x, z) < (p.w ?? 2.8) / 2) return "path";
   for (const box of t.teeBoxes) {
     const rx = x - box.x,
       rz = z - box.z;

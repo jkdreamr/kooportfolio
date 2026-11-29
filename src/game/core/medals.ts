@@ -226,8 +226,11 @@ export const MEDALS: Readonly<Record<MedalGame, MedalSpec>> = {
     top: "Club Champion",
     variants: ["stanford", "korea"],
     tiers: [
-      atMost("golf.{v}.round", 31, "A round of 31 or better"),
-      atMost("golf.{v}.round", 26, "A round of 26 or better"),
+      // Reset from the bot table (evidence/tuning.txt): a beginner averages
+      // 30.6–31.2, between Bronze and Silver; the sensible bot's best 10%
+      // reach Club Champion.
+      atMost("golf.{v}.round", 32, "A round of 32 or better"),
+      atMost("golf.{v}.round", 28, "A round of 28 or better"),
       atMost("golf.{v}.round", 23, "A round at par or better"),
       atMost("golf.{v}.round", 20, "A round of 20 or better"),
     ],

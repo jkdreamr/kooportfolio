@@ -16,7 +16,7 @@ import type { CourseId, Hole } from "../../core/golf/types";
 import { apronHeight } from "./GolfHole";
 
 const RIDGE: Record<CourseId, { low: string; high: string; patch: string; peak: string; base: number; amp: number }> = {
-  stanford: { low: "#b9a266", high: "#c8b277", patch: "#6d7a46", peak: "#a89564", base: 26, amp: 46 },
+  stanford: { low: "#b39a5c", high: "#c9b273", patch: "#5f7040", peak: "#a89564", base: 26, amp: 46 },
   korea: { low: "#3f5d3a", high: "#4c6b42", patch: "#2f4a2e", peak: "#8d8b82", base: 60, amp: 110 },
 };
 
@@ -61,7 +61,7 @@ function ridgeGeometry(course: CourseId, cx: number, cz: number, r0: number, flo
       pos.push(cx + Math.sin(a) * r, y, cz - Math.cos(a) * r);
       const k = y > floor + (R.base + R.amp) * 0.75 ? 1 : 0;
       c.set(R.low).lerp(tmp.set(R.high), crest * 0.6);
-      if (Math.sin(a * 17 + j * 2.3) > 0.35 && k === 0) c.lerp(tmp.set(R.patch), 0.7);
+      if (Math.sin(a * 23 + j * 2.3) + Math.sin(a * 7.7 - j) * 0.6 > 0.45 && k === 0) c.lerp(tmp.set(R.patch), 0.8);
       if (k) c.lerp(tmp.set(R.peak), 0.6);
       colors.push(c.r, c.g, c.b);
     }
@@ -94,7 +94,7 @@ function Landmarks({ course, cx, cz, r, floor }: { course: CourseId; cx: number;
     return (
       <>
         {/* The radio dish on the ridge: a tilted bowl on a frame. */}
-        <group position={dish} rotation={[0, 0.6, 0]}>
+        <group position={dish} rotation={[0, 0.6, 0]} scale={0.6}>
           <Cylinder p={[0, 7, 0]} s={[2.2, 14, 2.2]} c="#d9d6cc" />
           <Cylinder p={[0, 19, 0]} s={[26, 1.6, 26]} r={[0.7, 0, 0]} c="#e7e4da" />
           <Cylinder p={[0, 21, 6]} s={[0.8, 9, 0.8]} r={[0.7, 0, 0]} c="#cfccc2" />

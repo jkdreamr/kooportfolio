@@ -214,7 +214,7 @@ const longValley: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[-18, -170], [-58, -190], [-96, -300], [-70, -322], [-26, -266]], species: "oak", density: 0.4, seed: 11 },
+    { pts: [[-18, -170], [-58, -190], [-96, -300], [-70, -322], [-26, -266]], species: "oak", density: 0.25, seed: 11 },
     { pts: [[-40, 0], [-90, 0], [-100, -160], [-48, -160]], species: "oak", density: 0.35, seed: 12 },
     { pts: [[44, -20], [84, -20], [84, -300], [40, -300]], species: "eucalyptus", density: 0.4, seed: 13 },
     { pts: [[-140, -380], [-180, -380], [-180, -500], [-140, -500]], species: "oak", density: 0.4, seed: 14 },
@@ -282,7 +282,7 @@ const sandstone: Hole = {
   ],
   rocks: [],
   trees: [
-    { pts: [[30, -150], [80, -150], [100, -260], [60, -260]], species: "eucalyptus", density: 0.35, seed: 15 },
+    { pts: [[30, -150], [80, -150], [100, -260], [60, -260]], species: "eucalyptus", density: 0.22, seed: 15 },
     { pts: [[-36, 0], [-80, 0], [-80, -330], [-36, -330]], species: "oak", density: 0.35, seed: 16 },
     { pts: [[30, -360], [100, -360], [100, -390], [30, -390]], species: "oak", density: 0.35, seed: 17 },
   ],
