@@ -76,6 +76,11 @@ const scratch = {
   tint: new THREE.Color(),
 };
 const up = new THREE.Vector3(0, 1, 0);
+/** The jet's chase weight: in by liftoff (p ≈ 0.135, so the climb is never
+ * seen from the far boarding framing), held through touchdown (p ≈ 0.87)
+ * and the first ~1.5 s of the rollout, then out to the overview. */
+const planeChase = (p: number, reduced: boolean) =>
+  reduced ? 0 : p < 0.13 ? journeyEase(p / 0.13) : 1 - journeyEase((p - 0.955) / 0.045);
 
 /**
  * The whole-island overview the hub cuts to when it takes the camera back
@@ -340,7 +345,7 @@ export function IslandJourney({
       if (!arrived.current) r.seconds = Math.min(r.seconds, p * rideSeconds);
       r.p = p;
       r.veil = journeyVeil(p, reduced, rideSeconds);
-      r.chase = journeyChase(p, reduced);
+      r.chase = plane ? planeChase(p, reduced) : journeyChase(p, reduced);
       progress = p;
       if (!r.departed) {
         r.departed = true;
@@ -517,11 +522,33 @@ export function IslandJourney({
       scratch.forward.set(Math.sin(vehicleHeading), 0, Math.cos(vehicleHeading));
       const lead = trip.mode === "train" ? trainCars.current?.children[0]?.position : null;
       const at = lead ?? (vehicle.current?.position ?? position.current);
-      scratch.chase
-        .copy(at)
-        .addScaledVector(scratch.forward, -JOURNEY_SHOT.chaseBack)
-        .addScaledVector(up, JOURNEY_SHOT.chaseUp);
-      scratch.chaseLook.copy(at).addScaledVector(scratch.forward, 4).addScaledVector(up, 0.6);
+      if (plane) {
+        // A three-quarter view from above, behind and on the inside of the
+        // left-hand turn (where the banked jet shows its back), lifted with
+        // the climb so the lens never sinks under the flight path. On the
+        // approach it orbits round the left side to ahead of the jet, closer
+        // and higher, and holds there through touchdown: the jet lands past
+        // the terminal, so from behind its roof hid the tyre smoke, the
+        // spoilers and the reversers.
+        const near = journeyEase((progress - 0.76) / 0.1);
+        const climb = Math.max(0, Math.min(0.4, -pose.pitch));
+        const angle = Math.PI - 0.4 - (Math.PI - 1.15) * near,
+          reach = 14 - 3 * near,
+          along = reach * Math.cos(angle);
+        scratch.right.crossVectors(scratch.forward, up);
+        scratch.chase
+          .copy(at)
+          .addScaledVector(scratch.forward, along * Math.cos(climb))
+          .addScaledVector(scratch.right, -reach * Math.sin(angle))
+          .addScaledVector(up, Math.max(0, -along) * Math.sin(climb) + 3.6 + 2 * near);
+        scratch.chaseLook.copy(at).addScaledVector(scratch.forward, 2.5 * (1 - near)).addScaledVector(up, 0.5);
+      } else {
+        scratch.chase
+          .copy(at)
+          .addScaledVector(scratch.forward, -JOURNEY_SHOT.chaseBack)
+          .addScaledVector(up, JOURNEY_SHOT.chaseUp);
+        scratch.chaseLook.copy(at).addScaledVector(scratch.forward, 4).addScaledVector(up, 0.6);
+      }
       camera.position.lerpVectors(scratch.overview, scratch.chase, w);
       scratch.look.lerp(scratch.chaseLook, w);
     } else {
