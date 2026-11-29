@@ -7,16 +7,14 @@ import {
   EXPLORE_ELEVATION,
   EXPLORE_FOV,
   azimuthOf,
-  castBoom,
-  clearBoom,
   explorePose,
   makeViewPose,
   obstacleAt,
-  resetBoomMemo,
   setBoomObstacles,
   shoulderWeight,
   stepBoomSpring,
 } from "../src/game/engine/view";
+import { castBoom, clearBoom, resetBoomMemo } from "../src/game/engine/boom";
 import { ISLAND_CAMERA_OFFSET } from "../src/game/core/islandView";
 import { FLIGHT_OBSTACLES } from "../src/game/core/heroSpots";
 import { doorsInWorld, solidSourcesInWorld, walkHeightAt } from "../src/game/core/world";
@@ -206,8 +204,12 @@ describe("walk look", () => {
       expect(r).toBeGreaterThan(previous);
       previous = r;
     }
-    expect(followRate(1, true)).toBeCloseTo(1.8, 9);
-    expect(followRate(-1, true, 2)).toBeCloseTo(-3.6, 9);
+    expect(followRate(1, false)).toBeCloseTo(1.8, 9);
+    expect(followRate(1, true)).toBeCloseTo(2.3, 9);
+    expect(followRate(-1, true, 2)).toBeCloseTo(-4.6, 9);
+    // Walking with the cursor at 80% across: the plan's 1.0–1.6 rad/s.
+    expect(followRate(0.6, true)).toBeGreaterThanOrEqual(1);
+    expect(followRate(0.6, true)).toBeLessThanOrEqual(1.6);
   });
   it("follow-assist turns toward the walking heading, never when walking at the camera", () => {
     walkLookReset(1);

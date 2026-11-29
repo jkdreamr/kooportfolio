@@ -8,7 +8,6 @@ import {
   applyViewPose,
   azimuthOf,
   buildTreeGrid,
-  clearBoom,
   dioramaPose,
   easeView,
   exploreLens,
@@ -18,8 +17,9 @@ import {
   stepViewProgress,
   treeBlocked,
 } from "../src/game/engine/view";
+import { clearBoom, resetBoomMemo } from "../src/game/engine/boom";
 import { ISLAND_CAMERA_OFFSET } from "../src/game/core/islandView";
-import { obstacleAt, resetBoomMemo, setBoomObstacles } from "../src/game/engine/view";
+import { obstacleAt, setBoomObstacles } from "../src/game/engine/view";
 import { FLIGHT_OBSTACLES, HERO_SPOTS } from "../src/game/core/heroSpots";
 import { canWalk, doorsInWorld } from "../src/game/core/world";
 import { terrainHeightAt } from "../src/game/core/terrain";
@@ -280,6 +280,9 @@ describe("boom avoids props (A9)", () => {
           if (safe.distance === BOOM_MIN_DISTANCE) continue;
           for (let i = 1; i < 60; i++) {
             const p = camera.clone().lerp(pose.target, i / 60);
+            // A look point inside a footprint's padding (a door spot): the
+            // boom is measured from where it leaves the pad (engine/boom).
+            if (p.distanceTo(pose.target) < 0.8 && list.some((o) => obstacleAt([o], pose.target.x, pose.target.z, pose.target.y))) continue;
             const hit = list.find((o) => obstacleAt([o], p.x, p.z, p.y));
             expect(hit, `${world} ${x},${z} sample ${i} ${p.toArray().map((v) => v.toFixed(2))} ${safe.distance} ${hit}`).toBeUndefined();
           }

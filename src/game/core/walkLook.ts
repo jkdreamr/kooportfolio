@@ -39,8 +39,18 @@ export const walkRig: {
   locked?: () => boolean;
   /** Where a walk view should start looking from (engine/view castBoom). */
   clearAzimuth?: (target: P, preferred: number, distance: number, blocked: Blocked) => number;
+  /** engine/boom clearBoom (collision-safe boom length and pitch). */
+  clearBoom?: (
+    out: { distance: number; elevation: number },
+    target: P,
+    azimuth: number,
+    distance: number,
+    blocked: Blocked,
+    base?: number,
+    pivot?: P,
+  ) => { distance: number; elevation: number };
   /** −1, 0, +1: which way the whiskers would ease a squeezed boom. */
-  whisker?: (target: P, azimuth: number, elevation: number, distance: number, blocked: Blocked) => number;
+  whisker?: (target: P, azimuth: number, elevation: number, distance: number, blocked: Blocked, wide?: boolean) => number;
 } = {};
 type P = { x: number; y: number; z: number };
 type Blocked = (x: number, z: number, y: number) => boolean;

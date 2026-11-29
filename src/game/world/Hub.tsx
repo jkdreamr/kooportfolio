@@ -6,7 +6,6 @@ import {
   applyViewPose,
   azimuthOf,
   boomObstacleList,
-  clearBoom,
   obstacleAt,
   dioramaPose,
   easeView,
@@ -325,6 +324,9 @@ export function Walker({
     hidden: false,
     /** Seconds the boom has been squeezed while walking (whiskers). */
     squeezed: 0,
+    /** Whisker direction (−1, 0, +1) and frames until it is looked up again. */
+    swing: 0,
+    swingAge: 0,
     /** Over-the-shoulder shift, eased to 0 in a narrow lane. */
     shoulder: 1,
   });
@@ -672,7 +674,9 @@ export function Walker({
       return;
     }
     // --- hub: diorama, explore, or the parametric blend between them ---
-    const toward = useWorldView.getState().view === "explore" ? 1 : 0;
+    // The walk view's boom collision ships with the lazy walk rig: hold the
+    // diorama until it has loaded (a beat after V, the first time).
+    const toward = useWorldView.getState().view === "explore" && walkRig.clearBoom ? 1 : 0;
     if (v.handedOff) {
       v.handedOff = false;
       if (toward === 1) {
@@ -745,13 +749,21 @@ export function Walker({
     v.shoulder = snap ? room : v.shoulder + (room - v.shoulder) * (1 - Math.exp(-dt * 6));
     if (v.shoulder < 0.999) explorePose(v.explore, v.focus, walk, reach, lens.fov, EXPLORE_ELEVATION, v.shoulder < 0.02 ? 0 : v.shoulder);
     v.pivot.set(v.focus.x, v.focus.y + EXPLORE_LOOK_HEIGHT, v.focus.z);
-    clearBoom(v.safe, v.explore.target, azimuthOf(walk), reach, boomBlocked, restPitch, v.pivot);
+    walkRig.clearBoom?.(v.safe, v.explore.target, azimuthOf(walk), reach, boomBlocked, restPitch, v.pivot);
     // Whiskers: grinding along a wall (an alley, a doorway) while walking
     // and not turning by hand, ease toward the side with more room.
+    // Collapsed (a door or post right behind, standing or walking): swing
+    // round to the nearest side that frames the player instead of going
+    // first-person; the search runs every sixth frame, the swing every frame.
     v.squeezed = v.safe.distance < 2.5 && runtime.moving ? v.squeezed + dt : 0;
-    if (v.squeezed > 0.4 && walkLook.idle > 1 && !reducedMotion?.matches && !walkRig.locked?.()) {
-      walkLook.yaw += (walkRig.whisker?.(v.explore.target, azimuthOf(walk), restPitch, reach, boomBlocked) ?? 0) * 0.6 * dt;
-    }
+    const collapsed = v.safe.distance < 1.8 && !snap;
+    if ((v.squeezed > 0.4 || collapsed) && walkLook.idle > (collapsed ? 0.25 : 1) && !reducedMotion?.matches && !walkRig.locked?.()) {
+      if (!collapsed || --v.swingAge <= 0) {
+        v.swingAge = 6;
+        v.swing = walkRig.whisker?.(collapsed ? v.pivot : v.explore.target, azimuthOf(walk), restPitch, reach, boomBlocked, collapsed) ?? 0;
+      }
+      walkLook.yaw += v.swing * (collapsed ? 3 : 0.6) * dt;
+    } else v.swingAge = 0;
     if (snap) {
       // Only where nothing of the explore pose is on screen yet (blend
       // starting from the diorama, a new scene under the rig's blend).

@@ -50,7 +50,10 @@ export const CAMERA_HEIGHTS: Record<string, number | null | ((s: Solid, i: numbe
   koreaPark: 2.2,
   koreaLandmarks: 8,
   koreaSights: 5,
-  homeCommunity: 3,
+  // Home community props: posts stand tall; the picnic table under the
+  // pergola, the bikes and the cold frame are low (the lens passes over, so
+  // the pergola no longer squeezes the boom); the allotments' trellises are tall.
+  homeCommunity: (s) => (Math.max(s[2], s[3]) <= THIN ? 3 : s[2] < 2 && s[3] < 1.5 ? LOW : 3),
   // The golf pavilion's footprint.
   golf: 4,
   // Barrels, crates, tubs, the rowboat: body height, the lens passes over.

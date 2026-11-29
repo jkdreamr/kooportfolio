@@ -9,7 +9,8 @@
  * - the look preferences from storage, and QA hooks.
  */
 import { buildBoxGrid, boxGridBlocked, cameraSolidsFor, type BoxGrid } from "../core/cameraSolids";
-import { EXPLORE_ELEVATION, castBoom } from "../engine/view";
+import { BOOM_RISE_ELEVATION, EXPLORE_ELEVATION } from "../engine/view";
+import { castBoom, clearBoom } from "../engine/boom";
 import { lookPrefs } from "../core/lookPrefs";
 import { loadLookPrefs, setLookPrefs } from "../core/lookPrefsStore";
 import {
@@ -31,6 +32,10 @@ export const FOLLOW = {
   exponent: 1.6,
   /** rad/s at the edge, × sensitivity. */
   rate: 1.8,
+  /** Walking: a flatter curve and a faster edge, so a cursor at 80% turns
+   * about 1.2 rad/s (it was 0.66; plan 1.0–1.6). */
+  walkExponent: 1.1,
+  walkRate: 2.3,
   /** Low-pass time constant, seconds. */
   smooth: 0.12,
   /** After a drag, follow waits this long. */
@@ -42,7 +47,12 @@ export function followRate(u: number, moving: boolean, sensitivity = 1) {
   const edge = moving ? FOLLOW.dead : FOLLOW.standing,
     a = Math.min(1, Math.abs(u));
   if (a <= edge) return 0;
-  return Math.sign(u) * ((a - edge) / (1 - edge)) ** FOLLOW.exponent * FOLLOW.rate * sensitivity;
+  return (
+    Math.sign(u) *
+    ((a - edge) / (1 - edge)) ** (moving ? FOLLOW.walkExponent : FOLLOW.exponent) *
+    (moving ? FOLLOW.walkRate : FOLLOW.rate) *
+    sensitivity
+  );
 }
 
 /** Yaws tried by bestClearAzimuth, after `preferred` itself. */
@@ -74,18 +84,44 @@ export function bestClearAzimuth(
 }
 
 /** Whiskers: +1 / −1 to ease the yaw toward the side with more room, 0 to
- * hold (Hub calls it while the boom is squeezed and the player walks). */
-const WHISKER = (25 * Math.PI) / 180;
+ * hold (Hub calls it while the boom is squeezed and the player walks).
+ * `wide` (the boom has collapsed: a door or post right behind the player):
+ * look further round, ±25° to ±125°, for the nearest side whose boom frames
+ * the player, and swing there (ties go right, over the shoulder). */
+const WHISKERS = [25, 55, 90, 125].map((d) => (d * Math.PI) / 180);
+const ROOMY = 2.4;
+const reachAt = (
+  target: { x: number; y: number; z: number },
+  azimuth: number,
+  elevation: number,
+  distance: number,
+  blocked: (x: number, z: number, y: number) => boolean,
+) =>
+  Math.max(
+    castBoom(target, azimuth, elevation, distance, blocked),
+    castBoom(target, azimuth, BOOM_RISE_ELEVATION, distance, blocked),
+    castBoom(target, azimuth, 0, distance, blocked),
+  );
 function whisker(
   target: { x: number; y: number; z: number },
   azimuth: number,
   elevation: number,
   distance: number,
   blocked: (x: number, z: number, y: number) => boolean,
+  wide = false,
 ) {
-  const left = castBoom(target, azimuth + WHISKER, elevation, distance, blocked),
-    right = castBoom(target, azimuth - WHISKER, elevation, distance, blocked);
-  return Math.abs(left - right) > 0.3 ? Math.sign(left - right) : 0;
+  for (let i = 0; i < (wide ? WHISKERS.length : 1); i++) {
+    if (!wide) {
+      const left = castBoom(target, azimuth + WHISKERS[i], elevation, distance, blocked),
+        right = castBoom(target, azimuth - WHISKERS[i], elevation, distance, blocked);
+      return Math.abs(left - right) > 0.3 ? Math.sign(left - right) : 0;
+    }
+    // As clearBoom would: at rest, risen over the head, or level under a roof.
+    const left = reachAt(target, azimuth + WHISKERS[i], elevation, distance, blocked),
+      right = reachAt(target, azimuth - WHISKERS[i], elevation, distance, blocked);
+    if (Math.max(left, right) >= Math.min(ROOMY, distance)) return left > right + 0.3 ? 1 : -1;
+  }
+  return 0;
 }
 
 const grids = new Map<WorldId, BoxGrid>();
@@ -242,6 +278,7 @@ walkRig.blocked = (x, z, y) => boxGridBlocked(grid, x, z, y);
 walkRig.locked = locked;
 walkRig.clearAzimuth = bestClearAzimuth;
 walkRig.whisker = whisker;
+walkRig.clearBoom = clearBoom;
 
 if (qaEnabled())
   exposeQa({
