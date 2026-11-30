@@ -387,7 +387,8 @@ export function stepWalkCam(out: ViewPose, c: CamCtx, dt: number) {
       }
     }
     S.optionT = best !== S.option ? S.optionT + dt : 0;
-    if (S.optionT > 0.2 || snap) {
+    // Boxed in (the rest boom under 1.8): rise over the head at once.
+    if (S.optionT > 0.2 || snap || (best === 3 && rest < 1.8)) {
       S.option = best;
       S.optionT = 0;
     }
@@ -519,11 +520,19 @@ export function stepWalkCam(out: ViewPose, c: CamCtx, dt: number) {
   if (snap) S.soft.value = softGoal;
   else spring(S.soft, softGoal, dt, 0.2);
   S.applied = d.value;
-  const length = Math.max(BOOM_MIN_DISTANCE, d.value - Math.max(0, S.soft.value));
+  let length = Math.max(BOOM_MIN_DISTANCE, d.value - Math.max(0, S.soft.value));
   // --- the pose: looking up past the lowest boom lifts the look point ---
-  lensAt(azimuth, elevation, length, L);
   const ground = feet.y - 0.18 + 0.35;
-  if (L.y < ground) L.y = ground;
+  // Last guard, every frame: the lens never sits in a solid (shorter, then
+  // straight over the head).
+  let el = elevation;
+  for (let i = 0; ; i++) {
+    lensAt(azimuth, el, length, L);
+    if (L.y < ground) L.y = ground;
+    if (!allAt(L) || i > 40) break;
+    if (length > BOOM_MIN_DISTANCE) length = Math.max(BOOM_MIN_DISTANCE, length - 0.1);
+    else el = BOOM_MAX_ELEVATION;
+  }
   const lift = length * Math.tan(up);
   out.target.set(T.x, T.y + lift, T.z);
   out.direction.set(L.x - T.x, L.y - T.y - lift, L.z - T.z);

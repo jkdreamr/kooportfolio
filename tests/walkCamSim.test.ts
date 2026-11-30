@@ -294,3 +294,16 @@ describe("walk camera: boxed into a corner", () => {
     expect(f.el).toBeGreaterThan(0.6);
   });
 });
+
+describe("walk camera: strafing into a tight corner (Korea, near −10.6, 5.2)", () => {
+  for (const fps of [60, 30])
+    it(`${fps} Hz: the lens never enters a solid and never cuts`, () => {
+      // Tall walls 1 m behind the camera side and 0.9 m to the left, a post between.
+      scene([[-10.6, 6.6, 4, 0.4, 4], [-11.9, 5.2, 0.4, 4, 4]], [[-11.0, 5.95, 0.15, 0.15, 3]]);
+      walkEnv.behind = false;
+      const { frames, feet } = run(3, fps, (t) => (t < 0.25 ? [-3.2, 0] : t < 1.2 ? [0.6, 0.5] : [0, 0]), { start: [-10.6, 5.2], heading: Math.PI });
+      expect(walkEnv.hard(feet.x, feet.z, 0.5)).toBe(false);
+      for (const f of frames) expect(walkEnv.all(f.cam[0], f.cam[2], f.cam[1])).toBe(false);
+      expect(cam.pops).toBe(0);
+    });
+});

@@ -69,6 +69,9 @@ type Match = {
   local: boolean;
 };
 
+/** Local versus needs a keyboard, and room for two trays side by side: a
+ * phone (≤ 430 px wide) gets the "needs a keyboard" notice instead. */
+const versusFits = (kit: RushKit) => (kit.keyboardPlausible?.() ?? true) && !(typeof matchMedia === "function" && matchMedia("(max-width: 430px)").matches);
 /** Local versus deck choices: the three starters, then the player's saved decks. */
 const deckChoices = (p: Profile) => [
   ...Object.values(STARTER_DECKS).map((d) => ({ name: d.name, cards: [...d.cards] })),
@@ -223,7 +226,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
   const vsApi = useRef<VersusApi | null>(null);
   const localDecks = useRef<[CardId[], CardId[]]>([[], []]);
   const openLocal = () => {
-    if (!kit.loadVersus || !(kit.keyboardPlausible?.() ?? true)) return;
+    if (!kit.loadVersus || !versusFits(kit)) return;
     const choices = deckChoices(profile);
     const active = validDeck(profile.decks[profile.activeDeck], ownedCards(profile.wins)) ? profile.decks[profile.activeDeck] : [...STARTER_DECKS.lawnRush.cards];
     // Mirror match by default: both players bring Player 1's active deck.
@@ -710,7 +713,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
           )}
           {(screen === "match" || screen === "tutorial") && match && !match.local && <CardInfoSheet key={`sheet${match.key}`} />}
           {screen === "versus" && match && <Versus match={match} avatarColor={team[0]} />}
-          {screen === "lobby" && <Lobby profile={profile} ground={lobbyGround} setGround={setLobbyGround} update={update} onBattle={(o) => start(o)} onLocal={kit.loadVersus ? openLocal : undefined} keyboard={kit.keyboardPlausible?.() ?? true} onTutorial={() => start({ tutorial: true })} onExit={onExit} />}
+          {screen === "lobby" && <Lobby profile={profile} ground={lobbyGround} setGround={setLobbyGround} update={update} onBattle={(o) => start(o)} onLocal={kit.loadVersus ? openLocal : undefined} keyboard={versusFits(kit)} onTutorial={() => start({ tutorial: true })} onExit={onExit} />}
           {screen === "result" && <Result kit={kit} onReplay={() => start(match?.tutorial ? {} : again(match))} onNew={() => start({})} onLobby={() => useRushHud.setState({ screen: "lobby" })} onExit={onExit} />}
           <PauseDialog match={match} profile={profile} update={update} onResume={() => togglePause(false)} onLeave={() => leave()} onRestart={() => restart()} />
           <Countdown />
