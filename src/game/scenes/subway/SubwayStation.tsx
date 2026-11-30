@@ -889,7 +889,7 @@ export function SubwayStation() {
     // A rider gives up their seat to a player standing beside them.
     if (step > 0 && sim.doors < 0.05 && !playerSeat.seat && aboard(runtime.x, runtime.z))
       for (const w of cast)
-        if (w.frame === "train" && w.mode === "sit" && w.x < 6 && !w.offered && Math.hypot(runtime.x - w.x, runtime.z - w.z) < 2.2) {
+        if (w.frame === "train" && w.mode === "sit" && w.x < 6 && !w.offered && Math.hypot(runtime.x - w.x, runtime.z - w.z) < 2.8) {
           w.offered = true;
           notice("“여기 앉으세요.” · “Please, take my seat.”");
           go(w, [[6.7, w.z + 1.4]], "strap", () => {
