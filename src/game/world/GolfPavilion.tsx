@@ -180,8 +180,8 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
           c="#2c3a2c"
         />
         <Cylinder
-          p={[gx + grx * 0.35, gy + 0.95, gz - grz * 0.2]}
-          s={[0.03, 1.8, 0.03]}
+          p={[gx + grx * 0.35, gy + 1.8, gz - grz * 0.2]}
+          s={[0.05, 3.6, 0.05]}
           c="#f2efe6"
         />
         <Ball
@@ -269,10 +269,10 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
         </group>
       </StaticBatch>
       {/* The flag flutters (outside the batch so it can move). */}
-      <group ref={flag} position={[gx + grx * 0.35, gy + 1.68, gz - grz * 0.2]}>
+      <group ref={flag} position={[gx + grx * 0.35, gy + 3.3, gz - grz * 0.2]}>
         <Box
-          p={[0.26, 0, 0]}
-          s={[0.5, 0.3, 0.02]}
+          p={[0.5, 0, 0]}
+          s={[0.95, 0.58, 0.03]}
           c={korea ? "#e04a3a" : "#f0c43c"}
           sharp
         />
