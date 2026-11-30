@@ -944,7 +944,7 @@ export function SubwayStation() {
       for (const d of DOORS)
         for (const side of [-1, 1]) {
           const slide = side * (DOOR_HALF / 2 + open * (DOOR_HALF - 0.04));
-          m.compose(v.set(5.0, 1.12, d + slide), q.identity(), s.set(0.05, 2.1, DOOR_HALF - 0.02));
+          m.compose(v.set(5.035, 1.12, d + slide), q.identity(), s.set(0.05, 2.1, DOOR_HALF - 0.02));
           screen.setMatrixAt(k, m);
           m.compose(v.set(CAR.inner + 0.04, 1.06, d + slide), q.identity(), s.set(0.07, 2.04, DOOR_HALF - 0.02));
           leaf.setMatrixAt(k++, m);

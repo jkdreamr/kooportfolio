@@ -103,7 +103,7 @@ export function stationParts(): Part[] {
     add(b([x, FLOOR.concourse + 0.5, GATE_Z], [0.3, 1.0, 1.6], C.cabinet));
     add(b([x, FLOOR.concourse + 1.02, GATE_Z], [0.32, 0.05, 1.62], C.cap));
   }
-  add(b([(-8.3 + GATE_CABINETS[0]) / 2, FLOOR.concourse + 0.5, GATE_Z], [GATE_CABINETS[0] + 8.3, 1.0, 0.08], C.steel));
+  add(b([(-8.3 + GATE_CABINETS[0]) / 2, FLOOR.concourse + 0.48, GATE_Z], [GATE_CABINETS[0] + 8.3 - 0.16, 0.96, 0.08], C.steel));
   // Staff booth: solid to the sill, glass above, roof.
   const bx0 = BOOTH.x - BOOTH.hw,
     bx1 = 4.95;
@@ -200,7 +200,9 @@ export function trainParts(): Part[] {
   CARS.forEach(({ z0, z1 }, car) => {
     const zc = (z0 + z1) / 2,
       len = z1 - z0;
-    add(b([xm, -0.06, zc], [w, 0.16, len], C.floorCar));
+    // Floor and seat bases stop short of the faces they meet (coplanar
+    // faces flickered at the cab front and the bench ends).
+    add(b([xm, -0.06, zc], [w - 0.02, 0.16, len - 0.04], C.floorCar));
     add(b([xm, -0.55, zc], [w - 0.3, 0.8, len - 0.6], C.dark));
     // Bogies on the rails: a frame and two axles of wheels on each.
     for (const zz of [z0 + 1.6, z1 - 1.6]) {
@@ -210,7 +212,7 @@ export function trainParts(): Part[] {
     // Far (near-the-camera) wall: cut low; purple band outside.
     add(b([xo - 0.05, 0.56, zc], [0.1, 1.08, len], C.silver));
     add(b([xo + 0.005, 0.72, zc], [0.02, 0.12, len - 0.2], LINE_COLOR));
-    add(b([xo - 0.05, 1.12, zc], [0.16, 0.05, len], C.metal));
+    add(b([xo - 0.05, 1.12, zc], [0.16, 0.05, len - 0.04], C.metal));
     // Door-side wall: lower panel, pillars, upper panel, between the doors.
     const doors = DOORS.filter((d) => d < z1 && d > z0);
     const spans: [number, number][] = [];
@@ -229,7 +231,7 @@ export function trainParts(): Part[] {
       for (const z of [a + 0.06, c - 0.06]) add(b([xi + 0.05, 1.47, z], [0.1, 1.0, 0.12], C.silver));
       // Seats between the doors (the player's), with backs.
       if (l > 1.6) {
-        add(b([xi + 0.32, 0.24, m], [0.44, 0.44, l - 0.5], C.steel));
+        add(b([xi + 0.32, 0.24, m], [0.42, 0.44, l - 0.56], C.steel));
         add(b([xi + 0.32, 0.47, m], [0.46, 0.06, l - 0.5], C.seat));
         add(b([xi + 0.15, 0.72, m], [0.07, 0.5, l - 0.5], C.seat));
       }
@@ -239,9 +241,9 @@ export function trainParts(): Part[] {
     // Roof line, above the screen-door header seen from the camera (a lower
     // top let the header and its lamps read as the car's own moving top on a ride).
     add(b([xi + 0.05, 2.77, zc], [0.1, 0.62, len], C.silver));
-    add(b([xi + 0.2, 3.1, zc], [0.4, 0.06, len], C.metal));
+    add(b([xi + 0.2, 3.1, zc], [0.4, 0.06, len - 0.04], C.metal));
     // Long bench on the far side, poles and grab rails.
-    add(b([xo - 0.32, 0.24, zc], [0.44, 0.44, len - 1.2], C.steel));
+    add(b([xo - 0.32, 0.24, zc], [0.42, 0.44, len - 1.26], C.steel));
     add(b([xo - 0.32, 0.47, zc], [0.46, 0.06, len - 1.2], C.seat));
     add(b([xo - 0.15, 0.78, zc], [0.07, 0.56, len - 1.2], C.seat));
     for (const x of [xi + 0.62, xo - 0.62]) {
@@ -278,12 +280,12 @@ export function stationQuadsA(): (Quad | FreeQuad)[] {
   // Platform signs on the gantry over each flight.
   for (const s of [-1, 1]) q.push({ cell: "platformSign", p: [s * 3.3, 5.75, 2.65], w: 2.1, h: 0.4, face: "+z" });
   // Clock, posters (columns and the track wall), the safety poster at the gates.
-  q.push({ cell: "clock", p: [-8.29, cy + 2.75, 7.9], w: 0.55, h: 0.55, face: "+x" });
+  q.push({ cell: "clock", p: [-8.27, cy + 2.75, 7.9], w: 0.55, h: 0.55, face: "+x" });
   q.push({ cell: "poster0", p: [-3.19, cy + 1.5, 10.8], w: 0.66, h: 0.94, face: "+x" });
   q.push({ cell: "poster1", p: [3.41, cy + 1.5, 10.8], w: 0.66, h: 0.94, face: "+x" });
-  q.push({ cell: "poster3", p: [-8.29, cy + 1.25, 11.15], w: 0.56, h: 0.8, face: "+x" });
+  q.push({ cell: "poster3", p: [-8.27, cy + 1.25, 11.15], w: 0.56, h: 0.8, face: "+x" });
   ["poster2", "poster4", "poster0", "poster1"].forEach((cell, i) =>
-    q.push({ cell, p: [-8.49, 1.7, -6.6 - i * 4.5], w: 1.2, h: 1.7, face: "+x" }),
+    q.push({ cell, p: [-8.47, 1.7, -6.6 - i * 4.5], w: 1.2, h: 1.7, face: "+x" }),
   );
   // Tactile strips: stair tops and feet, the platform edge, the gates.
   const strip = (x: number, z: number, w: number, d: number, y: number) =>
@@ -299,17 +301,17 @@ export function stationQuadsA(): (Quad | FreeQuad)[] {
   // Door marks on the platform in front of each door, numbers on the header.
   DOORS.forEach((d, i) => {
     q.push({ cell: "mark", p: [3.9, 0.013, d], w: 1.3, h: 0.66, face: "+y" });
-    q.push({ cell: `door${i + 1}`, p: [PLATFORM.half + 0.1, 2.45, d + 1.1], w: 0.4, h: 0.2, face: "+x" });
+    q.push({ cell: `door${i + 1}`, p: [PLATFORM.half + 0.12, 2.45, d + 1.1], w: 0.4, h: 0.2, face: "+x" });
   });
   // Out of service on the west line; fire cabinet and mirror on the end wall.
   for (let z = -6; z > -21; z -= 4.6) q.push({ cell: "oos", p: [-PLATFORM.half + 0.09, 1.6, z], w: 1.5, h: 0.25, face: "+x" });
-  q.push({ cell: "fire", p: [-6.2, 1.1, -23.09], w: 0.6, h: 1.0, face: "+z" });
-  q.push({ cell: "mirror", p: [1.6, 1.35, -23.09], w: 0.8, h: 1.33, face: "+z" });
+  q.push({ cell: "fire", p: [-6.2, 1.1, -23.07], w: 0.6, h: 1.0, face: "+z" });
+  q.push({ cell: "mirror", p: [1.6, 1.35, -23.07], w: 0.8, h: 1.33, face: "+z" });
   q.push({ cell: "snacks", p: [PROPS.platformVending.x, 1.0, PROPS.platformVending.z + 0.31], w: 0.9, h: 1.5, face: "+z" });
-  q.push({ cell: "mouth", p: [-6.75, 0.8, -23.09], w: 3.4, h: 4.2, face: "+z" });
+  q.push({ cell: "mouth", p: [-6.75, 0.8, -23.07], w: 3.4, h: 4.2, face: "+z" });
   // Light coves along the back walls.
-  q.push({ cell: "white", p: [-8.29, cy + 3.25, 8.75], w: 13.3, h: 0.12, face: "+x" });
-  q.push({ cell: "white", p: [-8.49, 5.0, -13.5], w: 19.2, h: 0.14, face: "+x" });
+  q.push({ cell: "white", p: [-8.27, cy + 3.25, 8.75], w: 13.3, h: 0.12, face: "+x" });
+  q.push({ cell: "white", p: [-8.47, 5.0, -13.5], w: 19.2, h: 0.14, face: "+x" });
   q.push({ cell: "warm", p: [0, FLOOR.street + 0.02, 22.2], w: 3.4, h: 1.6, face: "+y" });
   // The entrance sign mast on the street.
   q.push({ cell: "roundel", p: [-1.65, FLOOR.street + 2.45, 22.68], w: 0.34, h: 0.34, face: "+z" });
@@ -319,12 +321,14 @@ export function stationQuadsB(): Quad[] {
   const q: Quad[] = [];
   const cy = FLOOR.concourse;
   // Wall tiles with the accent band, behind everything on the back walls.
-  for (let z = 2.6; z < 15.5; z += 3.4) q.push({ cell: "tiles", p: [-8.29, cy + 1.7, z + 1.7 > 15.5 ? 15.5 - 1.7 : z + 1.7], w: 3.4, h: 3.4, face: "+x" });
-  for (let z = -4.2; z > -23; z -= 3.2) q.push({ cell: "tiles", p: [-8.49, 3.4, Math.max(z - 1.6, -21.5)], w: 3.2, h: 3.2, face: "+x" });
+  // Tiles butt edge to edge (no overlapping quads); everything painted on a
+  // wall sits 2 cm in front of them.
+  for (let i = 0; i < 4; i++) q.push({ cell: "tiles", p: [-8.29, cy + 1.7, 2 + 3.375 * (i + 0.5)], w: 3.375, h: 3.4, face: "+x" });
+  for (let i = 0; i < 6; i++) q.push({ cell: "tiles", p: [-8.49, 3.4, -3.9 - 3.2 * (i + 0.5)], w: 3.2, h: 3.2, face: "+x" });
   q.push({ cell: "tiles", p: [-3.5, 3.6, -23.09], w: 3.2, h: 3.2, face: "+z" });
   q.push({ cell: "tiles", p: [2.4, 3.6, -23.09], w: 3.2, h: 3.2, face: "+z" });
-  q.push({ cell: "nameWall", p: [-8.27, cy + 2.6, 12.6], w: 4.0, h: 1.0, face: "+x" });
-  q.push({ cell: "board", p: [-8.29, cy + 1.45, 7.15], w: 1.35, h: 0.9, face: "+x" });
+  q.push({ cell: "nameWall", p: [-8.265, cy + 2.6, 12.6], w: 4.0, h: 1.0, face: "+x" });
+  q.push({ cell: "board", p: [-8.27, cy + 1.45, 7.15], w: 1.35, h: 0.9, face: "+x" });
   // Column plates, the exit sign over the gates, the track wall names.
   for (const [x, z] of PROPS.columns) {
     const top = z > 0 ? cy + 2.3 : 2.3;
@@ -332,7 +336,7 @@ export function stationQuadsB(): Quad[] {
     q.push({ cell: z > 0 ? "exitSign" : "plate", p: [x, top, z + half], w: z > 0 ? 0.78 : 0.96, h: z > 0 ? 0.2 : 0.36, face: "+z" });
     if (z < 0) q.push({ cell: "plate", p: [x + half, top, z], w: 0.96, h: 0.36, face: "+x" });
   }
-  for (const z of [-8.8, -17.8]) q.push({ cell: "trackName", p: [-8.48, 3.2, z], w: 3.0, h: 1.0, face: "+x" });
+  for (const z of [-8.8, -17.8]) q.push({ cell: "trackName", p: [-8.47, 3.2, z], w: 3.0, h: 1.0, face: "+x" });
   q.push({ cell: "exitSign", p: [0, 5.75, 2.65], w: 1.5, h: 0.38, face: "+z" });
   // The accent band along both screen-door headers.
   for (const s of [-1, 1]) q.push({ cell: "band", p: [s * PLATFORM.half + 0.09, 2.62, -13], w: 18.2, h: 0.05, face: "+x" });

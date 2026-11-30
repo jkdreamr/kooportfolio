@@ -87,5 +87,10 @@ export function signMaterial(map: THREE.Texture, glass = false) {
     opacity: glass ? 0.26 : 1,
     depthWrite: !glass,
     side: glass ? THREE.DoubleSide : THREE.FrontSide,
+    // Signs, posters and decals sit a centimetre or two off their walls and
+    // floors; pull them forward in depth too so they never shimmer at range.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
   });
 }
