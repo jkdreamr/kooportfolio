@@ -3,7 +3,9 @@ import * as THREE from "three";
 import { canStand } from "../src/game/core/world";
 import { WORLD_IDS } from "../src/game/core/worlds";
 import { BARS, BIKE, bikeParts, pedalAt, restParts, type BikeVariant } from "../src/game/world/bike/bikeModel";
-import { CYCLIST_LIMBS, ankleAt, solveLimb } from "../src/game/world/bike/cyclists";
+import { CYCLE_LOOPS, CYCLISTS } from "../src/game/core/hanRiver";
+import { BikeLayout, type BikeMeshes } from "../src/game/world/bike/bikeMeshes";
+import { CYCLIST_LIMBS, CYCLIST_SCALE, ankleAt, layoutCyclists, poseCyclists, solveLimb } from "../src/game/world/bike/cyclists";
 import { bikeRacks } from "../src/game/world/bike/racks";
 
 const AVATAR = 1.25;
@@ -114,6 +116,43 @@ describe("river cyclists", () => {
       const elbow = solveLimb(shoulder, grip, UPPER, FORE, new THREE.Vector3(side * 0.7, -0.6, -0.3), new THREE.Vector3());
       expect(Math.abs(elbow.distanceTo(grip) - FORE)).toBeLessThan(1e-6);
       expect(shoulder.distanceTo(grip)).toBeLessThan(0.98 * (UPPER + FORE));
+    }
+  });
+});
+
+describe("every river cyclist rides a bike", () => {
+  it("draws each rider on its own bike: seated over it, feet on its pedals, wheels on the lane", () => {
+    for (const tier of ["high", "low"] as const) {
+      const layout = new BikeLayout();
+      const riders = layoutCyclists(layout, tier);
+      expect(riders).toHaveLength(CYCLISTS.length);
+      const store = { box: [] as THREE.Matrix4[], cyl: [] as THREE.Matrix4[], torus: [] as THREE.Matrix4[] };
+      const fake = (geo: keyof typeof store) => ({ setMatrixAt: (i: number, m: THREE.Matrix4) => void (store[geo][i] = m.clone()) });
+      const meshes = { box: fake("box"), cyl: fake("cyl"), torus: fake("torus") } as unknown as BikeMeshes;
+      const at = (geo: keyof typeof store, i: number) => new THREE.Vector3().setFromMatrixPosition(store[geo][i]);
+      // A minute of riding at 30 fps covers both lane ends of every loop.
+      const loopLength = Math.max(...CYCLE_LOOPS.map((l) => 2 * (l.x1 - l.x0)));
+      const seconds = loopLength / Math.min(...CYCLISTS.map((c) => c.speed));
+      for (let t = 0; t < seconds; t += 1 / 3) {
+        poseCyclists(meshes, riders, t, 1 / 30);
+        for (const rider of riders) {
+          const rear = at("torus", rider.bike.rear[0].index),
+            front = at("torus", rider.bike.front[0].index);
+          const pelvis = at("box", rider.bike.fixed[rider.bike.fixed.length - 3].index);
+          // The wheelbase, at the drawn scale, and both tyres on the lane.
+          expect(rear.distanceTo(front)).toBeCloseTo(0.78 * CYCLIST_SCALE, 2);
+          for (const w of [rear, front]) expect(w.y).toBeGreaterThan(0.2 + BIKE.wheelR * CYCLIST_SCALE * 0.9);
+          for (const w of [rear, front]) expect(w.y).toBeLessThan(0.2 + BIKE.wheelR * CYCLIST_SCALE + 0.01);
+          // Seated between the wheels, above them.
+          const mid = rear.clone().add(front).multiplyScalar(0.5);
+          expect(Math.hypot(pelvis.x - mid.x, pelvis.z - mid.z)).toBeLessThan(0.3);
+          expect(pelvis.y - mid.y).toBeGreaterThan(0.3);
+          // Each shoe sits on its pedal.
+          const [right, left] = rider.limbs;
+          expect(at("box", right[2].index).distanceTo(at("box", rider.bike.pedals[0].index))).toBeLessThan(0.05);
+          expect(at("box", left[2].index).distanceTo(at("box", rider.bike.pedals[1].index))).toBeLessThan(0.05);
+        }
+      }
     }
   });
 });

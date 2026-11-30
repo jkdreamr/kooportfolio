@@ -1,4 +1,8 @@
 import { PICNIC_SEATS, PICNIC_SEAT_Y } from "./koreaRiverSpots";
+
+/** A picnicker facing −z: the sit pose puts the hips about 0.22 ahead of
+ * the seat point, so the point sits that far behind the stool (hips on it). */
+const picnicSit = (i: number): [number, number] => [PICNIC_SEATS[i][0], PICNIC_SEATS[i][1] + 0.22];
 import type { Villager } from "./npcs";
 
 // Small authored errands: actual storefronts, garden lanes and bench approaches.
@@ -204,7 +208,7 @@ export const extraLocals: Villager[] = [
       0: {
         duration: 24,
         heading: Math.PI,
-        seat: { position: [...PICNIC_SEATS[0]], height: PICNIC_SEAT_Y },
+        seat: { position: picnicSit(0), height: PICNIC_SEAT_Y },
       },
       3: { duration: 8, heading: Math.PI },
     },
@@ -303,7 +307,7 @@ export const extraLocals: Villager[] = [
       0: {
         duration: 24,
         heading: Math.PI,
-        seat: { position: [...PICNIC_SEATS[1]], height: PICNIC_SEAT_Y },
+        seat: { position: picnicSit(1), height: PICNIC_SEAT_Y },
       },
     },
   },

@@ -88,7 +88,8 @@ for (const [i, { x, z, c, c2 }] of PICNIC_MATS.entries()) {
   for (const dx of [0, 1.25]) {
     // Low folding stools: seat top at PICNIC_SEAT_Y.
     statics.push(box([sx + dx, PICNIC_SEAT_Y - 0.02, sz], [0.36, 0.04, 0.32], i === 1 ? "#3e8a63" : "#c8463a"));
-    statics.push(box([sx + dx, 0.22, sz], [0.3, 0.05, 0.03], "#5c6466", [0.6, 0, 0]));
+    // Crossed legs down to the mat (top 0.245), so the stool reads as one.
+    for (const tilt of [0.55, -0.55]) statics.push(box([sx + dx, (PICNIC_SEAT_Y + 0.225) / 2, sz], [0.28, (PICNIC_SEAT_Y - 0.26) / Math.cos(tilt), 0.025], "#5c6466", [tilt, 0, 0]));
   }
 }
 // The instant-ramen cooker: a red-and-steel kiosk with cups on top.

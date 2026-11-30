@@ -12,8 +12,9 @@ export const PICNIC_MATS = [
   { x: 22, z: 47.4, c: "#d9a13b", c2: "#f4ead3" },
   { x: 41, z: 47.3, c: "#4e9b74", c2: "#eef2e6" },
 ] as const;
-/** Low folding stools: the seated picnickers' seats (seat top height). */
-export const PICNIC_SEAT_Y = 0.25;
+/** Low folding stools: the seated picnickers' seats (seat top height, a
+ * stool's height above the mats so a sitter never sits on nothing). */
+export const PICNIC_SEAT_Y = 0.45;
 export const PICNIC_SEATS = PICNIC_MATS.map(({ x, z }) => [x - 0.6, z + 0.35] as const);
 
 /** A Han River-style instant ramen cooker beside the convenience store. */
