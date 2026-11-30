@@ -639,6 +639,8 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
       },
       autoplay: (bot: "mirror" | "pusher" | null) => match && (match.rt.autoBot = bot),
       local: () => openLocal(),
+      /** Skip the 2-player ready card (both "ready"). */
+      localGo: () => vsApi.current?.go(),
       autoplay2: (a: "mirror" | "pusher" | null, b: "mirror" | "pusher" | null) => match && ((match.rt.autoBot = a), (match.rt.autoBot2 = b)),
       tileToScreen: (x: number, y: number) => {
         tileToScreen(x, y);
@@ -647,6 +649,8 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
       perf: () => match?.rt.perf(),
       resetPerf: () => match?.rt.resetPerf(),
       hold: (on: boolean) => match && (match.rt.held = on),
+      /** Knock a tower down now (0-5: side*3 + lookout L, R, Keep): QA jumps to a result. */
+      topple: (t: number) => match && match.rt.state.alive[t] && kill(match.rt.state, t),
       /** Show tutorial step i's tip, or a given one (QA: chips are measured). */
       tip: (i: number | string) => useRushHud.setState({ prompt: typeof i === "string" ? i : (TUTORIAL_BEATS[i] ?? "") }),
       hud: () => {
@@ -758,6 +762,7 @@ const TIPS = [
 ];
 
 import { initEntity } from "../../core/bannerRush/state";
+import { kill } from "../../core/bannerRush/combat";
 import type { MatchState } from "../../core/bannerRush/types";
 function spawnRaw(s: MatchState, i: number, kind: number, side: 0 | 1, x: number, y: number) {
   initEntity(s, i, kind, side, x, y, 0);
@@ -1227,7 +1232,6 @@ function Result({ kit, onReplay, onNew, onLobby, onExit }: { kit: RushKit; onRep
           Next rung unlocked: <b>{r.rung.name}</b> ({r.rung.tier})
         </div>
       )}
-      {r.stamp && <div className="br-stamp">Stamp earned</div>}
       {!r.tutorial && (
         <div className="br-row">
           {r.rung && <button onClick={onNew}>Face {r.rung.name}</button>}

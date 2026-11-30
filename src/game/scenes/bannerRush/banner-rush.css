@@ -9,12 +9,12 @@
   --brass: #e8c26e;
   --glow: #ffd27a;
   --coral: #e3826a;
-  --glass: rgba(43, 36, 28, 0.82);
+  --glass: #2b241cd1;
   --team-dark: color-mix(in srgb, var(--team) 70%, #000);
   --hit-min: 44px;
   position: absolute;
   inset: 0;
-  font-family: var(--font-ui, system-ui, sans-serif);
+  font-family: var(--font-ui);
   color: var(--cream);
   pointer-events: none;
   user-select: none;
@@ -285,7 +285,7 @@
   min-height: 28px;
   padding: 0;
   border: 0;
-  border-left: 1px solid rgba(255, 248, 230, 0.3);
+  border-left: 1px solid #fff8e64d;
   background: none;
   color: inherit;
   opacity: 0.75;
@@ -1247,8 +1247,7 @@
 }
 .br-pennant.big::before { background: var(--ink); }
 .br-pennant.big:not(.won)::after { background: #cdbf9c; }
-.br-unlock,
-.br-stamp {
+.br-unlock {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1276,7 +1275,7 @@
 .br-settings input,
 .br-settings select { pointer-events: auto; }
 .br-result .result-card,
-.br-result > div:not(.br-row):not(.br-unlock):not(.br-stamp):not(.br-result-banners) {
+.br-result > div:not(.br-row):not(.br-unlock):not(.br-result-banners) {
   position: static;
   transform: none;
 }
@@ -1374,6 +1373,8 @@
 .br-result .result-score { color: var(--ink); font-size: 30px; margin: 0; }
 .br-result .result-detail { color: #4a3c2c; margin: 0; font-size: 14px; }
 .br-result .result-best { background: var(--brass); color: #4a2e08; }
+/* The shared "Stamp: …" line: gold on glass, a dark amber on the cream card. */
+.br-result .queued-stamps { color: #7a5310 }
 .br-result .result-score,
 .br-result .result-score * { color: var(--ink) !important; opacity: 1 !important; }
 .br-result .result-card button.primary-button {
@@ -1500,7 +1501,7 @@
 .br-pennant::before { height: 22px; }
 .br-pennant::after { width: 12px; height: 11px; }
 .br-pennant:not(.won)::after { background: rgba(255, 248, 230, 0.55); }
-.br-pennant.won { filter: drop-shadow(0 0 3px rgba(255, 220, 140, 0.8)); }
+.br-pennant.won { filter: drop-shadow(0 0 3px #ffdc8ccc); }
 @media (max-width: 360px) and (max-height: 700px) {
   .br-tray { grid-template-columns: 50px 1fr; }
   .br-slot { max-width: 64px; }
