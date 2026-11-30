@@ -13,9 +13,9 @@ import * as THREE from "three";
 import { Ball, Box, Cylinder, Sign, Tree } from "../world/Models";
 import { runtime, useGame } from "../core/store";
 import { keys } from "../core/input";
-import { CREWS, TICK, dailySeed, freshRowInput, newRace, stepRace, type Cup, type Race, type RaceMode, type RowEvent } from "../core/rowing";
+import { BRIDGE, CREWS, TICK, dailySeed, freshRowInput, newRace, stepRace, type Cup, type Race, type RaceMode, type RowEvent } from "../core/rowing";
 import { HALF_WIDTH, bendAhead, headingAt, lineOffset, toPlan, wrapS } from "../core/rowCourse";
-import { botInput, rivalInput, rowBotMemory, ROW_BOTS, type RowBot } from "../core/rowRival";
+import { botInput, planFor, rivalInput, rowBotMemory, ROW_BOTS, type RowBot } from "../core/rowRival";
 import { ghostAt, ghostRecorder, loadGhost, saveGhost, type Ghost } from "../core/rowGhost";
 import { registerGameQa } from "../core/gameQa";
 import { reportRun } from "../core/daily";
@@ -26,6 +26,9 @@ import { RowingShell, shellView } from "./RowingShell";
 import { RowingWater } from "./RowingWater";
 import { RowingBanks } from "./RowingBanks";
 import "./rowing.css";
+
+/** Abutment width: from the arch to well past the bank (HALF_WIDTH 9). */
+const ABUT = 9.5;
 
 export const CUP_NAMES: Readonly<Record<Cup, string>> = { novice: "Novice Cup", varsity: "Varsity Cup", head: "Head Cup" };
 export const MODE_NAMES: Readonly<Record<RaceMode, string>> = { gp: "Grand Prix", sprint: "Sprint", tt: "Time Trial", daily: "Daily river" };
@@ -121,6 +124,8 @@ function startRace() {
   const { mode, cup } = useRowOptions.getState();
   const seed = mode === "daily" ? dailySeed() : (Date.now() & 0xffff) + 1;
   race = newRace({ mode, cup, seed, mirror: mode === "daily" && seed % 2 === 1 });
+  // Plan the rivals' line now (once per course), not on the gun.
+  if (race.rivals && cup !== "novice") planFor(race.course);
   control.done = false;
   tutor.at = tutor.steer = 0;
   recorder.reset();
@@ -169,10 +174,11 @@ function qaState() {
 }
 function qaAct(name: string, value?: unknown) {
   if (name === "pier") {
-    // QA: line the player up on the left bridge pier, a few lengths out.
+    // QA: line the player up on the bridge, a few lengths out: by default on
+    // the left abutment's face, or at the offset given.
     const p = race.boats[0];
     p.s = race.course.bridge - 9;
-    p.d = 3.2;
+    p.d = typeof value === "number" ? value : BRIDGE.gap + 1.5;
     p.th = 0;
     p.v = 11;
     return;
@@ -303,12 +309,18 @@ function Course({ r }: { r: Race }) {
         </group>
       ))}
       <group position={items.bridge.p} rotation={[0, items.bridge.yaw, 0]}>
-        {[-3.2, 3.2].map((x) => (
-          <Cylinder key={x} p={[x, 1.4, 0]} s={[1.8, 2.8, 1.8]} c="#b9ab8e" />
+        {/* One arch: the abutments are exactly the solid boxes in core/rowing
+            (BRIDGE), from the arch out over each bank; the deck is clear. */}
+        {[-1, 1].map((side) => (
+          <group key={side}>
+            <Box p={[side * (BRIDGE.gap + ABUT / 2), 1.3, 0]} s={[ABUT, 3.2, BRIDGE.half * 2]} c="#b9ab8e" />
+            <Box p={[side * (BRIDGE.gap + 0.12), 1.3, 0]} s={[0.24, 3.2, BRIDGE.half * 2 + 0.2]} c="#a6977a" />
+            <Box p={[side * (BRIDGE.gap + ABUT / 2), 0.02, 0]} s={[ABUT + 0.4, 0.12, BRIDGE.half * 2 + 0.4]} c="#7d8f86" />
+          </group>
         ))}
-        <Box p={[0, 3.1, 0]} s={[26, 0.6, 3.2]} c="#c9b998" />
-        <Box p={[0, 3.6, 1.5]} s={[26, 0.5, 0.15]} c="#8f7f63" />
-        <Box p={[0, 3.6, -1.5]} s={[26, 0.5, 0.15]} c="#8f7f63" />
+        <Box p={[0, 3.1, 0]} s={[2 * (BRIDGE.gap + ABUT), 0.6, 3.4]} c="#c9b998" />
+        <Box p={[0, 3.6, 1.6]} s={[2 * (BRIDGE.gap + ABUT), 0.5, 0.15]} c="#8f7f63" />
+        <Box p={[0, 3.6, -1.6]} s={[2 * (BRIDGE.gap + ABUT), 0.5, 0.15]} c="#8f7f63" />
       </group>
       {items.gates.map((g, i) => (
         <group key={i} position={g.p} rotation={[0, g.yaw, 0]}>

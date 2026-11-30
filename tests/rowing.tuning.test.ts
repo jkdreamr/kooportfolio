@@ -34,30 +34,47 @@ describe("Regatta tuning bots (Grand Prix, seeds 1–40 per cup)", () => {
   it("Passenger (no steering, mashes boost) finishes 4th", () => {
     for (const c of CUPS) expect(rate(runs("passenger", c), (r) => r.place === 4)).toBeGreaterThanOrEqual(0.95);
   }, 600_000);
-  it("Centre (d = 0, no boost) never wins Varsity or Head and is mostly 3rd/4th on Varsity", () => {
-    // Plan: 3rd/4th ≥ 70% Novice, 4th ≥ 80% Varsity, ≥ 95% Head. Measured:
-    // Novice 3rd/4th ~58%, Varsity 3rd/4th ~98%, Head 3rd/4th ~62%.
-    expect(rate(runs("centre", "varsity"), (r) => r.place >= 3)).toBeGreaterThanOrEqual(0.85);
-    expect(rate(runs("centre", "varsity"), (r) => r.place === 1)).toBe(0);
-    expect(rate(runs("centre", "head"), (r) => r.place === 1)).toBe(0);
+  // Casual = Centre (holds the middle, never boosts); practiced = Line (the
+  // painted line, boosts, drafts); Ace shaves apexes. Seeds 1–40:
+  //                 Easy (novice)    Medium (varsity)   Hard (head)
+  //   before  casual 18/10/10/2      0/5/17/18          0/6/12/22
+  //           line   36/3/1/0       16/12/9/3          11/12/9/8
+  //           ace    38/2/0/0       12/13/11/4         13/10/7/10
+  //   after   casual 16/14/6/4       0/3/11/26          0/0/5/35
+  //           line   35/3/1/1        7/11/9/13          4/10/11/15
+  //           ace    36/3/0/1       17/9/7/7            4/10/15/11
+  // Easy is unchanged on purpose; Medium/Hard crews race a planned line.
+  it("Easy stays beatable: Centre (a new player) wins Novice ≥ 30%", () => {
+    expect(rate(runs("centre", "novice"), (r) => r.place === 1)).toBeGreaterThanOrEqual(0.3);
+  }, 600_000);
+  it("Centre never wins Varsity or Head and is mostly 3rd/4th there", () => {
+    for (const c of ["varsity", "head"] as Cup[]) {
+      expect(rate(runs("centre", c), (r) => r.place >= 3)).toBeGreaterThanOrEqual(0.85);
+      expect(rate(runs("centre", c), (r) => r.place === 1)).toBe(0);
+    }
   }, 600_000);
   it("Line wins Novice ≥ 85%, and beats Centre", () => {
     expect(rate(runs("line", "novice"), (r) => r.place === 1)).toBeGreaterThanOrEqual(0.85);
     for (const c of CUPS) expect(median(runs("line", c).map((r) => r.place))).toBeLessThanOrEqual(median(runs("centre", c).map((r) => r.place)));
   }, 600_000);
-  // Plan 45–70% / 10–35%; measured 60% (24/40) Varsity, 17.5% (7/40) Head
-  // after softening their rival pace. The pace→win curve is a cliff
-  // (0.930 → 90%, 0.932 → 30%), so the bounds are wide.
-  it("Line wins Varsity 40–75%, Head 5–35%", () => {
+  // The pace→win curve is a cliff (Varsity 0.914 → 42%, 0.919 → 12%), so
+  // the bounds are wide; both used to be 40% / 27.5% for Line.
+  it("Medium and Hard are hard: Line wins Varsity 5–30%, Head ≤ 20%; Ace wins Varsity 20–60%, Head ≤ 25%", () => {
     const v = rate(runs("line", "varsity"), (r) => r.place === 1);
-    expect(v).toBeGreaterThanOrEqual(0.4);
-    expect(v).toBeLessThanOrEqual(0.75);
-    const h = rate(runs("line", "head"), (r) => r.place === 1);
-    expect(h).toBeGreaterThanOrEqual(0.05);
-    expect(h).toBeLessThanOrEqual(0.35);
+    expect(v).toBeGreaterThanOrEqual(0.05);
+    expect(v).toBeLessThanOrEqual(0.3);
+    expect(rate(runs("line", "head"), (r) => r.place === 1)).toBeLessThanOrEqual(0.2);
+    const a = rate(runs("ace", "varsity"), (r) => r.place === 1);
+    expect(a).toBeGreaterThanOrEqual(0.2);
+    expect(a).toBeLessThanOrEqual(0.6);
+    const h = rate(runs("ace", "head"), (r) => r.place === 1);
+    expect(h).toBeGreaterThan(0);
+    expect(h).toBeLessThanOrEqual(0.25);
   }, 600_000);
-  it("Masher (random steering at 3 Hz) always finishes inside 2.2× the winner", () => {
-    for (const c of CUPS) for (const r of runs("masher", c)) expect(r.time).toBeLessThan(2.2 * r.winner);
+  // 2.5× (was 2.2×): the bridge is now one arch between solid abutments, and
+  // random steering spends a while against them before sliding through.
+  it("Masher (random steering at 3 Hz) always finishes inside 2.5× the winner", () => {
+    for (const c of CUPS) for (const r of runs("masher", c)) expect(r.time).toBeLessThan(2.5 * r.winner);
   }, 600_000);
   it("no rival ever exceeds 12 × 1.28 × 1.20", () => {
     for (const bot of ["line", "ace", "passenger"] as RowBot[]) for (const c of CUPS) for (const r of runs(bot, c)) expect(r.maxRivalV).toBeLessThanOrEqual(V_MAX + 1e-9);

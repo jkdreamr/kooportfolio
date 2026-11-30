@@ -33,7 +33,7 @@ export type Course = {
   /** Checkpoints within a lap (the start line is 0). */
   checkpoints: number[];
   chevrons: Chevron[];
-  /** Bridge piers at d = ±3.2 at this s (one per course, on a straight). */
+  /** The bridge (one arch between solid abutments, rowing.ts BRIDGE) at this s (one per course, on a straight). */
   bridge: number;
   /** Pedal boats: s of each crossing path. */
   pedals: number[];

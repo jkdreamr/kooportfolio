@@ -33,7 +33,13 @@ export const BUMP = { radius: 0.9, offsets: [-3.2, 0, 3.2], restitution: 0.3, lo
 export const BUOY = { radius: 0.6, mult: 0.85, time: 0.5 } as const;
 /** Hull half-beam for buoys and piers (the bump circles are wider: oars). */
 export const HULL_HALF = 0.3;
-export const PIER = { d: 3.2, radius: 0.9 } as const;
+/**
+ * The bridge: one stone arch over the middle of the course. Its abutments
+ * fill the water from `gap` out to each bank, `half` either side of the
+ * bridge's s (the deck's depth), with rounded corners; the deck overhead is
+ * clear, so the arch between them is the only way through.
+ */
+export const BRIDGE = { gap: 4.4, half: 1.6, round: 0.3 } as const;
 /** Pedal boats: a solid circle crossing the course at 3 u/s. */
 export const PEDAL = { radius: 1.0, amp: 6.6 } as const;
 /**
@@ -58,14 +64,16 @@ export function strokeDrive(phase: number) {
 export type Cup = "novice" | "varsity" | "head";
 export type RaceMode = "gp" | "sprint" | "tt" | "daily";
 /** Rival pace by cup, Blue / White / Green. Plan: 0.920–1.000; moved by the
- * tuning bots (tests/rowing.tuning.test.ts), which are the judge. Varsity
- * and Head softened so the Line bot wins ~60% / ~18% (was 12% / 7.5%).
- * Novice eased again once the obstacles became solid: Line wins 90%, and
- * Varsity / Head 40% / 27.5%. */
+ * tuning bots (tests/rowing.tuning.test.ts), which are the judge. Novice
+ * crews row the painted line by feel (unchanged since the obstacles became
+ * solid: Line wins ~90%, Centre ~45%). Varsity and Head crews race a planned
+ * line (core/rowRival), which is worth ~5% a lap, so Varsity rows a touch
+ * slower than it used to and Head a touch faster (the only pace bonus, at
+ * the top end); Line now wins ~15% / ~10%, Ace ~30% / ~10%. */
 export const SKILL: Readonly<Record<Cup, readonly [number, number, number]>> = {
   novice: [0.875, 0.89, 0.905],
-  varsity: [0.931, 0.946, 0.961],
-  head: [0.945, 0.96, 0.975],
+  varsity: [0.916, 0.931, 0.946],
+  head: [0.96, 0.975, 0.99],
 };
 export const CREWS = [
   { name: "You", blade: "#8c1515" },
@@ -287,11 +295,16 @@ export function speedFactor(r: Race, b: Boat): number {
   if (b.buoyT > 0) m *= BUOY.mult;
   if (b.stallT > 0) m = 0;
   if (b.id !== 0 && r.band) m *= 1 + band(r, b);
+  if (b.id !== 0 && b.s > r.total * 0.85) m *= 1 + SPRINT[r.cup];
   return m;
 }
 
+/** The top cups' rivals lift the rate for the last 15% (where banding
+ * stops): a slight pace bonus at the top end only. */
+export const SPRINT: Readonly<Record<Cup, number>> = { novice: 0, varsity: 0.005, head: 0.015 };
 export const BAND_CATCH = 0.04;
-export const BAND_WAIT = -0.015;
+/** How much a leading rival waits for you, by cup (Head crews don't). */
+export const BAND_WAIT: Readonly<Record<Cup, number>> = { novice: -0.015, varsity: -0.01, head: 0 };
 /** Bounded rubber-banding on a rival's target speed (§2.2). */
 export function band(r: Race, b: Boat): number {
   if (!r.band || b.id === 0) return 0;
@@ -299,7 +312,7 @@ export function band(r: Race, b: Boat): number {
   if (p.s > r.total * 0.85 || b.s > r.total * 0.85) return 0;
   // Plan: ±4%. A leader waiting for you made a back-marker competitive, so
   // the wait is capped at 1.5% (the bots judge; catch-up keeps the 4%).
-  return Math.max(BAND_WAIT, Math.min(BAND_CATCH, (p.s - b.s) * 0.001));
+  return Math.max(BAND_WAIT[r.cup], Math.min(BAND_CATCH, (p.s - b.s) * 0.001));
 }
 
 const gain = (b: Boat, n: number) => {
@@ -380,7 +393,9 @@ export function stepBoat(r: Race, b: Boat, input: RowInput, dt = TICK) {
       b.v *= 0.5;
       emit(r, "scrape", b.id);
     }
-    b.th = -0.4 * b.th;
+    // Bounce the heading off the bank only while it points into it: a boat
+    // lying along the bank (or steering off it) must be free to leave.
+    if (b.th * b.d > 0) b.th = -0.4 * b.th;
     b.scrapeT = 0.6;
     b.bendVoid = true;
     b.sectorClean = false;
@@ -444,9 +459,9 @@ export function stepBoat(r: Race, b: Boat, input: RowInput, dt = TICK) {
       emit(r, "chevron", b.id);
     }
   }
-  // The bridge piers are solid.
+  // The bridge abutments are solid.
   for (const side of [-1, 1]) {
-    const hit = collide(r, b, c.bridge, side * PIER.d, PIER.radius, 0, dt);
+    const hit = collideBridge(r, b, side, dt);
     if (hit > 0) {
       b.sectorClean = false;
       emit(r, "pier", b.id, hit);
@@ -541,7 +556,57 @@ export function hullGap(r: Race, b: Boat, os: number, od: number, R: number): nu
  * out, reflect the speed into it, slide the bow round. Returns the impact
  * speed of a fresh hit, 0 for leaning or no contact. */
 export function collide(r: Race, b: Boat, os: number, od: number, R: number, ovd: number, dt: number): number {
-  const pen = hullGap(r, b, os, od, R);
+  return resolve(b, hullGap(r, b, os, od, R), ovd, dt);
+}
+
+/** Penetration of the hull into one bridge abutment (side ±1): a rounded
+ * box from |d| = BRIDGE.gap out past the bank, BRIDGE.half deep along s.
+ * Writes the push-out normal; ≤ 0 when clear. */
+export function bridgeGap(r: Race, b: Boat, side: number): number {
+  const c = r.course;
+  let ds = (c.closed ? wrapS(c, b.s) : b.s) - c.bridge;
+  if (c.closed && ds > c.length / 2) ds -= c.length;
+  if (c.closed && ds < -c.length / 2) ds += c.length;
+  if (Math.abs(ds) > 8 + BRIDGE.half) return -1;
+  hitScale = 1;
+  const ch = Math.cos(b.th),
+    sh = Math.sin(b.th);
+  const R = BRIDGE.round,
+    hs = BRIDGE.half - R,
+    d0 = BRIDGE.gap + R;
+  let pen = -Infinity;
+  for (const o of HULL_PTS) {
+    // Distance from the hull point to the box shrunk by R (a rounded box).
+    const px = ds + ch * o,
+      py = (b.d + sh * o) * side;
+    const qx = Math.abs(px) - hs,
+      qy = d0 - py;
+    const ox = Math.max(qx, 0),
+      oy = Math.max(qy, 0);
+    const out = Math.hypot(ox, oy);
+    const dist = out > 0 ? out : Math.max(qx, qy);
+    const p = R + HULL_HALF - dist;
+    if (p > pen) {
+      pen = p;
+      if (out > 1e-6) {
+        hitN.s = (Math.sign(px) * ox) / out;
+        hitN.d = (-side * oy) / out;
+      } else if (qx > qy) {
+        hitN.s = Math.sign(px) || 1;
+        hitN.d = 0;
+      } else {
+        hitN.s = 0;
+        hitN.d = -side;
+      }
+    }
+  }
+  return pen;
+}
+/** Abutments lean a stopped boat towards the arch, not into the bank corner. */
+export const collideBridge = (r: Race, b: Boat, side: number, dt: number) => resolve(b, bridgeGap(r, b, side), 0, dt, -side);
+
+/** Push out along the normal `hullGap`/`bridgeGap` wrote, reflect, slide. */
+function resolve(b: Boat, pen: number, ovd: number, dt: number, toward = 0): number {
   if (pen <= 0) return 0;
   const ns = hitN.s,
     nd = hitN.d;
@@ -563,10 +628,13 @@ export function collide(r: Race, b: Boat, os: number, od: number, R: number, ovd
   // tangent nearer the heading), and the hull slips along the obstacle, so a
   // boat leaning on it is never pinned.
   const cross = ch * nd - sh * ns;
-  const turn = Math.abs(b.steer) > 0.3 ? Math.sign(b.steer) : cross >= 0 ? 1 : -1;
+  const tang = ch * -nd + sh * ns;
+  // Square on to a face with a way round it (`toward`, in d): go that way.
+  const square = toward !== 0 && Math.abs(tang) < 0.5;
+  const turn = Math.abs(b.steer) > 0.3 ? Math.sign(b.steer) : square ? toward : cross >= 0 ? 1 : -1;
   b.th += HIT.slide * dt * turn * Math.max(0.5, head);
-  const along = ch * -nd + sh * ns >= 0 ? 1 : -1;
-  const slip = Math.max(HIT.slip, Math.abs(b.v * (ch * -nd + sh * ns)));
+  const along = square ? Math.sign(ns * toward) || 1 : tang >= 0 ? 1 : -1;
+  const slip = Math.max(square ? HIT.slip * 2 : HIT.slip, Math.abs(b.v * (ch * -nd + sh * ns)));
   b.s += (-nd * along * slip * dt) / hitScale;
   b.d += ns * along * slip * dt;
   if (!fresh) return 0;
