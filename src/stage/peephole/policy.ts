@@ -27,7 +27,7 @@ export type VisitEnvironment = {
 export type VisitPolicy = {
   /** Fetch the engine chunk at idle without being asked. Off for everyone:
    * the portfolio pages stay light, and the engine loads on intent (hover,
-   * focus or touch on the "o", or the Play link). */
+   * focus, touch or a press on the "o"). */
   preloadAtIdle: boolean;
   /** Physical drag/tear; false → a short dissolve straight to the game. */
   physical: boolean;

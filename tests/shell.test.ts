@@ -151,26 +151,46 @@ describe("prerendered portfolio", () => {
     const { renderRoute, renderNotFound } = await import("../src/site/ssr");
     const year = String(new Date().getFullYear());
     for (const [route, text] of [
-      ["/", "joshua koo"],
+      ["/", 'aria-label="Joshua Koo"'],
       ["/about", "<h2>About</h2>"],
-      ["/work", "<h2>Work</h2>"],
+      ["/work", "<h2>Experience</h2>"],
       ["/contact", "<h2>Contact</h2>"],
     ]) {
       const a = renderRoute(route);
       expect(a).toBe(renderRoute(route));
       expect(a).toContain('class="portfolio"');
       expect(a).toContain(text);
-      expect(a).toContain(`© ${year} JOSHUA KOO`);
-      // The nav is About, Work, Contact: the way into the world is the "o"
-      // (and the JOSHUA.EXE entry on /work), not a nav link.
-      expect(a).toContain('class="paper-mark"');
-      expect(a.match(/<nav[\s\S]*?<\/nav>/)?.[0]).not.toContain("/play");
+      expect(a).toContain(`© ${year} Joshua Koo`);
+      // One way into the world, the "o": a real button, on every route, and
+      // no link to /play anywhere on the sheet.
+      expect(a.match(/<button[^>]*class="loose-letter"/g)).toHaveLength(1);
+      expect(a.match(/<main[\s\S]*?<\/main>/)?.[0]).not.toContain("/play");
+      // No header wordmark and no bio line: the name and the nav carry it.
+      expect(a).not.toContain("site-header");
+      expect(a).not.toContain('class="bio"');
       expect(a).toContain('class="stage-root"');
     }
     const contact = renderRoute("/contact");
     expect(contact).toContain('href="https://buymeacoffee.com/joshuakoo"');
     expect(contact).toContain("Buy me a coffee");
     expect(renderNotFound()).toContain("Nothing here.");
+    // /work: the experience list from src/content/work.ts, newest first, and
+    // a Projects column that is only its heading until the owner fills it.
+    const work = renderRoute("/work");
+    const { EXPERIENCE, PROJECTS } = await import("../src/content/work");
+    const at = EXPERIENCE.map((e) => work.indexOf(`<h3>${e.org}</h3>`));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+    expect(EXPERIENCE[0].org).toBe("Cognition");
+    expect(EXPERIENCE[0].roles.map((r) => r.title)).toEqual(["Chief of Staff, APAC", "GTM Engineer"]);
+    for (const e of EXPERIENCE) for (const r of e.roles) expect(r.dates).toMatch(/^[A-Z][a-z]{2} 20\d\d – ([A-Z][a-z]{2} 20\d\d|Present)$/);
+    expect(PROJECTS).toHaveLength(0);
+    expect(work).toMatch(/<h2>Projects<\/h2><\/section>/);
+    expect(work).not.toMatch(/@crv\.com|Coinbase/);
+    // /about is the owner's own text, lowercase.
+    const about = renderRoute("/about");
+    expect(about).toContain("junior studying cs + math at stanford.");
+    expect(about).not.toContain("placeholder");
   });
 });
 

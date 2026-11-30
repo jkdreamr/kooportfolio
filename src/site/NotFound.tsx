@@ -8,11 +8,6 @@ import { NavDot, NavLink } from "./Portfolio";
 export function NotFound() {
   return (
     <div className="portfolio not-found">
-      <header className="site-header">
-        <a href="/" className="wordmark">
-          JOSHUA KOO
-        </a>
-      </header>
       <main className="editorial">
         <h1>Nothing here.</h1>
         <p className="bio">That page does not exist, or it moved.</p>

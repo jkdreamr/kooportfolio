@@ -20,10 +20,6 @@
  *    wide displacement field rides on, so the sheet trails the letter.
  *  - Crack: the preview seam length, growing from T 0.6, closing again when
  *    tension drops; a faint crease remembers the deepest crack.
- *  - Dent: a press pushes the sheet in at the letter (a stiff, nearly
- *    critically damped spring, in within ~60 ms); letting go pops it back
- *    with one visible overshoot, settled in ~350 ms. A tap (a press let go
- *    without a pull) leaves the paper marked: see `tap()`.
  */
 
 export const STEP = 1 / 120;
@@ -110,13 +106,6 @@ export function clampedTensionRadius(maxT: number, L: number) {
 
 export type PeepholeEvent = "commit" | "crack" | "settle";
 
-/** Taps that still change the paper; further ones only dent it. */
-export const MAX_TAPS = 5;
-/** The tap that opens the hairline crack. */
-export const CRACK_TAP = 3;
-/** A fully creased seam tears this much sooner. */
-const TAP_EASE = 0.15;
-
 export class PeepholeSim {
   /** Letter offset from rest, px. */
   x = 0;
@@ -136,12 +125,6 @@ export class PeepholeSim {
   crease = 0;
   /** Direction (radians) the deepest crack ran in; the crease keeps it. */
   creaseAngle = 0;
-  /** Out-of-plane press at the letter: 0 flat, 1 fully pressed in. */
-  dent = 0;
-  private dentV = 0;
-  private pressed = false;
-  /** Taps so far (capped at MAX_TAPS): the paper remembers each one. */
-  taps = 0;
   held = false;
   committed = false;
   /** Pull direction at commit, unit vector. */
@@ -187,45 +170,8 @@ export class PeepholeSim {
       Math.abs(this.angVel) < 0.01 &&
       Math.hypot(this.px, this.py) < 0.05 &&
       Math.hypot(this.pvx, this.pvy) < 0.5 &&
-      this.crack < 0.001 &&
-      !this.pressed &&
-      Math.abs(this.dent - this.dentRest) < 0.002 &&
-      Math.abs(this.dentV) < 0.02
+      this.crack < 0.001
     );
-  }
-
-  /** The dimple the taps have left for good (the dent settles here). */
-  get dentRest() {
-    return 0.05 * this.taps;
-  }
-  /** How much sooner the page gives along a tapped seam (0..TAP_EASE). */
-  get ease() {
-    return (TAP_EASE * this.taps) / MAX_TAPS;
-  }
-  /** Tension at which a held pull commits, eased by the taps. */
-  get commitT() {
-    return this.tune.commitT * (1 - this.ease);
-  }
-  /** Push the sheet in at the letter (pointer or key down). */
-  press() {
-    if (!this.committed) this.pressed = true;
-  }
-  /** Stop pressing without marking the paper (the press became a pull). */
-  lift() {
-    this.pressed = false;
-  }
-  /**
-   * A tap: the press is let go and the paper keeps it. Each one deepens the
-   * dimple and the crease, and lowers the tear threshold a little; the letter
-   * gets a small twist so it reads as loose. Never commits on its own.
-   * Returns the tap count.
-   */
-  tap() {
-    this.pressed = false;
-    if (this.committed) return this.taps;
-    if (this.taps < MAX_TAPS) this.taps++;
-    this.angVel += this.taps % 2 ? 0.55 : -0.55;
-    return this.taps;
   }
 
   /**
@@ -287,7 +233,7 @@ export class PeepholeSim {
     const r = Math.hypot(this.x, this.y);
     if (r < 1e-6) return false;
     const out = (this.vx * this.x + this.vy * this.y) / r;
-    if (r / this.L >= this.tune.flickT * (1 - this.ease) && out >= this.tune.flickSpeed * this.L) {
+    if (r / this.L >= this.tune.flickT && out >= this.tune.flickSpeed * this.L) {
       this.commit();
       return true;
     }
@@ -305,7 +251,7 @@ export class PeepholeSim {
     this.held = false;
     this.over = 0;
   }
-  /** Force the commit (Play link, skip-to-enter). */
+  /** Force the commit. */
   commit() {
     if (this.committed) return;
     this.committed = true;
@@ -388,14 +334,8 @@ export class PeepholeSim {
     this.pvy += (-t.pageK * (this.py - this.y) - cp * this.pvy) * h;
     this.px += this.pvx * h;
     this.py += this.pvy * h;
-    // Dent: stiff and nearly critical going in, a lively pop coming out.
-    const dk = this.pressed ? 2600 : 900;
-    const dz = this.pressed ? 0.9 : 0.4;
-    const dTarget = this.pressed ? 1 : this.dentRest;
-    this.dentV += (-dk * (this.dent - dTarget) - 2 * dz * Math.sqrt(dk) * this.dentV) * h;
-    this.dent += this.dentV * h;
     // Crack preview: opens fast, closes a touch slower.
-    const commitT = this.commitT;
+    const commitT = t.commitT;
     const want = smoothstep(Math.min(t.crackT, commitT * 0.6), commitT, T);
     const before = this.crack;
     this.crack += (want - this.crack) * (1 - Math.exp(-(want > this.crack ? 14 : 7) * h));

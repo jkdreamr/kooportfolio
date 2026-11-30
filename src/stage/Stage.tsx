@@ -1,7 +1,7 @@
 /**
  * The persistent stage: one fixed layer behind the portfolio holding the
  * game engine's canvas for the whole session. On portfolio routes the engine
- * is fetched on intent (hover, focus or touch on the "o", or the Play link),
+ * is fetched on intent (hover, focus, touch or a press on the "o"),
  * warms itself hidden behind the opaque page, and only then is the "o"
  * allowed to open onto it. On /play it loads at once and enters the game by
  * itself, behind the loading mark (style.css) that this component drives.

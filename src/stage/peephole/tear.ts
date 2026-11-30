@@ -162,48 +162,6 @@ export function crackFronts(seam: Seam, crack: number, L: number) {
     front: Math.min(seam.sMax, seam.rim + c * 0.3 * L),
   };
 }
-export type Fronts = { back: number; front: number };
-export type TapMark = {
-  /** How far the crease runs each way along the seam (px from the hole centre). */
-  crease: Fronts;
-  /** Crease strength 0..1. */
-  depth: number;
-  /** The hairline crack, once the taps have opened one. */
-  crack: Fronts | null;
-  /** Half-width of the crack at the hole, px. */
-  open: number;
-};
-/**
- * What taps have done to the paper at the letter: a crease through it that
- * lengthens and deepens with each tap and, from the third, a hairline crack
- * across the letter. In px from the rim, so it looks the same on a phone and
- * a monitor. The page's resting mark and the WebGL sheet both draw from this.
- */
-export function tapMark(seam: Seam, taps: number, crackTap = 3): TapMark | null {
-  if (taps <= 0) return null;
-  const n = Math.min(taps, 5);
-  const k = n - crackTap;
-  return {
-    crease: {
-      back: -Math.min(-seam.sMin, seam.rim + 12 + 13 * n),
-      front: Math.min(seam.sMax, seam.rim + 8 + 9 * n),
-    },
-    depth: Math.min(1, 0.4 + 0.2 * n),
-    crack:
-      k < 0
-        ? null
-        : {
-            back: -Math.min(-seam.sMin, seam.rim + 9 + 8 * k),
-            front: Math.min(seam.sMax, seam.rim + 6 + 5 * k),
-          },
-    open: k < 0 ? 0 : 1.2 + 0.3 * k,
-  };
-}
-/** The wider of two fronts each way. */
-export function widerFronts(a: Fronts, b: Fronts | null | undefined): Fronts {
-  return b ? { back: Math.min(a.back, b.back), front: Math.max(a.front, b.front) } : a;
-}
-
 /**
  * Half-width of the open gap at s, given fronts: zero at each front, widest
  * near the hole, scaled by `open` (px).

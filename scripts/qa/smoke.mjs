@@ -7,7 +7,7 @@
 //          DPR 3): status, title, one <h1>, heading order, no sideways
 //          scroll, the request budget (≤ 3 requests, no engine before
 //          intent), then the nav links by real clicks.
-//   play   Enters the game from /work through its JOSHUA.EXE link, walks (path and
+//   play   Enters the game from /work with one press on the "o", walks (path and
 //          keyboard), toggles the view, opens every HUD panel (Settings,
 //          the Josh links hub, Listen, Places, Travel, You, Controls,
 //          Pause), then in EVERY world visits every place in the Places
@@ -109,10 +109,10 @@ console.log(`smoke: ${BASE} → ${OUT}${QUICK ? " (quick)" : ""}`);
 /* ----------------------------------------------------------------- site */
 
 const ROUTES = [
-  { path: "/", title: "Joshua Koo", h1: "joshua koo" },
-  { path: "/about", title: "About — Joshua Koo", h1: "joshua koo", h2: "About" },
-  { path: "/work", title: "Work — Joshua Koo", h1: "joshua koo", h2: "Work" },
-  { path: "/contact", title: "Contact — Joshua Koo", h1: "joshua koo", h2: "Contact" },
+  { path: "/", title: "Joshua Koo", h1: "Joshua Koo" },
+  { path: "/about", title: "About — Joshua Koo", h1: "Joshua Koo", h2: "About" },
+  { path: "/work", title: "Work — Joshua Koo", h1: "Joshua Koo", h2: "Experience" },
+  { path: "/contact", title: "Contact — Joshua Koo", h1: "Joshua Koo", h2: "Contact" },
   // The page a static host serves for a missing path (vercel.json has no
   // catch-all rewrite, so Vercel answers with this file and a 404 status).
   { path: "/404.html", title: "Nothing here — Joshua Koo", h1: "Nothing here.", static: true },
@@ -185,7 +185,7 @@ async function siteRun(browser, label, options) {
       const tap = (locator) => (options.hasTouch ? locator.tap() : locator.click());
       for (const [name, target, heading] of [
         ["About", "/about", "About"],
-        ["Work", "/work", "Work"],
+        ["Work", "/work", "Experience"],
         ["Contact", "/contact", "Contact"],
       ]) {
         await tap(page.locator(".portfolio-nav").getByRole("link", { name, exact: true }));
@@ -194,7 +194,7 @@ async function siteRun(browser, label, options) {
         const current = await page.locator('.portfolio-nav [aria-current="page"]').textContent();
         if (current.trim() !== name) throw new Error(`aria-current on "${current.trim()}", not "${name}"`);
       }
-      await tap(page.locator(".wordmark"));
+      await tap(page.locator(".site-footer a"));
       await page.waitForURL(`${BASE}/`);
       return "About → Work → Contact → home";
     },
@@ -719,12 +719,14 @@ async function playRun(browser) {
   page.__gate = gate;
   const booted = await step(
     "play",
-    "enter from /work by the JOSHUA.EXE link",
+    "enter from /work by one press on the o",
     async () => {
       await page.goto(`${BASE}/work`);
       await page.waitForFunction(() => document.querySelector(".portfolio")?.hasAttribute("data-armed"));
       const t0 = Date.now();
-      await page.locator(".work-list").getByRole("link", { name: /JOSHUA\.EXE/ }).click();
+      // One press, no second input: the page tears and the flight lands.
+      if (await page.locator(".portfolio a[href^='/play']").count()) throw new Error("a /play link on the page");
+      await page.locator(".loose-letter").click();
       await waitForGame(page);
       const state = await gameState(page);
       if (state.path !== "/play") throw new Error(`path is ${state.path}`);
@@ -812,6 +814,27 @@ async function phoneRun(browser) {
   context.setDefaultTimeout(300000);
   const page = await context.newPage();
   page.__gate = gate;
+  await step(
+    "phone",
+    "one tap on the o tears the page (touch events, no mouse)",
+    async () => {
+      await page.goto(`${BASE}/`);
+      await page.waitForFunction(() => document.querySelector(".portfolio")?.hasAttribute("data-armed"));
+      const hit = await page.locator(".loose-letter").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const pad = getComputedStyle(el, "::before");
+        return { w: Math.round(r.width - parseFloat(pad.left) - parseFloat(pad.right)), h: Math.round(r.height) };
+      });
+      if (hit.w < 44 || hit.h < 44) throw new Error(`the o's hit area is ${hit.w}×${hit.h}`);
+      const t0 = Date.now();
+      await page.locator(".loose-letter").tap();
+      await waitForGame(page);
+      const state = await gameState(page);
+      if (state.path !== "/play") throw new Error(`path is ${state.path}`);
+      return `hit area ${hit.w}×${hit.h}, in the world ${((Date.now() - t0) / 1000).toFixed(0)} s after one tap`;
+    },
+    { gate, page },
+  );
   const booted = await step(
     "phone",
     "direct /play at 390×844, DPR 3",
