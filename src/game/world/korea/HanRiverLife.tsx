@@ -127,6 +127,41 @@ statics.push(box([FERRY_PIER_X + 1.05, 0.9, 44.9], [0.08, 1.4, 0.08], "#5c6466")
 statics.push(box([FERRY_PIER_X + 1.05, 1.55, 44.9], [0.8, 0.45, 0.06], "#2f6fb0"));
 statics.push(box([FERRY_PIER_X + 1.05, 1.55, 44.94], [0.55, 0.1, 0.02], "#f2efe8"));
 
+// --- Where the bank's road and cycle lanes end ---------------------------
+// The riverside road (env/roads.ts, x -14.5..64.5 at z 18.7) and the north
+// cycle lane beside it dive under the banks through a tunnel portal at
+// each end; the bridge's cycle lane crosses the road and the south
+// promenade to the bank lanes on painted crossings, beside a zebra; the
+// south lane runs on to the east walk.
+for (const [face, out] of [
+  [-14.5, -1],
+  [64.5, 1],
+] as const) {
+  const deep = 6;
+  statics.push(box([face + out * (deep / 2 + 0.2), 1.35, 17.15], [deep, 2.7, 6.3], "#86a06a"));
+  statics.push(box([face + out * 0.2, 1.55, 17.15], [0.4, 2.9, 6.5], "#a9ab9d"));
+  statics.push(box([face + out * 0.2, 3.05, 17.15], [0.6, 0.18, 6.7], "#c1bdac"));
+  statics.push(box([face - out * 0.03, 1.22, 17.57], [0.08, 2.05, 5.45], "#1c2125"));
+  statics.push(box([face - out * 0.06, 2.4, 17.57], [0.12, 0.3, 5.7], "#8c958b"));
+  // The wing wall on the open (north) side, stepping down.
+  statics.push(box([face - out * 0.7, 0.75, 14.1], [1.4, 1.1, 0.3], "#a9ab9d"));
+}
+// Cycle crossings: red with white dashed edges, over the road (y on its
+// crown) and over the south promenade.
+for (const [z0, z1, y] of [
+  [16.75, 20.9, 0.252],
+  [45.1, 49.05, 0.25],
+] as const) {
+  statics.push(box([10, y, (z0 + z1) / 2], [1.5, 0.01, z1 - z0], "#a27d72"));
+  for (let z = z0 + 0.25; z < z1 - 0.1; z += 0.55)
+    for (const dx of [-0.7, 0.7]) statics.push(box([10 + dx, y + 0.004, z], [0.08, 0.01, 0.3], "#e8e4d6"));
+}
+// A zebra from the bridge's walk over the road to the plaza side.
+for (let k = 0; k < 6; k++) statics.push(box([12.1, 0.254, 17.45 + k * 0.55], [1.6, 0.01, 0.3], "#ece8dc"));
+// The south cycle lane on to the walk by the airport (env slabs end at 52).
+statics.push(box([60, 0.188, 50], [16, 0.04, 1.9], "#a27d72"));
+for (let x = 43; x < 68; x += 2) statics.push(box([x, 0.216, 50], [0.8, 0.012, 0.06], "#d9ceac"));
+
 // --- The Han's mouth: channel, water gate and lifting bridge -------------
 // The river leaves its basin through the east bank, passes under a lifting
 // bridge (the promenade) and a stone water gate, and falls off the island.
