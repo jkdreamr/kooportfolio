@@ -23,9 +23,9 @@ const INK = "31,35,33";
 /** The fold is this far off level (radians): the right side lifts first. */
 const TILT = 0.17;
 /** Strip of arc, CSS px. */
-const STRIP = 2;
+const STRIP = 2.5;
 /** Canvas pixels the effect may fill each frame (keeps phones smooth). */
-const MAX_PIXELS = 2_400_000;
+const MAX_PIXELS = 1_800_000;
 
 export type SheetRect = { left: number; top: number; width: number; height: number };
 
@@ -67,23 +67,18 @@ export function rollShade(phi: number) {
   return 0.26 * (1 - k) ** 1.6 + 0.05 * k * k;
 }
 
+/** A sheet made ready to be peeled: its canvas (not yet on the page) and
+ * the function that draws the turn at time t (0..1). */
+export type Sheet = { view: HTMLCanvasElement; draw: (t: number) => void; lite: boolean };
+
 /**
- * Peel `front` (a picture of the sheet, any resolution) off `rect` (CSS px,
- * viewport). The canvas is on the page, showing the whole sheet, before this
- * returns; `done` resolves when the sheet has gone. `onFrame` receives each
- * frame's cost in ms. A device that cannot keep up loses the blurred shadow
- * first (a plain shade takes its place).
+ * Everything a turn needs, done ahead of the click (on hover, touch or
+ * focus of a link, in idle time): the picture `front` of the sheet in
+ * `rect` (CSS px, viewport) turned into the fold's frame, its back, the
+ * canvases, and one frame of the curl drawn so nothing is created during
+ * the motion. Null if a canvas cannot be had.
  */
-export function peelSheet(o: {
-  host: HTMLElement;
-  front: HTMLCanvasElement;
-  rect: SheetRect;
-  grain?: CanvasImageSource | null;
-  duration?: number;
-  /** Drive time by hand (QA frame capture): called with a setter for t 0..1. */
-  scrub?: (set: (t: number) => void) => void;
-  onFrame?: (ms: number) => void;
-}): { view: HTMLCanvasElement | null; done: Promise<void> } {
+export function readySheet(o: { front: HTMLCanvasElement; rect: SheetRect; grain?: CanvasImageSource | null }): Sheet | null {
   const { rect, front } = o;
   const w = Math.max(1, Math.round(rect.width));
   const h = Math.max(1, Math.round(rect.height));
@@ -101,7 +96,7 @@ export function peelSheet(o: {
   const ctx = view.getContext("2d");
   const layer = make(w, h);
   const lx = layer.getContext("2d");
-  if (!ctx || !lx) return { view: null, done: Promise.resolve() };
+  if (!ctx || !lx) return null;
 
   // The fold's frame: u along the fold, v across it (down the page).
   const cos = Math.cos(TILT);
@@ -195,7 +190,7 @@ export function peelSheet(o: {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     // (A device that cannot spare the blur keeps only the crease's shade.)
-    if (!lite) {
+    if (!sheet.lite) {
       ctx.shadowColor = `rgba(${INK},0.34)`;
       ctx.shadowBlur = (10 + 0.45 * R) * dpr;
       ctx.shadowOffsetX = 3 * dpr;
@@ -204,14 +199,25 @@ export function peelSheet(o: {
     ctx.drawImage(layer, 0, 0);
     ctx.shadowColor = "transparent";
   };
-  let lite = false;
-
-  // One frame of the curl drawn ahead (canvases and gradients are made on
-  // first use: that cost belongs before the motion, not in it), then the
-  // sheet whole.
+  const sheet: Sheet = { view, draw, lite: false };
   draw(0.05);
   draw(0);
-  o.host.appendChild(view);
+  return sheet;
+}
+
+/**
+ * Peel a ready sheet off the page. Its canvas is on the page, showing the
+ * whole sheet, before this returns; `done` resolves when the sheet has gone.
+ * `onFrame` receives each frame's cost in ms. A device that cannot keep up
+ * loses the blurred shadow first.
+ */
+export function peelSheet(
+  sheet: Sheet,
+  host: HTMLElement,
+  o: { duration?: number; scrub?: (set: (t: number) => void) => void; onFrame?: (ms: number) => void } = {},
+): { view: HTMLCanvasElement; done: Promise<void> } {
+  const { view, draw } = sheet;
+  host.appendChild(view);
   const done = new Promise<void>((resolve) => {
     const end = () => {
       view.remove();
@@ -232,7 +238,7 @@ export function peelSheet(o: {
       draw(t);
       const cost = performance.now() - t0;
       // Two frames over budget: give up the blur for the rest of the turn.
-      if (cost > 12 && ++slow >= 2) lite = true;
+      if (cost > 8 && ++slow >= 2) sheet.lite = true;
       o.onFrame?.(cost);
       requestAnimationFrame(frame);
     };

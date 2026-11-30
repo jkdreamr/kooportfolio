@@ -33,6 +33,9 @@ export const IDLE_FRAME: PaperFrame = {
 
 const FOV = 28;
 
+/** Shadow passes per torn half: more is softer, each is one draw. */
+const SHADE_STEPS = 4;
+
 export class PaperLayer {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 10000);
@@ -81,6 +84,7 @@ export class PaperLayer {
       uBack: { value: new THREE.Color("#f1f1ef") },
       uSeam: { value: null as THREE.Texture | null },
       uSeed: { value: 0 },
+      uShade: { value: new THREE.Vector2() },
     };
     this.material = new THREE.ShaderMaterial({
       uniforms: u,
@@ -251,6 +255,22 @@ export class PaperLayer {
     gl.clearDepth();
     const tearing = !!this.seam && (f.fronts.front > f.fronts.back || f.crease > 0);
     if (tearing) {
+      // First the shadow the two halves throw onto the world in the gap:
+      // each half drawn in shade a few times, stepping away from the light
+      // (upper left), without depth, so the paper itself then covers all of
+      // it that falls on paper.
+      this.material.depthWrite = false;
+      for (let k = 1; k <= SHADE_STEPS; k++) {
+        u.uShade.value.set(3.2 * k, 4.4 * k);
+        u.uFlap.value = 1;
+        u.uAxis.value = f.axisPlus;
+        gl.render(this.scene, this.camera);
+        u.uFlap.value = -1;
+        u.uAxis.value = f.axisMinus;
+        gl.render(this.scene, this.camera);
+      }
+      u.uShade.value.set(0, 0);
+      this.material.depthWrite = true;
       u.uFlap.value = 1;
       u.uAxis.value = f.axisPlus;
       gl.render(this.scene, this.camera);

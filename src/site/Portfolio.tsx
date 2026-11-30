@@ -137,7 +137,6 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     const el = sheet.current;
     const next = to in TITLES ? to : "/";
     if (!page || !el || next === shown.current) return;
-    const from = shown.current;
     shown.current = next;
     // From here on nothing "settles in": that is for a page's first paint.
     page.classList.add("turned");
@@ -151,6 +150,7 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     const settle = () => peephole.pageChanged();
     const paper = feel.current;
     if (!paper || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      paper?.forget();
       swap();
       settle();
       return;
@@ -158,7 +158,7 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     // A picture of the sheet as it is, laid over the page; the page is
     // swapped underneath it in the same task (no frame shows a gap), and
     // then the picture is peeled away.
-    const turning = paper.peel(page, sheetRect(el), from, (ms) => (window as { __turnCosts?: number[] }).__turnCosts?.push(ms));
+    const turning = paper.peel(page, sheetRect(el), (ms) => (window as { __turnCosts?: number[] }).__turnCosts?.push(ms));
     swap();
     if (!turning?.view) return settle();
     // The new page may sit at a different scroll: the sheet stays on it.
@@ -207,7 +207,7 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     const el = sheet.current;
     if (!a || a.target || !el || !root.current || !feel.current) return;
     const to = normalizePath(new URL(a.href, location.href).pathname);
-    if (to in TITLES && to !== shown.current) feel.current.prepare(root.current, sheetRect(el), shown.current);
+    if (to in TITLES && to !== shown.current) feel.current.prepare(root.current, sheetRect(el));
   };
 
   /** A plain click on a link to one of the pages turns the sheet here. */

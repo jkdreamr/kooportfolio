@@ -615,6 +615,8 @@ export class PeepholeController {
     st.setMode("tearing");
     st.setWorldScissor(null);
     dispatchCue("tear");
+    // Loose fibres fly from the seam (drawn by the paper chunk, if it is here).
+    if (this.seam) window.dispatchEvent(new CustomEvent("paper-tear", { detail: this.seam }));
     usePeephole.setState({ phase: "tearing", skippable: true, announce: "The page tears open." });
   }
 

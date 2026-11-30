@@ -28,6 +28,7 @@ uniform float uGap;
 uniform float uAxis;
 uniform float uCurlR;
 uniform float uCurlRamp;
+uniform vec2 uShade;
 
 attribute vec2 rest;
 varying vec2 vRest;
@@ -102,7 +103,8 @@ void main() {
 
   vRest = q;
   vCore = core;
-  vec3 world = vec3(p.x - uView.x * 0.5, uView.y * 0.5 - p.y, z);
+  // A shadow pass draws the same paper shifted away from the light.
+  vec3 world = vec3(p.x + uShade.x - uView.x * 0.5, uView.y * 0.5 - p.y - uShade.y, z);
   vPos = world;
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }
@@ -116,6 +118,7 @@ uniform vec4 uGlyphBox;
 uniform float uSpread;
 uniform vec3 uInk;
 uniform vec3 uBack;
+uniform vec2 uShade;
 uniform vec2 uRest;
 uniform vec2 uLetter;
 uniform float uTension;
@@ -271,6 +274,9 @@ void main() {
   // Premultiplied: paper over the shadow it casts into the hole.
   float outA = alpha + shadow * (1.0 - alpha);
   gl_FragColor = vec4(col * alpha, outA);
+  // The shadow the torn halves throw on the world: this paper's shape, in
+  // shade (PaperLayer draws a few of these, each further from the light).
+  if (uShade.x != 0.0) gl_FragColor = vec4(0.0, 0.0, 0.0, alpha * 0.075);
   #include <colorspace_fragment>
 }
 `;

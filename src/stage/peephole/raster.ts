@@ -136,6 +136,12 @@ function paintBox(ctx: CanvasRenderingContext2D, el: Element, cs: CSSStyleDeclar
   const img = cs.backgroundImage;
   const hasBg = (bg && !/rgba\(.*,\s*0\)$/.test(bg) && bg !== "transparent") || (img && img !== "none");
   const bw = parseFloat(cs.borderTopWidth) || 0;
+  // A rule under an element (a bottom border alone): /work's hairlines.
+  const under = bw ? 0 : parseFloat(cs.borderBottomWidth) || 0;
+  if (under > 0) {
+    ctx.fillStyle = cs.borderBottomColor;
+    ctx.fillRect(r.left, r.bottom - under, r.width, under);
+  }
   const shadows = parseBoxShadows(cs.boxShadow);
   if (!hasBg && !bw && !shadows.length) return;
   const rad = radiusOf(cs, r);

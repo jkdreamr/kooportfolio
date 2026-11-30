@@ -16,48 +16,145 @@
  */
 
 import { rasterizePage } from "../stage/peephole/raster";
-import { peelSheet, type SheetRect } from "./paperTurn";
+import type { Seam } from "../stage/peephole/tear";
+import { peelSheet, readySheet, type Sheet, type SheetRect } from "./paperTurn";
 
 /** The page's grain tile, for the back of a turning sheet. */
 let grain: HTMLImageElement | null = null;
 
-/** A picture of the sheet in `rect`, as the page is now. */
-function picture(root: HTMLElement, rect: SheetRect) {
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  const page = rasterizePage(root, null, dpr).canvas;
+/** A picture of the page as the window shows it (the tear's rasteriser).
+ * A turning sheet is cut from it, and wrinkles bend the type with it. */
+type Shot = { key: string; page: HTMLCanvasElement; dpr: number; scroll: number };
+let shot: Shot | null = null;
+const shotKey = () => `${scrollY}|${innerWidth}x${innerHeight}`;
+function shoot(root: HTMLElement) {
+  const key = shotKey();
+  if (shot?.key !== key) {
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    shot = { key, page: rasterizePage(root, null, dpr).canvas, dpr, scroll: scrollY };
+  }
+  return shot;
+}
+/** The page changed under the picture (a turn, a label): take it again. */
+export function forget() {
+  shot = null;
+  ready = null;
+}
+function whenIdle(fn: () => void) {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout: 250 });
+  else setTimeout(fn, 30);
+}
+
+let ready: { key: string; sheet: Sheet } | null = null;
+const keyOf = (rect: SheetRect) => `${shotKey()}|${rect.top}`;
+function build(root: HTMLElement, rect: SheetRect) {
+  const { page, dpr } = shoot(root);
   const front = document.createElement("canvas");
   front.width = Math.round(rect.width * dpr);
   front.height = Math.round(rect.height * dpr);
   const x = front.getContext("2d");
   if (!x || !front.width || !front.height) return null;
   x.drawImage(page, -Math.round(rect.left * dpr), -Math.round(rect.top * dpr));
-  return front;
+  return readySheet({ front, rect, grain: grain?.complete && grain.naturalWidth ? grain : null });
 }
-let ready: { key: string; front: HTMLCanvasElement } | null = null;
-const keyOf = (shown: string, rect: SheetRect) => `${shown}|${scrollY}|${rect.top}|${rect.width}x${rect.height}`;
 
-/** A link is about to be used (hover, touch, focus): take the picture now,
- * so the press itself only has to start the turn. */
-export function prepare(root: HTMLElement, rect: SheetRect, shown: string) {
-  const key = keyOf(shown, rect);
-  if (ready?.key === key) return;
-  const front = picture(root, rect);
-  ready = front && { key, front };
+/** A link is about to be used (hover, touch, focus): in the next idle
+ * moment, make the turn ready (picture, back, canvases, a first frame), so
+ * the press itself only has to start it. */
+export function prepare(root: HTMLElement, rect: SheetRect) {
+  if (ready?.key === keyOf(rect)) return;
+  whenIdle(() => {
+    const key = keyOf(rect);
+    if (ready?.key === key) return;
+    const sheet = build(root, rect);
+    ready = sheet && { key, sheet };
+  });
 }
 
 /**
- * Turn the page: lay a picture of the sheet showing in `rect` over the page
- * and peel it away (paperTurn.ts). `shown` names the page in the picture.
- * The caller swaps the page underneath as soon as this returns. Null if
- * the picture cannot be taken.
+ * Turn the page: lay the sheet showing in `rect` over the page and peel it
+ * away (paperTurn.ts). The caller swaps the page underneath as soon as this
+ * returns. Null if the picture cannot be taken.
  */
-export function peel(root: HTMLElement, rect: SheetRect, shown: string, onFrame?: (ms: number) => void) {
-  const front = ready?.key === keyOf(shown, rect) ? ready.front : picture(root, rect);
-  ready = null;
-  if (!front) return null;
+export function peel(root: HTMLElement, rect: SheetRect, onFrame?: (ms: number) => void) {
+  const sheet = ready?.key === keyOf(rect) ? ready.sheet : build(root, rect);
+  forget();
+  if (!sheet) return null;
   // QA: `window.__turnScrub` takes over the clock to capture single frames.
   const scrub = (window as { __turnScrub?: (set: (t: number) => void) => void }).__turnScrub;
-  return peelSheet({ host: root, front, rect, grain: grain?.complete && grain.naturalWidth ? grain : null, onFrame, scrub });
+  return peelSheet(sheet, root, { onFrame, scrub });
+}
+
+/**
+ * The tear throws off loose fibres: small flecks of paper leave the seam as
+ * it opens, drift a little way with a slow turn, and are gone in a second.
+ * White on white they barely show; over the world in the gap, and by their
+ * own small shadows, they do.
+ */
+export function flecks(seam: Seam, rand: () => number = Math.random) {
+  const c = document.createElement("canvas");
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  c.width = Math.round(innerWidth * dpr);
+  c.height = Math.round(innerHeight * dpr);
+  c.setAttribute("aria-hidden", "true");
+  c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none";
+  const x = c.getContext("2d");
+  if (!x) return;
+  const reach = Math.max(-seam.sMin, seam.sMax);
+  const bits = Array.from({ length: 34 }, () => {
+    const s = seam.sMin + (seam.sMax - seam.sMin) * rand();
+    const side = rand() < 0.5 ? -1 : 1;
+    const out = side * (30 + 110 * rand());
+    const along = (rand() - 0.5) * 60;
+    return {
+      at: (Math.abs(s) / reach) * 0.42,
+      x: seam.origin.x + seam.dir.x * s + seam.normal.x * side * 4,
+      y: seam.origin.y + seam.dir.y * s + seam.normal.y * side * 4,
+      vx: seam.normal.x * out + seam.dir.x * along,
+      vy: seam.normal.y * out + seam.dir.y * along - 20,
+      spin: (rand() - 0.5) * 9,
+      a: rand() * 6.28,
+      w: 1.5 + 4.5 * rand() * rand(),
+      h: 0.8 + 1.6 * rand(),
+      life: 0.7 + 0.8 * rand(),
+    };
+  });
+  document.body.appendChild(c);
+  const t0 = performance.now();
+  const frame = (now: number) => {
+    const t = (now - t0) / 1000;
+    x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    x.clearRect(0, 0, innerWidth, innerHeight);
+    let alive = false;
+    for (const b of bits) {
+      const age = t - b.at;
+      if (age < 0) {
+        alive = true;
+        continue;
+      }
+      if (age > b.life) continue;
+      alive = true;
+      // Air takes the speed off; a fleck falls slowly.
+      const k = (1 - Math.exp(-3.2 * age)) / 3.2;
+      const px = b.x + b.vx * k;
+      const py = b.y + b.vy * k + 55 * age * age;
+      const fade = Math.min(1, (b.life - age) / 0.35);
+      for (const [dx, dy, style] of [
+        [1.5, 2.5, `rgba(${INK},${(0.22 * fade).toFixed(3)})`],
+        [0, 0, `rgba(253,252,248,${fade.toFixed(3)})`],
+      ] as const) {
+        x.save();
+        x.translate(px + dx, py + dy);
+        x.rotate(b.a + b.spin * age);
+        x.fillStyle = style;
+        x.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
+        x.restore();
+      }
+    }
+    if (alive) requestAnimationFrame(frame);
+    else c.remove();
+  };
+  requestAnimationFrame(frame);
 }
 
 /** Light from the upper left, as on the torn sheet (paperShader.ts). */
@@ -208,7 +305,15 @@ export function drawCorner(ctx: CanvasRenderingContext2D, x: number, y: number, 
 }
 
 /** Draw one crumple at time t (seconds). Returns false once it has gone. */
-export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number, scrollY: number, still: boolean) {
+export function drawCrumple(
+  ctx: CanvasRenderingContext2D,
+  c: Crumple,
+  t: number,
+  scrollY: number,
+  still: boolean,
+  /** A picture of the page: with it, the type bends with the folds. */
+  pic?: { page: HTMLCanvasElement; dpr: number; scroll: number } | null,
+) {
   const age = t - c.born;
   const since = t - c.freed;
   const grow = still ? 1 : 0.55 + 0.45 * ease(age / IN);
@@ -220,7 +325,36 @@ export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number
   ctx.translate(0, -scrollY);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  // The printed page, cut out round this crumple and laid back displaced.
+  const bent = (dx: number, dy: number, turn: number, px: number, py: number) => {
+    if (!pic) return;
+    const d = pic.dpr;
+    const r = c.r + 8;
+    ctx.translate(px + dx, py + dy);
+    ctx.rotate(turn);
+    ctx.translate(-px, -py);
+    ctx.drawImage(pic.page, (c.x - r) * d, (c.y - pic.scroll - r) * d, 2 * r * d, 2 * r * d, c.x - r, c.y - r, 2 * r, 2 * r);
+  };
   const rp = c.ripple;
+  if (rp && pic && facets > 0.03) {
+    // Behind the ridge the sheet is pushed up against it: that band of the
+    // page, type and all, sits a few px toward the crease.
+    const g = 0.55 + 0.45 * grow;
+    const x1 = c.x + (rp.x1 - c.x) * g;
+    const y1 = c.y + (rp.y1 - c.y) * g;
+    const x2 = c.x + (rp.x2 - c.x) * g;
+    const y2 = c.y + (rp.y2 - c.y) * g;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo(rp.cx, rp.cy, x2, y2);
+    ctx.lineTo(x2 + rp.bx * 16, y2 + rp.by * 16);
+    ctx.quadraticCurveTo(rp.cx + rp.bx * 16, rp.cy + rp.by * 16, x1 + rp.bx * 16, y1 + rp.by * 16);
+    ctx.closePath();
+    ctx.clip();
+    bent(-rp.bx * 3.2 * facets, -rp.by * 3.2 * facets, 0, c.x, c.y);
+    ctx.restore();
+  }
   if (rp) {
     const g = 0.55 + 0.45 * grow;
     const path = (ox: number, oy: number) => {
@@ -262,6 +396,29 @@ export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number
     return true;
   }
   const n = c.folds.length;
+  if (pic && facets > 0.03) {
+    // Each facet is tilted about its outer edge, one way then the other:
+    // the type on it turns with it, and breaks at the folds between.
+    for (let i = 0; i < n; i++) {
+      const f = c.folds[i];
+      const g = c.folds[(i + 1) % n];
+      const ft = tip(c, f, grow);
+      const gt = tip(c, g, grow);
+      const fk = tip(c, f, grow, 0.5);
+      const gk = tip(c, g, grow, 0.5);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(c.x, c.y);
+      ctx.lineTo(fk.x, fk.y);
+      ctx.lineTo(ft.x, ft.y);
+      ctx.lineTo(gt.x, gt.y);
+      ctx.lineTo(gk.x, gk.y);
+      ctx.closePath();
+      ctx.clip();
+      bent(0, 0, (i % 2 ? 1 : -1) * 0.03 * facets * (0.5 + c.shade[i]), (ft.x + gt.x) / 2, (ft.y + gt.y) / 2);
+      ctx.restore();
+    }
+  }
   if (facets > 0.004) {
     for (let i = 0; i < n; i++) {
       const s = c.shade[i] * facets;
@@ -359,19 +516,20 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     const t = now();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, innerWidth, innerHeight);
-    for (let i = live.length - 1; i >= 0; i--) if (!drawCrumple(ctx, live[i], t, scrollY, still)) live.splice(i, 1);
+    const pic = shot?.key === shotKey() ? shot : null;
+    for (let i = live.length - 1; i >= 0; i--) if (!drawCrumple(ctx, live[i], t, scrollY, still, pic)) live.splice(i, 1);
     const gap = corner.want - corner.lift;
     corner.lift = still || Math.abs(gap) < 0.4 ? corner.want : corner.lift + gap * 0.16;
     drawCorner(ctx, corner.x, corner.y, corner.sx, corner.sy, corner.lift);
     if (live.length || corner.lift !== corner.want) raf = requestAnimationFrame(frame);
   };
-  const hover = (e: PointerEvent) => {
-    if (e.pointerType === "touch") return;
+  const hover = (e: PointerEvent, reach = CORNER_REACH) => {
+    if (e.pointerType === "touch" && e.type === "pointermove") return;
     const right = e.clientX > innerWidth / 2;
     const low = e.clientY > innerHeight / 2;
     const x = right ? innerWidth : 0;
     const y = low ? innerHeight : 0;
-    const near = 1 - Math.hypot(e.clientX - x, e.clientY - y) / CORNER_REACH;
+    const near = 1 - Math.hypot(e.clientX - x, e.clientY - y) / reach;
     const want = near > 0 ? CORNER_MAX * near * near * (3 - 2 * near) : 0;
     // Changing corners: the old one is down before the new one comes up.
     if ((x !== corner.x || y !== corner.y) && corner.lift < 1) Object.assign(corner, { x, y, sx: right ? -1 : 1, sy: low ? -1 : 1 });
@@ -392,6 +550,8 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     live.push(c);
     if (live.length > MAX) live.shift();
     wake();
+    // The page's picture, for bending the type: taken in an idle moment.
+    if (shot?.key !== shotKey()) whenIdle(() => (shoot(root), wake()));
   };
   const free = () => {
     const t = now();
@@ -403,8 +563,10 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     if (!bare(e) || (e.pointerType === "mouse" && e.button !== 0)) return;
     const touch = e.pointerType === "touch";
     held = { id: e.pointerId, x: e.clientX, y: e.clientY, touch, moved: 0 };
-    // A finger may be about to scroll: its crumple waits for the tap.
+    // A finger may be about to scroll: its crumple waits for the tap. But a
+    // finger down near a corner lifts it, for as long as it stays.
     if (!touch) add(e.clientX, e.clientY, 110, undefined, true);
+    else hover(e, CORNER_REACH * 1.3);
   };
   const onMove = (e: PointerEvent) => {
     hover(e);
@@ -425,6 +587,7 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
   const onUp = (e: PointerEvent) => {
     if (!held || e.pointerId !== held.id) return;
     if (held.touch && e.type === "pointerup" && held.moved < 10) add(e.clientX, e.clientY, 110);
+    if (held.touch) leave();
     held = null;
     free();
   };
@@ -444,7 +607,10 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", size);
   document.documentElement.addEventListener("pointerleave", leave);
+  const onTear = (e: Event) => flecks((e as CustomEvent<Seam>).detail);
+  window.addEventListener("paper-tear", onTear);
   return () => {
+    window.removeEventListener("paper-tear", onTear);
     document.documentElement.removeEventListener("pointerleave", leave);
     cancelAnimationFrame(raf);
     root.removeEventListener("pointerdown", onDown);
