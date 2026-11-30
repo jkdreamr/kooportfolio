@@ -580,7 +580,7 @@ export function SubwayStation() {
     const m = new THREE.Matrix4(),
       c = new THREE.Color("#3a3530");
     DOORS.forEach((d, k) => {
-      m.compose(new THREE.Vector3(PLATFORM_EDGE + 0.04, 2.78, d), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(0.16, 0.1, 1));
+      m.compose(new THREE.Vector3(PLATFORM_EDGE + 0.04, 2.78, d), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(0.34, 0.16, 1));
       lamp.setMatrixAt(k, m);
       lamp.setColorAt(k, c);
     });
@@ -886,8 +886,10 @@ export function SubwayStation() {
     sim.gateMsg = Math.max(0, sim.gateMsg - step);
     // --- Commuters ---
     stepCast(step);
-    // A rider gives up their seat to a player standing beside them.
-    if (step > 0 && sim.doors < 0.05 && !playerSeat.seat && aboard(runtime.x, runtime.z))
+    // A rider gives up their seat to a player standing beside them, once the
+    // train is under way: never in the same breath as "bound for…" (one
+    // notice per frame reaches the toasts, and the later one wins).
+    if (step > 0 && sim.doors < 0.05 && (sim.ride?.t ?? 0) > 3 && !playerSeat.seat && aboard(runtime.x, runtime.z))
       for (const w of cast)
         if (w.frame === "train" && w.mode === "sit" && w.x < 6 && !w.offered && Math.hypot(runtime.x - w.x, runtime.z - w.z) < 2.8) {
           w.offered = true;
