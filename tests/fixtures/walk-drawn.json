@@ -6088,57 +6088,6 @@
   {
    "source": "koreaPlaza",
    "solid": [
-    56,
-    69.5,
-    0.3,
-    0.3
-   ],
-   "cover": 0.56,
-   "drawn": [
-    55.5,
-    56.5,
-    69,
-    70
-   ],
-   "excess": 0.1
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    62,
-    66,
-    0.3,
-    0.3
-   ],
-   "cover": 1,
-   "drawn": [
-    61.5,
-    62.5,
-    65.5,
-    66.5
-   ],
-   "excess": 0.1
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    52,
-    71,
-    0.3,
-    0.3
-   ],
-   "cover": 0.67,
-   "drawn": [
-    51.5,
-    52.5,
-    70.5,
-    71.5
-   ],
-   "excess": 0.1
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
     -23,
     52,
     0.3,
@@ -6241,40 +6190,6 @@
   {
    "source": "koreaPlaza",
    "solid": [
-    60,
-    62.8,
-    0.85,
-    0.3
-   ],
-   "cover": 0.13,
-   "drawn": [
-    58.93,
-    60.68,
-    62.3,
-    63.1
-   ],
-   "excess": 0.47
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    55,
-    66.5,
-    0.85,
-    0.3
-   ],
-   "cover": 0,
-   "drawn": [
-    54.32,
-    55.68,
-    66.8,
-    66.8
-   ],
-   "excess": 0.9
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
     -25.5,
     48.4,
     0.85,
@@ -6322,40 +6237,6 @@
     31.18
    ],
    "excess": 0.9
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    52,
-    60,
-    0.2,
-    0.2
-   ],
-   "cover": 1,
-   "drawn": [
-    52,
-    52,
-    60,
-    60
-   ],
-   "excess": 0.5
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    64,
-    68.5,
-    0.2,
-    0.2
-   ],
-   "cover": 1,
-   "drawn": [
-    63.8,
-    64.2,
-    68.3,
-    68.7
-   ],
-   "excess": 0.3
   },
   {
    "source": "koreaPlaza",
@@ -6445,23 +6326,6 @@
   {
    "source": "koreaPlaza",
    "solid": [
-    50,
-    64.5,
-    0.6,
-    0.6
-   ],
-   "cover": 1,
-   "drawn": [
-    49.2,
-    50.8,
-    63.7,
-    65.3
-   ],
-   "excess": 0.1
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
     44,
     67,
     0.6,
@@ -6473,40 +6337,6 @@
     44.8,
     66.2,
     67.8
-   ],
-   "excess": 0.1
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    58,
-    57.5,
-    0.6,
-    0.6
-   ],
-   "cover": 1,
-   "drawn": [
-    57.2,
-    58.8,
-    56.7,
-    58.3
-   ],
-   "excess": 0.1
-  },
-  {
-   "source": "koreaPlaza",
-   "solid": [
-    66.5,
-    64,
-    0.6,
-    0.6
-   ],
-   "cover": 1,
-   "drawn": [
-    65.7,
-    67.3,
-    63.2,
-    64.8
    ],
    "excess": 0.1
   },

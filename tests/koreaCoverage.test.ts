@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canStand, solidsInWorld } from "../src/game/core/world";
+import { airportZone, boxGap, canStand, solidsInWorld } from "../src/game/core/world";
 import { outdoorSeats } from "../src/game/core/seatPlaces";
 import { KOREA_FILL } from "../src/game/core/koreaPlaza";
 import { roadFootprints } from "../src/game/world/env/roads";
@@ -8,7 +8,7 @@ import { KOREA_PROPS } from "../src/game/world/korea/koreaProps";
 /**
  * No extreme empty spaces on Korea: on a 1 m grid of everywhere the walker
  * can stand (the asphalt street and the paved walks excepted: they are for
- * walking), every spot is within EMPTY_REACH of something drawn there (a
+ * walking, and the airport's apron is for the jet), every spot is within EMPTY_REACH of something drawn there (a
  * solid's footprint, a seat, a prop that answers K, a picnic mat). The live
  * census (raycast against the drawn scene, QA builds) is stricter; this one
  * holds the layout to it. Any region left over is listed with its reason.
@@ -26,11 +26,15 @@ const EXCEPTIONS: { at: readonly [number, number]; why: string }[] = [
   { at: [19, 21], why: LIVE }, // the bridgehead
   { at: [38, 50], why: LIVE }, // the south promenade by the pier
   { at: [51, 15], why: LIVE }, // east of the picnic deck
+  { at: [71, 50], why: "the verge between the east promenade and the island's rim: a strip about 2 m wide, too narrow to dress" },
 ];
 
 describe("korea has no big empty patches", () => {
   it(`every walkable spot off the walks is within ${EMPTY_REACH} m of something`, () => {
     const roads = roadFootprints("korea");
+    // The airport's apron is where the jet taxis (tests/jetClearance): open
+    // by design, with its terminal and fittings.
+    const apron = airportZone("korea");
     const onRoad = (x: number, z: number) => roads.some(([cx, cz, w, d]) => Math.abs(x - cx) <= w / 2 && Math.abs(z - cz) <= d / 2);
     const marks: (readonly [number, number])[] = [];
     for (const [cx, cz, w, d] of solidsInWorld("korea")) for (const sx of [-1, 0, 1]) for (const sz of [-1, 0, 1]) marks.push([cx + sx * w, cz + sz * d]);
@@ -50,7 +54,7 @@ describe("korea has no big empty patches", () => {
       return true;
     };
     const empty = new Set<number>();
-    for (let x = -85; x <= 85; x++) for (let z = -60; z <= 105; z++) if (canStand(x, z, "korea") && !onRoad(x, z) && far(x, z)) empty.add(x * 1000 + z);
+    for (let x = -85; x <= 85; x++) for (let z = -60; z <= 105; z++) if (canStand(x, z, "korea") && !onRoad(x, z) && boxGap(x, z, apron) > 4 && far(x, z)) empty.add(x * 1000 + z);
     const regions: { size: number; at: [number, number] }[] = [];
     const seen = new Set<number>();
     for (const start of empty) {
