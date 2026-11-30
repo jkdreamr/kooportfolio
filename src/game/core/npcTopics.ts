@@ -655,7 +655,7 @@ const topics: Record<string, readonly NpcTopic[]> = {
     ask(
       "site",
       "Where can I find more?",
-      "joshuakoo.xyz has the official version. This place is the unofficial one, same facts, better weather.",
+      "Tap Josh in the dock for his links, or rip the paper on joshuakoo.xyz to come back here. Same facts, better weather.",
     ),
   ],
   coxswain: [
