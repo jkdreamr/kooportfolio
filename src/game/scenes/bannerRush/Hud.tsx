@@ -360,6 +360,9 @@ export function Hud(p: HudProps) {
   const dealt = useRushHud((s) => s.dealt);
   const live = useRushHud((s) => s.live);
   const [emotesOpen, setEmotesOpen] = useState(false);
+  // The board's keys belong to this HUD only while it is on the page: a
+  // detached one (its overlay root outlived the game) must not keep WASD.
+  const hudEl = useRef<HTMLDivElement>(null);
   const [entering, setEntering] = useState(-1);
   const drag = useRef<{
     slot: number;
@@ -601,8 +604,9 @@ export function Hud(p: HudProps) {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
-        e.target instanceof Element &&
-        e.target.closest("input,textarea,select,[role=dialog]")
+        !hudEl.current?.isConnected ||
+        (e.target instanceof Element &&
+        e.target.closest("input,textarea,select,[role=dialog]"))
       )
         return;
       if (useRushHud.getState().paused) return;
@@ -738,6 +742,7 @@ export function Hud(p: HudProps) {
 
   return (
     <div
+      ref={hudEl}
       className={`br-hud ${p.tutorial ? "tutorial" : ""}`}
       onPointerMove={(e) => e.pointerType !== "mouse" || hidePointerCursor()}
     >

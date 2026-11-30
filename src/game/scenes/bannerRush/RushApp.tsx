@@ -823,10 +823,12 @@ function Lobby({
 }) {
   const [tab, setTab] = useState<"battle" | "deck" | "trail" | "daily" | "stats">("battle");
   const battle = useRef<HTMLButtonElement>(null);
+  const lobbyEl = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const id = requestAnimationFrame(() => battle.current?.focus());
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector(".br-inspect, .vs-card")) return;
+      // Only while this lobby is on the page (never from a detached one).
+      if (e.key !== "Escape" || !lobbyEl.current?.isConnected || document.querySelector(".br-inspect, .vs-card")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onExit();
@@ -846,7 +848,7 @@ function Lobby({
   const todayEntry = profile.daily.find((d) => d.day === today.day);
   const earned: Ground[] = ["home", ...(profile.bestRibbons >= 300 ? ["palace" as const] : []), ...(profile.bestRibbons >= 700 ? ["quad" as const] : [])];
   return (
-    <div className="br-lobby" role="dialog" aria-label="Banner Rush">
+    <div ref={lobbyEl} className="br-lobby" role="dialog" aria-label="Banner Rush">
       <header className="br-lobby-head">
         <h1>Banner Rush</h1>
         <span className="br-ribbons" aria-label={`${profile.ribbons} Ribbons`}>
@@ -1240,13 +1242,14 @@ function PauseDialog({ match, profile, update, onResume, onLeave, onRestart }: {
   const paused = useRushHud((s) => s.paused);
   const tipsOff = useRushHud((s) => s.tipsOff);
   const resume = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<"" | "leave" | "restart">("");
   useEffect(() => {
     if (!paused) return;
     setConfirm("");
     const id = requestAnimationFrame(() => resume.current?.focus());
     const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || !dialog.current?.isConnected) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       onResume();
@@ -1266,7 +1269,7 @@ function PauseDialog({ match, profile, update, onResume, onLeave, onRestart }: {
     if (k === "highContrast") match.view.highContrast = !s.highContrast;
   };
   return (
-    <div className="br-pause-dialog" role="dialog" aria-modal="true" aria-label="Paused">
+    <div ref={dialog} className="br-pause-dialog" role="dialog" aria-modal="true" aria-label="Paused">
       <h2>Paused</h2>
       {confirm ? (
         <>

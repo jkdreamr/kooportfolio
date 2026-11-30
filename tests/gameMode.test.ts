@@ -134,3 +134,40 @@ describe("optional immersive games", () => {
     expect(useGameMode.getState().active?.id).toBe("pong");
   });
 });
+
+describe("leaving any game mode gives the walk keys back (Town Hall WASD report)", () => {
+  const MODES = ["badminton", "blackjack", "pong", "kitchen", "go", "paper-toss", "stadium", "skate", "basketball", "music", "math", "gym", "banner-rush", "football", "workout", "ferry"] as const;
+  const ROOM: Record<string, string> = { blackjack: "kappa", pong: "kappa", "paper-toss": "office", "banner-rush": "townhall", football: "stadium", workout: "hub", ferry: "hub" };
+  it.each(MODES)("%s: enter, hold keys, leave (end or Escape), then WASD walks", async (id) => {
+    const { movement } = await import("../src/game/core/input");
+    const { claimEscape } = await import("../src/game/core/gameMode");
+    for (const leave of ["end", "escape"] as const) {
+      useGame.setState({ scene: (ROOM[id] ?? id) as never, world: "home", paused: false, panel: "none" });
+      expect(startGameMode(id)).toBe(true);
+      // The game holds keys and claims Escape like Banner Rush does.
+      keys.add("w");
+      keys.add("d");
+      let claimed = 0;
+      const release = claimEscape(id, () => {
+        claimed++;
+        return false;
+      });
+      if (leave === "end") endGameMode();
+      else expect(escapeGameMode()).toBe(true);
+      release();
+      expect(useGameMode.getState().active).toBeNull();
+      expect(keys.size).toBe(0);
+      expect(touch.x + touch.z).toBe(0);
+      if (leave === "escape") expect(claimed).toBe(1);
+      // Walking input is live again: W walks forward, A left.
+      keys.add("w");
+      expect(movement()).toEqual([0, -1]);
+      keys.clear();
+      keys.add("a");
+      expect(movement()).toEqual([-1, 0]);
+      keys.clear();
+      // Nothing is left holding Escape.
+      expect(escapeGameMode()).toBe(false);
+    }
+  });
+});
