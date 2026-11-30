@@ -125,6 +125,13 @@ body {
   margin-left: calc(50vw - var(--col) / 2);
   position: relative;
 }
+/* One axis. The name, the nav, the page and the footer are all centred on
+   the middle of the window; only the lists on /work read from the left,
+   inside a block that is itself centred. */
+.masthead,
+.page {
+  text-align: center;
+}
 .masthead {
   /* The name sits a third of the way down a tall screen. */
   padding-top: clamp(120px, 26vh, 280px);
@@ -256,7 +263,7 @@ body {
 .bio,
 .editorial-content p {
   max-width: 34em;
-  margin: 0;
+  margin: 0 auto;
   color: var(--ink-soft);
   text-wrap: pretty;
 }
@@ -267,6 +274,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
+  justify-content: center;
 }
 .bio + .portfolio-nav {
   margin-top: 12px;
@@ -331,7 +339,7 @@ body {
   color: var(--ink);
 }
 .editorial-content p + p {
-  margin-top: 1em;
+  margin: 1em auto 0;
 }
 /* ------------------------------------------------------------------ work */
 /* Two lists side by side (stacked on a phone): experience, and projects.
@@ -340,6 +348,7 @@ body {
 .work-columns {
   display: grid;
   gap: 64px;
+  text-align: left;
 }
 .work-columns h2 {
   margin: 0;
@@ -397,8 +406,10 @@ body {
 }
 @media (min-width: 760px) {
   .work-columns {
-    /* Up to 240 px past the text column, never past the window. */
-    width: min(880px, 320px + 50vw - 24px);
+    /* Wider than the text column, centred on the same axis. */
+    --wide: min(880px, 100vw - 48px);
+    width: var(--wide);
+    margin-left: calc((var(--col) - var(--wide)) / 2);
     grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr);
     gap: 72px;
   }
@@ -406,11 +417,12 @@ body {
 .social-links {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 8px 20px;
   margin-top: 16px;
 }
 .editorial-content .support-link {
-  margin-top: 16px;
+  margin: 16px auto 0;
 }
 .editorial-content p a,
 .site-footer a,
