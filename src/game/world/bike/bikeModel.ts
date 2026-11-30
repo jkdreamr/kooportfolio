@@ -143,15 +143,18 @@ function wheel(tier: BikeTier): BikePart[] {
 
 /** Arc of `n` flat boxes over a wheel (mudguard), angles from +z upward. */
 function guard(axle: V3, from: number, to: number, n: number, c: string): BikePart[] {
-  const r = BIKE.wheelR + 0.03,
+  // A slim strip hugging the tyre (outer edge 0.266): each chord's middle sits
+  // this close, its ends a touch further out, so it never cuts into the tyre.
+  const half = (to - from) / n / 2,
+    r = (BIKE.wheelR + 0.026) / Math.cos(half),
     parts: BikePart[] = [];
   for (let i = 0; i < n; i++) {
     const a0 = from + ((to - from) * i) / n,
       a1 = from + ((to - from) * (i + 1)) / n;
     const p0: V3 = add(axle, [0, Math.sin(a0) * r, Math.cos(a0) * r]),
       p1: V3 = add(axle, [0, Math.sin(a1) * r, Math.cos(a1) * r]);
-    const t = tube(p0, p1, 0.034, c);
-    t.s = [0.034, t.s[1], 0.008];
+    const t = tube(p0, p1, 0.026, c);
+    t.s = [0.026, t.s[1] + 0.004, 0.005];
     parts.push(t);
   }
   return parts;
