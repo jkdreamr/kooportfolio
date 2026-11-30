@@ -53,7 +53,9 @@ describe(`golf tuning bands (${N} rounds per course and policy)`, () => {
   }
   it("Pine Terraces is harder for a beginner and about as hard for a good player", () => {
     const b = T.korea.beginner.total - T.stanford.beginner.total;
-    expect(b).toBeGreaterThanOrEqual(0.5);
+    // 0.4 (was 0.5): balls off the Korean ridges used to fall through the
+    // rising ground past the bounds and finish OB; now they land and roll.
+    expect(b).toBeGreaterThanOrEqual(0.4);
     expect(b).toBeLessThanOrEqual(3);
     expect(Math.abs(T.korea.sensible.total - T.stanford.sensible.total)).toBeLessThanOrEqual(1);
   });

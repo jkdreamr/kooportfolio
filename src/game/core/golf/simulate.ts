@@ -11,7 +11,8 @@ import type { CourseTuning, Launch, Outcome, ShotEvent, ShotResult, Surface, Tre
 export const STEP = 1 / 240;
 export const SAMPLE_DT = 1 / 30;
 const MAX_AIR = 20;
-const MAX_ROLL = 25;
+/** Watchdog: no roll runs longer than this; it settles where it is slowest. */
+const MAX_ROLL = 12;
 const REST_SPEED = 0.03;
 
 export type TreeIndex = {
@@ -155,6 +156,9 @@ export function simulate(
     launchState(air, x0, y0 + 0.001, z0, launch.speed, launch.angle, launch.dir, launch.spin, launch.tilt);
     let bounces = 0;
     let canopy = -1;
+    // Crowns already passed through: overlapping canopies used to trade the
+    // ball back and forth every step, leaving it hanging in the trees.
+    const brushed: number[] = [];
     while (t < MAX_AIR) {
       const px = air.x,
         pz = air.z;
@@ -194,7 +198,8 @@ export function simulate(
             const q = (dx * dx + dz * dz) / (tr.crx * tr.crx) + (cy * cy) / (tr.cry * tr.cry);
             if (q < 1) {
               inside = i;
-              if (canopy !== i) {
+              if (canopy !== i && !brushed.includes(i)) {
+                brushed.push(i);
                 const hsh = hash(Math.round(air.x * 7), Math.round(air.z * 7));
                 const keep = 0.35 + 0.25 * hsh;
                 const turn = (hsh - 0.5) * 0.9;
@@ -255,7 +260,10 @@ export function simulate(
           }
         }
       }
-      if (air.y <= field.maxHeight + 0.5) {
+      // maxHeight covers the hole's lattice; off it (rising ground past
+      // the bounds) the ground must be read directly, or the ball falls
+      // through a hillside and bounces under it until the air clock ends.
+      if (air.y <= field.maxHeight + 0.5 || air.y <= field.height(air.x, air.z)) {
         const gh = field.height(air.x, air.z);
         if (air.y <= gh) {
           const surf = field.surface(air.x, air.z);
@@ -350,6 +358,12 @@ export function simulate(
     let minSpeed = Infinity,
       minX = x,
       minZ = z;
+    // Watchdog: where the ball was a second ago; a ball that has gone
+    // nowhere in a second (pinned against a wall on a slope, rocking on a
+    // terrace edge) has come to rest.
+    let checkT = rollStart + 1.5,
+      checkX = x,
+      checkZ = z;
     let surf: Surface = field.surface(x, z),
       sx = x,
       sz = z;
@@ -386,6 +400,16 @@ export function simulate(
         minSpeed = speed;
         minX = x;
         minZ = z;
+      }
+      if (t >= checkT) {
+        if ((x - checkX) ** 2 + (z - checkZ) ** 2 < 0.01 && !(pin && (x - pin.x) ** 2 + (z - pin.z) ** 2 < 0.04)) {
+          y = field.height(x, z);
+          finalSurface = field.surface(x, z);
+          break;
+        }
+        checkT = t + 1;
+        checkX = x;
+        checkZ = z;
       }
       if (t - rollStart > MAX_ROLL) {
         x = minX;
