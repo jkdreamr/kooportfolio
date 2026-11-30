@@ -48,7 +48,7 @@ import {
   HOME_GARDEN_OBSTACLES,
 } from "../src/game/core/homeGardens";
 import { HOME_PATH_FOOTPRINTS } from "../src/game/world/HomeWorldEnvironment";
-import { journeyPose } from "../src/game/core/journey";
+import { journeyPose } from "../src/game/core/journeyPath";
 import { railForWorld, railPose } from "../src/game/core/islandRail";
 import { WORLD_IDS } from "../src/game/core/worlds";
 
@@ -492,14 +492,17 @@ describe("relief nobody can walk onto", () => {
                 Math.hypot(tree.p[0] - jet.x, tree.p[2] - jet.z),
                 `${feature.id} tree`,
               ).toBeGreaterThan(7);
-        // Wing tips reach 4.25 either side of the fuselage.
+        // Wing tips reach 4.25 either side of the fuselage. Taxiing, the
+        // wing's underside is 1.1 up outboard of the engines: grass there
+        // (Home's airport knoll beside the stand) stays 0.2 below it.
         for (let across = -5; across <= 5; across += 1) {
           const x = jet.x + Math.cos(jet.heading) * across,
             z = jet.z - Math.sin(jet.heading) * across;
+          const underWing = jet.y < 1.3 && Math.abs(across) > 2.6 ? jet.y - 0.3 : 0;
           expect(
             terrainHeightAt(x, z, world),
             `${world} ${x.toFixed(1)},${z.toFixed(1)} at jet height ${jet.y.toFixed(2)}`,
-          ).toBeLessThanOrEqual(Math.max(0.3, jet.y - 1.8));
+          ).toBeLessThanOrEqual(Math.max(0.3, jet.y - 1.8, underWing));
         }
       }
     },

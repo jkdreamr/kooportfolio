@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { onStanfordLand, STANFORD_SHORE } from "../src/shared/stanford-ground";
-import { journeyGate, journeyRidePose } from "../src/game/core/journey";
+import { journeyGate } from "../src/game/core/journey";
+import { journeyRidePose } from "../src/game/core/journeyPath";
 import { railForWorld, railPose } from "../src/game/core/islandRail";
 import { destinationsInWorld, landmarkActionAt } from "../src/game/core/world";
 import {

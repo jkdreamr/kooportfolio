@@ -21,7 +21,7 @@ import { ISLAND_SCREEN_DOWN_GROUND } from "../src/game/core/islandView";
 import { HOME_RAIL_POINTS, HOME_SHORE } from "../src/game/core/homeIsland";
 import { KOREA_COAST, isOnKoreaLand } from "../src/game/core/koreaDistrict";
 import { distanceToPolygon, insidePolygon } from "../src/game/core/coast";
-import { journeyPose } from "../src/game/core/journey";
+import { journeyPose } from "../src/game/core/journeyPath";
 import { railPose } from "../src/game/core/islandRail";
 import { STANFORD_RAIL_POINTS } from "../src/shared/stanford-transport";
 import { onStanfordLand } from "../src/shared/stanford-ground";

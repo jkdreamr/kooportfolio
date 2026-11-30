@@ -1,4 +1,5 @@
-import { journeyDistance, journeyEase, journeySpeed, planeAltitude, PLANE_LIFTOFF, PLANE_TOUCHDOWN } from "./journey";
+import { journeyDistance, journeyEase } from "./journey";
+import { journeySpeed, planeAltitude, PLANE_LIFTOFF, PLANE_TOUCHDOWN } from "./journeyPath";
 
 /** What the jet is doing at a point of the ride, for its parts, lights,
  * vapour and engine sound. `flightState` writes into `out` (no allocation). */

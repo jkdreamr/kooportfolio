@@ -27,8 +27,8 @@ import {
   AIRPORT_GATE,
   STATION_GATE,
   journeyGate,
-  journeyPose,
 } from "../src/game/core/journey";
+import { journeyPose } from "../src/game/core/journeyPath";
 import {
   canWalk,
   destinationsInWorld,

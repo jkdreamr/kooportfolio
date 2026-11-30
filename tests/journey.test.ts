@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { boardingPose, journeyPose, journeyRidePose } from "../src/game/core/journeyPath";
 import {
-  boardingPose,
   canSwapWorld,
   cancelSwapsBack,
   JOURNEY_SHOT,
@@ -8,8 +8,6 @@ import {
   rideProgress,
   journeyEase,
   journeyGate,
-  journeyPose,
-  journeyRidePose,
 } from "../src/game/core/journey";
 import { railForWorld, railPose } from "../src/game/core/islandRail";
 import { canWalk, findPath } from "../src/game/core/world";
@@ -123,9 +121,11 @@ describe("world-space transport", () => {
     expect(Math.abs(descent.pitch)).toBeLessThan(0.06);
     expect(journeyPose("plane", 0.04).y).toBeCloseTo(1.2);
     expect(journeyPose("plane", 0.04).roll).toBeCloseTo(0);
-    expect(climb.roll).toBeLessThan(-0.2);
-    // Bank follows the turn: steeper at the ellipse's tight ends than mid-cruise.
-    expect(Math.abs(journeyPose("plane", 0.5).roll ?? 0)).toBeLessThan(Math.abs(climb.roll ?? 0));
+    // Bank follows the turn: deep in the wide left turn, near level on the
+    // straight climb-out before it.
+    const turn = journeyPose("plane", 0.5);
+    expect(turn.roll).toBeLessThan(-0.2);
+    expect(Math.abs(climb.roll ?? 0)).toBeLessThan(Math.abs(turn.roll ?? 0) / 2);
   });
 
   it("walks a reversible boarding path from ground level into the cabin", () => {

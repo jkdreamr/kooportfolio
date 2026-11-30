@@ -7,19 +7,17 @@ import { runtime, useGame } from "../core/store";
 import { findPath } from "../core/world";
 import { moveJourneyApproach } from "../core/journeyApproach";
 import {
-  boardingPose,
   canSwapWorld,
   cancelSwapsBack,
   journeyChase,
   journeyEase,
   journeyGate,
   journeyHour,
-  journeyPose,
-  journeyRidePose,
   journeyVeil,
   JOURNEY_SHOT,
   rideProgress,
 } from "../core/journey";
+import { boardingPose, journeyPose, journeyRidePose, journeyStairs } from "../core/journeyPath";
 import type { TravelOption, TravelWorld } from "../core/travel";
 import { WORLDS } from "../core/worlds";
 import { autoHour, daylightClock, useTimeOfDay } from "../core/timeOfDay";
@@ -125,6 +123,8 @@ export function IslandJourney({
   const actor = useRef<THREE.Group>(null),
     vehicle = useRef<THREE.Group>(null),
     root = useRef<THREE.Group>(null);
+  // The apron stairs at the origin's stand and at the destination's.
+  const stairs = useRef<(THREE.Group | null)[]>([]);
   // The destination compiles behind the full veil before it is drawn.
   const veilCompile = useRef<ReturnType<typeof compileBehindVeil> | null>(null);
   const trainCars = useRef<THREE.Group>(null);
@@ -388,7 +388,8 @@ export function IslandJourney({
         daylightClock.heldBy = null;
       }
     } else if (phase.current === "leave") {
-      const t = Math.min(1, time.current / (plane ? 3.2 : 2));
+      // The jet's stairs dock first (they wait clear of its taxi turn).
+      const t = Math.min(1, Math.max(0, time.current - (plane ? STAIRS_DOCK : 0)) / (plane ? 3.2 : 2));
       const passenger = boardingPose(trip.mode, 1 - t, trip.destination);
       position.current.set(passenger.x, passenger.y, passenger.z);
       heading = passenger.heading + Math.PI;
@@ -443,6 +444,13 @@ export function IslandJourney({
     journeyRuntime.chase = r.chase;
     journeyRuntime.frozen = r.frozen;
     if (walking.current) footstep();
+    // Each stand's stairs only in its own region: drawn in the other one
+    // they hung in its sky. The arrival's stairs dock once the jet stops.
+    for (let i = 0; plane && i < 2; i++) {
+      const s = stairs.current[i];
+      const dock = !i ? 1 : phase.current === "leave" ? journeyEase(time.current / STAIRS_DOCK) : 0;
+      if (s) s.visible = journeyStairs(i ? trip.destination : trip.from, world, dock, s.position);
+    }
     if (actor.current) {
       actor.current.visible = actorVisible;
       actor.current.position.copy(position.current);
@@ -646,7 +654,13 @@ export function IslandJourney({
       </group>
       {trip.mode === "plane" &&
         [parked, landed].map((p, i) => (
-          <group key={i} position={[p.x, p.y, p.z]}>
+          <group
+            key={i}
+            ref={(g) => {
+              stairs.current[i] = g;
+            }}
+            position={[p.x, p.y, p.z]}
+          >
             <PassengerStairs />
           </group>
         ))}
@@ -675,6 +689,8 @@ export function IslandJourney({
   );
 }
 
+/** The arrival's stairs dock over this long (s) before the passenger steps out. */
+const STAIRS_DOCK = 0.6;
 const WHITE = new THREE.Color(1, 1, 1);
 const NO_CARS: THREE.Object3D[] = [];
 /** The scene's fog colour (the sky's horizon), read each frame for the wisps. */

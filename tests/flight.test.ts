@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { journeyPose, planeAltitude, JOURNEY_SHOT } from "../src/game/core/journey";
+import { JOURNEY_SHOT } from "../src/game/core/journey";
+import { journeyPose, planeAltitude } from "../src/game/core/journeyPath";
 import { flightState, newFlightState } from "../src/game/core/flight";
 
 const DEG = 180 / Math.PI;
@@ -22,8 +23,9 @@ describe("jet flight model", () => {
       expect(Math.abs(pose.y - prev.y)).toBeLessThan(0.6);
       expect(Math.abs(pose.pitch - prev.pitch) * DEG).toBeLessThanOrEqual(0.6);
       expect(Math.abs(pose.roll ?? 0) * DEG).toBeLessThanOrEqual(25.2);
-      // The track turns left (heading grows): bank is left wing down.
-      expect(pose.roll ?? 0).toBeLessThanOrEqual(0);
+      // Bank follows the turn: left wing down (roll < 0) while the heading
+      // grows, right wing down only in the brief right veer after take-off.
+      expect((pose.roll ?? 0) * (pose.heading - prev.heading)).toBeLessThanOrEqual(1e-12);
       prev = pose;
     }
   });
