@@ -19,9 +19,11 @@ export const TITLES: Record<string, string> = {
   "/work": "Work — Joshua Koo",
   "/contact": "Contact — Joshua Koo",
 };
-/** The new sheet's slide: short, and all of the speed at the start. */
-const TURN_MS = 320;
-const TURN_EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
+/** The part of the window the sheet (everything under the nav) fills. */
+function sheetRect(el: HTMLElement) {
+  const top = Math.max(0, Math.round(el.getBoundingClientRect().top));
+  return { left: 0, top, width: document.documentElement.clientWidth, height: Math.max(1, innerHeight - top) };
+}
 
 /**
  * Ink on paper is never a clean vector edge: it wicks a little way along the
@@ -109,11 +111,12 @@ function Email() {
  * rips the page open onto the world underneath (see src/stage/peephole).
  *
  * One document for all four pages. The name and the nav never move; a link
- * deals the next page's sheet onto the stack: it slides up from the bottom
- * edge over the old one, opaque, with its shadow ahead of it, and the old
- * page is simply covered (never faded: no double exposure). Every page is
- * in this chunk, so there is nothing to fetch. Back and Forward do the same.
- * Reduced motion: the page is swapped in place.
+ * peels the sheet under them off the stack (src/site/paperTurn.ts: the old
+ * page rolls away down the screen, back side over, shadow under the curl)
+ * and the next page is already lying there, live. Every page is in this
+ * chunk, so there is nothing to fetch. Back and Forward do the same.
+ * Reduced motion, or the paper chunk not here yet: the page is swapped in
+ * place.
  */
 export function Portfolio({ path: first, year }: { path: string; year: number }) {
   const root = useRef<HTMLDivElement>(null);
@@ -122,6 +125,8 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
   const armed = usePeephole((s) => s.armed);
   const [path, setPath] = useState(first);
   const shown = useRef(first);
+  /** The paper chunk, once the visitor's first input has fetched it. */
+  const feel = useRef<typeof import("./paperFeel") | null>(null);
   // Anything that is not a sub-page renders as the landing (an unknown path
   // is served the landing's HTML, and must hydrate to the same tree).
   const home = !(path in TITLES) || path === "/";
@@ -132,6 +137,7 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     const el = sheet.current;
     const next = to in TITLES ? to : "/";
     if (!page || !el || next === shown.current) return;
+    const from = shown.current;
     shown.current = next;
     // From here on nothing "settles in": that is for a page's first paint.
     page.classList.add("turned");
@@ -142,37 +148,22 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
       // Readers of the page hear the new one: focus goes to its heading.
       (el.querySelector("h2") ?? page.querySelector("h1"))?.focus({ preventScroll: true });
     };
-    const settle = () => {
-      page.classList.remove("turning");
-      peephole.pageChanged();
-    };
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const settle = () => peephole.pageChanged();
+    const paper = feel.current;
+    if (!paper || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       swap();
       settle();
       return;
     }
-    // The sheet is opaque only while it moves (at rest the page is one
-    // piece of paper), its grain registered with the page's.
-    const top = el.getBoundingClientRect().top;
-    const css = document.documentElement.style;
-    css.setProperty("--sheet-y", `${Math.round(top + scrollY)}px`);
-    css.setProperty("--sheet-travel", `${Math.round(Math.max(160, innerHeight - top))}px`);
-    page.classList.add("turning");
-    if (document.startViewTransition) {
-      document.startViewTransition(swap).finished.then(settle, settle);
-      return;
-    }
-    // No View Transitions: the same slide, over bare paper.
+    // A picture of the sheet as it is, laid over the page; the page is
+    // swapped underneath it in the same task (no frame shows a gap), and
+    // then the picture is peeled away.
+    const turning = paper.peel(page, sheetRect(el), from, (ms) => (window as { __turnCosts?: number[] }).__turnCosts?.push(ms));
     swap();
-    const shadow = "0 -10px 36px rgb(31 35 33 / ";
-    el.animate(
-      [
-        { transform: `translateY(${css.getPropertyValue("--sheet-travel")})`, boxShadow: `${shadow}0.22)` },
-        { boxShadow: `${shadow}0.22)`, offset: 0.75 },
-        { transform: "none", boxShadow: `${shadow}0)` },
-      ],
-      { duration: TURN_MS, easing: TURN_EASE },
-    ).finished.then(settle, settle);
+    if (!turning?.view) return settle();
+    // The new page may sit at a different scroll: the sheet stays on it.
+    turning.view.style.top = `${Math.max(0, el.getBoundingClientRect().top)}px`;
+    void turning.done.then(settle);
   }, []);
 
   useEffect(() => {
@@ -194,7 +185,9 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     const firstInput = (e: Event) => {
       for (const type of FIRST_INPUT) window.removeEventListener(type, firstInput, true);
       void import("./paperFeel").then((m) => {
-        if (!gone) stop = m.startPaperFeel(page, e);
+        if (gone) return;
+        feel.current = m;
+        stop = m.startPaperFeel(page, e);
       });
     };
     for (const type of FIRST_INPUT) window.addEventListener(type, firstInput, { capture: true, passive: true });
@@ -206,6 +199,16 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
       peephole.detach();
     };
   }, [turn]);
+
+  /** A pointer, finger or focus on a link to another page: get the turn
+   * ready (the sheet's picture), so the click only has to start it. */
+  const onIntent = (e: { target: EventTarget }) => {
+    const a = (e.target as Element).closest?.("a");
+    const el = sheet.current;
+    if (!a || a.target || !el || !root.current || !feel.current) return;
+    const to = normalizePath(new URL(a.href, location.href).pathname);
+    if (to in TITLES && to !== shown.current) feel.current.prepare(root.current, sheetRect(el), shown.current);
+  };
 
   /** A plain click on a link to one of the pages turns the sheet here. */
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
@@ -228,6 +231,9 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
       className="portfolio"
       data-armed={armed ? "true" : "false"}
       onClick={onClick}
+      onPointerOver={onIntent}
+      onTouchStart={onIntent}
+      onFocus={onIntent}
       // Nothing on the paper is picked up as a ghost under a drag.
       onDragStart={(e) => e.preventDefault()}
     >

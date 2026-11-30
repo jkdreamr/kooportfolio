@@ -15,6 +15,51 @@
  * Reduced motion: the folds appear and fade in place, with no spring.
  */
 
+import { rasterizePage } from "../stage/peephole/raster";
+import { peelSheet, type SheetRect } from "./paperTurn";
+
+/** The page's grain tile, for the back of a turning sheet. */
+let grain: HTMLImageElement | null = null;
+
+/** A picture of the sheet in `rect`, as the page is now. */
+function picture(root: HTMLElement, rect: SheetRect) {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const page = rasterizePage(root, null, dpr).canvas;
+  const front = document.createElement("canvas");
+  front.width = Math.round(rect.width * dpr);
+  front.height = Math.round(rect.height * dpr);
+  const x = front.getContext("2d");
+  if (!x || !front.width || !front.height) return null;
+  x.drawImage(page, -Math.round(rect.left * dpr), -Math.round(rect.top * dpr));
+  return front;
+}
+let ready: { key: string; front: HTMLCanvasElement } | null = null;
+const keyOf = (shown: string, rect: SheetRect) => `${shown}|${scrollY}|${rect.top}|${rect.width}x${rect.height}`;
+
+/** A link is about to be used (hover, touch, focus): take the picture now,
+ * so the press itself only has to start the turn. */
+export function prepare(root: HTMLElement, rect: SheetRect, shown: string) {
+  const key = keyOf(shown, rect);
+  if (ready?.key === key) return;
+  const front = picture(root, rect);
+  ready = front && { key, front };
+}
+
+/**
+ * Turn the page: lay a picture of the sheet showing in `rect` over the page
+ * and peel it away (paperTurn.ts). `shown` names the page in the picture.
+ * The caller swaps the page underneath as soon as this returns. Null if
+ * the picture cannot be taken.
+ */
+export function peel(root: HTMLElement, rect: SheetRect, shown: string, onFrame?: (ms: number) => void) {
+  const front = ready?.key === keyOf(shown, rect) ? ready.front : picture(root, rect);
+  ready = null;
+  if (!front) return null;
+  // QA: `window.__turnScrub` takes over the clock to capture single frames.
+  const scrub = (window as { __turnScrub?: (set: (t: number) => void) => void }).__turnScrub;
+  return peelSheet({ host: root, front, rect, grain: grain?.complete && grain.naturalWidth ? grain : null, onFrame, scrub });
+}
+
 /** Light from the upper left, as on the torn sheet (paperShader.ts). */
 const LIGHT = { x: -0.707, y: -0.707 };
 const INK = "31,35,33";
@@ -284,6 +329,10 @@ export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number
 /** `first` is the input that fetched this chunk: a press is answered late
  * rather than not at all. */
 export function startPaperFeel(root: HTMLElement, first?: Event) {
+  if (!grain) {
+    grain = new Image();
+    grain.src = "/paper-grain.png";
+  }
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");

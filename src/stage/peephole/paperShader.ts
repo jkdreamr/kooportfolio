@@ -210,6 +210,9 @@ void main() {
       float strand = vnoise(vec2(sa * 1.7, own * 0.25) + uSeed * 3.0);
       col = mix(col, vec3(1.0, 0.996, 0.988), fib * 0.9);
       col *= 1.0 - 0.05 * fib * strand;
+      // The sheet has thickness: just behind the fibres the torn face turns
+      // from the light, a soft dark lip that follows the ragged edge.
+      col *= 1.0 - 0.13 * exp(-pow((edge - fw * 1.5) / (fw * 0.7 + 0.6), 2.0));
       alpha *= smoothstep(-aa, aa, edge) * mix(1.0, 0.45 + 0.55 * strand, fib * fib);
       // Ink near the edge thins out where fibres split.
       shadow = 0.0;
@@ -254,8 +257,10 @@ void main() {
   float sheen = pow(max(dot(reflect(-L, N), V), 0.0), 18.0) - pow(max(dot(reflect(-L, vec3(0.0, 0.0, 1.0)), V), 0.0), 18.0);
 
   if (!gl_FrontFacing) {
-    // Back of the sheet: unprinted, a touch greyer, lit from the same sun.
-    col = uBack;
+    // Back of the sheet: unprinted, a touch greyer, lit from the same sun,
+    // its fibre showing and the print ghosting through from the front.
+    float ghost = dot(texture2D(uPage, uv).rgb, vec3(0.3333));
+    col = uBack * (0.965 + 0.035 * vnoise(vRest * 0.9)) * mix(1.0, ghost, 0.1);
   }
   // Curl self-shadow: the inside of the roll is darker.
   float inRoll = vPhi > 0.0 ? smoothstep(0.0, 1.2, vPhi) * (1.0 - smoothstep(2.4, 3.14, vPhi)) : 0.0;
