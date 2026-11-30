@@ -129,7 +129,7 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
       const seated = actor.seat ? actor.posture : 0;
       const x = actor.x + ((actor.seat?.position[0] ?? actor.x) - actor.x) * seated;
       const z = actor.z + ((actor.seat?.position[1] ?? actor.z) - actor.z) * seated;
-      const y = 0.2 + (actor.seat ? sitRootY(actor.seat.height, NPC_SCALE) - 0.2 : 0) * seated;
+      const y = 0.2 + (actor.seat ? sitRootY(actor.seat.height, NPC_SCALE * actor.scale) - 0.2 : 0) * seated;
       slots.at[i * 3] = x;
       slots.at[i * 3 + 1] = y;
       slots.at[i * 3 + 2] = z;
@@ -157,9 +157,10 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
       if (dt > 0 && !Number.isNaN(prev[i * 2])) {
         const dx = x - prev[i * 2],
           dz = z - prev[i * 2 + 1];
+        // In the figure's own units: a child's shorter legs step quicker.
         if (Math.hypot(dx, dz) < 1.5) {
-          vx = dx / dt / NPC_SCALE;
-          vz = dz / dt / NPC_SCALE;
+          vx = dx / dt / (NPC_SCALE * actor.scale);
+          vz = dz / dt / (NPC_SCALE * actor.scale);
         }
       }
       prev[i * 2] = x;
@@ -190,7 +191,7 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
         : 0;
       at.set(x, slots.at[i * 3 + 1], z);
       turn.setFromAxisAngle(up, actor.heading);
-      base.compose(at, turn, size);
+      base.compose(at, turn, size.setScalar(NPC_SCALE * actor.scale));
       // The villager you talk to always wears their best bake: the dialogue
       // portrait is snapshotted from this rig, and the distant rig's box
       // eyes and coarse cap read as a broken face that close.

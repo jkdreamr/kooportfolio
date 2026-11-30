@@ -1,3 +1,4 @@
+import { KOREA_LINES } from "../src/game/core/koreaLines";
 import { describe, expect, it } from "vitest";
 import {
   KOREA_SIGHTS,
@@ -80,9 +81,10 @@ describe("Korea sights placement", () => {
     expect(KOREA_VISITORS.length).toBeLessThanOrEqual(8);
     for (const visitor of KOREA_VISITORS) {
       expect(villagers.some((v) => v.id === visitor.id)).toBe(true);
-      expect(visitor.lines.length).toBeGreaterThanOrEqual(2);
-      expect(visitor.lines.length).toBeLessThanOrEqual(4);
-      for (const line of visitor.lines) expect(line.length).toBeLessThan(140);
+      const lines = KOREA_LINES[visitor.id] ?? [];
+      expect(lines.length).toBeGreaterThanOrEqual(2);
+      expect(lines.length).toBeLessThanOrEqual(4);
+      for (const line of lines) expect(line.length).toBeLessThan(140);
       for (const [x, z] of visitor.route)
         expect(canWalk(x, z, "korea"), `${visitor.id} ${x},${z}`).toBe(true);
       expect(places.some((p) => p.id === visitor.place), visitor.id).toBe(true);

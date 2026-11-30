@@ -63,13 +63,15 @@ function shoot(
   scene: THREE.Scene,
   crowd: THREE.Object3D,
   camera: THREE.PerspectiveCamera,
-  actor: { x: number; z: number; heading: number },
+  actor: { x: number; z: number; heading: number; scale: number },
   size: { width: number; height: number },
 ): string | null {
+  // Eye level scales with the villager (a child's is lower).
+  const head = 0.2 + 1.08 * actor.scale;
   // A three-quarter view from in front of the face, a touch above the eyes.
   const turn = actor.heading + 0.38;
-  camera.position.set(actor.x + Math.sin(turn) * 1.4, 1.5, actor.z + Math.cos(turn) * 1.4);
-  camera.lookAt(actor.x, 1.28, actor.z);
+  camera.position.set(actor.x + Math.sin(turn) * 1.4, head + 0.22, actor.z + Math.cos(turn) * 1.4);
+  camera.lookAt(actor.x, head, actor.z);
   // The crowd is one batch, so a villager standing between the lens and the
   // speaker can't be left out by layer; the near plane clips them instead
   // (only what is within ~0.5 m of the speaker's head is drawn).

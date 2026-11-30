@@ -31,11 +31,19 @@ export type Villager = {
     | "bukchon"
     | "sejong"
     | "namsan";
-  lines: string[];
+  /** What they say (Korea's visitors and plaza people: core/koreaLines,
+   * loaded with the conversation writer). */
+  lines?: string[];
   route: Point[];
   stops?: Record<number, NpcStop>;
   /** Wears this cast member's baked figure and outfit (no new bake). */
   figure?: string;
+  /** Drawn this much smaller (children): their walk keeps a child's cadence. */
+  scale?: number;
+  /** Walks with another villager instead of its own route: `offset` is
+   * [to their right, behind them] in metres, the route only places them
+   * at first. */
+  follow?: { leader: string; offset: Point };
 };
 // Fictional village locals, not claims about people in Joshua's life.
 const locals: Villager[] = [
@@ -390,9 +398,13 @@ export type NpcActor = {
   pose: "stand" | "sit";
   posture: number;
   seat: NpcSeat | null;
+  /** Size relative to a grown-up villager. */
+  scale: number;
+  /** The villager this one walks with (Villager.follow). */
+  leader: NpcActor | null;
 };
 export function createNpcActors(): NpcActor[] {
-  return villagers.map((npc, i) => ({
+  const actors: NpcActor[] = villagers.map((npc, i) => ({
     id: npc.id,
     x: npc.route[0][0],
     z: npc.route[0][1],
@@ -406,7 +418,79 @@ export function createNpcActors(): NpcActor[] {
     pose: npc.stops?.[0]?.seat ? "sit" : "stand",
     posture: npc.stops?.[0]?.seat ? 1 : 0,
     seat: npc.stops?.[0]?.seat ?? null,
+    scale: npc.scale ?? 1,
+    leader: null,
   }));
+  villagers.forEach((npc, i) => {
+    if (npc.follow) actors[i].leader = actors.find((a) => a.id === npc.follow!.leader) ?? null;
+  });
+  return actors;
+}
+
+/** Grown-ups' walking pace (m/s); a follower trots to catch up. */
+const WALK_SPEED = 1.35;
+/**
+ * A villager walking with a leader (a school trip with its guide): heads
+ * for its place in the group, [right, behind] the leader's heading, at a
+ * child's pace, trots when it has fallen behind, takes the path round
+ * anything in the way, and stands facing where the leader faces once there.
+ * So a group that broke up (someone stopped to talk) closes up again.
+ */
+function stepFollower(actor: NpcActor, leader: NpcActor, offset: Point, dt: number, world?: WorldId) {
+  const s = Math.sin(leader.heading),
+    c = Math.cos(leader.heading);
+  let tx = leader.x + c * offset[0] - s * offset[1],
+    tz = leader.z - s * offset[0] - c * offset[1],
+    arrive = 0.12;
+  // Their place is in a planter or a lamp: stay by the leader instead.
+  if (!canWalk(tx, tz, world)) {
+    // Then level with them on their own side, else just by them.
+    tx = leader.x + c * offset[0];
+    tz = leader.z - s * offset[0];
+    if (!canWalk(tx, tz, world)) {
+      tx = leader.x;
+      tz = leader.z;
+      arrive = 1.1;
+    }
+  }
+  const gap = Math.hypot(tx - actor.x, tz - actor.z) - arrive + 0.12;
+  actor.stopIndex = null;
+  actor.seat = null;
+  if (gap < 0.12) {
+    actor.path.length = 0;
+    // Settle facing where the leader faces (the statue, the next stop).
+    const d = Math.atan2(Math.sin(leader.heading - actor.heading), Math.cos(leader.heading - actor.heading));
+    actor.heading += Math.sign(d) * Math.min(Math.abs(d), dt * 4);
+    return;
+  }
+  // Far behind, or the straight line is blocked: a path, refreshed now and
+  // then (never every frame).
+  actor.wait -= dt;
+  if ((gap > 3 && (!actor.path.length || actor.wait <= 0)) || (actor.path.length && actor.wait <= 0)) {
+    actor.wait = 1;
+    actor.path = gap > 3 ? findPath([actor.x, actor.z], [tx, tz], world) : [];
+  }
+  if (actor.path.length && Math.hypot(actor.path[0][0] - actor.x, actor.path[0][1] - actor.z) < 0.15) actor.path.shift();
+  const gx = actor.path.length ? actor.path[0][0] : tx,
+    gz = actor.path.length ? actor.path[0][1] : tz;
+  const d = Math.hypot(gx - actor.x, gz - actor.z);
+  if (d < 1e-4) return;
+  // Easing in near their place; level with a walking leader a metre or so
+  // back; well behind, a trot.
+  const speed = WALK_SPEED * Math.max(0.45, Math.min(1.5, 0.45 + gap * 0.6));
+  const step = Math.min(d, dt * speed),
+    oldX = actor.x,
+    oldZ = actor.z;
+  [actor.x, actor.z] = moveWorld(actor.x, actor.z, ((gx - actor.x) / d) * step, ((gz - actor.z) / d) * step, world);
+  actor.moving = Math.hypot(actor.x - oldX, actor.z - oldZ) > 0.00001;
+  if (actor.moving) {
+    actor.heading = Math.atan2(gx - oldX, gz - oldZ);
+    actor.stride += step * 7;
+  } else if (!actor.path.length && actor.wait <= 0) {
+    // Stuck on a corner: take the way round.
+    actor.wait = 1;
+    actor.path = findPath([actor.x, actor.z], [tx, tz], world);
+  }
 }
 
 export function nearestNpc(
@@ -471,6 +555,11 @@ export function stepNpc(
     actor.heading = Math.atan2(player[0] - actor.x, player[1] - actor.z);
     return;
   }
+  if (npc.follow && actor.leader) {
+    actor.pose = "stand";
+    stepFollower(actor, actor.leader, npc.follow.offset, dt, world);
+    return;
+  }
   if (actor.wait > 0) {
     actor.wait -= dt;
     const stop =
@@ -502,7 +591,7 @@ export function stepNpc(
     }
     return;
   }
-  const step = Math.min(distance, dt * 1.35),
+  const step = Math.min(distance, dt * WALK_SPEED),
     oldX = actor.x,
     oldZ = actor.z;
   [actor.x, actor.z] = moveWorld(

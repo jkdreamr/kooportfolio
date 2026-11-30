@@ -7,6 +7,7 @@
  *
  * Facts about Josh come only from src/content (profile.ts, room-stories.ts).
  */
+import { KOREA_LINES } from "./koreaLines";
 import type { Villager } from "./npcs";
 import { registerScriptWriter } from "./npcState";
 import { topicsFor, type NpcPicture } from "./npcTopics";
@@ -257,7 +258,7 @@ export function scriptFor(npc: Villager, place: PlaceRef, again = false): Script
   };
   const bye: Choice = later("That's all for now");
   const farewell = { say: pick(BYES[worldOf(npc)], npc.id) };
-  const lines = npc.lines.slice(0, 3);
+  const lines = (npc.lines ?? KOREA_LINES[npc.id] ?? []).slice(0, 3);
   const hello: Step[] = again
     ? [{ say: pick(BACKS, npc.id) }]
     : lines.map((text, i) => ({ say: i === 0 ? h(text) : n(text) }));

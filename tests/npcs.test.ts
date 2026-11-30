@@ -79,7 +79,11 @@ describe("wandering village crowd", () => {
         ).toBeGreaterThan(0);
       }
       const visited = new Set<string>();
+      // A follower walks with its leader: step the leader too.
+      const leader = npc.follow && actors.find((a) => a.id === npc.follow!.leader)!,
+        leaderNpc = npc.follow && villagers.find((v) => v.id === npc.follow!.leader)!;
       for (let frame = 0; frame < 60 * 90; frame++) {
+        if (leader && leaderNpc) stepNpc(leader, leaderNpc, 1 / 60, [1000, 1000], false, false, world);
         stepNpc(actor, npc, 1 / 60, [1000, 1000], false, false, world);
         expect(canWalk(actor.x, actor.z, world), npc.id).toBe(true);
         visited.add(`${Math.round(actor.x)},${Math.round(actor.z)}`);
@@ -341,4 +345,40 @@ describe("NPC interaction boundaries", () => {
     expect(useNpcs.getState()).toMatchObject({ pending: null, talking: null });
     expect(runtime.target).not.toBeNull();
   });
+});
+
+describe("the school trip keeps with its guide", () => {
+  it("closes up again after one of them stopped to talk", () => {
+    const actors = createNpcActors();
+    const guide = actors.find((a) => a.id === "palace-guide")!,
+      guideNpc = villagers.find((v) => v.id === "palace-guide")!;
+    const kids = villagers.filter((v) => v.follow?.leader === "palace-guide");
+    expect(kids.length).toBe(2);
+    for (const kid of kids) expect(kid.scale).toBeLessThan(0.85);
+    const kidActors = kids.map((k) => actors.find((a) => a.id === k.id)!);
+    const step = (seconds: number, talkTo?: string) => {
+      for (let f = 0; f < seconds * 60; f++) {
+        stepNpc(guide, guideNpc, 1 / 60, [1000, 1000], false, false, "korea");
+        kids.forEach((k, i) => stepNpc(kidActors[i], k, 1 / 60, [1000, 1000], false, kidActors[i].id === talkTo, "korea"));
+      }
+    };
+    const spread = () => Math.max(...kidActors.map((a) => Math.hypot(a.x - guide.x, a.z - guide.z)));
+    step(40);
+    expect(spread()).toBeLessThan(5.5);
+    // Talk to one for 25 s: the guide walks on without them.
+    step(25, kidActors[0].id);
+    expect(Math.hypot(kidActors[0].x - guide.x, kidActors[0].z - guide.z)).toBeGreaterThan(3);
+    // Then they catch up and keep together, not merged into one.
+    step(20);
+    let worst = 0,
+      touching = 0;
+    for (let s = 0; s < 120; s++) {
+      step(1);
+      worst = Math.max(worst, spread());
+      if (Math.hypot(kidActors[0].x - kidActors[1].x, kidActors[0].z - kidActors[1].z) < 0.4) touching++;
+    }
+    expect(worst).toBeLessThan(5.5);
+    // Paths may cross in passing; they never stand merged.
+    expect(touching).toBeLessThan(8);
+  }, 30000);
 });
