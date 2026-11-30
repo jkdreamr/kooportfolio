@@ -19,6 +19,7 @@ import { sculptedMaterial } from "./Surface";
 import { runtime, useGame } from "../core/store";
 import { keys, touch } from "../core/input";
 import { railForWorld, railPose } from "../core/islandRail";
+import { boxGap, ZONE_REACH } from "../core/world";
 import { HOME_SHORE } from "../core/homeIsland";
 import { distanceToPolygon } from "../core/coast";
 import type { WorldId } from "../core/worlds";
@@ -313,6 +314,8 @@ export function IslandTrain({
   disabled?: boolean;
 }) {
   const rail = railForWorld(world);
+  // The platform deck (core/world's solid): the station answers along it.
+  const platform = useMemo(() => [rail.station[0] - 4.7, rail.station[1], 6.2, 2.25], [rail]);
   const [riding, setRiding] = useState(false);
   const travelRequest = useGame((s) => s.travelRequest);
   const [near, setNear] = useState(false);
@@ -383,7 +386,9 @@ export function IslandTrain({
       car.position.set(pose.x, rail.height, pose.z);
       car.rotation.y = pose.heading;
     });
+    // Anywhere along the platform (core/world's deck solid), not one spot.
     const isNear =
+      boxGap(runtime.x, runtime.z, platform) < ZONE_REACH + 0.6 ||
       Math.hypot(runtime.x - rail.station[0], runtime.z - rail.station[1]) < 5;
     if (isNear !== near) setNear(isNear);
     if (riding) {

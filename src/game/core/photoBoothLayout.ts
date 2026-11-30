@@ -12,8 +12,8 @@ export const PHOTO_BOOTH_OBSTACLES = [
   [x + 1.04, z + PHOTO_BOOTH_FRONT, 0.34, 0.07],
 ] as const;
 
+/** Anywhere along the booth, inside it or within 1.4 m of its walls (not
+ * only on the spot in front of its opening). */
 export function isNearPhotoBooth(px: number, pz: number) {
-  return (
-    Math.abs(px - x) < 0.85 && pz > z - 0.9 && pz < PHOTO_BOOTH_ENTRY[1] + 0.9
-  );
+  return Math.hypot(Math.max(0, Math.abs(px - x) - 1.6), Math.max(0, Math.abs(pz - z) - 1.4)) < 1.4;
 }

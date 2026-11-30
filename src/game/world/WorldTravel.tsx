@@ -14,6 +14,7 @@ import {
   type TravelWorld,
 } from "../core/travel";
 import { journeyGate } from "../core/journey";
+import { airportZone, boxGap, ZONE_REACH } from "../core/world";
 import { announceArrival } from "../core/arrival";
 import { Box, Cylinder, Sign } from "./Models";
 import { PassengerJet, PassengerStairs } from "./TravelVehicles";
@@ -104,8 +105,8 @@ export function WorldTravel({
   disabled?: boolean;
 }) {
   const [nearAirport, setNearAirport] = useState(false);
-  // Departures opens only once the player has walked away from the gate
-  // (more than 7 m) and come back (within 5 m): never on landing (B7).
+  // Departures opens only once the player has walked away from the airport
+  // (4 m clear of it) and come back (within reach): never on landing (B7).
   const departuresArmed = useRef(false);
   const journeyControl = useRef<JourneyControl>({ cancel: false });
   const [trip, setTrip] = useState<IslandTrip | null>(null);
@@ -187,10 +188,11 @@ export function WorldTravel({
   }, [traveling, cancel]);
   useFrame(() => {
     if (traveling) return;
-    const airport = journeyGate("plane", world);
-    const distance = Math.hypot(runtime.x - airport[0], runtime.z - airport[1]);
-    if (distance > 7) departuresArmed.current = true;
-    const next = departuresArmed.current && distance < 5;
+    // Anywhere along the airport (terminal, apron, the parked jet), not one
+    // spot at the gate: the gap to its footprint.
+    const distance = boxGap(runtime.x, runtime.z, airportZone(world));
+    if (distance > 4) departuresArmed.current = true;
+    const next = departuresArmed.current && distance < ZONE_REACH;
     if (next !== nearAirport) setNearAirport(next);
   });
   const depart = useCallback(

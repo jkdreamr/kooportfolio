@@ -377,6 +377,30 @@ const interactionLandmarks = new Map<
 >();
 
 /** Resolve static Places once per region, not again in every animation frame. */
+/** Metres from (x, z) to the box [cx, cz, halfX, halfZ] (0 inside). */
+export const boxGap = (x: number, z: number, b: readonly number[]) =>
+  Math.hypot(Math.max(0, Math.abs(x - b[0]) - b[2]), Math.max(0, Math.abs(z - b[1]) - b[3]));
+/** Doorless things answer anywhere along them: within this of their footprint. */
+export const ZONE_REACH = 1.6;
+/** The doorless outdoor things K uses, by footprint ([cx, cz, halfX, halfZ]):
+ * the bulletin board and the golf pavilion. */
+export function actionZones(world: WorldId): [string, readonly number[]][] {
+  return [
+    ["read", world === "stanford" ? [...STANFORD_BULLETIN, 2.1, 0.4] : sharedObstacles[1]],
+    ...(world === "home" ? [] : [["golf", GOLF_SITES[world].solid] as [string, readonly number[]]]),
+  ];
+}
+/** The airport as one footprint: terminal, apron and the parked jet. */
+const airportZones = new Map<WorldId, readonly number[]>();
+export function airportZone(world: WorldId): readonly number[] {
+  let zone = airportZones.get(world);
+  if (!zone) {
+    const [gx, gz] = journeyGate("plane", world);
+    airportZones.set(world, (zone = [gx, gz - 1, 6.5, 11.5]));
+  }
+  return zone;
+}
+const zoneCache = new Map<WorldId, [string, readonly number[]][]>();
 export function landmarkActionAt(x: number, z: number, world: WorldId) {
   // Up on the summit, beside the telescope itself.
   if (atTelescope(x, z, world) && walkHeightAt(x, z, world) > 1)
@@ -388,14 +412,21 @@ export function landmarkActionAt(x: number, z: number, world: WorldId) {
     );
     interactionLandmarks.set(world, places);
   }
-  const place = places.find(
-    (place) => Math.hypot(place.x - x, place.z - z) < 1.9,
-  );
-  return place?.id === "bulletin"
-    ? "read"
-    : place?.id === "stargazing"
-      ? "stargazing"
-      : "";
+  let zones = zoneCache.get(world);
+  if (!zones) zoneCache.set(world, (zones = actionZones(world)));
+  // The nearest wins: each footprint's gap (its old prompt point counts as
+  // inside), the stargazing point by distance.
+  let best = "",
+    gap = ZONE_REACH;
+  for (const [id, box] of zones) {
+    const d = boxGap(x, z, box);
+    if (d < gap) [best, gap] = [id, d];
+  }
+  for (const place of places) {
+    const d = Math.hypot(place.x - x, place.z - z) - 1.9 + ZONE_REACH;
+    if (d < gap) [best, gap] = [place.id === "bulletin" ? "read" : "stargazing", d];
+  }
+  return best;
 }
 
 export function isInterior(scene: string) {
