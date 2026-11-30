@@ -1287,14 +1287,14 @@ export function SubwayStation() {
   return (
     <group name="subway-station">
       <group ref={stationRef}>
-        <StaticBatch id="interior-korea-subway">{partBoxes(LOWER_PARTS)}</StaticBatch>
+        <StaticBatch id="interior-korea-subway" moving>{partBoxes(LOWER_PARTS)}</StaticBatch>
         <mesh geometry={geo.sA} material={mats.A} />
         <mesh geometry={geo.sB} material={mats.B} />
         <mesh geometry={geo.sC} material={mats.C} />
         <mesh geometry={geo.sG} material={mats.glass} renderOrder={2} />
         <instancedMesh ref={lampRef} args={[geo.plane, mats.reader, DOORS.length]} frustumCulled={false} />
         <group ref={upperRef}>
-        <StaticBatch id="interior-korea-subway-upper">{partBoxes(UPPER_PARTS)}</StaticBatch>
+        <StaticBatch id="interior-korea-subway-upper" moving>{partBoxes(UPPER_PARTS)}</StaticBatch>
         <mesh geometry={geo.uA} material={mats.A} />
         <mesh geometry={geo.uB} material={mats.B} />
         <mesh geometry={geo.uC} material={mats.C} />
@@ -1328,7 +1328,7 @@ export function SubwayStation() {
         <mesh geometry={geo.glow} material={mats.glow} />
       </group>
       <group ref={trainRef}>
-        <StaticBatch id="subway-train">{partBoxes(trainParts())}</StaticBatch>
+        <StaticBatch id="subway-train" moving>{partBoxes(trainParts())}</StaticBatch>
         <mesh geometry={geo.tA} material={mats.A} />
         <mesh geometry={geo.tC} material={mats.C} />
         <mesh geometry={geo.tG} material={mats.glass} renderOrder={2} />

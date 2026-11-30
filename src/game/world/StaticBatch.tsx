@@ -132,7 +132,13 @@ function bakeMaterial(bucket: { side: THREE.Side; flat: boolean }) {
         )
         .replace(
           "#include <begin_vertex>",
-          `#include <begin_vertex>\nvBakeRM = bakeRM.xy;\n${SCULPT_KIND_VERTEX("bakeRM.z * 255.0")}`,
+          `#include <begin_vertex>\nvBakeRM = bakeRM.xy;\n${SCULPT_KIND_VERTEX("mod(bakeRM.z * 255.0 + 0.5, 64.0) - 0.5")}`,
+        )
+        // A moving bake (kind byte +64) takes its detail in its own frame,
+        // so grain and patches ride with a vehicle instead of swimming.
+        .replace(
+          "#include <fog_vertex>",
+          "#include <fog_vertex>\nif(bakeRM.z>.25){vSculptWorld=transformed;vSculptNormal=objectNormal;}",
         )
         // Colours are stored sqrt-encoded in bytes; square back to linear.
         .replace(
@@ -324,6 +330,8 @@ export type BakerOptions = {
   ao?: boolean;
   /** Caster and draw cut-offs (default: the stage's tier, else high). */
   tier?: Tier;
+  /** The root moves (a vehicle): surface detail rides with it. */
+  moving?: boolean;
 };
 
 export class Baker {
@@ -331,6 +339,8 @@ export class Baker {
   id: string;
   chunk: boolean;
   ao: boolean;
+  /** Kind byte offset: 64 for a moving bake, else 0. */
+  lift: number;
   sizes: (typeof BAKE_TIER_SIZES)[Tier];
   entries: Entry[] = [];
   meshes: THREE.Mesh[] = [];
@@ -347,6 +357,7 @@ export class Baker {
     this.id = id;
     this.chunk = options.chunk ?? true;
     this.ao = options.ao ?? false;
+    this.lift = options.moving ? 64 : 0;
     this.sizes =
       BAKE_TIER_SIZES[options.tier ?? useStage.getState().tier ?? "high"];
   }
@@ -618,7 +629,7 @@ export class Baker {
         gi = geometry.index;
       const rough = Math.round(THREE.MathUtils.clamp(m.roughness, 0, 1) * 255),
         metal = Math.round(THREE.MathUtils.clamp(m.metalness, 0, 1) * 255),
-        kind = kindIndex(m);
+        kind = kindIndex(m) + this.lift;
       normalMatrix.getNormalMatrix(matrix);
       const flip = matrix.determinant() < 0;
       tint.copy(m.color);
@@ -795,11 +806,14 @@ export function StaticBatch({
   soft = false,
   ao,
   chunk,
+  moving,
 }: {
   id: string;
   children?: ReactNode;
   enabled?: boolean;
   soft?: boolean;
+  /** The batch moves as one (a vehicle, a sliding set): see BakerOptions. */
+  moving?: boolean;
   /** Split wide bakes into spatial cells (default true). A few island-wide
    * pieces (the roads) stay one draw with `chunk={false}`. */
   chunk?: boolean;
@@ -809,7 +823,7 @@ export function StaticBatch({
   const nested = useContext(InBatch);
   if (soft && nested) return <>{children}</>;
   return (
-    <BatchRoot id={id} enabled={enabled} ao={ao} chunk={chunk}>
+    <BatchRoot id={id} enabled={enabled} ao={ao} chunk={chunk} moving={moving}>
       {children}
     </BatchRoot>
   );
@@ -828,12 +842,14 @@ function BatchRoot({
   enabled,
   ao,
   chunk,
+  moving,
 }: {
   id: string;
   children?: ReactNode;
   enabled: boolean;
   ao?: boolean;
   chunk?: boolean;
+  moving?: boolean;
 }) {
   const root = useRef<THREE.Group>(null);
   const baker = useRef<Baker | null>(null);
@@ -842,6 +858,7 @@ function BatchRoot({
     const b = new Baker(root.current, id, {
       ao: ao ?? underHub(root.current),
       chunk,
+      moving,
     });
     baker.current = b;
     if (import.meta.env.DEV) {
@@ -857,7 +874,7 @@ function BatchRoot({
       b.dispose();
       baker.current = null;
     };
-  }, [id, enabled, ao, chunk]);
+  }, [id, enabled, ao, chunk, moving]);
   const active = useWorldActive();
   useFrame(() => {
     if (active) baker.current?.tick();

@@ -236,7 +236,7 @@ export function RailCar({
   phase: React.RefObject<number>;
 }) {
   return (
-    <StaticBatch id={engine ? "rail-engine" : "rail-coach"}>
+    <StaticBatch id={engine ? "rail-engine" : "rail-coach"} moving>
       <group>
         <Wheels phase={phase} />
         <Box p={[0, 0.75, 0]} s={[2.1, 0.3, 3.9]} c="#263c44" />
@@ -304,6 +304,15 @@ export function RailCar({
   );
 }
 
+/** Stop the player where they stand (no queued walk, no held keys). */
+function halt() {
+  keys.clear();
+  touch.x = touch.z = 0;
+  runtime.target = null;
+  runtime.path = [];
+  runtime.moving = false;
+}
+
 export function IslandTrain({
   world,
   onRidingChange,
@@ -337,11 +346,7 @@ export function IslandTrain({
   const boardRef = useRef<HTMLButtonElement>(null);
   const leave = useCallback(() => {
     // Ground clicks during the ride must not become a walk after disembarking.
-    keys.clear();
-    touch.x = touch.z = 0;
-    runtime.target = null;
-    runtime.path = [];
-    runtime.moving = false;
+    halt();
     setRiding(false);
   }, []);
   useEffect(() => {
@@ -403,11 +408,7 @@ export function IslandTrain({
     }
   });
   const board = () => {
-    keys.clear();
-    touch.x = touch.z = 0;
-    runtime.target = null;
-    runtime.path = [];
-    runtime.moving = false;
+    halt();
     setRiding(true);
   };
   return (

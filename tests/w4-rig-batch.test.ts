@@ -306,6 +306,14 @@ describe("StaticBatch baker: chunks, casters, kind, AO (PLAN2 §2, §1.2, §1.4)
     for (let i = 0; i < a.count; i++) kinds.add(Math.round(a.getZ(i) * 255));
     expect([...kinds].sort()).toEqual([0, SURFACE_KIND_INDEX.stone]);
     baker.dispose();
+    // A moving batch (a train) flags its vertices +64: detail rides with it.
+    const moving = new Baker(root, "test-kind-moving", { moving: true });
+    moving.bake();
+    const m = kindAttr(moving.meshes[0]);
+    const flagged = new Set<number>();
+    for (let i = 0; i < m.count; i++) flagged.add(Math.round(m.getZ(i) * 255));
+    expect([...flagged].sort((x, y) => x - y)).toEqual([64, 64 + SURFACE_KIND_INDEX.stone]);
+    moving.dispose();
   });
 
   it("bakes contact AO only when asked: darker at the base and in creases", () => {
