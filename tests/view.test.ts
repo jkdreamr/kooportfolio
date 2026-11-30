@@ -2,24 +2,28 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
 import { aimCamera } from "../src/game/engine/camera";
 import {
-  BOOM_MIN_DISTANCE,
   EXPLORE_ELEVATION,
   EXPLORE_FOV,
   applyViewPose,
   azimuthOf,
-  buildTreeGrid,
   dioramaPose,
   easeView,
   exploreLens,
-  explorePose,
   makeViewPose,
   mixView,
   stepViewProgress,
-  treeBlocked,
 } from "../src/game/engine/view";
-import { clearBoom, resetBoomMemo } from "../src/game/engine/boom";
+import {
+  BOOM_MIN_DISTANCE,
+  buildTreeGrid,
+  clearBoom,
+  explorePose,
+  obstacleAt,
+  resetBoomMemo,
+  treeBlocked,
+} from "../src/game/engine/boom";
 import { ISLAND_CAMERA_OFFSET } from "../src/game/core/islandView";
-import { obstacleAt, setBoomObstacles } from "../src/game/engine/view";
+import { setBoomObstacles } from "../src/game/engine/view";
 import { FLIGHT_OBSTACLES, HERO_SPOTS } from "../src/game/core/heroSpots";
 import { canWalk, doorsInWorld } from "../src/game/core/world";
 import { terrainHeightAt } from "../src/game/core/terrain";
@@ -318,7 +322,7 @@ describe("boom memo (A12)", () => {
 });
 
 describe("boom spring (B13)", async () => {
-  const { stepSpring, BOOM_SPRING_SECONDS } = await import("../src/game/engine/view");
+  const { stepSpring, BOOM_SPRING_SECONDS } = await import("../src/game/engine/boom");
   it("settles within 1% in BOOM_SPRING_SECONDS, never overshooting", () => {
     const spring = { value: 10, velocity: 0 };
     let t = 0;

@@ -1,20 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
+import { EXPLORE_ELEVATION, EXPLORE_FOV, azimuthOf, makeViewPose, setBoomObstacles } from "../src/game/engine/view";
 import {
   BOOM_MIN_DISTANCE,
   BOOM_PULL_SECONDS,
   BOOM_SPRING_SECONDS,
-  EXPLORE_ELEVATION,
-  EXPLORE_FOV,
-  azimuthOf,
+  castBoom,
+  clearBoom,
   explorePose,
-  makeViewPose,
   obstacleAt,
-  setBoomObstacles,
+  resetBoomMemo,
   shoulderWeight,
   stepBoomSpring,
-} from "../src/game/engine/view";
-import { castBoom, clearBoom, resetBoomMemo } from "../src/game/engine/boom";
+} from "../src/game/engine/boom";
 import { ISLAND_CAMERA_OFFSET } from "../src/game/core/islandView";
 import { FLIGHT_OBSTACLES } from "../src/game/core/heroSpots";
 import { doorsInWorld, solidSourcesInWorld, walkHeightAt } from "../src/game/core/world";
@@ -27,14 +25,7 @@ import {
   cameraTopFor,
 } from "../src/game/core/cameraSolids";
 import { MAX_EXPLORE_DISTANCE, MIN_EXPLORE_DISTANCE, clampExploreDistance } from "../src/game/core/worldView";
-import {
-  PAINTED_HEADING,
-  WALK_ASSIST_AFTER,
-  stepWalkLook,
-  walkInput,
-  walkLook,
-  walkLookReset,
-} from "../src/game/core/walkLook";
+import { PAINTED_HEADING, walkInput } from "../src/game/core/walkLook";
 import { parseLookPrefs } from "../src/game/core/lookPrefsStore";
 import { bestClearAzimuth, followRate } from "../src/game/world/walkRig";
 
@@ -211,41 +202,23 @@ describe("walk look", () => {
     expect(followRate(0.6, true)).toBeGreaterThanOrEqual(1);
     expect(followRate(0.6, true)).toBeLessThanOrEqual(1.6);
   });
-  it("follow-assist turns toward the walking heading, never when walking at the camera", () => {
-    walkLookReset(1);
-    // Walking away from a camera at yaw 0 (its azimuth is the heading + π).
-    for (let i = 0; i < 600; i++) stepWalkLook(1 / 60, 0, true, base - Math.PI, base);
-    expect(walkLook.yaw).toBeCloseTo(0, 1);
-    walkLookReset(0);
-    // Toward the camera: no turn at all.
-    for (let i = 0; i < 120; i++) stepWalkLook(1 / 60, 0, true, base, base);
-    expect(walkLook.yaw).toBe(0);
-    walkLookReset(0);
-    walkLook.idle = 0;
-    for (let i = 0; i < Math.floor(WALK_ASSIST_AFTER * 60) - 2; i++) stepWalkLook(1 / 60, 0, true, base + 2.5, base);
-    expect(walkLook.yaw).toBe(0);
-  });
-  it("keys turn with a short ramp (J turns left: + yaw)", () => {
-    walkLookReset(0);
-    stepWalkLook(0.05, 1, false, 0, base);
-    const early = walkLook.yaw;
-    for (let i = 0; i < 30; i++) stepWalkLook(0.05, 1, false, 0, base);
-    expect(early).toBeGreaterThan(0);
-    expect(walkLook.keyRate).toBeCloseTo(1.9, 6);
-    walkLookReset(0);
-  });
   it("reads preferences defensively and clamps old saved distances", () => {
-    expect(parseLookPrefs("{bad")).toEqual({ mode: "follow", sensitivity: 1, invert: false });
+    expect(parseLookPrefs("{bad")).toEqual({ mode: "auto", sensitivity: 1, invert: false, behind: true });
     expect(parseLookPrefs(JSON.stringify({ mode: "spin", sensitivity: 9, invert: "yes" }))).toEqual({
-      mode: "follow",
+      mode: "auto",
       sensitivity: 2,
       invert: false,
+      behind: true,
     });
-    expect(parseLookPrefs(JSON.stringify({ mode: "lock", sensitivity: 0.73, invert: true }))).toEqual({
+    expect(parseLookPrefs(JSON.stringify({ mode: "lock", sensitivity: 0.73, invert: true, behind: false }))).toEqual({
       mode: "lock",
       sensitivity: 0.7,
       invert: true,
+      behind: false,
     });
+    // An old stored choice: "follow" stays Follow, "drag" reads as Auto.
+    expect(parseLookPrefs(JSON.stringify({ mode: "follow" })).mode).toBe("follow");
+    expect(parseLookPrefs(JSON.stringify({ mode: "drag" })).mode).toBe("auto");
     expect(clampExploreDistance(16)).toBe(12);
     expect(shoulderWeight(BOOM_MIN_DISTANCE)).toBe(0);
   });

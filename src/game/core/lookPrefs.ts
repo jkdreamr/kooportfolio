@@ -4,15 +4,20 @@
  * the walk rig read it every event / frame; settings write it.
  */
 export const LOOK_KEY = "joshua-exe-look-v1";
-/** follow: the view turns toward the cursor (no capture); drag: only drags
- * turn it; lock: a click captures the pointer (Esc releases). */
-export type LookMode = "follow" | "drag" | "lock";
-/** Owner's decision point: the view turns toward the cursor by default. */
-export const DEFAULT_LOOK_MODE: LookMode = "follow";
-export type LookPrefs = { mode: LookMode; sensitivity: number; invert: boolean };
+/** auto: the camera follows behind by itself, two fingers / a drag look
+ * around; follow: the view also turns toward a parked cursor while keys walk
+ * ("steer with the mouse"); lock: a click captures the pointer (Esc
+ * releases). An old stored "drag" reads as auto. */
+export type LookMode = "auto" | "follow" | "lock";
+/** Owner's decision point (reversed from "follow" in PLAN_WALKVIEW2: a free
+ * cursor and an auto camera; Follow stays in Settings). */
+export const DEFAULT_LOOK_MODE: LookMode = "auto";
+/** `behind`: the camera comes round behind the travel direction by itself. */
+export type LookPrefs = { mode: LookMode; sensitivity: number; invert: boolean; behind: boolean };
 export const defaultLookPrefs = (): LookPrefs => ({
   mode: DEFAULT_LOOK_MODE,
   sensitivity: 1,
   invert: false,
+  behind: true,
 });
 export const lookPrefs: LookPrefs = defaultLookPrefs();

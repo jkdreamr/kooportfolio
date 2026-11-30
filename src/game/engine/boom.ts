@@ -4,16 +4,242 @@
  * hub waits for the rig before it blends into the walk view.
  */
 import * as THREE from "three";
-import {
-  BOOM_MAX_ELEVATION,
-  BOOM_MIN_DISTANCE,
-  EXPLORE_ELEVATION,
-  boomObstacleList,
-  directionFor,
-  obstacleAt,
-  riseFor,
-  shoulderWeight,
-} from "./view";
+import type { FlightObstacleBox } from "../../stage/contract";
+import { EXPLORE_ELEVATION, azimuthOf, boomObstacleList, directionFor, type ViewPose } from "./view";
+
+/** The boom's pivot above the player's feet (0.84 of the ~1.25 character
+ * with its hat), the look point's lift above it and its shift to
+ * screen-right (an over-the-shoulder frame). Lift and shift fade out as the
+ * boom shortens, so a squeezed camera looks at the head, never past it. */
+export const EXPLORE_LOOK_HEIGHT = 1.05;
+export const EXPLORE_LOOK_UP = 0.35;
+export const EXPLORE_LOOK_RIGHT = 0.45;
+/** Boom safety limits: never closer than this to the pivot. */
+export const BOOM_MIN_DISTANCE = 1.1;
+/** Under this the walk view hides the player (Hub; hysteresis to 1.6). */
+export const BOOM_HIDE_DISTANCE = 1.45;
+/** A short boom rises toward this elevation (looks down over the head). */
+export const BOOM_RISE_ELEVATION = (34 * Math.PI) / 180;
+export const BOOM_MAX_ELEVATION = (50 * Math.PI) / 180;
+/** Shoulder (and look-lift) weight for a boom length: 0 at the minimum. */
+export const shoulderWeight = (distance: number) =>
+  Math.min(1, Math.max(0, (distance - BOOM_MIN_DISTANCE) / 1.9));
+/** Elevation a boom of `distance` wants: rest, rising to BOOM_RISE_ELEVATION
+ * as it shortens from 3 to the minimum. */
+export const riseFor = (distance: number, rest: number) =>
+  Math.max(rest, rest + (BOOM_RISE_ELEVATION - rest) * Math.min(1, Math.max(0, (3 - distance) / 1.9)));
+/** The explore boom follows its collision-safe length and pitch on a
+ * critically damped spring that settles (to 1%) in this long: no velocity
+ * jump when an obstacle appears, no cut when it goes. Pulling in is faster
+ * (BOOM_PULL_SECONDS) and the applied length is clamped to the safe one, so
+ * the spring may lag outward, never into a wall. */
+export const BOOM_SPRING_SECONDS = 0.45;
+export const BOOM_PULL_SECONDS = 0.08;
+/** ωt at which a critically damped spring is within 1% of its target. */
+const SPRING_SETTLE = 6.64;
+export type Spring = { value: number; velocity: number };
+/**
+ * One step of a critically damped spring toward `target` (exact for constant
+ * `target` over the step, so it is stable at any frame time).
+ */
+export function stepSpring(spring: Spring, target: number, dt: number, settle = BOOM_SPRING_SECONDS) {
+  if (dt <= 0) return spring.value;
+  const omega = SPRING_SETTLE / Math.max(1e-3, settle);
+  const x = spring.value - target;
+  const decay = Math.exp(-omega * dt);
+  const k = spring.velocity + omega * x;
+  spring.value = target + (x + k * dt) * decay;
+  spring.velocity = (spring.velocity - omega * k * dt) * decay;
+  return spring.value;
+}
+/** The boom spring: in fast, out slow. */
+export const stepBoomSpring = (spring: Spring, target: number, dt: number) =>
+  stepSpring(spring, target, dt, target < spring.value ? BOOM_PULL_SECONDS : BOOM_SPRING_SECONDS);
+
+/**
+ * The explore pose behind `player` (feet position), the camera on the
+ * azimuth of `offset`. `distance` is the boom length, `elevation` the boom
+ * angle (EXPLORE_ELEVATION unless the boom is being kept clear).
+ */
+export function explorePose(
+  out: ViewPose,
+  player: THREE.Vector3Like,
+  offset: THREE.Vector3Like,
+  distance: number,
+  fov: number,
+  elevation = EXPLORE_ELEVATION,
+  /** 0–1: the shoulder shift (0 in a lane too narrow for it). */
+  shoulder = 1,
+) {
+  const azimuth = azimuthOf(offset);
+  // Screen-right of a camera looking along -direction (horizontal).
+  const rightX = Math.cos(azimuth),
+    rightZ = -Math.sin(azimuth);
+  const w = shoulderWeight(distance),
+    right = EXPLORE_LOOK_RIGHT * w * shoulder;
+  out.target.set(
+    player.x + rightX * right,
+    player.y + EXPLORE_LOOK_HEIGHT + EXPLORE_LOOK_UP * w,
+    player.z + rightZ * right,
+  );
+  directionFor(out.direction, azimuth, elevation);
+  out.distance = distance;
+  out.fov = fov;
+  return out;
+}
+
+/**
+ * Tree crowns (and the trunks under them) as a static spatial grid for the
+ * explore boom: built once per crown-set change, queried allocation-free.
+ * A crown is a sphere of radius `r` round (x, y, z); its trunk a column of
+ * radius TRUNK_RADIUS from the ground up to the crown centre.
+ */
+export interface TreeGrid {
+  cell: number;
+  minX: number;
+  minZ: number;
+  cols: number;
+  rows: number;
+  /** Per cell: first index into `items` (length cols·rows + 1). */
+  start: Int32Array;
+  /** Crown indices, grouped by cell. */
+  items: Int32Array;
+  /** x, y, z, r per crown. */
+  data: Float32Array;
+}
+/** Clearance kept round a crown and a trunk (camera near plane + leaf cards). */
+export const TREE_MARGIN = 0.7;
+/** With half the margin added, a trunk blocks a 0.9 m circle. */
+export const TRUNK_RADIUS = 0.55;
+const TREE_CELL = 4;
+
+export function emptyTreeGrid(): TreeGrid {
+  return {
+    cell: TREE_CELL,
+    minX: 0,
+    minZ: 0,
+    cols: 0,
+    rows: 0,
+    start: new Int32Array(1),
+    items: new Int32Array(0),
+    data: new Float32Array(0),
+  };
+}
+
+/** Bin crowns ([x, y, z, radius] each) into a grid. Not for per-frame use. */
+export function buildTreeGrid(
+  crowns: readonly (readonly [number, number, number, number])[],
+  cell = TREE_CELL,
+): TreeGrid {
+  const grid = emptyTreeGrid();
+  grid.cell = cell;
+  if (!crowns.length) return grid;
+  let minX = Infinity,
+    minZ = Infinity,
+    maxX = -Infinity,
+    maxZ = -Infinity;
+  const reachOf = (r: number) => r + TREE_MARGIN;
+  for (const [x, , z, r] of crowns) {
+    const reach = reachOf(r);
+    minX = Math.min(minX, x - reach);
+    minZ = Math.min(minZ, z - reach);
+    maxX = Math.max(maxX, x + reach);
+    maxZ = Math.max(maxZ, z + reach);
+  }
+  const cols = Math.max(1, Math.ceil((maxX - minX) / cell));
+  const rows = Math.max(1, Math.ceil((maxZ - minZ) / cell));
+  const cellsOf = (x: number, z: number, r: number) => {
+    const reach = reachOf(r);
+    return [
+      Math.max(0, Math.floor((x - reach - minX) / cell)),
+      Math.min(cols - 1, Math.floor((x + reach - minX) / cell)),
+      Math.max(0, Math.floor((z - reach - minZ) / cell)),
+      Math.min(rows - 1, Math.floor((z + reach - minZ) / cell)),
+    ] as const;
+  };
+  const counts = new Int32Array(cols * rows + 1);
+  for (const [x, , z, r] of crowns) {
+    const [c0, c1, r0, r1] = cellsOf(x, z, r);
+    for (let row = r0; row <= r1; row++)
+      for (let col = c0; col <= c1; col++) counts[row * cols + col + 1]++;
+  }
+  for (let i = 1; i < counts.length; i++) counts[i] += counts[i - 1];
+  const items = new Int32Array(counts[counts.length - 1]);
+  const fill = counts.slice(0, -1);
+  const data = new Float32Array(crowns.length * 4);
+  crowns.forEach(([x, y, z, r], i) => {
+    data.set([x, y, z, r], i * 4);
+    const [c0, c1, r0, r1] = cellsOf(x, z, r);
+    for (let row = r0; row <= r1; row++)
+      for (let col = c0; col <= c1; col++) items[fill[row * cols + col]++] = i;
+  });
+  Object.assign(grid, { minX, minZ, cols, rows, start: counts, items, data });
+  return grid;
+}
+
+/**
+ * Is (x, y, z) inside a crown or a trunk (with TREE_MARGIN)? Crowns whose
+ * footprint covers (skipX, skipZ), i.e. the tree the player stands under,
+ * are ignored: the boom leaves that crown behind the player.
+ */
+export function treeBlocked(
+  grid: TreeGrid,
+  x: number,
+  z: number,
+  y: number,
+  skipX: number,
+  skipZ: number,
+  /** false: crowns only (the boom passes trunks; the lens does not). */
+  trunks = true,
+) {
+  if (!grid.cols) return false;
+  const col = Math.floor((x - grid.minX) / grid.cell),
+    row = Math.floor((z - grid.minZ) / grid.cell);
+  if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return false;
+  const cellIndex = row * grid.cols + col;
+  const { data, items } = grid;
+  for (let i = grid.start[cellIndex]; i < grid.start[cellIndex + 1]; i++) {
+    const o = items[i] * 4;
+    const cx = data[o],
+      cy = data[o + 1],
+      cz = data[o + 2],
+      reach = data[o + 3] + TREE_MARGIN;
+    const sx = skipX - cx,
+      sz = skipZ - cz;
+    if (sx * sx + sz * sz < reach * reach) continue;
+    const dx = x - cx,
+      dy = y - cy,
+      dz = z - cz;
+    const flat = dx * dx + dz * dz;
+    if (flat + dy * dy < reach * reach) return true;
+    const trunk = TRUNK_RADIUS + TREE_MARGIN * 0.5;
+    if (trunks && dy < 0 && flat < trunk * trunk) return true;
+  }
+  return false;
+}
+
+/** A box whose larger half-size is at most this (padded) is soft: a post,
+ * a lamp post, a barrel. The boom passes soft solids; only the lens keeps
+ * out of them (world/walkCam). */
+export const SOFT_SIZE = 0.6;
+/** While `hard` is set, castBoom ignores soft obstacles (walkCam sets it
+ * around its boom casts). */
+export const boomMode = { hard: false };
+/** Is (x, y, z) inside one of `list`'s boxes? `hard`: skip the thin ones
+ * (posts, lamp posts: largest half-size ≤ SOFT_SIZE), which the boom passes. */
+export function obstacleAt(
+  list: readonly FlightObstacleBox[],
+  x: number,
+  z: number,
+  y: number,
+  hard = false,
+) {
+  for (let i = 0; i < list.length; i++) {
+    const o = list[i];
+    if ((!hard || Math.max(o[2], o[3]) > SOFT_SIZE) && y < o[4] && (o.length < 6 || y > o[5]!) && Math.abs(x - o[0]) < o[2] && Math.abs(z - o[1]) < o[3]) return true;
+  }
+  return false;
+}
 
 type Blocked = (x: number, z: number, y: number) => boolean;
 /** One boom sample every this many metres (thin props are not skipped). */
@@ -25,7 +251,7 @@ const BOOM_HIT_MARGIN = 0.3;
 const boomDirection = new THREE.Vector3();
 const BOOM_PAD_EXIT = 0.75;
 const solidAt = (blocked: Blocked, x: number, z: number, y: number) =>
-  blocked(x, z, y) || obstacleAt(boomObstacleList(), x, z, y);
+  blocked(x, z, y) || obstacleAt(boomObstacleList(), x, z, y, boomMode.hard);
 
 /** Distance along one ray to its first solid (refined by bisection), or
  * `reach` if it is clear; -1 when its origin is already inside a solid. */

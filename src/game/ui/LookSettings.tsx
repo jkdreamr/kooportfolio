@@ -3,8 +3,8 @@ import type { LookMode } from "../core/lookPrefs";
 import { loadLookPrefs, setLookPrefs } from "../core/lookPrefsStore";
 
 const MODES: readonly [LookMode, string][] = [
-  ["follow", "Follow the mouse"],
-  ["drag", "Drag only"],
+  ["auto", "Auto"],
+  ["follow", "Steer with the mouse"],
   ["lock", "Locked (Esc releases)"],
 ];
 
@@ -41,6 +41,14 @@ export default function LookSettings() {
         />
         <output aria-hidden="true">{prefs.sensitivity.toFixed(1)}</output>
       </label>
+      <button
+        className="setting-row"
+        aria-pressed={prefs.behind}
+        onClick={() => update({ behind: !prefs.behind })}
+      >
+        <span>Camera follows behind</span>
+        <b>{prefs.behind ? "On" : "Off"}</b>
+      </button>
       <button
         className="setting-row"
         aria-pressed={prefs.invert}

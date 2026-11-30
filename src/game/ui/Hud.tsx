@@ -1130,9 +1130,9 @@ export function Hud({ interact }: { interact: () => void }) {
                 {" "}
                 or hold <kbd>J</kbd> / <kbd>L</kbd>
               </span>
-              . In the walk view, point the mouse left or right of centre to
-              turn (or drag; on a phone, drag the scene and walk with the
-              stick)<span className="keyboard-hint">, or hold <kbd>J</kbd> / <kbd>L</kbd></span>;
+              . In the walk view the camera follows behind you; two fingers on
+              a trackpad or a drag look around, pinch or the wheel zooms (on a
+              phone, drag the scene and walk with the stick)<span className="keyboard-hint">, or hold <kbd>J</kbd> / <kbd>L</kbd></span>;
               W walks where you look. Settings › Walk view changes how the
               mouse looks. Scroll or pinch to zoom.
               <span className="keyboard-hint">

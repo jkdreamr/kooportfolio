@@ -19,9 +19,10 @@ export function parseLookPrefs(raw: string | null): LookPrefs {
   if (!d || typeof d !== "object") return base;
   const o = d as Record<string, unknown>;
   return {
-    mode: o.mode === "drag" || o.mode === "follow" || o.mode === "lock" ? o.mode : base.mode,
+    mode: o.mode === "follow" || o.mode === "lock" || o.mode === "auto" ? o.mode : o.mode === "drag" ? "auto" : base.mode,
     sensitivity: snapSensitivity(o.sensitivity),
     invert: typeof o.invert === "boolean" ? o.invert : base.invert,
+    behind: typeof o.behind === "boolean" ? o.behind : base.behind,
   };
 }
 

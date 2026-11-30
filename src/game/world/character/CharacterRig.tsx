@@ -261,6 +261,7 @@ export function Character({
     const pose = stepGait(gait.current, dt, vx, vz, yaw, {
       forceWalk: forced === true || (npc && walking === undefined),
       still: forced === false,
+      look: player ? playerPose.look : null,
     });
     // The player sitting down (core/seats): fold the legs onto the seat.
     if (player && playerSeat.blend > 0) seatPose(pose, playerSeat.blend, (playerSeat.seat?.top ?? 1) < LOW_SEAT);

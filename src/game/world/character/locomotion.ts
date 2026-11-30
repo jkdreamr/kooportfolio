@@ -146,6 +146,39 @@ const clamp = (v: number, lo: number, hi: number) =>
 
 /** Character-space walking speed where the stride reaches full amplitude. */
 export const FULL_STRIDE_SPEED = 4.2;
+/** The run: from this speed (character units/s; NPCs walk at 3.4 and are
+ * untouched below it), fully a run at RUN_FULL. */
+export const RUN_FROM = 4;
+export const RUN_FULL = 6;
+const LEG_LENGTH = 0.7;
+/** Run cadence (cycles/s): 2.65 at the player's 7.1, 3.06 sprinting. */
+export const runCadence = (s: number) => 1.15 + 0.32 * Math.min(s, 4) + 0.07 * (Math.min(s, 14) - 4);
+/** Share of a cycle a foot is planted: 35% at a run, 24% sprinting. */
+export const stanceShare = (s: number) => 0.35 - 0.11 * clamp((s - 7) / 6, 0, 1);
+/** Half the thigh's stance sweep: the planted foot travels back exactly as
+ * far as the body moves over the stance (foot x = LEG · sin thigh). */
+export const runHalfAngle = (s: number, cadence: number) =>
+  Math.asin(clamp((s * stanceShare(s)) / (2 * cadence * LEG_LENGTH), 0, Math.sin(0.85)));
+/**
+ * One running leg at cycle position `u` ∈ [0, 1): planted from 0 to the
+ * stance share (sin thigh linear, so the foot moves back at ground speed),
+ * then a smooth swing forward with the knee lifted. Returns thigh, knee,
+ * ankle and 1 while this foot is in the air.
+ */
+function runLeg(u: number, s: number, cadence: number): [number, number, number, number] {
+  const f = stanceShare(s),
+    a = runHalfAngle(s, cadence),
+    sa = Math.sin(a);
+  if (u < f) {
+    const thigh = Math.asin(sa * (1 - (2 * u) / f));
+    return [thigh, 0.12, -thigh * 0.35, 0];
+  }
+  const q = (u - f) / (1 - f),
+    e = q * q * (3 - 2 * q),
+    thigh = -a + 2 * a * e,
+    lift = Math.sin(Math.PI * q);
+  return [thigh, 0.12 + 1.25 * lift * lift, 0.3 * lift - thigh * 0.35, 1];
+}
 
 /**
  * Advance the gait one frame.
@@ -189,8 +222,13 @@ export function stepGait(
   const w = clamp(gait.speed / FULL_STRIDE_SPEED, 0, 1.25);
   const walk = Math.min(1, w);
   p.walk = walk;
-  // Cadence: rises with speed but saturates (stylised jog, slight slide).
-  const cadence = 1.15 + Math.min(gait.speed, 7) * 0.32; // cycles / s
+  // Cadence: rises with speed but saturates. Above RUN_FROM a run takes
+  // over (blended to RUN_FULL): a slower cadence and planted feet.
+  const run = clamp((gait.speed - RUN_FROM) / (RUN_FULL - RUN_FROM), 0, 1);
+  const cadence =
+    run > 0
+      ? lerpN(1.15 + Math.min(gait.speed, 7) * 0.32, runCadence(gait.speed), run)
+      : 1.15 + Math.min(gait.speed, 7) * 0.32; // cycles / s
   if (walk > 0.02) gait.phase += dt * cadence * Math.PI * 2;
   else
     // Settle the legs to a neutral phase when stopping.
@@ -221,8 +259,22 @@ export function stepGait(
       thigh * 0.35;
     return [thigh, knee, ankle] as const;
   };
-  const [tl, kl, al] = leg(s, c);
-  const [tr, kr, ar] = leg(-s, -c);
+  let [tl, kl, al] = leg(s, c);
+  let [tr, kr, ar] = leg(-s, -c);
+  let flight = 0;
+  if (run > 0) {
+    const u = ph / (Math.PI * 2);
+    const [rtl, rkl, ral, fl] = runLeg(u - Math.floor(u), gait.speed, cadence);
+    const v = u + 0.5;
+    const [rtr, rkr, rar, fr] = runLeg(v - Math.floor(v), gait.speed, cadence);
+    tl = lerpN(tl, rtl, run);
+    kl = lerpN(kl, rkl, run);
+    al = lerpN(al, ral, run);
+    tr = lerpN(tr, rtr, run);
+    kr = lerpN(kr, rkr, run);
+    ar = lerpN(ar, rar, run);
+    flight = run * Math.min(fl, fr);
+  }
 
   // Idle life.
   const t = gait.time;
@@ -254,7 +306,8 @@ export function stepGait(
   p.bob =
     walk * 0.055 * (Math.cos(2 * ph) * 0.5 + 0.5) -
     walk * 0.03 +
-    idle * breathe * 0.006;
+    idle * breathe * 0.006 +
+    0.03 * flight;
   p.sway = walk * 0.035 * s + idle * weight * 0.035;
   p.lean = damp(p.lean, lean, 10, dt);
   p.bank = damp(p.bank, bank, 8, dt);

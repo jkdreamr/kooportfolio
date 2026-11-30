@@ -767,6 +767,54 @@ export function moveWorld(
   }
   return [x, z];
 }
+/** A straight walk from (x0, z0) to (x1, z1) the walker can make: every
+ * 0.1 sample standable, with 0.15 to either side every 0.2 (the walker steps x then z,
+ * so a line grazing a corner would snag) and no riser over MAX_STEP. */
+export function walkable(x0: number, z0: number, x1: number, z1: number, world?: WorldId) {
+  const length = Math.hypot(x1 - x0, z1 - z0),
+    steps = Math.max(1, Math.ceil(length / 0.1)),
+    sx = ((z1 - z0) / Math.max(1e-9, length)) * 0.15,
+    sz = ((x0 - x1) / Math.max(1e-9, length)) * 0.15;
+  let y = walkHeightAt(x0, z0, world);
+  for (let i = 1; i <= steps; i++) {
+    const x = x0 + ((x1 - x0) * i) / steps,
+      z = z0 + ((z1 - z0) * i) / steps;
+    if (!canStand(x, z, world) || (i % 2 === 0 && i < steps && (!canStand(x + sx, z + sz, world) || !canStand(x - sx, z - sz, world))))
+      return false;
+    if (i % 2 === 0 || i === steps) {
+      const h = walkHeightAt(x, z, world);
+      if (Math.abs(h - y) > MAX_STEP) return false;
+      y = h;
+    }
+  }
+  return true;
+}
+/** String-pull a findPath result (walkTo does, for a click): from each kept point skip as far along it as a
+ * straight walk reaches (up to 24 points; no staircase zigzag). */
+export function smoothPath(start: [number, number], path: [number, number][], world?: WorldId) {
+  const out: [number, number][] = [];
+  let from = start;
+  for (let i = 0; i < path.length; ) {
+    const last = path[path.length - 1];
+    if (walkable(from[0], from[1], last[0], last[1], world)) {
+      out.push(last);
+      break;
+    }
+    let lo = i,
+      hi = Math.min(path.length - 1, i + 24);
+    if (hi > lo && walkable(from[0], from[1], path[hi][0], path[hi][1], world)) lo = hi;
+    else
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (walkable(from[0], from[1], path[mid][0], path[mid][1], world)) lo = mid;
+        else hi = mid;
+      }
+    from = path[lo];
+    out.push(from);
+    i = lo + 1;
+  }
+  return out;
+}
 export function findPath(
   start: [number, number],
   end: [number, number],

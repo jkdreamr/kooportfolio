@@ -115,16 +115,7 @@ export function WorldZoomInput() {
     const wheel = (event: WheelEvent) => {
       if (!canZoom()) return;
       event.preventDefault();
-      // Walk view: a sideways two-finger swipe (trackpad) looks around.
-      if (
-        walking() &&
-        !event.ctrlKey &&
-        event.deltaMode === 0 &&
-        Math.abs(event.deltaX) > Math.abs(event.deltaY)
-      ) {
-        if (gameInputEnabled(useStage.getState())) walkLookDrag(-event.deltaX, 0);
-        return;
-      }
+      // (The live walk view's wheels are the walk rig's: two-finger look.)
       const pixels =
         event.deltaY *
         (event.deltaMode === 1
@@ -335,8 +326,8 @@ function lookHintText() {
   if (!finePointer()) return "Drag to look · stick to walk";
   if (lookPrefs.mode === "lock") return "Click to capture the mouse · Esc releases";
   return lookPrefs.mode === "follow"
-    ? "Point the mouse to turn · W walks where you look"
-    : "Drag to look · W walks where you look";
+    ? "Point the mouse to steer · two fingers or drag to look"
+    : "Two fingers or drag to look · the camera follows you";
 }
 /** The walk view's look hint: the first few seconds of each session's
  * first walk view, on every input type. */

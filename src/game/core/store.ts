@@ -14,7 +14,7 @@ import {
   type Save,
   writeGuestSave,
 } from "../../shared/save";
-import { canWalk, findPath, isInterior, type PlaceId } from "./world";
+import { canWalk, findPath, isInterior, smoothPath, type PlaceId } from "./world";
 import { roomFor } from "./room";
 import { findInteriorPath } from "./houseRooms";
 import {
@@ -96,7 +96,7 @@ export function walkTo(x: number, z: number) {
   // The open skate park has its own walking controller and bounds, not a hall.
   runtime.path =
     state.scene === "hub"
-      ? findPath([runtime.x, runtime.z], [x, z], state.world)
+      ? smoothPath([runtime.x, runtime.z], findPath([runtime.x, runtime.z], [x, z], state.world), state.world)
       : state.scene === "skate"
         ? [[x, z]]
         : findInteriorPath(state.scene, [runtime.x, runtime.z], [x, z]);
