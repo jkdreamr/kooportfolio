@@ -55,6 +55,7 @@ import { held, WALK_LOOK_KEYS } from "../core/keymap";
 import { footstep } from "../core/sound";
 import {
   canStand,
+  canWalk,
   doorsInWorld,
   landmarkActionAt,
   moveWorld,
@@ -103,7 +104,8 @@ const OutdoorLife = lazy(() =>
 );
 import { useInteractables } from "../core/interactables";
 import { applyQaCamera } from "./qaCamera";
-import { nearbyNpcId, talkFocus } from "../core/npcState";
+import { activeNpcActors, nearbyNpcId, talkFocus } from "../core/npcState";
+import { pushFromMovers } from "../core/moverSolids";
 import { BadmintonPavilion } from "../scenes/BadmintonCourt";
 import { Wildlife } from "./Wildlife";
 import { WritingShell } from "./WritingShell";
@@ -354,6 +356,14 @@ export function Walker({
         vel.vz = (runtime.z - pz) / dt;
       }
       if (wants) runtime.heading = Math.atan2(dx, dz);
+    }
+    // Walkers and cyclists move through the static grid: step out of them.
+    if (!interior && !playerSeat.seat) {
+      const [mx, mz] = pushFromMovers(runtime.x, runtime.z, activeNpcActors(state.world), state.world === "korea");
+      if ((mx !== runtime.x || mz !== runtime.z) && canWalk(mx, mz, state.world)) {
+        runtime.x = mx;
+        runtime.z = mz;
+      }
     }
     // Stairs and the hill's summit: ease the avatar onto each tread.
     const l = lift.current;

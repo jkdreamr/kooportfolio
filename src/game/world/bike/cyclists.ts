@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { cyclists } from "../../core/moverSolids";
 import { CYCLE_LOOPS, CYCLISTS, onLoop, type Placed } from "../../core/hanRiver";
 import { BARS, BIKE, bikeParts, pedalAt, tube, type BikePart, type BikeTier, type V3 } from "./bikeModel";
 import { bikeRoot, writeBike, type BikeLayout, type BikeMeshes, type BikeSlots, type Slot } from "./bikeMeshes";
@@ -131,6 +132,11 @@ export function poseCyclists(meshes: BikeMeshes, riders: Cyclist[], t: number, d
       rider = riders[i];
     const s = c.offset + t * c.speed;
     onLoop(CYCLE_LOOPS[c.loop], s, placed);
+    // The walker collides with the bike where it is (core/moverSolids).
+    cyclists.x[i] = placed.x;
+    cyclists.z[i] = placed.z;
+    cyclists.heading[i] = placed.heading;
+    cyclists.n = Math.max(cyclists.n, i + 1);
     // Curvature from the heading a little way ahead: + turns left.
     const look = 0.6;
     onLoop(CYCLE_LOOPS[c.loop], s + look, ahead);

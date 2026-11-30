@@ -133,6 +133,8 @@ function ownFurniture(scene: string, room: ReturnType<typeof roomFor>, back: num
         ...diningStools(12.3, -12.5),
         ...diningStools(12.4, 12.6),
         box(-8.7, 2.2, 1.14, 1.14),
+        box(6, 6, 3.15, 5.9), // the pong table (PongTable, at rest)
+        box(-1.2, -3.2, 5.04, 3.57), // the blackjack table (scaled 1.4)
         box(-2.67, -0.4, 1.2, 1.2),
         box(0.27, -5.86, 1.2, 1.2),
         pot(9.5, 8),
