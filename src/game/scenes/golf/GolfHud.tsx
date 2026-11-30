@@ -496,6 +496,21 @@ const TUTORIAL_TOUCH = [
   "On the green: arrows slide downhill. The yellow dots are the caddie's read. Two taps: start, then power.",
 ];
 
+/** Reduced motion: no cart ride; the cut to the next address comes up
+ * out of a short dip to dark instead (Web Animations, no CSS). */
+function RideFade({ phase }: { phase?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef(phase);
+  useEffect(() => {
+    const was = last.current;
+    last.current = phase;
+    if (was !== "rest" || phase !== "address") return;
+    if (typeof matchMedia !== "function" || !matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    ref.current?.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 380, easing: "ease-out" });
+  }, [phase]);
+  return <div ref={ref} aria-hidden="true" style={{ position: "fixed", inset: 0, background: "#0d1712", opacity: 0, pointerEvents: "none" }} />;
+}
+
 export function GolfHud() {
   const g = useGame();
   const view = useGolf((s) => s.view);
@@ -569,6 +584,7 @@ export function GolfHud() {
           {phase === "address" && overview && <GolfMap />}
           {phase === "address" && !overview && !paused && !help && <GolfMap mini />}
           <PinMarker />
+          <RideFade phase={phase} />
           {(phase === "rest" || phase === "holed" || phase === "flight") && (label || strike) && (
             <div className="golf-result" role="status">
               {strike && phase === "flight" && <small>{strike}</small>}

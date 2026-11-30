@@ -14,9 +14,10 @@ import { StaticBatch } from "../../world/StaticBatch";
 import { Ball, Box, Cylinder } from "../../world/Models";
 import { fairwayHalf, heightAt, holeBounds, LATTICE, polygonDistance, stationOf, surfaceAt, teeBoxes, treeIndex, treesOf, waterLevelOf } from "../../core/golf/terrain";
 import { cellKey } from "../../core/golf/simulate";
-import type { CourseId, Hole, Surface } from "../../core/golf/types";
+import type { CourseId, Hole, Surface, Tree } from "../../core/golf/types";
 import type { Tier } from "../../../stage/contract";
-import { framingTrees, hash, SUN } from "./compose";
+import { framingTrees, hash, postcard, SUN } from "./compose";
+import { keepTargets, unfogGeometry, useFogColour } from "./aerial";
 
 /* ------------------------------------------------------------ palette */
 type Palette = Record<Surface, string> & {
@@ -396,6 +397,30 @@ export function buildDetail(hole: Hole, course: CourseId, greens: boolean) {
   return g;
 }
 
+function buildApron(hole: Hole, course: CourseId) {
+  const b = holeBounds(hole, 0);
+  const x0 = (b.minX + b.maxX) / 2,
+    z0 = (b.minZ + b.maxZ) / 2;
+  const y = apronHeight(hole) - 0.05;
+  const g = new THREE.RingGeometry(1, 1400, 64, 18).rotateX(-Math.PI / 2).translate(x0, y, z0);
+  const p = g.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  const base = new THREE.Color(PALETTES[course].deep),
+    wood = new THREE.Color(course === "korea" ? "#2f5734" : "#5f7a36");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i);
+    // Patches of darker woodland across the far apron.
+    const w = vary(x * 0.05, z * 0.05) * 0.6 + vary(x * 0.13 + 5, z * 0.11) * 0.4;
+    col.copy(base).lerp(wood, THREE.MathUtils.clamp(0.35 + w * 0.6, 0, course === "korea" ? 0.95 : 0.6));
+    colors[i * 3] = col.r;
+    colors[i * 3 + 1] = col.g;
+    colors[i * 3 + 2] = col.b;
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  return keepTargets(g, x0, y + 10, z0);
+}
+
 export function apronHeight(hole: Hole) {
   const b = holeBounds(hole, 0);
   let m = Infinity;
@@ -506,6 +531,45 @@ const BROAD: readonly (readonly { p: readonly [number, number, number]; s: reado
   ],
 ];
 const broadCrown = (v: number) => blobs(BROAD[v], 1, 2);
+type Lobe = { p: readonly [number, number, number]; s: readonly [number, number, number] };
+/** The hero crown: eleven lobes, the five biggest smooth (detail 2), for
+ * the few trees that frame the tee view close up. */
+const HERO_LOBES: readonly Lobe[] = [
+  { p: [0.62, 0.3, -0.35], s: [0.42, 0.36, 0.4] },
+  { p: [-0.68, 0.2, 0.3], s: [0.4, 0.34, 0.4] },
+  { p: [0.05, 0.62, 0.2], s: [0.4, 0.34, 0.38] },
+  { p: [-0.1, -0.2, 0.05], s: [0.6, 0.35, 0.6] },
+];
+const broadHero = () => blobs([...BROAD[0], ...HERO_LOBES].sort((a, b) => b.s[0] * b.s[1] - a.s[0] * a.s[1]), 2, 5);
+/** The hero pine: eight cloud pads of three lobes each. */
+const pineHero = () => {
+  const parts: Lobe[] = [];
+  const pads: readonly (readonly [number, number, number, number])[] = [...PADS[0], [0.7, 0.55, 0.35, 0.4], [-0.35, 0.95, -0.3, 0.38]];
+  pads.forEach(([x, y, z, r], i) => {
+    const sd = i % 2 ? 1 : -1;
+    parts.push({ p: [x, y, z], s: [r, r * 0.3, r * 0.85] });
+    parts.push({ p: [x + r * 0.45 * sd, y + r * 0.08, z + r * 0.3], s: [r * 0.62, r * 0.26, r * 0.55] });
+    parts.push({ p: [x - r * 0.4 * sd, y + r * 0.1, z - r * 0.32], s: [r * 0.55, r * 0.24, r * 0.5] });
+  });
+  return blobs(parts, 1, parts.length);
+};
+/** Up to HERO_CAP trees draw with hero crowns: the framing trees (the tail
+ * of `shown`) and the zone trees nearest the tee postcard's lens. None on low. */
+export const HERO_CAP = 16;
+export function heroesOf(hole: Hole, shown: readonly Tree[], tier: Tier) {
+  const out = new Set<number>();
+  if (tier === "low") return out;
+  const zone = Math.min(treesOf(hole).length, shown.length);
+  for (let i = zone; i < shown.length && out.size < HERO_CAP; i++) out.add(i);
+  const p = postcard(hole, false).pose;
+  const near = shown
+    .slice(0, zone)
+    .map((t, i) => ({ i, d: (t.x - p.px) ** 2 + (t.z - p.pz) ** 2 }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 10);
+  for (const e of near) if (out.size < HERO_CAP) out.add(e.i);
+  return out;
+}
 const broadLod = () =>
   blobs(
     [
@@ -619,7 +683,9 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
   const oakTrunks = useRef<THREE.InstancedMesh>(null);
   const sets = useRef<Partial<Record<CrownSet, THREE.InstancedMesh | null>>>({});
   const geos = useMemo<Record<CrownSet, THREE.BufferGeometry>>(
-    () => ({ broadA: broadCrown(0), broadB: broadCrown(1), broadFar: broadLod(), pineA: pineCrown(0), pineB: pineCrown(1), pineFar: pineCrown(0, true) }),
+    // "A" sets are the hero crowns (the framing trees and those nearest the
+    // tee postcard); every other near tree draws with "B".
+    () => ({ broadA: broadHero(), broadB: broadCrown(1), broadFar: broadLod(), pineA: pineHero(), pineB: pineCrown(1), pineFar: pineCrown(0, true) }),
     [],
   );
   const crooked = useMemo(pineTrunk, []);
@@ -679,19 +745,20 @@ function Trees({ hole, course, tier }: { hole: Hole; course: CourseId; tier: Tie
   // the corridor, cheap ones (no shadow) out past the bounds.
   const plan = useMemo(() => {
     const counts: Record<CrownSet, number> = { broadA: 0, broadB: 0, broadFar: shrubs.length, pineA: 0, pineB: 0, pineFar: 0 };
-    const set = shown.map((tr) => {
+    const hero = heroesOf(hole, shown, tier);
+    const set = shown.map((tr, i) => {
       const st = stationOf(hole, tr.x, tr.z);
-      const near = Math.abs(st.d) - Math.max(0, fairwayHalf(hole, st.s, st.d >= 0 ? 1 : -1)) < 30;
+      const h = hero.has(i);
+      const near = h || Math.abs(st.d) - Math.max(0, fairwayHalf(hole, st.s, st.d >= 0 ? 1 : -1)) < 30;
       const pine = tr.species === "pine";
-      const v = hash(tr.tint, 1) < 0.5;
-      const k: CrownSet = pine ? (near ? (v ? "pineA" : "pineB") : "pineFar") : near ? (v ? "broadA" : "broadB") : "broadFar";
+      const k: CrownSet = pine ? (near ? (h ? "pineA" : "pineB") : "pineFar") : near ? (h ? "broadA" : "broadB") : "broadFar";
       counts[k]++;
       // A sunlit cap over each near crown (a second, cheaper instance).
       if (near) counts[pine ? "pineFar" : "broadFar"]++;
       return k;
     });
     return { set, counts };
-  }, [shown, shrubs, hole]);
+  }, [shown, shrubs, hole, tier]);
   useLayoutEffect(() => {
     const t = trunks.current,
       pt = pineTrunks.current,
@@ -1223,7 +1290,16 @@ export function GolfHole({ hole, course, tier }: { hole: Hole; course: CourseId;
     m.polygonOffsetUnits = -2;
     return m;
   }, []);
-  const apronMaterial = useMemo(() => sculptedMaterial({ color: PALETTES[course].deep, roughness: 1 }, "ground"), [course]);
+  // The apron to the horizon: vertex-coloured (the terrain's own program)
+  // so it keeps its colour through the fog; on Korea's cliff holes the drop
+  // reads as forest far below, not a pale void.
+  const apronGeo = useMemo(() => buildApron(hole, course), [hole, course]);
+  const fogSt = useFogColour((fog) => unfogGeometry(apronGeo, fog));
+  useEffect(() => {
+    fogSt.current.hex = -1;
+    fogSt.current.t = 1;
+    return () => apronGeo.dispose();
+  }, [apronGeo, fogSt]);
   const terrain = useMemo(() => buildTerrain(hole, course, CELL[tier]), [hole, course, tier]);
   const detail = useMemo(() => buildDetail(hole, course, false), [hole, course]);
   const greenGeo = useMemo(() => buildDetail(hole, course, true), [hole, course]);
@@ -1236,10 +1312,6 @@ export function GolfHole({ hole, course, tier }: { hole: Hole; course: CourseId;
   }, []);
   const water = useMemo(() => buildWater(hole, course), [hole, course]);
   const waterMaterial = useMemo(() => sculptedMaterial({ vertexColors: true, roughness: 0.06 }, "plain"), []);
-  const apron = useMemo(() => {
-    const b = holeBounds(hole, 0);
-    return { y: apronHeight(hole), x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2 };
-  }, [hole]);
   useEffect(() => () => terrain.dispose(), [terrain]);
   useEffect(() => () => detail.dispose(), [detail]);
   useEffect(() => () => greenGeo.dispose(), [greenGeo]);
@@ -1250,18 +1322,15 @@ export function GolfHole({ hole, course, tier }: { hole: Hole; course: CourseId;
     () => () => {
       material.dispose();
       detailMaterial.dispose();
-      apronMaterial.dispose();
     },
-    [material, detailMaterial, apronMaterial],
+    [material, detailMaterial],
   );
   return (
     <group>
       <mesh geometry={terrain} material={material} receiveShadow />
       <mesh geometry={detail} material={detailMaterial} receiveShadow />
       <mesh geometry={greenGeo} material={greenMaterial} receiveShadow />
-      <mesh position={[apron.x, apron.y - 0.05, apron.z]} rotation={[-Math.PI / 2, 0, 0]} material={apronMaterial} receiveShadow={false}>
-        <circleGeometry args={[1400, 48]} />
-      </mesh>
+      <mesh geometry={apronGeo} material={material} receiveShadow={false} />
       {hole.water.length > 0 && <mesh geometry={water} material={waterMaterial} receiveShadow />}
       <Trees hole={hole} course={course} tier={tier} />
       <Tufts hole={hole} course={course} tier={tier} />

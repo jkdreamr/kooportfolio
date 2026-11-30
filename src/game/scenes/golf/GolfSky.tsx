@@ -151,7 +151,7 @@ export function GolfSky({ hole, tint, mist }: { hole: Hole; tint: string; mist: 
       const low = cliff && i < 3;
       const a = low ? cliff * (Math.PI / 2) + (i - 1) * 0.5 : i * 0.9 + 0.5;
       const r = low ? r0 * 0.75 : r0 * (1.62 + (i % 3) * 0.08);
-      dummy.position.set(mx + Math.sin(a) * r, floor + (low ? -18 : 14 + (i % 2) * 10), mz - Math.cos(a) * r);
+      dummy.position.set(mx + Math.sin(a) * r, floor + (low ? 8 : 14 + (i % 2) * 10), mz - Math.cos(a) * r);
       dummy.rotation.set(0, a + Math.PI / 2, 0);
       const s = low ? 70 : 150 + (i % 3) * 40;
       dummy.scale.set(s * 1.6, s * 0.18, s * 0.8);

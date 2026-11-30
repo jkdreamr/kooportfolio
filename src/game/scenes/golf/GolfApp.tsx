@@ -14,7 +14,7 @@ import { registerGameQa } from "../../core/gameQa";
 import { courseOf } from "../../core/golf/courses";
 import { hintFor, hintTrouble } from "../../core/golf/preview";
 import { holeOf, pinOf, strokeContext, totalOf, parOf } from "../../core/golf/round";
-import { holeField, type HoleField } from "../../core/golf/terrain";
+import { holeField, treesOf, type HoleField } from "../../core/golf/terrain";
 import { SAMPLE_DT } from "../../core/golf/simulate";
 import { contactTime } from "../../core/golf/shot";
 import { botPlan, botShot, type Policy } from "../../core/golf/bot";
@@ -25,7 +25,7 @@ import { GolfBall, ballView } from "./GolfBall";
 import { GolfBackdrop } from "./GolfBackdrop";
 import { GolfGreenGrid } from "./GolfGreenGrid";
 import { GolfSky } from "./GolfSky";
-import { postcard } from "./compose";
+import { flybackNudge, postcard } from "./compose";
 import { GolfCart, ride, rideMs, ridePose, RIDE_DELAY } from "./cart";
 import { GolfGolfer } from "./GolfGolfer";
 import { pinView } from "./PinMarker";
@@ -202,6 +202,7 @@ export function Golf() {
   const pin = hole.pins[pinIndex];
   const field: HoleField = useMemo(() => holeField(course, hole, pin), [course, hole, pin]);
   const seg = useMemo(() => cam.segments(hole.line), [hole]);
+  const nudge = useMemo(() => flybackNudge(treesOf(hole)), [hole]);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const size = useThree((s) => s.size);
   const st = useRef({ cut: "", arcKey: "", last: 0, landSide: 1, sound: 0, lastPhase: "", eventIdx: 0 });
@@ -411,7 +412,7 @@ export function Golf() {
     } else if (r.phase === "intro") {
       const pc = postcard(hole, portrait);
       if (import.meta.env.VITE_QA) qa.postcard = { score: +pc.score.toFixed(3), groundShare: +pc.groundShare.toFixed(3), nearest: +pc.nearest.toFixed(1) };
-      cam.intro(tmpPose, h, qa.introU >= 0 ? qa.introU : Math.min(1, (t - s.since) / INTRO_MS), hole.line, seg, addressPose, pc.pose);
+      cam.intro(tmpPose, h, qa.introU >= 0 ? qa.introU : Math.min(1, (t - s.since) / INTRO_MS), hole.line, seg, addressPose, pc.pose, nudge);
       cam.copyPose(current, tmpPose);
       cut = "intro";
     } else if (s.overview) {

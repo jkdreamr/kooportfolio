@@ -20,9 +20,10 @@ export function address(out: Pose, h: H, x: number, z: number, aim: number, reac
     // Behind the ball and off to the right, so the golfer (left of the
     // ball, leaning over it) stands aside and the line, cup and flag are
     // clear above the putter.
-    const back = portrait ? 4.4 : 3.8;
-    const up = (portrait ? 2.1 : 1.65) + Math.min(2.5, d * 0.07);
-    const side = portrait ? 0.8 : 1.15;
+    // The golfer about 30 % of the frame's height, to the left.
+    const back = portrait ? 5.6 : 5;
+    const up = (portrait ? 2.2 : 1.9) + Math.min(2.5, d * 0.07);
+    const side = portrait ? 0.9 : 1.3;
     out.px = x - dx * back - dz * side;
     out.pz = z - dz * back + dx * side;
     out.py = Math.max(y, h(out.px, out.pz)) + up;
@@ -36,8 +37,9 @@ export function address(out: Pose, h: H, x: number, z: number, aim: number, reac
   // Behind and a little above the ball, pitched down so the ball sits in
   // the lower third (above the meter) and the hole runs up to the horizon.
   void reach;
-  const back = portrait ? 6.6 : 5.4;
-  const up = portrait ? 2.2 : 1.9;
+  // The golfer about 28 % of the frame's height, beside the line.
+  const back = portrait ? 7.4 : 6.6;
+  const up = portrait ? 2.3 : 2.1;
   const pitch = (portrait ? 12.5 : 8.5) * (Math.PI / 180);
   // Off to the right of the line, so the golfer (left of the ball) frames
   // the shot instead of hiding it.
@@ -65,7 +67,7 @@ export function segments(line: readonly (readonly [number, number])[]) {
  * into the address pose. Without a postcard, the fly-back blends straight
  * into the address over the last 25 %. */
 export const POSTCARD_AT = 0.84;
-export function intro(out: Pose, h: H, u: number, line: readonly (readonly [number, number])[], seg: Float64Array, end: Pose, card: Pose | null = null) {
+export function intro(out: Pose, h: H, u: number, line: readonly (readonly [number, number])[], seg: Float64Array, end: Pose, card: Pose | null = null, nudge: ((p: Pose) => void) | null = null) {
   const n = line.length - 1;
   const [gx, gz] = line[n];
   const [tx, tz] = line[0];
@@ -94,6 +96,8 @@ export function intro(out: Pose, h: H, u: number, line: readonly (readonly [numb
   fx.tx = gx + (cx - gx) * 0.25;
   fx.tz = gz + (cz - gz) * 0.25;
   fx.ty = h(gx, gz);
+  // Side-step crowns that sit on the fly-back's path.
+  if (nudge) nudge(fx);
   if (!card) return blend(fx, end, ease((u - 0.75) / 0.25));
   blend(fx, card, ease((u - 0.68) / 0.1));
   if (u > 0.78) {

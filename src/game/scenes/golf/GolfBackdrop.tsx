@@ -17,11 +17,12 @@ import type { CourseId, Hole } from "../../core/golf/types";
 import type { Tier } from "../../../stage/contract";
 import { PALETTES } from "./GolfHole";
 import { SUN } from "./compose";
+import { keepInstanceTargets, keepTargets, unfogGeometry, unfogInstances, useFogColour } from "./aerial";
 import { apronHeight } from "./GolfHole";
 
-type Layer = { r: number; base: number; amp: number; sharp: number; freq: number; seed: number; low: string; high: string; fold: string; haze: number; trees: number; tree: string; ghost?: boolean; granite?: boolean };
-const HAZE: Record<CourseId, string> = { stanford: "#c3d3df", korea: "#bccbd4" };
-const LAYERS: Record<CourseId, Layer[]> = {
+export type Layer = { r: number; base: number; amp: number; sharp: number; freq: number; seed: number; low: string; high: string; fold: string; haze: number; trees: number; tree: string; ghost?: boolean; granite?: boolean };
+export const HAZE: Record<CourseId, string> = { stanford: "#c3d3df", korea: "#bccbd4" };
+export const LAYERS: Record<CourseId, Layer[]> = {
   // Northern California: green-gold foothills with dark oak savanna in the
   // folds, a second fold of hills, then the blue-grey coast range.
   stanford: [
@@ -53,7 +54,7 @@ function ridge(L: Layer, a: number) {
   const peak = 1 - Math.abs(Math.sin(a * Math.round(f * 0.9) * 0.5 + s * 1.9));
   return Math.max(0, n + L.sharp * (peak * peak - 0.3));
 }
-function ridgeY(L: Layer, a: number, u: number, floor: number) {
+export function ridgeY(L: Layer, a: number, u: number, floor: number) {
   const crest = Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.5);
   const fall = u > 0.72 ? Math.max(0, 1 - (u - 0.72) * 2) : 1;
   // Rolling knolls on the near slopes, so the foot of a range isn't a ramp.
@@ -192,6 +193,9 @@ function RidgeTrees({ course, cx, cz, r0, floor, tier }: { course: CourseId; cx:
   const korea = course === "korea";
   const geo = useMemo(() => (korea ? new THREE.OctahedronGeometry(1, 0).scale(1, 1.7, 1) : savannaOak()), [korea]);
   const disc = useMemo(() => new THREE.CircleGeometry(1, 10).rotateX(-Math.PI / 2), []);
+  const fogSt = useFogColour((fog) => {
+    for (const m of [ref.current, shade.current]) if (m) unfogInstances(m, fog);
+  });
   useEffect(
     () => () => {
       geo.dispose();
@@ -318,8 +322,11 @@ function RidgeTrees({ course, cx, cz, r0, floor, tier }: { course: CourseId; cx:
       x.instanceMatrix.needsUpdate = true;
       if (x.instanceColor) x.instanceColor.needsUpdate = true;
       x.computeBoundingSphere();
+      keepInstanceTargets(x, cx, floor + 10, cz);
     }
-  }, [course, korea, cx, cz, r0, floor, oaks, extras]);
+    fogSt.current.hex = -1;
+    fogSt.current.t = 1;
+  }, [course, korea, cx, cz, r0, floor, oaks, extras, fogSt]);
   return (
     <>
       <instancedMesh key={`${course}${tier}`} ref={ref} args={[geo, undefined, Math.max(1, total)]}>
@@ -409,6 +416,14 @@ export function GolfBackdrop({ course, hole, tier }: { course: CourseId; hole: H
   const geos = useMemo(() => LAYERS[course].flatMap((L, i) => (L.ghost && tier !== "high" ? [] : [ridgeGeometry(course, L, i, cx, cz, r0, floor, PALETTES[course].deep, tier)])), [course, cx, cz, r0, floor, tier]);
   useEffect(() => () => geos.forEach((g) => g.dispose()), [geos]);
   useEffect(() => () => material.dispose(), [material]);
+  // Colour, not a grey wash: each layer keeps its own designed haze and
+  // the engine's fog is undone on top of it.
+  useMemo(() => geos.forEach((g) => keepTargets(g, cx, floor + 10, cz)), [geos, cx, cz, floor]);
+  const fogSt = useFogColour((fog) => geos.forEach((g) => unfogGeometry(g, fog)));
+  useEffect(() => {
+    fogSt.current.hex = -1;
+    fogSt.current.t = 1;
+  }, [geos, fogSt]);
   return (
     <group>
       {geos.map((g, i) => (

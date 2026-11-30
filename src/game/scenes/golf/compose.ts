@@ -157,7 +157,8 @@ export function sceneryCams(hole: Hole) {
   for (const t of teeBoxes(hole))
     for (const portrait of [false, true]) out.push(address(pose(), h, t.x, t.z, Math.atan2(g.x - t.x, -(g.z - t.z)), 150, portrait, false, g.x, g.z));
   const seg = segments(hole.line);
-  for (const u of [0.5, 0.6, 0.68]) out.push(intro(pose(), h, u, hole.line, seg, out[2], out[0]));
+  const nudge = flybackNudge(treesOf(hole));
+  for (const u of [0.5, 0.6, 0.68]) out.push(intro(pose(), h, u, hole.line, seg, out[2], out[0], nudge));
   return out;
 }
 
@@ -231,3 +232,30 @@ export function framingTrees(hole: Hole, existing: readonly Tree[]): Tree[] {
 
 /** Where a world point lands in a pose's frame (0..1 from the top-left). */
 export const screenOf = (p: Pose, portrait: boolean, x: number, y: number, z: number) => project(view(p, portrait), x, y, z);
+
+/** The fly-back's side-step: moves a pose sideways (up to 8 m, smoothly)
+ * away from any crown within 14 m of the lens, keeping its height. */
+export function flybackNudge(trees: readonly Tree[]) {
+  const sph = trees.map(sphereOf);
+  return (p: Pose) => {
+    let ox = 0,
+      oz = 0;
+    for (const s of sph) {
+      const dx = p.px - s.x,
+        dz = p.pz - s.z;
+      const d = Math.hypot(dx, p.py - s.y, dz) - s.r;
+      if (d >= 14) continue;
+      const l = Math.hypot(dx, dz) || 1;
+      const k = ((14 - Math.max(0, d)) / 14) ** 2 * 8;
+      ox += (dx / l) * k;
+      oz += (dz / l) * k;
+    }
+    const m = Math.hypot(ox, oz);
+    if (m > 8) {
+      ox *= 8 / m;
+      oz *= 8 / m;
+    }
+    p.px += ox;
+    p.pz += oz;
+  };
+}
