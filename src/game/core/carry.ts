@@ -11,6 +11,7 @@
  */
 import type { WorldId } from "./worlds";
 import { POND } from "./pond";
+import { walkHeightAt } from "./world";
 import {
   activitySpots,
   nearbyRegionalActivity,
@@ -192,6 +193,22 @@ export function pickUp(world: WorldId, s: ActivityState, d: Dropped): ActivitySt
   if (d.kind === "snack") return { ...s, snack: d.parcel };
   return { ...s, books: d.count };
 }
+
+/** How each kind rests on the ground once dropped (every kind has one):
+ * `lift` raises its model's origin so its underside meets the ground,
+ * `under` is what it sits on (street food on a paper wrapper, ramen on a
+ * tray), `scale` against the carried model. */
+export type DropRest = { lift: number; under: "none" | "wrapper" | "tray"; scale: number };
+export const DROP_REST: Record<CarryKind, DropRest> = {
+  basket: { lift: 0, under: "none", scale: 1 },
+  parcel: { lift: 0, under: "none", scale: 1 },
+  ramen: { lift: 0.14, under: "tray", scale: 1 },
+  book: { lift: 0.06, under: "none", scale: 1 },
+  snack: { lift: 0.02, under: "wrapper", scale: 1.5 },
+};
+/** The top of the paving and lawn the walker stands on, plus any floor
+ * under (x, z) (a step, a deck, the hill): where a dropped thing rests. */
+export const dropGroundY = (x: number, z: number, world: WorldId) => 0.215 + walkHeightAt(x, z, world);
 
 export const dropExpired = (d: Dropped, now: number) => now - d.at >= DROP_RETURN_SECONDS;
 

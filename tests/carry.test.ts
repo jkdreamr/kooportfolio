@@ -13,6 +13,10 @@ import {
   QUESTS,
   questStamps,
   spotOf,
+  DROP_REST,
+  dropGroundY,
+  ITEM_NAMES,
+  KIND_WORLD,
 } from "../src/game/core/carry";
 import { freshActivities, stepRegionalActivity } from "../src/game/core/regionalActivities";
 import { POND } from "../src/game/core/pond";
@@ -84,5 +88,32 @@ describe("carry", () => {
     const c = { kind: "book" as const, count: 1, parcel: null };
     expect(purposeOf("stanford", c, { ...s, books: 1, booksReturned: 1 }, () => false)).toMatch(/Overdue 1\/3/);
     expect(purposeOf("stanford", c, s, () => true)).toBe("Return to the book drop");
+  });
+});
+
+describe("dropped things rest visibly on the ground", () => {
+  it("every carry kind has a ground model, resting on the walker's ground", () => {
+    for (const kind of Object.keys(ITEM_NAMES) as (keyof typeof ITEM_NAMES)[]) {
+      const rest = DROP_REST[kind];
+      expect(rest, kind).toBeDefined();
+      expect(rest.lift, kind).toBeGreaterThanOrEqual(0);
+      expect(rest.scale, kind).toBeGreaterThan(0);
+      // Small food sits on something you can see from the high camera.
+      if (kind === "snack" || kind === "ramen") expect(rest.under, kind).not.toBe("none");
+      // It belongs to a world, and rests on (not under) that world's paving
+      // where it is dropped (the plaza, the market, a raised floor).
+      const world = KIND_WORLD[kind];
+      for (const [x, z] of [[0, 3], [32, -14], [-18.8, 5.6]] as const) expect(dropGroundY(x, z, world)).toBeGreaterThanOrEqual(0.215);
+    }
+  });
+  it("drops and picks up every kind", () => {
+    const hands = { basket: { basket: 2 }, parcel: { parcel: 1 }, ramen: { bowl: true }, snack: { snack: 3 }, book: { books: 2 } } as const;
+    for (const [kind, held] of Object.entries(hands)) {
+      const world = KIND_WORLD[kind as keyof typeof KIND_WORLD];
+      const out = drop(world, { ...freshActivities(), ...held }, 1, 2, 10);
+      expect(out.dropped?.kind, kind).toBe(kind);
+      expect(carriedIn(world, out.play), kind).toBeNull();
+      expect(carriedIn(world, pickUp(world, out.play, out.dropped!))?.kind, kind).toBe(kind);
+    }
   });
 });

@@ -28,7 +28,9 @@ import {
   carriedIn,
   destinations,
   drop,
+  DROP_REST,
   dropExpired,
+  dropGroundY,
   handsFull,
   ITEM_NAMES,
   KIND_WORLD,
@@ -38,6 +40,7 @@ import {
   questFor,
   questStamps,
   type Carried,
+  type DropRest,
   type Dropped,
 } from "../core/carry";
 import { setBeacons, beaconsOn } from "../core/life";
@@ -373,6 +376,31 @@ function HeldItem({ item }: { item: Carried }) {
   );
 }
 
+/** What a dropped thing sits on, and its soft contact shadow. */
+const UNDER: Record<DropRest["under"], SceneryPart[]> = {
+  none: [{ p: [0, 0.004, 0], s: [0.8, 0.006, 0.8], c: "#5a5a52", shape: "column" }],
+  wrapper: [
+    { p: [0, 0.004, 0], s: [0.62, 0.006, 0.62], c: "#5a5a52", shape: "column" },
+    { p: [0, 0.012, 0], s: [0.5, 0.012, 0.4], c: "#efe6d4", shape: "block", r: [0, 0.5, 0] },
+  ],
+  tray: [
+    { p: [0, 0.004, 0], s: [0.86, 0.006, 0.86], c: "#5a5a52", shape: "column" },
+    { p: [0, 0.018, 0], s: [0.72, 0.03, 0.56], c: "#c8463a", shape: "block" },
+  ],
+};
+/** A dropped item resting on the ground (core/carry DROP_REST). */
+function DroppedItem({ item }: { item: Carried }) {
+  const rest = DROP_REST[item.kind];
+  return (
+    <>
+      <WorldSceneryParts parts={UNDER[rest.under]} />
+      <group position={[0, rest.lift, 0]} scale={rest.scale}>
+        <HeldItem item={item} />
+      </group>
+    </>
+  );
+}
+
 /** Self-contained world interactions; mounting the environment is sufficient. */
 export function RegionalActivities({ world }: { world: WorldId }) {
   const play = useActivities((s) => s.play);
@@ -616,8 +644,8 @@ export function RegionalActivities({ world }: { world: WorldId }) {
         </>
       )}
       {dropped && KIND_WORLD[dropped.kind] === world && (
-        <group position={[dropped.x, 0.12, dropped.z]}>
-          <HeldItem item={dropped} />
+        <group position={[dropped.x, dropGroundY(dropped.x, dropped.z, world), dropped.z]}>
+          <DroppedItem item={dropped} />
           {nearDrop && (
             <Html position={[0, 1.6, 0]} center zIndexRange={[19, 0]}>
               <button
