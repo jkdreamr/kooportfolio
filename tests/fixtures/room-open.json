@@ -1382,5 +1382,185 @@
     5.15
    ]
   }
+ ],
+ "cognition": [
+  {
+   "cells": 4,
+   "box": [
+    8,
+    8.25,
+    -11,
+    -10.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.58x0.04x0.59"
+   ],
+   "at": [
+    8.09,
+    -10.86
+   ]
+  }
+ ],
+ "theater-korea": [
+  {
+   "cells": 3,
+   "box": [
+    -14.25,
+    -14,
+    -11,
+    -10.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
+   ],
+   "at": [
+    -14.18,
+    -10.93
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    -7.25,
+    -6.75
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    -7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    -0.25,
+    0.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    0
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    6.75,
+    7.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    7
+   ]
+  },
+  {
+   "cells": 6,
+   "box": [
+    -3.5,
+    -3.25,
+    -16,
+    -15.5
+   ],
+   "low": 0.41,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.72x0.09x0.75"
+   ],
+   "at": [
+    -3.37,
+    -15.72
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    -7.25,
+    -6.75
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    -7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    -0.25,
+    0.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    0
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    6.75,
+    7.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    13.5,
+    13.75,
+    1.25,
+    1.5
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.46x0.04x0.48"
+   ],
+   "at": [
+    13.6,
+    1.4
+   ]
+  }
  ]
 }
