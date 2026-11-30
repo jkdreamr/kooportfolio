@@ -26,19 +26,6 @@ export const TUNES: Record<string, Tune> = {
     ],
     bass: [[0, 45, 4], [4, 43, 4], [8, 41, 4], [12, 43, 4]],
   },
-  /** A slow three-in-a-bar turn for the house's record cabinet. */
-  parlour: {
-    bpm: 96,
-    beats: 12,
-    wave: "sine",
-    notes: [
-      [0, 72, 1], [1, 76, 1], [2, 79, 1],
-      [3, 77, 1], [4, 74, 1], [5, 71, 1],
-      [6, 72, 1], [7, 69, 1], [8, 65, 1],
-      [9, 67, 2], [11, 71, 1],
-    ],
-    bass: [[0, 48, 3], [3, 43, 3], [6, 41, 3], [9, 43, 3]],
-  },
   /** Sparse and unhurried, for reading by. */
   lamplight: {
     bpm: 62,

@@ -11,7 +11,7 @@
   width: max-content;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  /* Surface, edge and depth come from the shared glass recipe (glass.css). */
+  /* Solid surface, edge and depth: village-skin.css. */
   padding: 10px;
   font:
     600 13px system-ui,
@@ -26,16 +26,16 @@
 .island-rail-controls button {
   min-height: 44px;
   padding: 8px 10px;
-  border: 1px solid var(--glass-hairline, #4d646d);
+  border: 1px solid var(--glass-accent-border, #8ba275);
   border-radius: var(--glass-radius-sm, 11px);
-  background: var(--glass-well-hover, #354d5b);
-  color: inherit;
+  background: var(--glass-accent, #4c6d42);
+  color: var(--glass-accent-ink, #fff8e1);
   font: inherit;
   cursor: pointer;
   touch-action: manipulation;
 }
 .island-rail-controls button:hover {
-  background: var(--glass-active, #496373);
+  background: var(--glass-accent-hover, #557849);
 }
 .rail-compact-label {
   display: none;

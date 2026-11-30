@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { boardingPose, journeyPose, journeyRidePose } from "../src/game/core/journeyPath";
+import { boardingPlan, boardingPose, boardingStart, journeyPose, journeyRidePose } from "../src/game/core/journeyPath";
+import { installWalkFloors } from "../src/game/core/walkFloors";
 import {
   canSwapWorld,
   cancelSwapsBack,
@@ -217,5 +218,64 @@ describe("world-space transport", () => {
     expect(cancelSwapsBack(false, "korea", "home")).toBe(true);
     // Cancelled before the swap: nothing to swap back.
     expect(cancelSwapsBack(false, "home", "home")).toBe(false);
+  });
+});
+
+describe("boarding from where the traveller stands", () => {
+  installWalkFloors();
+  const walk = (mode: "plane" | "train", world: WorldId, from?: readonly [number, number, number?]) => {
+    let length = 0,
+      backtrack = 0,
+      last = boardingPose(mode, 0, world, from);
+    const end = boardingPose(mode, 1, world, from);
+    for (let step = 1; step <= 200; step++) {
+      const pose = boardingPose(mode, step / 200, world, from);
+      length += Math.hypot(pose.x - last.x, pose.z - last.z);
+      // The train walks straight at the coach: never away from it.
+      if (mode === "train")
+        backtrack = Math.max(backtrack, Math.hypot(pose.x - end.x, pose.z - end.z) - Math.hypot(last.x - end.x, last.z - end.z));
+      last = pose;
+    }
+    return { length, backtrack };
+  };
+  it("boards the train in place from anywhere on the platform, straight to the coach", () => {
+    for (const world of ["home", "stanford"] as const) {
+      const [sx, sz] = railForWorld(world).station;
+      const parked = journeyPose("train", 0, world);
+      // The platform deck: x from station − 10.9 to + 1.5, z ± 2.25.
+      for (const dx of [-9.5, -7, -4, -1, 1])
+        for (const dz of [-1.8, 0, 1.8]) {
+          const at: [number, number] = [sx + dx, sz + dz];
+          const plan = boardingPlan("train", world, at);
+          expect(plan.route).toEqual([]);
+          expect(plan.from?.slice(0, 2)).toEqual(at);
+          const start = boardingPose("train", 0, world, plan.from);
+          expect(Math.hypot(start.x - at[0], start.z - at[1])).toBeLessThan(1e-9);
+          const { length, backtrack } = walk("train", world, plan.from);
+          expect(length).toBeLessThanOrEqual(Math.hypot(parked.x - at[0], parked.z - at[1]) + 0.01);
+          expect(backtrack).toBeLessThan(1e-6);
+        }
+    }
+  });
+  it("climbs the jet's stairs from their foot without walking back round the tail", () => {
+    for (const world of ["home", "stanford", "korea"] as const) {
+      const foot = boardingPose("plane", 0.62, world);
+      const at: [number, number] = [foot.x, foot.z];
+      const plan = boardingPlan("plane", world, at);
+      expect(plan.route).toEqual([]);
+      const start = boardingPose("plane", 0, world, plan.from);
+      expect(Math.hypot(start.x - at[0], start.z - at[1])).toBeLessThan(1e-9);
+      expect(walk("plane", world, plan.from).length).toBeLessThan(walk("plane", world).length / 2);
+      // The gate itself still boards along the whole path.
+      const gate = journeyGate("plane", world);
+      expect(boardingStart("plane", world, gate).u).toBe(0);
+    }
+  });
+  it("walks to the boarding path's nearest point from afar, then boards on from there", () => {
+    const plan = boardingPlan("plane", "korea", [0, 5]);
+    expect(plan.route.length).toBeGreaterThan(0);
+    const last = plan.route[plan.route.length - 1];
+    expect(plan.from).toEqual(last);
+    expect(boardingStart("plane", "korea", last).gap).toBeLessThan(1e-9);
   });
 });

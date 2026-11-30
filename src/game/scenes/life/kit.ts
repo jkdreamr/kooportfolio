@@ -52,6 +52,8 @@ export type PropAction =
   | { type: "switch" }
   /** A record player or radio: toggles the room tune. */
   | { type: "tune"; tune: string }
+  /** Kappa's party music: the official Spotify player (scenes/partyEmbed). */
+  | { type: "party" }
   /** Shows a short card (frames, notebooks, plaques). */
   | { type: "read"; title: string; text: string }
   /** Each use draws the next step on the room's board. */

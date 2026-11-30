@@ -134,7 +134,8 @@ statics.push(box([FERRY_PIER_X + 1.05, 1.55, 44.94], [0.55, 0.1, 0.02], "#f2efe8
 // cycle lane beside it dive under the banks through a tunnel portal at
 // each end; the bridge's cycle lane crosses the road and the south
 // promenade to the bank lanes on painted crossings, beside a zebra; the
-// south lane runs on to the east walk.
+// south lane runs on to the east walk. Walk solids: KoreaWorldEnvironment's
+// KOREA_PARK_OBSTACLES (move them with the portals).
 for (const [face, out] of [
   [-14.5, -1],
   [64.5, 1],

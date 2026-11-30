@@ -4,20 +4,18 @@ import * as THREE from "three";
 import { setViewZoom, viewZoom } from "../engine/camera";
 import { TELEPHOTO_FOV, zoomToDistance } from "../../stage/contract";
 import { runtime, useGame } from "../core/store";
-import { findPath } from "../core/world";
 import { moveJourneyApproach } from "../core/journeyApproach";
 import {
   canSwapWorld,
   cancelSwapsBack,
   journeyChase,
   journeyEase,
-  journeyGate,
   journeyHour,
   journeyVeil,
   JOURNEY_SHOT,
   rideProgress,
 } from "../core/journey";
-import { boardingPose, journeyPose, journeyRidePose, journeyStairs } from "../core/journeyPath";
+import { boardingPlan, boardingPose, journeyPose, journeyRidePose, journeyStairs } from "../core/journeyPath";
 import type { TravelOption, TravelWorld } from "../core/travel";
 import { WORLDS } from "../core/worlds";
 import { autoHour, daylightClock, useTimeOfDay } from "../core/timeOfDay";
@@ -173,15 +171,12 @@ export function IslandJourney({
   // Cancel: raise the veil, swap back behind it, pull the camera out into
   // the fog, then lower the veil over the origin.
   const cancelling = useRef({ stage: 0, chase0: 0, hour0: 0, frozenFrames: 0, hold: 0 });
-  const gate = journeyGate(trip.mode, trip.from);
   // Compute once: switching the visible region must not re-run pathfinding.
-  // A failed route keeps no waypoint: a straight walk to the gate can stall on
-  // obstacles, so the journey skips the approach leg instead.
-  const [route] = useState(() => {
-    const path = findPath(trip.origin, [gate[0], gate[1]], trip.from);
-    const endpoint: [number, number] = [gate[0], gate[1]];
-    return { current: path.length ? [...path, endpoint] : path };
-  });
+  // Board where the traveller stands when already beside the boarding path,
+  // else walk to its nearest point; a failed route keeps no waypoint (a
+  // straight walk can stall on obstacles) and boards from the gate.
+  const [plan] = useState(() => boardingPlan(trip.mode, trip.from, trip.origin));
+  const route = useRef(plan.route);
   const position = useRef(
     new THREE.Vector3(trip.origin[0], 0.18, trip.origin[1]),
   );
@@ -249,7 +244,8 @@ export function IslandJourney({
     }
     if (phase.current === "approach") {
       if (!route.current.length) {
-        // The gate is unreachable on foot from here; board anyway rather than
+        // Beside the boarding path already, or the gate is unreachable on
+        // foot from here: board now rather than
         // walking into an obstacle forever.
         phase.current = "board";
         time.current = 0;
@@ -297,7 +293,7 @@ export function IslandJourney({
       }
     } else if (phase.current === "board") {
       const t = Math.min(1, time.current / (plane ? 3.2 : 2));
-      const passenger = boardingPose(trip.mode, t, trip.from);
+      const passenger = boardingPose(trip.mode, t, trip.from, plan.from);
       position.current.set(passenger.x, passenger.y, passenger.z);
       heading = passenger.heading;
       actorVisible = passenger.visible;

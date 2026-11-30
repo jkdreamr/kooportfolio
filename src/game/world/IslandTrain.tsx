@@ -344,11 +344,12 @@ export function IslandTrain({
   const look = useMemo(() => new THREE.Vector3(), []);
   const exitRef = useRef<HTMLButtonElement>(null);
   const boardRef = useRef<HTMLButtonElement>(null);
-  const leave = useCallback(() => {
-    // Ground clicks during the ride must not become a walk after disembarking.
+  // Ground clicks before or during the ride must not become a walk after.
+  const ride = useCallback((on: boolean) => {
     halt();
-    setRiding(false);
+    setRiding(on);
   }, []);
+  const leave = useCallback(() => ride(false), [ride]);
   useEffect(() => {
     if (travelRequest && riding) leave();
   }, [travelRequest, riding, leave]);
@@ -407,10 +408,6 @@ export function IslandTrain({
       setViewZoom(camera, zoom, size.height);
     }
   });
-  const board = () => {
-    halt();
-    setRiding(true);
-  };
   return (
     <group>
       <StaticBatch id={`rail-track-${world}`}>
@@ -491,7 +488,7 @@ export function IslandTrain({
                 ))}
                 <button
                   ref={boardRef}
-                  onClick={board}
+                  onClick={() => ride(true)}
                   aria-label="Ride island loop"
                 >
                   <span className="rail-full-label">Island loop</span>

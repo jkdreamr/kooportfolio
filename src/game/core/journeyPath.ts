@@ -8,6 +8,8 @@ import { railPose, railForWorld } from "./islandRail";
 import type { TravelMode } from "./travel";
 import type { WorldId } from "./worlds";
 import { CatmullRomCurve3, Vector3 } from "three";
+import { findPath, walkHeightAt } from "./world";
+import { GROUND_Y } from "./walkSurfaces";
 import { journeyDistance, journeyEase, journeyGate, JOURNEY_SHOT } from "./journey";
 
 const boardingCurves = new Map<string, CatmullRomCurve3>();
@@ -29,32 +31,93 @@ function boardingCurve(gate: readonly [number, number]) {
   return curve;
 }
 
-/** Walk round the tail and up the stairs, rather than through the fuselage. */
-export function boardingPose(
-  mode: TravelMode,
-  progress: number,
-  world?: WorldId,
-) {
-  const p = journeyEase(progress);
+/** Within this of the boarding path (m), boarding starts where the traveller
+ * stands: no walk back to the gate first. */
+export const BOARD_IN_PLACE = 3;
+const PATH_SAMPLES = 64;
+/** The boarding path's nearest point to `at`: its eased progress `u`, the
+ * point and how far `at` is from it. The plane's path is the curve round
+ * the tail and up the stairs; the train's, the gate to the parked coach's
+ * door across the platform. */
+export function boardingStart(mode: TravelMode, world: WorldId | undefined, at: readonly (number | undefined)[]) {
+  let best = { u: 0, point: [0, 0] as [number, number], gap: Infinity };
+  for (let i = 0; i <= PATH_SAMPLES; i++) {
+    const u = i / PATH_SAMPLES,
+      { x, z } = boardingLine(mode, u, world),
+      gap = Math.hypot(at[0]! - x, at[1]! - z);
+    if (gap < best.gap) best = { u, point: [x, z], gap };
+  }
+  return best;
+}
+/** The boarding path at eased progress `u` (0 gate → 1 cabin). */
+function boardingLine(mode: TravelMode, u: number, world?: WorldId) {
   if (mode === "plane") {
     const curve = boardingCurve(journeyGate(mode, world));
-    const point = curve.getPointAt(p);
-    const tangent = curve.getTangentAt(p);
-    return {
-      x: point.x,
-      y: Math.max(0.18, Math.min(0.72, point.y)),
-      z: point.z,
-      heading: Math.atan2(tangent.x, tangent.z),
-      visible: p < 0.97,
-    };
+    const point = curve.getPointAt(u),
+      tangent = curve.getTangentAt(u);
+    return { x: point.x, y: point.y, z: point.z, heading: Math.atan2(tangent.x, tangent.z) };
   }
   const gate = journeyGate(mode, world),
     parked = journeyPose(mode, 0, world);
   return {
-    x: gate[0] + (parked.x - gate[0]) * p,
-    y: 0.18 + (parked.y - 0.18) * p,
-    z: gate[1] + (parked.z - gate[1]) * p,
+    x: gate[0] + (parked.x - gate[0]) * u,
+    y: 0.18 + (parked.y - 0.18) * u,
+    z: gate[1] + (parked.z - gate[1]) * u,
     heading: Math.atan2(parked.x - gate[0], parked.z - gate[1]),
+  };
+}
+
+/**
+ * How a traveller at `origin` gets aboard: `route`, the walk (A*) to the
+ * boarding path's nearest point, and `from`, where boarding then starts.
+ * Already within BOARD_IN_PLACE of the path (on the platform, at the stair
+ * foot): no walk, board from where they stand. Otherwise walk to the path's
+ * nearest reachable point (the gate if that is unreachable) and board on
+ * from there. Neither ever walks back past the boarding point.
+ */
+export function boardingPlan(mode: TravelMode, world: WorldId, origin: readonly [number, number]) {
+  const join = boardingStart(mode, world, origin);
+  if (join.gap <= BOARD_IN_PLACE)
+    return { route: [] as [number, number][], from: [origin[0], origin[1], GROUND_Y + walkHeightAt(origin[0], origin[1], world)] as const };
+  for (const target of [join.point, [...journeyGate(mode, world)] as [number, number]]) {
+    const path = findPath([origin[0], origin[1]], target, world);
+    if (path.length) return { route: [...path, target], from: [target[0], target[1]] as const };
+  }
+  return { route: [] as [number, number][], from: undefined };
+}
+
+/** Walk round the tail and up the stairs, rather than through the fuselage.
+ * `from` (where the traveller stands, within BOARD_IN_PLACE of the path):
+ * board from there, joining the path at its nearest point and walking only
+ * the rest of it, never back to the gate. */
+export function boardingPose(
+  mode: TravelMode,
+  progress: number,
+  world?: WorldId,
+  from?: readonly [number, number, number?],
+) {
+  const p = journeyEase(progress);
+  const join = from ? boardingStart(mode, world, from) : null,
+    u0 = join?.u ?? 0;
+  const line = boardingLine(mode, u0 + (1 - u0) * p, world);
+  let { x, y, z, heading } = line;
+  if (from && join) {
+    // The step from where they stand onto the path fades out as they go.
+    const lead = boardingLine(mode, u0, world),
+      w = 1 - p;
+    x += (from[0] - lead.x) * w;
+    z += (from[1] - lead.z) * w;
+    if (from[2] !== undefined) y += (from[2] - lead.y) * w;
+    if (mode === "train") {
+      const end = boardingLine(mode, 1, world);
+      heading = Math.atan2(end.x - from[0], end.z - from[1]);
+    }
+  }
+  return {
+    x,
+    y: mode === "plane" ? Math.max(0.18, Math.min(0.72, y)) : y,
+    z,
+    heading,
     visible: p < 0.97,
   };
 }

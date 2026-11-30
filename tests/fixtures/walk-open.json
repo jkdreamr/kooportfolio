@@ -1596,6 +1596,19 @@
   {
    "cells": 1,
    "box": [
+    -55,
+    -55,
+    -16.25,
+    -16.25
+   ],
+   "low": 0.35,
+   "what": [
+    "korea-public-grounds<korea-environment Icosahedron 0.6x0.28x0.6"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
     -54.25,
     -54.25,
     -16.5,
@@ -1887,19 +1900,6 @@
    ]
   },
   {
-   "cells": 1,
-   "box": [
-    -30.25,
-    -30.25,
-    16,
-    16
-   ],
-   "low": 0.35,
-   "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.6x0.28x0.6"
-   ]
-  },
-  {
    "cells": 11,
    "box": [
     -29.5,
@@ -1940,77 +1940,64 @@
    ]
   },
   {
-   "cells": 2,
+   "cells": 3,
    "box": [
-    -27.75,
-    -27.75,
-    51,
+    -26.25,
+    -25.75,
+    37.5,
+    37.5
+   ],
+   "low": 0.57,
+   "what": [
+    "- Sphere #8f9276 1x0.7x0.9"
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -26.25,
+    -25.75,
+    46.5,
+    46.5
+   ],
+   "low": 0.57,
+   "what": [
+    "- Sphere #8f9276 1x0.7x0.9"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -24,
+    -24,
+    37.5,
+    37.5
+   ],
+   "low": 0.42,
+   "what": [
+    "- Sphere #b4b49a 1x0.7x0.9"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -24,
+    -24,
+    46.5,
+    46.5
+   ],
+   "low": 0.42,
+   "what": [
+    "- Sphere #b4b49a 1x0.7x0.9"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -23,
+    -23,
+    51.25,
     51.25
-   ],
-   "low": 0.53,
-   "what": [
-    "korea-public-grounds<korea-environment Icosahedron 1.24x1.04x1.24"
-   ]
-  },
-  {
-   "cells": 3,
-   "box": [
-    -26.25,
-    -25.75,
-    37.5,
-    37.5
-   ],
-   "low": 0.57,
-   "what": [
-    "- Sphere #8f9276 1x0.7x0.9"
-   ]
-  },
-  {
-   "cells": 3,
-   "box": [
-    -26.25,
-    -25.75,
-    46.5,
-    46.5
-   ],
-   "low": 0.57,
-   "what": [
-    "- Sphere #8f9276 1x0.7x0.9"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    -24,
-    -24,
-    37.5,
-    37.5
-   ],
-   "low": 0.42,
-   "what": [
-    "- Sphere #b4b49a 1x0.7x0.9"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    -24,
-    -24,
-    46.5,
-    46.5
-   ],
-   "low": 0.42,
-   "what": [
-    "- Sphere #b4b49a 1x0.7x0.9"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    -23,
-    -23,
-    52.75,
-    52.75
    ],
    "low": 0.35,
    "what": [
@@ -2041,19 +2028,6 @@
    "low": 0.36,
    "what": [
     "- Box #a39d87 2.25x0.36x0.73"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    -19.5,
-    -19.5,
-    6.5,
-    6.5
-   ],
-   "low": 0.48,
-   "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.06x0.08x0.06"
    ]
   },
   {
@@ -2090,9 +2064,9 @@
     6.5,
     6.5
    ],
-   "low": 0.41,
+   "low": 0.36,
    "what": [
-    "korea-public-grounds<korea-environment Cylinder 0.07x0.21x0.07"
+    "korea-public-grounds<korea-environment Cylinder 0.07x0.16x0.07"
    ]
   },
   {
@@ -2105,33 +2079,7 @@
    ],
    "low": 0.36,
    "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.3x0.16x0.24"
-   ]
-  },
-  {
-   "cells": 12,
-   "box": [
-    -14.5,
-    -13.25,
-    14,
-    14.25
-   ],
-   "low": 1.3,
-   "what": [
-    "han-river-life Box 1.4x1.1x0.3"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    -13.75,
-    -13.75,
-    -6,
-    -6
-   ],
-   "low": 0.41,
-   "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.11x0.11x0.11"
+    "korea-public-grounds<korea-environment Icosahedron 0.19x0.16x0.27"
    ]
   },
   {
@@ -2144,7 +2092,7 @@
    ],
    "low": 0.36,
    "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.31x0.16x0.31"
+    "korea-public-grounds<korea-environment Icosahedron 0.3x0.16x0.32"
    ]
   },
   {
@@ -2172,7 +2120,7 @@
    ],
    "low": 0.36,
    "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.31x0.16x0.31"
+    "korea-public-grounds<korea-environment Icosahedron 0.25x0.16x0.3"
    ]
   },
   {
@@ -2378,21 +2326,6 @@
    "low": 2.13,
    "what": [
     "korea-environment Cylinder 1.11x0.78x1.05"
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    2,
-    2.5,
-    50.25,
-    50.5
-   ],
-   "low": 0.84,
-   "what": [
-    "bikes Box 0.15x0.08x0.22",
-    "bikes Box 0.2x0.06x0.17",
-    "bikes Box 0.22x0.15x0.1"
    ]
   },
   {
@@ -2696,20 +2629,6 @@
    ]
   },
   {
-   "cells": 2,
-   "box": [
-    9.25,
-    9.5,
-    16.25,
-    16.25
-   ],
-   "low": 0.84,
-   "what": [
-    "bikes Box 0.15x0.08x0.22",
-    "bikes Box 0.2x0.06x0.17"
-   ]
-  },
-  {
    "cells": 4,
    "box": [
     11,
@@ -2888,6 +2807,20 @@
   {
    "cells": 2,
    "box": [
+    19.75,
+    20,
+    16.25,
+    16.25
+   ],
+   "low": 0.77,
+   "what": [
+    "bikes Box 0.11x0.02x0.1",
+    "bikes Box 0.2x0.06x0.17"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
     20,
     20.25,
     -23,
@@ -3015,6 +2948,20 @@
    "low": 1.95,
    "what": [
     "korea-public-grounds<korea-environment Cylinder 0.74x0.7x1"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    27.5,
+    27.75,
+    49.5,
+    49.75
+   ],
+   "low": 0.95,
+   "what": [
+    "bikes Box 0.22x0.15x0.11",
+    "bikes Box 0.3x0.33x0.22"
    ]
   },
   {
@@ -3268,6 +3215,20 @@
    ]
   },
   {
+   "cells": 2,
+   "box": [
+    45,
+    45.25,
+    16.25,
+    16.25
+   ],
+   "low": 0.77,
+   "what": [
+    "bikes Box 0.11x0.03x0.1",
+    "bikes Box 0.2x0.07x0.17"
+   ]
+  },
+  {
    "cells": 1,
    "box": [
     45.75,
@@ -3295,21 +3256,6 @@
    ]
   },
   {
-   "cells": 4,
-   "box": [
-    46,
-    46.5,
-    16,
-    16.25
-   ],
-   "low": 0.44,
-   "what": [
-    "bikes Box 0.2x0.27x0.03",
-    "bikes Box 0.3x0.33x0.22",
-    "bikes Box 0.2x0.06x0.17"
-   ]
-  },
-  {
    "cells": 1,
    "box": [
     50.5,
@@ -3320,21 +3266,6 @@
    "low": 2.15,
    "what": [
     "korea-public-grounds<korea-environment Cylinder 1.14x0.68x0.44"
-   ]
-  },
-  {
-   "cells": 19,
-   "box": [
-    51.25,
-    52.25,
-    69.75,
-    72
-   ],
-   "low": 1.53,
-   "what": [
-    "korea-public-grounds<korea-environment Buffer 1.8x0.61x2.01",
-    "korea-public-grounds<korea-environment Buffer 1.41x0.53x1.53",
-    "korea-public-grounds<korea-environment Buffer 0.87x0.56x1.25"
    ]
   },
   {
@@ -3390,22 +3321,20 @@
    ]
   },
   {
-   "cells": 5,
+   "cells": 1,
    "box": [
-    52.75,
-    53.25,
-    71,
-    71.25
+    52.25,
+    52.25,
+    -8,
+    -8
    ],
-   "low": 1.61,
+   "low": 0.35,
    "what": [
-    "korea-public-grounds<korea-environment Buffer 0.83x0.33x0.81",
-    "korea-public-grounds<korea-environment Buffer 1.31x0.52x0.96",
-    "korea-public-grounds<korea-environment Buffer 1.24x0.61x1.02"
+    "korea-public-grounds<korea-environment Icosahedron 0.6x0.28x0.6"
    ]
   },
   {
-   "cells": 365,
+   "cells": 382,
    "box": [
     53.75,
     62.25,
@@ -3417,46 +3346,6 @@
     "island-airport Box #d6d4c5 8.63x0.15x2.61",
     "island-airport Sphere #ece5cf 1.3x1.3x8",
     "island-airport Box #356a67 3.5x0.12x1"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    55.25,
-    55.25,
-    69.75,
-    69.75
-   ],
-   "low": 2.08,
-   "what": [
-    "korea-public-grounds<korea-environment Cylinder 1.06x0.68x0.44"
-   ]
-  },
-  {
-   "cells": 1,
-   "box": [
-    56,
-    56,
-    68.75,
-    68.75
-   ],
-   "low": 0.35,
-   "what": [
-    "korea-public-grounds<korea-environment Icosahedron 0.6x0.28x0.6"
-   ]
-  },
-  {
-   "cells": 2,
-   "box": [
-    56.5,
-    56.75,
-    70.25,
-    70.5
-   ],
-   "low": 1.95,
-   "what": [
-    "korea-public-grounds<korea-environment Cylinder 0.88x0.73x1.01",
-    "korea-public-grounds<korea-environment Cylinder 0.51x0.69x0.24"
    ]
   },
   {

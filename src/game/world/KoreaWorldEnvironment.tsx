@@ -100,6 +100,13 @@ export const KOREA_PARK_BENCHES: readonly (readonly [number, number, number, num
   ];
 export const KOREA_PARK_OBSTACLES = [
   ...KOREA_PARK_BENCHES,
+  // The riverside road's tunnel portals (korea/HanRiverLife): each grassed
+  // mound with its stone face and dark mouth (no walking into a painted
+  // tunnel; the road and lane stay walkable up to it), then its wing wall.
+  [-17.6, 17.2, 3.1, 3.3],
+  [-13.8, 14.1, 0.7, 0.15],
+  [67.6, 17.2, 3.1, 3.3],
+  [65.2, 14.1, 0.7, 0.15],
   ...KOREA_ACTIVITY_OBSTACLES,
   ...KOREA_PUBLIC_TREES.map(({ p: [x, , z] }) => [x, z, 0.4, 0.4] as const),
 ] as const;

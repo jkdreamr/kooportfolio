@@ -139,7 +139,8 @@
   border-color: #6c7774;
   box-shadow: var(--hud-shadow);
 }
-.game-shell :is(.world-label, .context-action) {
+/* Station and airport menus too: solid, never the bare sky behind them. */
+.game-shell :is(.world-label, .context-action, .island-rail-controls, .world-travel-stop) {
   color: var(--glass-ink);
   background: var(--hud-face);
   border: 1px solid #7f8b87;
@@ -155,7 +156,7 @@
 .game-shell .label-dot {
   background: var(--glass-gold);
 }
-.game-shell .context-action {
+.game-shell :is(.context-action, .island-rail-controls, .world-travel-stop) {
   border-radius: 6px;
 }
 .game-shell .context-action :is(button, kbd) {

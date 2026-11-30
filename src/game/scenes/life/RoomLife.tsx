@@ -400,6 +400,11 @@ export function RoomLifeLive({ kit, roomId }: { kit: Kit; roomId: string }) {
               other.dirty = true;
             }
           break;
+        case "party":
+          // Spotify's own player in a small panel (with the party loop's
+          // chunk); closing it lifts the needle here too.
+          void import("../partyMusic").then((m) => m.partyEmbed(run));
+          break;
         case "read":
           if (isToggle(prop) && !run.on) closeCard({ room: roomId, id: prop.id });
           else showCard({ room: roomId, id: prop.id, title: action.title, text: action.text });

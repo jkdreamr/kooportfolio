@@ -5,11 +5,15 @@
  * off-beat hat, an off-beat bass line and short synth stabs over a
  * four-chord turn written here. It plays on the music bus, so the music
  * slider, mute, dialogue ducking and the mini-game hush all apply; it fades
- * in on entry, out on exit, and steps aside while the record cabinet plays.
+ * in on entry, out on exit, and steps aside while the record cabinet's
+ * Spotify panel is open (below).
  * Loaded lazily by the house interior.
  */
 import { audioContext, connectBus } from "../core/audio/live";
 import { tunePlaying } from "./life/tunes";
+import { KAPPA_MUSIC } from "../../content/kappaMusic";
+import { spotifyLinks } from "../../content/spotify";
+import { useGame } from "../core/store";
 
 export const PARTY = {
   bpm: 122,
@@ -202,3 +206,90 @@ export function stopParty() {
 }
 
 export const partyPlaying = () => party !== null;
+
+/* ------------------------------------------------ the party music panel */
+/*
+ * Spotify's official embedded player (content/kappaMusic), opened from the
+ * record cabinet (rooms/kappa). Nothing is downloaded or autoplayed: the
+ * visitor presses play inside Spotify's player. While the panel is open the
+ * game's music, this loop included, is held down (as the Listen panel holds
+ * it) and comes back when it closes. Plain DOM, in this lazy chunk.
+ */
+let panel: HTMLElement | null = null;
+/** The cabinet's run (RoomLife): its record stops when the panel closes. */
+let closed: { on: boolean; dirty: boolean } | null = null;
+let unwatch: (() => void) | null = null;
+
+const hold = (on: boolean) =>
+  window.dispatchEvent(new CustomEvent("stage-audio-hold", { detail: { source: "kappa-party", on } }));
+
+function escape(event: KeyboardEvent) {
+  if (event.key !== "Escape") return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  close();
+}
+
+function close() {
+  if (!panel) return;
+  panel.remove();
+  panel = null;
+  hold(false);
+  window.removeEventListener("keydown", escape, true);
+  unwatch?.();
+  unwatch = null;
+  if (closed) {
+    closed.on = false;
+    closed.dirty = true;
+  }
+  closed = null;
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]>, style = "") =>
+  Object.assign(document.createElement(tag), props, style ? { style } : {}) as HTMLElementTagNameMap[K];
+
+/** Opens the panel while the cabinet's record is on, closes it when off. */
+export function partyEmbed(cabinet: { on: boolean; dirty: boolean }) {
+  if (!cabinet.on) {
+    closed = null;
+    close();
+    return;
+  }
+  if (panel) return;
+  closed = cabinet;
+  const links = spotifyLinks(KAPPA_MUSIC),
+    title = KAPPA_MUSIC.kind === "playlist" ? "Party playlist" : "Party music";
+  panel = el(
+    "section",
+    { className: "game-modal kappa-party" },
+    "position:fixed;z-index:60;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(380px,calc(100vw - 32px));box-sizing:border-box;padding:12px;display:grid;gap:10px;font:600 14px var(--font-ui,system-ui,sans-serif)",
+  );
+  panel.setAttribute("role", "dialog");
+  panel.setAttribute("aria-label", `Kappa Sigma ${title.toLowerCase()}`);
+  // Clicks and keys here are the panel's, not a walk or a game key.
+  for (const type of ["pointerdown", "keydown", "wheel"]) panel.addEventListener(type, (e) => e.stopPropagation());
+  const head = el("div", {}, "display:flex;align-items:center;justify-content:space-between;gap:8px");
+  head.append(el("strong", { textContent: title }));
+  const shut = el("button", { type: "button", textContent: "Close", onclick: close }, "min-height:44px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--glass-accent-border,#8ba275);background:var(--glass-accent,#4c6d42);color:var(--glass-accent-ink,#fff8e1);font:inherit;cursor:pointer");
+  head.append(shut);
+  panel.append(head);
+  if (links) {
+    panel.append(
+      el("iframe", {
+        src: links.embed,
+        title: `${title} on Spotify`,
+        allow: "encrypted-media; clipboard-write",
+        referrerPolicy: "strict-origin-when-cross-origin",
+      }, `width:100%;height:${KAPPA_MUSIC.kind === "track" ? 152 : 352}px;border:0;border-radius:12px;background:#1b2f3a`),
+      el("a", { href: links.page, target: "_blank", rel: "noreferrer", textContent: "Open on Spotify ↗" }, "color:inherit;font-size:13px"),
+    );
+  } else panel.append(el("p", { textContent: "Playlist coming soon." }, "margin:0;font-weight:500"));
+  (document.querySelector(".game-shell") ?? document.body).append(panel);
+  window.addEventListener("keydown", escape, true);
+  hold(true);
+  // Leaving the house takes the music with it.
+  unwatch = useGame.subscribe((state) => {
+    if (state.scene !== "kappa") close();
+  });
+  shut.focus();
+}

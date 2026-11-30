@@ -60,9 +60,10 @@ export function kappa(k: Kit) {
     });
     k.at(-1.6, 1.2, 0.3, () => f.bookStack(k, 4, 2));
   });
-  // The record cabinet already here gets a record that turns.
+  // The record cabinet already here gets a record that turns: the house's
+  // real party music, in Spotify's own player (content/kappaMusic).
   k.at(-11.13, 16.8, 0, () =>
-    k.prop({ id: "record", label: "Record cabinet", verb: "Play record", verbOn: "Lift the needle", motion: { kind: "spin", speed: 3.4 }, action: { type: "tune", tune: "parlour" }, sound: "tap", pop: "♪", anchor: 2.1 }, () => {
+    k.prop({ id: "record", label: "Party playlist", verb: "Play", verbOn: "Stop", motion: { kind: "spin", speed: 3.4 }, action: { type: "party" }, sound: "tap", pop: "♪", anchor: 2.1 }, () => {
       k.cyl([0, 1.57, 0], [0.33, 0.03, 0.33], "#1c2222");
       k.cyl([0, 1.59, 0], [0.1, 0.012, 0.1], "#c39b50");
       k.slab([0, 1.592, 0.2], [0.03, 0.006, 0.14], "#3d4747");
