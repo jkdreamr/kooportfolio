@@ -410,6 +410,26 @@ const topics: Record<string, readonly NpcTopic[]> = {
       "Long enough. Every house gets something eventually, even the ones that only ever get flyers.",
     ),
   ],
+  "janggi-cho": [
+    ask("board", "Who's winning?", "Ask me after his next move. He's been thinking for ten minutes.", "go"),
+    ask("game", "How is janggi different from chess?", "The generals stay in their palaces, and the cannons jump. No queen to save you."),
+  ],
+  "janggi-han": [
+    ask("move", "Good move?", "Every move is good until he takes my chariot.", "go"),
+    ask("years", "How long have you played together?", "Since our sons were in school. Forty years, more or less."),
+  ],
+  "pigeon-grandmother": [
+    ask("birds", "Do they know you?", "They come before I've opened the bag. Every morning at ten.", "garden"),
+    ask("square", "Do you come here often?", "I walk the square, then sit by the flag. The benches get the sun here."),
+  ],
+  "yard-walker": [
+    ask("laps", "How many laps today?", "Seven so far. Then the river path home.", "river"),
+    ask("machines", "Which machine is best?", "The back stretcher. Lie back over the arch and breathe."),
+  ],
+  "yard-retiree": [
+    ask("wheel", "Does the wheel help?", "Twenty turns each way, every morning. My shoulder lifts higher than last spring.", "garden"),
+    ask("park", "Is this place busy?", "At six in the morning, very. You should see the air walkers then."),
+  ],
   "dog-walker": [
     ask("walk", "Where do you walk him?", "Round the square, then down to the river path.", "river"),
     ask("name", "What's his name?", "Bori. It means barley."),

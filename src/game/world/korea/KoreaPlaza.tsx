@@ -4,7 +4,7 @@ import { koreaPropItems, plazaFx } from "./koreaProps";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KOREA_LANDMARKS } from "../../core/koreaLandmarks";
-import { PLAZA } from "../../core/koreaPlaza";
+import { KOREA_FILL, PLAZA } from "../../core/koreaPlaza";
 import { activeNpcCrowd } from "../../core/npcState";
 import { runtime } from "../../core/store";
 import { useWorldActive } from "../../engine/active";
@@ -383,6 +383,56 @@ function kiosk([x, z, w, d]: Box, body: string, roof: string) {
   }
   // A paper bag of rice on the south bench, beside the grandmother.
   add([-2.05, 0.95, 3.45], [0.16, 0.2, 0.12], "#d8c29a", "block");
+}
+
+// Korea's emptier corners (KOREA_FILL): Models.Bench-sized benches (their
+// seats: core/seatPlaces), park lamps, street trees in grass rings and
+// picnic mats.
+{
+  const F2 = KOREA_FILL;
+  F2.trees.forEach(([x, z], i) => {
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + i;
+      add([x + Math.cos(a) * 0.55, 0.26, z + Math.sin(a) * 0.55], [0.3, 0.14, 0.3], k % 2 ? "#6f8a4f" : "#5d7d4a", "rock");
+    }
+    trees.push({ p: [x, G, z], size: 0.78 + (i % 3) * 0.07, variant: i % 3 });
+  });
+  for (const [x, z, turn] of F2.benches) {
+    const c = Math.cos(turn),
+      s = Math.sin(turn);
+    // Bench-local (lx along the seat, lz front to back, back at +z).
+    const at = (lx: number, lz: number): [number, number] => [x + lx * c + lz * s, z - lx * s + lz * c];
+    for (const lx of [-0.6, 0.6]) {
+      const [px, pz] = at(lx, 0);
+      add([px, G + 0.32, pz], [0.13, 0.65, 0.5], "#576454", "block", [0, turn, 0]);
+    }
+    for (const lz of [-0.2, 0, 0.2]) {
+      const [px, pz] = at(0, lz);
+      add([px, G + 0.65, pz], [1.7, 0.12, 0.16], "#b58b5e", "block", [0, turn, 0]);
+    }
+    const [bx, bz] = at(0, -0.34);
+    add([bx, G + 1.08, bz], [1.7, 0.45, 0.12], "#bd976d", "block", [0, turn, 0]);
+  }
+  for (const [x, z] of F2.lamps) {
+    add([x, G + 0.12, z], [0.32, 0.24, 0.32], "#5d6268");
+    add([x, G + 1.7, z], [0.08, 3, 0.08], "#3b4046", "column");
+    add([x, G + 3.25, z], [0.36, 0.32, 0.36], "#3b4046");
+    add([x, G + 3.08, z], [0.28, 0.2, 0.28], "#f3ead2", "block");
+    for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2])
+      signs.quad(x + Math.sin(r) * 0.142, G + 3.08, z + Math.cos(r) * 0.142, 0.24, 0.17, r, "white", "#ffe6b0", windowLight(1));
+    add([x, G + 3.46, z], [0.46, 0.06, 0.46], "#3b4046", "block");
+  }
+  F2.shrubs.forEach(([x, z], i) => {
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.4 + i;
+      const r = k ? 0.38 : 0;
+      add([x + Math.cos(a) * r, G + 0.3 + (k ? 0 : 0.12), z + Math.sin(a) * r], [0.62, 0.52, 0.62], k % 2 ? "#4f7340" : "#5d8549", "rock");
+    }
+  });
+  F2.mats.forEach(([x, z], i) => {
+    add([x, G + 0.015, z], [2.2, 0.02, 1.6], i ? "#3c6fa8" : "#d9534f", "block", [0, 0.3 + i, 0]);
+    add([x + 0.4, G + 0.12, z + 0.2], [0.42, 0.2, 0.3], "#b98c5a", "block", [0, 0.3 + i, 0]);
+  });
 }
 
 const signGeometry = signs.geometry();

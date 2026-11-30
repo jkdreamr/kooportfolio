@@ -13,6 +13,8 @@ import { KOREA_MARKET, KOREA_PICNIC } from "../src/game/core/koreaDistrict";
 import { BIKE_RACK_SOLIDS } from "../src/game/core/bikeRacks";
 import { HOME_AIRPORT_GATE } from "../src/game/core/homeIsland";
 import { PRODUCE_CRATE } from "../src/game/core/regionalActivities";
+import { WORKOUT_SOLIDS } from "../src/game/core/workoutStations";
+import { KOREA_FILL } from "../src/game/core/koreaPlaza";
 
 /**
  * Invisible walls: every solid must stand under something drawn and hug it
@@ -56,6 +58,16 @@ const REVIEWED: { world: string; why: string; match: (row: Row) => boolean }[] =
     world: "korea",
     why: "workout posts and dip bars: drawn by WorkoutYard, which is not raycastable (screenshot after-korea-yard)",
     match: ({ source, solid }) => source === "koreaPark" && solid[1] === 3.4,
+  },
+  {
+    world: "korea",
+    why: "the yard's park machines, tree, bench and board: WorkoutYard again, thin rods the raycast mostly misses (ws-korea2 after-yard screenshot)",
+    match: ({ source, solid }) => source === "koreaPark" && WORKOUT_SOLIDS.some((w) => near(solid, w[0], w[1])),
+  },
+  {
+    world: "korea",
+    why: "the benches dressing Korea's emptier corners: slatted seats the 0.2 m grid falls between, as the riverside benches",
+    match: ({ source, solid }) => source === "koreaPlaza" && KOREA_FILL.benches.some(([x, z]) => near(solid, x, z)),
   },
   {
     world: "korea",

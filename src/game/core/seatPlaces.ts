@@ -2,6 +2,7 @@
  * Where you can sit: every outdoor bench and picnic table per world, and the
  * interiors' hall benches (seats.ts holds the player's seat itself).
  */
+import { KOREA_FILL } from "./koreaPlaza";
 import { YARD_BENCH } from "./workoutStations";
 import { campus } from "./campus";
 import {
@@ -131,6 +132,8 @@ function build(world: WorldId): Seat[] {
     // The workout yard's bench (WorkoutYard): back to +z, a towel at its
     // west end and a water bottle at its east.
     out.push({ id: "yard-bench", label: "Bench", x: YARD_BENCH[0], z: YARD_BENCH[1] - 0.05, top: 0.78, face: Math.PI });
+    // The benches dressing Korea's emptier corners (KOREA_FILL).
+    KOREA_FILL.benches.forEach(([x, z, turn], i) => parkBench(out, `fill-bench-${i}`, x, 0.2, z, turn));
     picnicTable(out, "market-picnic-w", 31, -6.5);
     picnicTable(out, "market-picnic-e", 43, -6.5);
   }

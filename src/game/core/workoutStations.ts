@@ -86,8 +86,9 @@ export const WORKOUT_SOLIDS: readonly (readonly [number, number, number, number]
   [pull[0] - 0.6, pull[1], 0.1, 0.1],
   [pull[0] + 0.6, pull[1], 0.1, 0.1],
   [dip[0], dip[1], 0.3, 0.45],
-  // The twister's handle post stands just in front of its disc.
-  [twist[0], twist[1] + 0.5, 0.1, 0.1],
+  // The twister's turntable (you step up onto it to train, as onto the dip
+  // station) and its handle post just in front.
+  [twist[0], twist[1] + 0.1, 0.33, 0.45],
   // The air walker's A-frame legs either side of the swings.
   [walker[0] - 0.62, walker[1], 0.1, 0.35],
   [walker[0] + 0.62, walker[1], 0.1, 0.35],

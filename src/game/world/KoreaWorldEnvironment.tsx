@@ -4,7 +4,9 @@ import { attachReflection } from "./env/reflection";
 import { KOREA_LANDMARKS } from "../core/koreaLandmarks";
 import { HanRiverBridge, KOREA_BRIDGE } from "./HanRiverBridge";
 import { KoreaHistoricLandmarks } from "./KoreaHistoricLandmarks";
-import { NamsanTower } from "./NamsanTower";
+import { lazy, Suspense } from "react";
+// Its own chunk (engine budget): the tower draws a moment after the island.
+const NamsanTower = lazy(() => import("./NamsanTower").then((m) => ({ default: m.NamsanTower })));
 import { KoreaPublicGrounds, KOREA_PUBLIC_TREES } from "./KoreaPublicGrounds";
 import { NaturalTrees, type TreePlacement } from "./TreeArt";
 import { KOREA_SIGHT_PAVING } from "../core/koreaSights";
@@ -162,7 +164,9 @@ export function KoreaWorldEnvironment({
       <KoreaPublicGrounds onVisit={onVisitLandmark} />
       <WorldSceneryParts parts={paving} />
       <NaturalTrees trees={trees} />
-      <NamsanTower onVisit={onVisitLandmark} />
+      <Suspense fallback={null}>
+        <NamsanTower onVisit={onVisitLandmark} />
+      </Suspense>
       <KoreaHistoricLandmarks onVisit={onVisitLandmark} />
       <HangangWater />
       <HanRiverBridge />

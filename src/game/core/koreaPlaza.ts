@@ -71,6 +71,30 @@ export const PLAZA = {
   },
 } as const;
 const pocket = PLAZA.pocket;
+/** Korea's emptier corners, dressed (the census: no walkable spot far from
+ * something drawn): the south-east riverside park, the hall's promenade,
+ * the lawn south of the pavilion pond, the walk by Sungnyemun and a few
+ * strays. Trees [x, z], benches [x, z, turn] (Models.Bench turned: π faces
+ * −z, toward the river), lamps [x, z], picnic mats [x, z] (flat). */
+export const KOREA_FILL = {
+  trees: [
+    [45, 59], [56, 69.5], [62, 66], [52, 71],
+    [-23, 52], [-31, 16], [-11.5, -32.5], [-55, -17], [51.5, -8],
+  ] as P[],
+  benches: [
+    [48, 62, Math.PI], [60, 62.8, Math.PI], [55, 66.5, Math.PI], [-25.5, 48.4, Math.PI], [-27.5, 15.4, Math.PI], [-18.2, 30.5, Math.PI / 2],
+  ] as (readonly [number, number, number])[],
+  lamps: [
+    [52, 60], [64, 68.5], [47, 70], [-17.6, 28.5], [-17.6, 38], [-21, 48.6], [-25.4, 14.6], [-37, 33.5],
+  ] as P[],
+  mats: [
+    [57.5, 64.2], [49.5, 68],
+  ] as P[],
+  /** Clipped shrub clumps (cheaper than trees). */
+  shrubs: [
+    [50, 64.5], [44, 67], [58, 57.5], [66.5, 64], [-26.8, 51.2],
+  ] as P[],
+};
 const [jx, jz] = pocket.janggi;
 /** Stool tops (world y) and seats either side of the janggi table. */
 const STOOL = 0.62;
@@ -94,6 +118,10 @@ export const KOREA_PLAZA_SOLIDS: readonly (readonly [number, number, number, num
   [pocket.vending[0], pocket.vending[1], 0.95, 0.35],
   [...pocket.fountain, 0.3, 0.3],
   ...pocket.bins.map(([x, z]) => [x, z, 0.22, 0.22] as const),
+  ...KOREA_FILL.trees.map(([x, z]) => [x, z, 0.3, 0.3] as const),
+  ...KOREA_FILL.benches.map(([x, z, t]) => (Math.abs(Math.sin(t)) > 0.5 ? [x, z, 0.3, 0.85] : [x, z, 0.85, 0.3]) as readonly [number, number, number, number]),
+  ...KOREA_FILL.lamps.map(([x, z]) => [x, z, 0.2, 0.2] as const),
+  ...KOREA_FILL.shrubs.map(([x, z]) => [x, z, 0.6, 0.6] as const),
 ];
 
 /** A ledge seat on a planter's south side, facing south (+z); height is the cap top. */
