@@ -12,9 +12,11 @@ describe("golf corner walk fixtures", () => {
     expect(canWalk(11.6, 70.5, "stanford")).toBe(true);
     expect(canWalk(14, 70.5, "stanford")).toBe(false);
     for (const [x, z] of [
-      [21.6, 72.4],
-      [24.9, 70.3],
-      [6.5, 72.6],
+      [25.4, 72.7],
+      [19.2, 74],
+      [10.9, 72.8],
+      [5.6, 72.8],
+      [-0.6, 72.8],
       [14, 66.5],
       [14, 74],
       [19.5, 70.5],
@@ -26,9 +28,11 @@ describe("golf corner walk fixtures", () => {
     expect(canWalk(-34.3, -38.9, "korea")).toBe(false);
     expect(canWalk(-31, -39.5, "korea")).toBe(false);
     for (const [x, z] of [
-      [-35.2, -36.2],
-      [-32.4, -34.9],
-      [-28.6, -28.4],
+      [-34.8, -36.3],
+      [-31.6, -33.75],
+      [-27.4, -35.3],
+      [-30, -35.4],
+      [-28.6, -28.6],
       [-27.5, -41],
       [-27.5, -44],
       [-28.5, -38],

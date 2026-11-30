@@ -4,19 +4,24 @@
  * sandstone posts under a red tile roof. Korea: dark timber under a curved
  * grey tile roof, with a stone lantern. Models primitives in one static
  * batch (the hub's own material program); its own lazy chunk. Around it,
- * a little golf landscape that reads from the village view: a putting
- * green with a fluttering flag, a bunker, a striped practice tee with
- * markers and a ball on a tee, a cart parked beside the pavilion (inside
- * its walk solid) and a GOLF board on the roof. The flat pieces are
- * walkable; only the pavilion and the cart are solid.
+ * a little golf course that reads from the village view: a bright
+ * putting green with a mown collar, a cup and a fluttering flag (click it:
+ * a mini-putt drops a ball in), a bunker with its lip, a striped approach
+ * from a tee box (click: start a round) to a chipping flag, practice balls,
+ * a golf bag (click: a tip), a cart path and the cart parked beside the
+ * pavilion inside its walk solid, and a GOLF board on the roof. The flat
+ * pieces are walkable; only the pavilion and the cart are solid.
  */
 import { useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import type * as THREE from "three";
 import { Box, Cylinder, Ball, Sign } from "./Models";
 import { StaticBatch } from "./StaticBatch";
 import { GOLF_SITES } from "../core/golfSites";
 import { walkHeightAt } from "../core/world";
+import { useGame } from "../core/store";
+import { sound } from "../core/sound";
+import { showToast } from "../ui/toasts";
 
 export function GolfPavilion({ world }: { world: "stanford" | "korea" }) {
   const site = GOLF_SITES[world];
@@ -124,158 +129,191 @@ export function GolfPavilion({ world }: { world: "stanford" | "korea" }) {
   );
 }
 
-/** World-space layout of each island's golf corner (walkable ground). */
+/** World-space layout of each island's golf corner (walkable ground):
+ * the putting green [x, z, rx, rz] and its cup, the bunker beside it, a
+ * striped approach from the tee box toward a chipping flag, a cart path,
+ * and the cart parked inside the pavilion's walk solid. */
 const CORNER = {
   stanford: {
-    green: [21.6, 72.4, 3.0, 2.1],
-    bunker: [24.9, 70.3, 1.3, 0.85],
-    tee: [6.5, 72.6, 7, 2.2],
+    green: [25.4, 72.7, 4.2, 2.5],
+    cup: [26.9, 72.4],
+    bunker: [19.2, 74, 1.3, 0.8],
+    tee: [10.9, 72.8],
+    fairway: [1.6, 9.8, 72.8, 3],
+    chip: [-0.6, 72.8, 1.9, 1.4],
+    path: [17.2, 71.2, 21.5, 72],
     cart: [16.35, 70.5, Math.PI],
+    bag: [20.2, 70.3],
   },
   korea: {
-    green: [-35.2, -36.2, 1.7, 1.3],
-    bunker: [-32.4, -34.9, 0.9, 0.6],
-    tee: [-28.6, -28.4, 4.6, 1.7],
+    green: [-34.8, -36.3, 2.2, 1.5],
+    cup: [-34.4, -36.5],
+    bunker: [-31.6, -33.75, 0.9, 0.5],
+    tee: [-27.4, -35.3],
+    fairway: [-31.9, -28.6, -35.4, 1.2],
+    chip: [-28.6, -28.6, 1.4, 1.1],
+    path: [-33.2, -38.1, -34, -37.1],
     cart: [-34.3, -38.9, -Math.PI / 2],
+    bag: [-36.9, -34.8],
   },
 } as const;
+
+const TIPS = [
+  "Golf tip: three presses. Start, set the power, then hit as the bar crosses the green line.",
+  "Golf tip: on the green the arrows run downhill; aim above the hole on a slope.",
+  "Golf tip: into the wind plays longer; the carry ring shows where a pure shot lands in it.",
+  "Golf tip: from the rough or sand, take a club more; the lie chip says how much it costs.",
+];
 
 function Landscape({ world }: { world: "stanford" | "korea" }) {
   const L = CORNER[world];
   const korea = world === "korea";
   const at = (x: number, z: number) => walkHeightAt(x, z, world);
   const [gx, gz, grx, grz] = L.green;
+  const [cupX, cupZ] = L.cup;
   const [bx, bz, brx, brz] = L.bunker;
-  const [tx, tz, tw, td] = L.tee;
+  const [tx, tz] = L.tee;
+  const [f0, f1, fz, fw] = L.fairway;
+  const [hx, hz, hrx, hrz] = L.chip;
   const [cx, cz, cr] = L.cart;
   const gy = at(gx, gz);
+  const cy = at(cupX, cupZ);
   const ty = at(tx, tz);
-  const n = Math.round(tw / 1.15);
+  const hy = at(hx, hz);
+  const stripes = Math.max(3, Math.round(Math.abs(f1 - f0) / 1.3));
   const flag = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    const f = flag.current;
-    if (!f) return;
+  const flag2 = useRef<THREE.Group>(null);
+  const putt = useRef<THREE.Group>(null);
+  const rolling = useRef({ t: -1, sx: 0, sz: 0, tip: 0 });
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
-    // A flag in the breeze: a sway and a ripple of its width.
-    f.rotation.y = 0.35 + Math.sin(t * 2.1) * 0.25;
-    f.scale.x = 0.85 + Math.sin(t * 5.3) * 0.12;
+    // Flags in the breeze: a sway and a ripple of their width.
+    for (const [f, o] of [
+      [flag.current, 0],
+      [flag2.current, 1.3],
+    ] as const) {
+      if (!f) continue;
+      f.rotation.y = 0.35 + Math.sin(t * 2.1 + o) * 0.25;
+      f.scale.x = 0.85 + Math.sin(t * 5.3 + o) * 0.12;
+    }
+    // The mini-putt: a ball rolls to the cup, slows and drops in.
+    const r = rolling.current,
+      b = putt.current;
+    if (!b || r.t < 0) return;
+    r.t += dt;
+    const u = Math.min(1, r.t / 1.6);
+    const k = 1 - (1 - u) * (1 - u);
+    b.visible = true;
+    b.position.set(r.sx + (cupX - r.sx) * k, at(cupX, cupZ) + 0.05 - (u >= 1 ? Math.min(0.12, (r.t - 1.6) * 0.6) : 0), r.sz + (cupZ - r.sz) * k);
+    if (u >= 1 && r.t - 1.6 < dt) sound("rim", { gain: 0.5 });
+    if (r.t > 2.2) {
+      r.t = -1;
+      b.visible = false;
+      showToast(korea ? "In the hole! Play the Pine Terraces at the pavilion (K)." : "In the hole! Play The Foothills at the pavilion (K).");
+    }
   });
+  const holeOut = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    const r = rolling.current;
+    if (r.t >= 0) return;
+    // From where the green was clicked (or its far edge), toward the cup.
+    r.sx = e.point.x;
+    r.sz = e.point.z;
+    if (Math.hypot(r.sx - cupX, r.sz - cupZ) < 1) {
+      r.sx = gx - grx * 0.7;
+      r.sz = gz + grz * 0.3;
+    }
+    r.t = 0;
+    sound("tap", { gain: 0.35 });
+  };
+  const tip = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    const r = rolling.current;
+    showToast(TIPS[r.tip++ % TIPS.length]);
+  };
+  const play = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    useGame.getState().go("golf");
+  };
+  const grass = korea ? "#5aa547" : "#5ca946";
+  const surface = korea ? "#9ee07e" : "#a3e47f";
   return (
     <>
       <StaticBatch id={`golf-corner-${world}`}>
-        {/* Putting green: collar, surface, cup. */}
-        <Cylinder
-          p={[gx, gy + 0.02, gz]}
-          s={[grx * 2 + 0.6, 0.04, grz * 2 + 0.6]}
-          c={korea ? "#5aa547" : "#5ca946"}
-        />
-        <Cylinder
-          p={[gx, gy + 0.045, gz]}
-          s={[grx * 2, 0.04, grz * 2]}
-          c={korea ? "#86d668" : "#8bdb68"}
-        />
-        <Cylinder
-          p={[gx + grx * 0.35, gy + 0.07, gz - grz * 0.2]}
-          s={[0.14, 0.01, 0.14]}
-          c="#2c3a2c"
-        />
-        <Cylinder
-          p={[gx + grx * 0.35, gy + 1.8, gz - grz * 0.2]}
-          s={[0.05, 3.6, 0.05]}
-          c="#f2efe6"
-        />
-        <Ball
-          p={[gx - grx * 0.4, gy + 0.1, gz + grz * 0.3]}
-          s={[0.05, 0.05, 0.05]}
-          c="#ffffff"
-        />
-        {/* A bunker with its grass lip. */}
-        <Cylinder
-          p={[bx, at(bx, bz) + 0.02, bz]}
-          s={[brx * 2 + 0.4, 0.04, brz * 2 + 0.4]}
-          c="#57903a"
-        />
-        <Cylinder
-          p={[bx, at(bx, bz) + 0.04, bz]}
-          s={[brx * 2, 0.04, brz * 2]}
-          c="#f4ead0"
-        />
-        {/* A striped practice tee: mown bands, markers, a ball on a peg. */}
-        {Array.from({ length: n }, (_, i) => (
-          <Box
-            key={i}
-            sharp
-            p={[tx - tw / 2 + (i + 0.5) * (tw / n), ty + 0.02, tz]}
-            s={[tw / n, 0.04, td]}
-            c={i % 2 ? "#73bd47" : "#86cf55"}
-          />
+        {/* A cart path from the parked cart to the green. */}
+        {(() => {
+          const [ax, az, ex, ez] = L.path;
+          const len = Math.hypot(ex - ax, ez - az);
+          return <Box sharp p={[(ax + ex) / 2, at((ax + ex) / 2, (az + ez) / 2) + 0.015, (az + ez) / 2]} s={[1.3, 0.03, len]} r={[0, Math.atan2(ex - ax, ez - az), 0]} c="#d9cdb0" />;
+        })()}
+        {/* The striped approach, tee box to chipping flag. */}
+        {Array.from({ length: stripes }, (_, i) => {
+          const a = Math.min(f0, f1),
+            w = Math.abs(f1 - f0) / stripes;
+          return <Box key={i} sharp p={[a + (i + 0.5) * w, at(a + (i + 0.5) * w, fz) + 0.02, fz]} s={[w, 0.04, fw]} c={i % 2 ? "#78c24a" : "#8fd35c"} />;
+        })}
+        {/* Chipping green and its flagstick. */}
+        <Ball p={[hx, hy + 0.02, hz]} s={[hrx + 0.4, 0.09, hrz + 0.4]} c={grass} />
+        <Ball p={[hx, hy + 0.05, hz]} s={[hrx, 0.09, hrz]} c={surface} />
+        <Cylinder p={[hx + 0.3, hy + 0.11, hz]} s={[0.13, 0.01, 0.13]} c="#2c3a2c" />
+        <Cylinder p={[hx + 0.3, hy + 1.3, hz]} s={[0.04, 2.5, 0.04]} c="#f2efe6" />
+        {/* The bunker and its grassy lip. */}
+        <Ball p={[bx, at(bx, bz) + 0.03, bz]} s={[brx + 0.35, 0.12, brz + 0.35]} c="#57903a" />
+        <Ball p={[bx, at(bx, bz) + 0.05, bz]} s={[brx, 0.1, brz]} c="#f4ead0" />
+        {/* Practice balls on the green and a ball on a tee. */}
+        {[
+          [-0.55, 0.3],
+          [-0.3, -0.45],
+          [0.1, 0.55],
+          [-0.75, -0.1],
+        ].map(([u, v], i) => (
+          <Ball key={i} p={[gx + u * grx, at(gx + u * grx, gz + v * grz) + 0.17, gz + v * grz]} s={[0.05, 0.05, 0.05]} c="#ffffff" />
         ))}
-        {[-1, 1].map((sd) => (
-          <Box
-            key={sd}
-            p={[tx + tw * 0.32, ty + 0.09, tz + sd * td * 0.32]}
-            s={[0.24, 0.1, 0.14]}
-            c={korea ? "#4f86cc" : "#c8463a"}
-          />
-        ))}
-        <Cylinder
-          p={[tx + tw * 0.38, ty + 0.07, tz]}
-          s={[0.02, 0.08, 0.02]}
-          c="#f4f1e8"
-        />
-        <Ball
-          p={[tx + tw * 0.38, ty + 0.13, tz]}
-          s={[0.045, 0.045, 0.045]}
-          c="#ffffff"
-        />
         {/* The parked cart. */}
         <group position={[cx, at(cx, cz), cz]} rotation={[0, cr, 0]}>
-          {[-0.56, 0.56].map((x) =>
-            [-0.78, 0.8].map((z) => (
-              <Cylinder
-                key={`${x}${z}`}
-                p={[x, 0.22, z]}
-                s={[0.44, 0.16, 0.44]}
-                r={[0, 0, Math.PI / 2]}
-                c="#26282a"
-              />
-            )),
-          )}
+          {[-0.56, 0.56].map((x) => [-0.78, 0.8].map((z) => <Cylinder key={`${x}${z}`} p={[x, 0.22, z]} s={[0.44, 0.16, 0.44]} r={[0, 0, Math.PI / 2]} c="#26282a" />))}
           <Box p={[0, 0.48, 0]} s={[1.18, 0.32, 2.3]} c="#f1efe8" />
           <Box p={[0, 0.82, 0.86]} s={[1.14, 0.42, 0.58]} c="#f1efe8" />
           <Box p={[0, 0.75, -0.12]} s={[1.06, 0.16, 0.56]} c="#3a3f44" />
           <Box p={[0, 1.08, -0.42]} s={[1.06, 0.5, 0.1]} c="#3a3f44" />
-          {[-0.52, 0.52].map((x) =>
-            [-0.46, 0.62].map((z) => (
-              <Cylinder
-                key={`p${x}${z}`}
-                p={[x, 1.45, z]}
-                s={[0.06, 1.1, 0.06]}
-                c="#c9ccd0"
-              />
-            )),
-          )}
-          <Box
-            p={[0, 2.03, 0.08]}
-            s={[1.3, 0.08, 1.7]}
-            c={korea ? "#2f4f7a" : "#2f6b3f"}
-          />
-          <Cylinder
-            p={[0.2, 1.05, -0.92]}
-            s={[0.32, 0.85, 0.32]}
-            r={[-0.35, 0, 0]}
-            c={korea ? "#2f4f7a" : "#8c2a24"}
-          />
+          {[-0.52, 0.52].map((x) => [-0.46, 0.62].map((z) => <Cylinder key={`p${x}${z}`} p={[x, 1.45, z]} s={[0.06, 1.1, 0.06]} c="#c9ccd0" />))}
+          <Box p={[0, 2.03, 0.08]} s={[1.3, 0.08, 1.7]} c={korea ? "#2f4f7a" : "#2f6b3f"} />
+          <Cylinder p={[0.2, 1.05, -0.92]} s={[0.32, 0.85, 0.32]} r={[-0.35, 0, 0]} c={korea ? "#2f4f7a" : "#8c2a24"} />
         </group>
       </StaticBatch>
-      {/* The flag flutters (outside the batch so it can move). */}
-      <group ref={flag} position={[gx + grx * 0.35, gy + 3.3, gz - grz * 0.2]}>
-        <Box
-          p={[0.5, 0, 0]}
-          s={[0.95, 0.58, 0.03]}
-          c={korea ? "#e04a3a" : "#f0c43c"}
-          sharp
-        />
+      {/* Click the green: a mini-putt into the cup. */}
+      <group onClick={holeOut}>
+        <Ball p={[gx, gy + 0.03, gz]} s={[grx + 0.6, 0.12, grz + 0.6]} c={grass} />
+        <Ball p={[gx, gy + 0.06, gz]} s={[grx, 0.14, grz]} c={surface} />
+        <Cylinder p={[cupX, cy + 0.2, cupZ]} s={[0.16, 0.012, 0.16]} c="#1c241b" />
+        <Cylinder p={[cupX, cy + 0.21, cupZ]} s={[0.3, 0.006, 0.3]} c="#ffffff" />
+        <Cylinder p={[cupX, cy + 2, cupZ]} s={[0.05, 3.6, 0.05]} c="#f2efe6" />
+      </group>
+      <group ref={putt} visible={false}>
+        <Ball p={[0, 0.05, 0]} s={[0.06, 0.06, 0.06]} c="#ffffff" />
+      </group>
+      {/* Click the tee box: start a round. */}
+      <group onClick={play}>
+        <Box p={[tx, ty + 0.06, tz]} s={[1.8, 0.12, 1.8]} c="#86cf55" />
+        {[-1, 1].map((sd) => (
+          <Box key={sd} p={[tx - 0.4, ty + 0.17, tz + sd * 0.6]} s={[0.24, 0.1, 0.14]} c={korea ? "#4f86cc" : "#c8463a"} />
+        ))}
+        <Cylinder p={[tx - 0.55, ty + 0.16, tz]} s={[0.02, 0.08, 0.02]} c="#f4f1e8" />
+        <Ball p={[tx - 0.55, ty + 0.22, tz]} s={[0.05, 0.05, 0.05]} c="#ffffff" />
+      </group>
+      {/* Click the bag: a tip. */}
+      <group onClick={tip} position={[L.bag[0], at(L.bag[0], L.bag[1]), L.bag[1]]}>
+        <Cylinder p={[0, 0.45, 0]} s={[0.3, 0.85, 0.3]} r={[0.12, 0, 0.1]} c={korea ? "#2f4f7a" : "#8c2a24"} />
+        {[-0.07, 0.05, 0.1].map((dx, i) => (
+          <Cylinder key={i} p={[dx, 1.02, (i - 1) * 0.06]} s={[0.04, 0.4, 0.04]} c="#c9ccd0" />
+        ))}
+      </group>
+      {/* The flags flutter (outside the batch so they can move). */}
+      <group ref={flag} position={[cupX, cy + 3.5, cupZ]}>
+        <Box p={[0.5, 0, 0]} s={[0.95, 0.58, 0.03]} c={korea ? "#e04a3a" : "#f0c43c"} sharp />
+      </group>
+      <group ref={flag2} position={[hx + 0.3, hy + 2.35, hz]}>
+        <Box p={[0.32, 0, 0]} s={[0.6, 0.38, 0.03]} c={korea ? "#f0c43c" : "#e04a3a"} sharp />
       </group>
     </>
   );

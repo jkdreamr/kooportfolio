@@ -133,7 +133,7 @@
    ],
    "low": 0.35,
    "what": [
-    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+    "scene-root Torus #e8c26e 2.83x0.1x2.83"
    ],
    "at": [
     0,
@@ -150,7 +150,7 @@
    ],
    "low": 0.35,
    "what": [
-    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+    "scene-root Torus #e8c26e 2.83x0.1x2.83"
    ],
    "at": [
     0,
@@ -201,7 +201,7 @@
    ],
    "low": 0.35,
    "what": [
-    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+    "scene-root Torus #e8c26e 2.83x0.1x2.83"
    ],
    "at": [
     0,
@@ -218,7 +218,7 @@
    ],
    "low": 0.35,
    "what": [
-    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+    "scene-root Torus #e8c26e 2.83x0.1x2.83"
    ],
    "at": [
     0,
@@ -484,7 +484,7 @@
    ],
    "low": 1.63,
    "what": [
-    "character-rig<scene-root Sphere 0.73x0.63x0.69",
+    "character-rig<scene-root Sphere 0.73x0.64x0.69",
     "character-rig<scene-root Sphere 0.69x0.66x0.65",
     "character-rig<scene-root Lathe 0.16x0.17x0.18"
    ],
@@ -803,21 +803,37 @@
  ],
  "gym": [
   {
-   "cells": 4,
+   "cells": 1,
    "box": [
     -7,
+    -7,
+    9.25,
+    9.25
+   ],
+   "low": 0.51,
+   "what": [
+    "gym-regulars<gym-floor Cylinder 0.12x0.4x0.4"
+   ],
+   "at": [
+    -7.02,
+    9.2
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -6.5,
     -6.25,
     9.25,
     9.25
    ],
-   "low": 0.43,
+   "low": 0.36,
    "what": [
-    "gym-regulars<gym-floor Lathe 0.28x0.28x0.11",
-    "gym-regulars<gym-floor Lathe 0.43x0.4x0.32",
-    "gym-regulars<gym-floor Sphere 0.51x0.5x0.4"
+    "gym-regulars<gym-floor Lathe 0.29x0.28x0.11",
+    "gym-regulars<gym-floor Lathe 0.35x0.26x0.32"
    ],
    "at": [
-    -6.31,
+    -6.3,
     9.26
    ]
   },
@@ -865,10 +881,10 @@
     1.25,
     1.25
    ],
-   "low": 0.53,
+   "low": 0.59,
    "what": [
-    "gym-floor<scene-root Box 0.38x0.12x0.06",
-    "gym-floor<scene-root Box 0.38x0.08x0.06"
+    "gym-floor<scene-root Box 0.38x0.07x0.06",
+    "gym-floor<scene-root Box 0.38x0.16x0.06"
    ],
    "at": [
     12.35,
@@ -1364,186 +1380,6 @@
    "at": [
     -2.21,
     5.15
-   ]
-  }
- ],
- "theater-korea": [
-  {
-   "cells": 3,
-   "box": [
-    -14.25,
-    -14,
-    -11,
-    -10.75
-   ],
-   "low": 0.43,
-   "what": [
-    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
-   ],
-   "at": [
-    -14.18,
-    -10.93
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    -9.75,
-    -9.5,
-    -7.25,
-    -6.75
-   ],
-   "low": 1.95,
-   "what": [
-    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
-    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
-   ],
-   "at": [
-    -9.8,
-    -7
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    -9.75,
-    -9.5,
-    -0.25,
-    0.25
-   ],
-   "low": 1.95,
-   "what": [
-    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
-    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
-   ],
-   "at": [
-    -9.8,
-    0
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    -9.75,
-    -9.5,
-    6.75,
-    7.25
-   ],
-   "low": 1.95,
-   "what": [
-    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
-    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
-   ],
-   "at": [
-    -9.8,
-    7
-   ]
-  },
-  {
-   "cells": 6,
-   "box": [
-    -3.5,
-    -3.25,
-    -16,
-    -15.5
-   ],
-   "low": 0.41,
-   "what": [
-    "room-life-static<scene-root Cylinder 0.72x0.09x0.75"
-   ],
-   "at": [
-    -3.37,
-    -15.72
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    9.5,
-    9.75,
-    -7.25,
-    -6.75
-   ],
-   "low": 1.95,
-   "what": [
-    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
-    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
-   ],
-   "at": [
-    9.8,
-    -7
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    9.5,
-    9.75,
-    -0.25,
-    0.25
-   ],
-   "low": 1.95,
-   "what": [
-    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
-    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
-   ],
-   "at": [
-    9.8,
-    0
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    9.5,
-    9.75,
-    6.75,
-    7.25
-   ],
-   "low": 1.95,
-   "what": [
-    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
-    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
-   ],
-   "at": [
-    9.8,
-    7
-   ]
-  },
-  {
-   "cells": 4,
-   "box": [
-    13.5,
-    13.75,
-    1.25,
-    1.5
-   ],
-   "low": 0.43,
-   "what": [
-    "room-life-static<scene-root Cylinder 0.46x0.04x0.48"
-   ],
-   "at": [
-    13.6,
-    1.4
-   ]
-  }
- ],
- "cognition": [
-  {
-   "cells": 4,
-   "box": [
-    8,
-    8.25,
-    -11,
-    -10.75
-   ],
-   "low": 0.43,
-   "what": [
-    "room-life-static<scene-root Cylinder 0.58x0.04x0.59"
-   ],
-   "at": [
-    8.09,
-    -10.86
    ]
   }
  ]
