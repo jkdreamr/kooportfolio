@@ -1024,21 +1024,31 @@ export function SubwayStation() {
         const off = -(run % 12);
         for (let i = -2; i < 9; i++) {
           const zc = -24 + i * 6 + (off % 6) + 6;
-          const hidden = stationZ !== null && zc > stationZ - 26 && zc < stationZ + 26;
-          const sc = hidden ? 0 : 1;
+          // Walls give way wherever the station is drawn; the track bed only
+          // where the station's own track (z -26..23 in its frame) fully
+          // covers the segment, so the two always overlap and never leave a
+          // hole. Segments are 6.1 m on a 6 m pitch (overlapping seams); the
+          // tunnel floor sits a centimetre under the station's.
+          const wallHide = stationZ !== null && zc > stationZ - 26 && zc < stationZ + 26;
+          const trackHide = stationZ !== null && zc - 3.05 >= stationZ - 26 && zc + 3.05 <= stationZ + 23;
+          let sc = wallHide ? 0 : 1;
           const put = (x: number, y: number, z: number, w: number, h: number, d: number, color: string) => {
             m.compose(v.set(x, y, z), q.identity(), s.set(w * sc, h * sc, d * sc));
             parts.setMatrixAt(k, m);
             parts.setColorAt(k++, scratch.c.set(color));
           };
-          put(4.55, 1.3, zc, 0.3, 5.2, 5.9, "#6d6a64");
-          put(4.72, 2.2, zc, 0.06, 0.08, 5.9, "#30343a");
-          put(4.72, 1.9, zc, 0.06, 0.08, 5.9, "#30343a");
-          put(8.65, -0.5, zc, 0.3, 1.8, 5.9, "#4a4640");
-          put(6.7, -1.35, zc, 4.0, 0.1, 5.9, "#2f2f31");
+          put(4.55, 1.3, zc, 0.3, 5.2, 6.1, "#6d6a64");
+          put(4.72, 2.2, zc, 0.06, 0.08, 6.1, "#30343a");
+          put(4.72, 1.9, zc, 0.06, 0.08, 6.1, "#30343a");
+          put(8.65, -0.5, zc, 0.3, 1.8, 6.1, "#4a4640");
+          // Earth beside the tunnel on the camera side (no view of the void).
+          put(12.6, -0.6, zc, 7.6, 1.8, 6.1, "#4a4640");
+          sc = trackHide ? 0 : 1;
+          put(6.65, -1.36, zc, 4.3, 0.1, 6.1, "#2f2f31");
           for (const zz of [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4]) put(6.7, -1.27, zc + zz, 2.3, 0.08, 0.22, "#5b534b");
-          for (const dx of [-0.75, 0.75]) put(6.7 + dx, -1.18, zc, 0.08, 0.14, 6.02, "#9a9ca0");
-          put(7.82, -1.2, zc, 0.1, 0.1, 6.02, "#6f6a5a");
+          for (const dx of [-0.75, 0.75]) put(6.7 + dx, -1.18, zc, 0.08, 0.14, 6.1, "#9a9ca0");
+          put(7.82, -1.2, zc, 0.1, 0.1, 6.1, "#6f6a5a");
+          sc = wallHide ? 0 : 1;
           put(4.74, 0.7, zc + 2.6, 0.08, 0.6, 0.2, "#8d9499");
           const lz = -24 + i * 12 + off + 12;
           const lh = stationZ !== null && lz > stationZ - 26 && lz < stationZ + 26;

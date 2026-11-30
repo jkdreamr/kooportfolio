@@ -163,7 +163,8 @@ export function stationParts(): Part[] {
       z0 = -26,
       zc = (z0 + z1) / 2,
       len = z1 - z0;
-    add(t([xc, -1.35, zc], [3.5, 0.1, len], C.trench));
+    // Wall to wall: from under the platform deck to the cut wall / track wall.
+    add(t([s < 0 ? -6.8 : 6.8, -1.35, zc], [3.8, 0.1, len], C.trench));
     for (const dx of [-RAIL_HALF, RAIL_HALF]) add(t([xc + dx, -1.18, zc], [0.08, 0.14, len], C.rail));
     add(t([xc + s * 1.12, -1.2, zc], [0.1, 0.1, len], "#6f6a5a"));
     for (let z = z1 - 0.4; z > z0; z -= 0.8) add(t([xc, -1.27, z], [2.3, 0.08, 0.22], C.sleeper));
@@ -172,6 +173,9 @@ export function stationParts(): Part[] {
   add(b([-8.6, 1.9, -10.6], [0.2, 6.6, 25.2], C.wall));
   // The near cut wall of the east trench (low).
   add(t([8.6, -0.7, -1.5], [0.2, 1.4, 49], C.cut));
+  // The ground beside the east trench, cut level with the platform, so
+  // nothing next to the train looks into the void.
+  add(t([12.6, -0.75, -1.5], [7.8, 1.5, 49], C.cut));
   // End wall with the tunnel mouth of the west track.
   add(b([-1.75, 1.9, -23.3], [13.7, 6.6, 0.4], C.wall));
   add(b([PROPS.platformVending.x, 1.0, PROPS.platformVending.z - 0.1], [0.9, 2.0, 0.8], "#346db3"));
