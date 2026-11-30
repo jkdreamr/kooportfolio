@@ -192,12 +192,15 @@ function table(x: number, z: number) {
 }
 
 // The open sandstone carpet unifies the district without a bulky floating plinth.
-box(0, 0.1, 0, 59, 0.18, 70, "#7fa34d");
-box(0, 0.2, -8.5, 34, 0.18, 35, "#d2bd8d");
-box(0, 0.24, 14, 3.4, 0.15, 43, "#e1d0a4");
-box(0, 0.24, 8, 54, 0.15, 3, "#dec99b");
-box(-19, 0.22, -6, 2.2, 0.12, 37, "#d2bd8d");
-box(19, 0.22, -6, 2.2, 0.12, 37, "#d2bd8d");
+// Ground carpets are plain blocks: the unit chamfer, scaled 30-40 m across,
+// became a metres-wide sloped rim that read as a raised slab on high tier.
+const carpet = (x: number, y: number, z: number, w: number, h: number, d: number, c: string) => part("block", [x, y, z], [w, h, d], c, [0, 0, 0]);
+carpet(0, 0.1, 0, 59, 0.18, 70, "#7fa34d");
+carpet(0, 0.2, -8.5, 34, 0.18, 35, "#d2bd8d");
+carpet(0, 0.24, 14, 3.4, 0.15, 43, "#e1d0a4");
+carpet(0, 0.24, 8, 54, 0.15, 3, "#dec99b");
+carpet(-19, 0.22, -6, 2.2, 0.12, 37, "#d2bd8d");
+carpet(19, 0.22, -6, 2.2, 0.12, 37, "#d2bd8d");
 
 // Quad: sandstone wings, a continuous roofed arcade, and a framed open entrance.
 hall("westWing", 3.8);
