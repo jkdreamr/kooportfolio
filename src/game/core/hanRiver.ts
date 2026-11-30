@@ -30,6 +30,22 @@ export const FERRY_WIDTH = 2;
 /** Its pier on the south bank and where visitors board. */
 export const FERRY_PIER_X = 20;
 export const FERRY_BOARD: readonly [number, number] = [FERRY_PIER_X, 45.3];
+/** K answers anywhere along the pier and the docked boat, by footprint
+ * ([cx, cz, halfX, halfZ], the deck drawn by world/korea/HanRiverLife), not
+ * only at its bank end: the same reach as the other doorless things. */
+export const FERRY_ZONES: readonly (readonly [number, number, number, number])[] = [
+  [FERRY_PIER_X, 42.75, 1.3, 1.95],
+  [FERRY_PIER_X, FERRY_LANE_Z, FERRY_LENGTH / 2, 1],
+];
+export const FERRY_REACH = 1.6;
+/** Within reach of the pier or the boat alongside it. */
+export function nearFerry(x: number, z: number) {
+  for (const [cx, cz, hx, hz] of FERRY_ZONES)
+    if (Math.hypot(Math.max(0, Math.abs(x - cx) - hx), Math.max(0, Math.abs(z - cz) - hz)) < FERRY_REACH) return true;
+  return false;
+}
+/** On the pier's deck (not the bank). */
+export const onPier = (x: number, z: number) => Math.abs(x - FERRY_PIER_X) < 1.3 && z < 44.7;
 /** Where a rider stands on the aft deck (ferry-local z). */
 export const FERRY_RIDER_Z = -1.55;
 const EAST = Math.PI / 2,

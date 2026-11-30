@@ -189,6 +189,8 @@ function tapStall(stall: FoodStall, e: ThreeEvent<PointerEvent>) {
 
 export function FoodMarket() {
   const [near, setNear] = useState<FoodStall | null>(null);
+  // The prompt rides along the counter with the player (half-metre steps).
+  const [promptX, setPromptX] = useState(0);
   const [empty, setEmpty] = useState(true);
   const open = useFoodCard((s) => s.open !== null);
   const timer = useRef(0);
@@ -199,6 +201,11 @@ export function FoodMarket() {
     timer.current = 0;
     const stall = stallHere() ?? null;
     setNear((old) => (old === stall ? old : stall));
+    if (stall) {
+      const [cx, , hx] = stall.zone;
+      const x = stall.id === "hansik" || stall.id === "pocha" ? stall.prompt[0] : Math.round(Math.max(cx - hx, Math.min(cx + hx, runtime.x)) * 2) / 2;
+      setPromptX((old) => (old === x ? old : x));
+    }
     const free = !carriedIn("korea", useActivities.getState().play);
     setEmpty((old) => (old === free ? old : free));
     if (pending.stall) {
@@ -261,7 +268,7 @@ export function FoodMarket() {
         />
       ))}
       {near && !open && (
-        <Html position={[near.prompt[0], 2.2, near.prompt[1]]} center zIndexRange={[19, 0]}>
+        <Html position={[promptX, 2.2, near.prompt[1]]} center zIndexRange={[19, 0]}>
           <button
             type="button"
             className="side-quest-action"

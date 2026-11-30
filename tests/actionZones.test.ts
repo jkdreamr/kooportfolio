@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { actionZones, airportZone, boxGap, canStand, doorsInWorld, landmarkActionAt, ZONE_REACH } from "../src/game/core/world";
 import { isNearPhotoBooth, PHOTO_BOOTH_ORIGIN } from "../src/game/core/photoBoothLayout";
 import { WORLD_IDS } from "../src/game/core/worlds";
+import { FERRY_BOARD, FERRY_REACH, FERRY_ZONES, nearFerry } from "../src/game/core/hanRiver";
+import { FOOD_REACH, FOOD_STALLS, foodStallAt } from "../src/game/world/korea/food/stalls";
 
 /**
  * Doorless things (the bulletin board, the golf pavilion, the airport, the
@@ -70,5 +72,43 @@ describe("doorless things answer from all round them", () => {
       const ids = actionZones(world).map(([id]) => id);
       for (const door of doorsInWorld(world)) expect(ids).not.toContain(door.id);
     }
+  });
+
+  it("the ferry answers along the pier and the boat alongside it", () => {
+    // The old prompt point still works, from the bank end.
+    expect(nearFerry(...FERRY_BOARD)).toBe(true);
+    let reachable = 0;
+    for (const zone of FERRY_ZONES)
+      for (const side of around(zone))
+        for (const [x, z] of side) {
+          if (!canStand(x, z, "korea")) continue;
+          reachable++;
+          expect(nearFerry(x, z), `${x.toFixed(1)},${z.toFixed(1)}`).toBe(true);
+        }
+    // The pier's two long sides and the bank end at least.
+    expect(reachable).toBeGreaterThan(8);
+    // Out along the promenade, it is quiet.
+    const [cx, cz, hx] = FERRY_ZONES[0];
+    expect(nearFerry(cx + hx + FERRY_REACH + 1, cz + 2.5)).toBe(false);
+  });
+
+  it.each(FOOD_STALLS.map((s) => [s.id, s] as const))("food %s answers along its whole counter front", (id, stall) => {
+    const [cx, cz, hx, hz] = stall.zone;
+    // Every standable point 1 m in front of the counter, end to end.
+    let front = 0;
+    for (let t = -1; t <= 1; t += 0.125) {
+      const x = cx + t * hx,
+        z = cz + hz + 1;
+      if (!canStand(x, z, "korea")) continue;
+      front++;
+      expect(foodStallAt(x, z)?.id, `${id} at ${x.toFixed(1)},${z.toFixed(1)}`).toBe(id);
+    }
+    expect(front, `${id}: standable front`).toBeGreaterThan(id === "pocha" ? 3 : 8);
+    // From any other reachable side, some stall answers (the nearest).
+    for (const side of around(stall.zone))
+      for (const [x, z] of side) if (canStand(x, z, "korea")) expect(foodStallAt(x, z), `${id} at ${x.toFixed(1)},${z.toFixed(1)}`).toBeDefined();
+    // The old prompt point is inside reach; well beyond the counter, quiet.
+    expect(foodStallAt(...stall.prompt)?.id).toBe(id);
+    expect(foodStallAt(cx, cz + hz + FOOD_REACH + 1.5)?.id).not.toBe(id);
   });
 });

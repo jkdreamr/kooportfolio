@@ -36,6 +36,8 @@ import {
   RAMEN_COOKER,
   SWANS,
   canBoard,
+  nearFerry,
+  onPier,
   showLeft,
   startFountainShow,
   ferryAt,
@@ -596,7 +598,8 @@ const turnToward = (from: number, to: number, step: number) => {
 };
 function riderBoard(f: FerryState) {
   Object.assign(rider, { x: runtime.x, z: runtime.z, heading: runtime.heading, onDeck: false, sit: true, seat: 0, rail: 0, walk: 0, lift: 0, done: null });
-  rider.route = [PIER_TIP, DECK_IN, FRONT_SPOT];
+  // From the bank (or anywhere along the pier's reach) by way of the pier.
+  rider.route = onPier(runtime.x, runtime.z) ? [PIER_TIP, DECK_IN, FRONT_SPOT] : [PIER_END, PIER_TIP, DECK_IN, FRONT_SPOT];
   rider.fx = f.x;
   rider.fz = f.z;
   rider.fh = f.heading;
@@ -1402,7 +1405,7 @@ export function HanRiverLife() {
     }
     let next: Prompt = null;
     if (freeHere() && !useGame.getState().near) {
-      if (near(FERRY_BOARD, 2.2)) next = { kind: "ferry", ready: readyToBoard(ferryNow), wait: Math.ceil(ferryNow.backIn) };
+      if (nearFerry(runtime.x, runtime.z)) next = { kind: "ferry", ready: readyToBoard(ferryNow), wait: Math.ceil(ferryNow.backIn) };
       else if (near(SHOW_SPOT, 3)) next = { kind: "show", running: Math.ceil(showLeft(t, night)) };
       else {
         const e = entranceNear(runtime.x, runtime.z);
@@ -1477,7 +1480,7 @@ export function HanRiverLife() {
   // Decided by where the player stands, not by the polled prompt: the
   // prompt can be a frame stale.
   const act = () => {
-    if (near(FERRY_BOARD, 2.2)) return board();
+    if (nearFerry(runtime.x, runtime.z)) return board();
     const e = entranceNear(runtime.x, runtime.z);
     if (e) return goDown(e.station);
     if (!near(SHOW_SPOT, 3)) return;
@@ -1500,7 +1503,7 @@ export function HanRiverLife() {
         useGame.getState().near
       )
         return;
-      const onPier = near(FERRY_BOARD, 2.2),
+      const onPier = nearFerry(runtime.x, runtime.z),
         onBridge = near(SHOW_SPOT, 3);
       if (!onPier && !onBridge && !entranceNear(runtime.x, runtime.z)) return;
       e.preventDefault();

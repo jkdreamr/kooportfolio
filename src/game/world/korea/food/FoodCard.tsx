@@ -173,7 +173,8 @@ export function FoodCard() {
             type="button"
             className="primary-button"
             disabled={!h.ok}
-            style={{ margin: 0, opacity: h.ok ? 1 : 0.6 }}
+            // The deeper green: #faf6df on it is 5.3:1 (the default is 4.2).
+            style={{ margin: 0, opacity: h.ok ? 1 : 0.6, background: "#566d44", color: "#faf6df" }}
             onClick={() => {
               if (buy(food)) close();
             }}
