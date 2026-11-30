@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { sculptedMaterial } from "../../world/Surface";
 import { StaticBatch } from "../../world/StaticBatch";
 import { Ball, Box, Cylinder } from "../../world/Models";
-import { fairwayHalf, heightAt, holeBounds, LATTICE, polygonDistance, stationOf, surfaceAt, teeBoxes, treeIndex, treesOf, waterLevelOf } from "../../core/golf/terrain";
+import { fairwayHalf, heightAt, holeBounds, holeLength, LATTICE, polygonDistance, stationOf, surfaceAt, teeBoxes, treeIndex, treesOf, waterLevelOf } from "../../core/golf/terrain";
 import { cellKey } from "../../core/golf/simulate";
 import type { CourseId, Hole, Surface, Tree } from "../../core/golf/types";
 import type { Tier } from "../../../stage/contract";
@@ -418,7 +418,52 @@ function buildApron(hole: Hole, course: CourseId) {
     colors[i * 3 + 2] = col.b;
   }
   g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return keepTargets(g, x0, y + 10, z0);
+  const cliff = hole.sides.left === "cliff" ? -1 : hole.sides.right === "cliff" ? 1 : 0;
+  return keepTargets(cliff ? withGorgeSide(g, hole, cliff, y, wood) : g, x0, y + 10, z0);
+}
+
+/** A cliff hole looks out over a drop to an apron far below, where the
+ * engine's height haze (below y -2.5) turns it white. Across the gorge,
+ * a forested hillside rises back up to the tee's horizon (outside the
+ * bounds, scenery only), merged into the apron mesh: no extra draw. */
+function withGorgeSide(ring: THREE.BufferGeometry, hole: Hole, side: number, floor: number, wood: THREE.Color) {
+  const L = holeLength(hole);
+  const top = Math.max(heightAt(hole, hole.tee[0], hole.tee[1]), heightAt(hole, hole.green.x, hole.green.z)) + 8;
+  const rows = 7;
+  const pos: number[] = [],
+    colors: number[] = [];
+  const cols: number[] = [];
+  for (let s = -80; s <= L + 80; s += 12) {
+    cols.push(s);
+    for (let j = 0; j < rows; j++) {
+      const k = j / (rows - 1);
+      const p = pointOnLine(hole, Math.min(L, Math.max(0, s)), side * (hole.bounds + 70 + j * 28)) ?? [0, 0];
+      const along = s < 0 ? s : s > L ? s - L : 0;
+      const x = p[0],
+        z = p[1] - along;
+      const bump = 1 + 0.12 * Math.sin(s * 0.05 + j) + 0.08 * Math.sin(s * 0.13);
+      pos.push(x, floor + (top - floor) * THREE.MathUtils.smoothstep(k, 0, 1) * bump, z);
+      col.set("#24472a").lerp(wood, 0.3 + 0.3 * (0.5 + 0.5 * vary(x * 0.11, z * 0.11)));
+      colors.push(col.r, col.g, col.b);
+    }
+  }
+  const idx: number[] = [];
+  const base = ring.attributes.position.count;
+  for (let c = 0; c + 1 < cols.length; c++)
+    for (let j = 0; j + 1 < rows; j++) {
+      const a = base + c * rows + j,
+        b = base + (c + 1) * rows + j;
+      idx.push(a, a + 1, b, b, a + 1, b + 1, a, b, a + 1, b, b + 1, a + 1);
+    }
+  const rp = ring.attributes.position.array as Float32Array,
+    rc = ring.attributes.color.array as Float32Array;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([...rp, ...pos], 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute([...rc, ...colors], 3));
+  g.setIndex([...Array.from(ring.index!.array as ArrayLike<number>), ...idx]);
+  g.computeVertexNormals();
+  ring.dispose();
+  return g;
 }
 
 export function apronHeight(hole: Hole) {
@@ -1290,17 +1335,26 @@ export function GolfHole({ hole, course, tier }: { hole: Hole; course: CourseId;
     m.polygonOffsetUnits = -2;
     return m;
   }, []);
+  const terrain = useMemo(() => buildTerrain(hole, course, CELL[tier]), [hole, course, tier]);
   // The apron to the horizon: vertex-coloured (the terrain's own program)
   // so it keeps its colour through the fog; on Korea's cliff holes the drop
   // reads as forest far below, not a pale void.
   const apronGeo = useMemo(() => buildApron(hole, course), [hole, course]);
-  const fogSt = useFogColour((fog) => unfogGeometry(apronGeo, fog));
+  // The terrain too: where it falls away below the engine's height haze
+  // (Korea's cliff edges) it would otherwise go white.
+  useMemo(() => {
+    const b = holeBounds(hole, 0);
+    keepTargets(terrain, (b.minX + b.maxX) / 2, apronHeight(hole) + 10, (b.minZ + b.maxZ) / 2);
+  }, [terrain, hole]);
+  const fogSt = useFogColour((fog) => {
+    unfogGeometry(apronGeo, fog);
+    unfogGeometry(terrain, fog);
+  });
   useEffect(() => {
     fogSt.current.hex = -1;
     fogSt.current.t = 1;
     return () => apronGeo.dispose();
-  }, [apronGeo, fogSt]);
-  const terrain = useMemo(() => buildTerrain(hole, course, CELL[tier]), [hole, course, tier]);
+  }, [apronGeo, terrain, fogSt]);
   const detail = useMemo(() => buildDetail(hole, course, false), [hole, course]);
   const greenGeo = useMemo(() => buildDetail(hole, course, true), [hole, course]);
   const greenMaterial = useMemo(() => {

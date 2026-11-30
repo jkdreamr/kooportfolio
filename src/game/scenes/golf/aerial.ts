@@ -1,7 +1,9 @@
 /**
- * Aerial perspective on our own terms. The engine's golf fog (linear,
- * 320 → 2600 m, the horizon colour) washes everything past a kilometre to
- * the same grey, whatever colour it was given. Far scenery here stores the
+ * Aerial perspective on our own terms. The engine's fog (world/env/
+ * atmosphere.ts: a smoothstep over view depth, golf 320 → 2600 m, plus a
+ * height haze that thickens below y −2.5 toward −30, up to 72 %) washes the
+ * far ranges and anything low (an apron far below a cliff) to the same
+ * grey, whatever colour it was given. Far scenery here stores the
  * colour it should *read* as (already hazed per layer) and its distance
  * from the hole; whenever the fog colour changes, `unfog` writes the vertex
  * or instance colour that the fog will turn back into that target. Colour
@@ -10,6 +12,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
+import { HEIGHT_HAZE } from "../../world/env/atmosphere";
 
 /** The golf fog's range (Game.tsx: presented === "golf"). */
 export const FOG_NEAR = 320,
@@ -18,8 +21,10 @@ export const FOG_NEAR = 320,
 const UNDO = 0.85;
 
 /** Writes into `out` the colour that fog `fog` at distance `d` turns into `target`. */
-export function unfog(target: THREE.Color, d: number, fog: THREE.Color, out: THREE.Color) {
-  const f = Math.min(0.92, Math.max(0, (d - FOG_NEAR) / (FOG_FAR - FOG_NEAR))) * UNDO;
+export function unfog(target: THREE.Color, d: number, y: number, fog: THREE.Color, out: THREE.Color) {
+  const fd = THREE.MathUtils.smoothstep(d, FOG_NEAR, FOG_FAR);
+  const fh = THREE.MathUtils.smoothstep(-y, -HEIGHT_HAZE.top, -HEIGHT_HAZE.bottom) * HEIGHT_HAZE.strength;
+  const f = Math.min(0.92, 1 - (1 - fd) * (1 - fh)) * UNDO;
   const k = 1 / (1 - f);
   out.setRGB(
     Math.min(1, Math.max(0, (target.r - fog.r * f) * k)),
@@ -36,10 +41,11 @@ export function unfogGeometry(g: THREE.BufferGeometry, fog: THREE.Color) {
   const base = g.userData.base as Float32Array | undefined,
     dist = g.userData.dist as Float32Array | undefined;
   const col = g.getAttribute("color") as THREE.BufferAttribute | undefined;
+  const pos = g.getAttribute("position") as THREE.BufferAttribute;
   if (!base || !dist || !col) return;
   for (let i = 0; i < dist.length; i++) {
     tgt.setRGB(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]);
-    unfog(tgt, dist[i], fog, out);
+    unfog(tgt, dist[i], pos.getY(i), fog, out);
     col.setXYZ(i, out.r, out.g, out.b);
   }
   col.needsUpdate = true;
@@ -89,9 +95,10 @@ export function unfogInstances(m: THREE.InstancedMesh, fog: THREE.Color) {
     dist = m.userData.dist as Float32Array | undefined;
   const c = m.instanceColor;
   if (!base || !dist || !c) return;
+  const e = m.instanceMatrix.array as Float32Array;
   for (let i = 0; i < dist.length; i++) {
     tgt.setRGB(base[i * 3], base[i * 3 + 1], base[i * 3 + 2]);
-    unfog(tgt, dist[i], fog, out);
+    unfog(tgt, dist[i], e[i * 16 + 13], fog, out);
     c.setXYZ(i, out.r, out.g, out.b);
   }
   c.needsUpdate = true;

@@ -28,15 +28,15 @@ export const LAYERS: Record<CourseId, Layer[]> = {
   stanford: [
     { r: 1, base: 14, amp: 46, sharp: 0.1, freq: 3, seed: 0.2, low: "#93a447", high: "#c7b257", fold: "#4d6a2f", haze: 0.02, trees: 420, tree: "#3b5a2b" },
     { r: 1.45, base: 34, amp: 70, sharp: 0.2, freq: 4, seed: 1.7, low: "#a7a656", high: "#c2b466", fold: "#5b7340", haze: 0.22, trees: 320, tree: "#435c33" },
-    { r: 1.9, base: 110, amp: 160, sharp: 0.5, freq: 5, seed: 3.1, low: "#3f5f86", high: "#6f8db0", fold: "#2f4a6c", haze: 0.12, trees: 0, tree: "#2f4a6c" },
+    { r: 1.9, base: 110, amp: 160, sharp: 0.5, freq: 5, seed: 3.1, low: "#2c4a73", high: "#557aa3", fold: "#1f3557", haze: 0.05, trees: 0, tree: "#2f4a6c" },
     // A paler range behind the coast range: one more step of depth.
     { r: 2.5, base: 150, amp: 170, sharp: 0.6, freq: 4, seed: 5.3, low: "#9db4cc", high: "#9db4cc", fold: "#93abc4", haze: 0.55, trees: 0, tree: "#9db4cc", ghost: true },
   ],
   korea: [
     { r: 1, base: 18, amp: 38, sharp: 0.3, freq: 4, seed: 1.3, low: "#4a7a43", high: "#5e8a4c", fold: "#355f34", haze: 0.1, trees: 1300, tree: "#24472a" },
-    { r: 1.5, base: 70, amp: 120, sharp: 0.55, freq: 5, seed: 2.6, low: "#41694c", high: "#5a7d63", fold: "#2f5139", haze: 0.18, trees: 1100, tree: "#2b4f36" },
+    { r: 1.5, base: 70, amp: 120, sharp: 0.55, freq: 5, seed: 2.6, low: "#36603f", high: "#4f7657", fold: "#24452e", haze: 0.1, trees: 1100, tree: "#2b4f36" },
     // Blue granite ranges: bare pale faces on the sunlit peaks.
-    { r: 2.1, base: 110, amp: 190, sharp: 0.8, freq: 6, seed: 4.4, low: "#5d7691", high: "#8a9db3", fold: "#4c6480", haze: 0.28, trees: 0, tree: "#4c6480", granite: true },
+    { r: 2.1, base: 110, amp: 190, sharp: 0.8, freq: 6, seed: 4.4, low: "#3f5a7a", high: "#6f86a3", fold: "#2f4566", haze: 0.16, trees: 0, tree: "#4c6480", granite: true },
     { r: 2.7, base: 160, amp: 200, sharp: 0.7, freq: 5, seed: 6.1, low: "#aab9c6", high: "#aab9c6", fold: "#a2b2c0", haze: 0.5, trees: 0, tree: "#aab9c6", ghost: true },
   ],
 };
@@ -92,7 +92,7 @@ function ridgeColor(course: CourseId, L: Layer, a: number, u: number, y: number,
   if (L.granite && h > 0.55 && light > 0) out.lerp(tmp.set("#cfd3d6"), 0.5 * Math.min(1, (h - 0.55) * 4) * Math.min(1, light * 8));
   out.multiplyScalar(1 + light);
   // Paler with distance and toward the foot (haze settles low).
-  const foot = L.sharp >= 0.5 && course === "stanford" ? (1 - Math.min(1, h)) ** 2 * 0.5 : (1 - h) * 0.1;
+  const foot = L.sharp >= 0.5 && course === "stanford" ? (1 - Math.min(1, h)) ** 2 * 0.25 : (1 - h) * 0.1;
   out.lerp(hazeC.set(HAZE[course]), Math.min(0.9, L.haze + foot));
   return out;
 }

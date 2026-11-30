@@ -138,22 +138,20 @@ export function GolfSky({ hole, tint, mist }: { hole: Hole; tint: string; mist: 
     for (let i = 0; i < CLOUDS; i++) c.setColorAt(i, white);
     if (c.instanceColor) c.instanceColor.needsUpdate = true;
     // Valley mist: a soft band between the near hills and the far ranges
-    // (a depth step), with a few banks over a cliff side's drop.
+    // (a depth step). None over a cliff's drop: banks there read as a white
+    // void; the apron below carries woodland colour instead.
     const b = holeBounds(hole, 0);
     const mx = (b.minX + b.maxX) / 2,
       mz = (b.minZ + b.maxZ) / 2;
     const r0 = Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 0.5 + 220;
     const floor = apronHeight(hole);
-    const cliff = hole.sides.left === "cliff" ? -1 : hole.sides.right === "cliff" ? 1 : 0;
-    // The hole runs toward -Z: its left is -X.
     const mistC = new THREE.Color(mist);
     for (let i = 0; i < MIST; i++) {
-      const low = cliff && i < 3;
-      const a = low ? cliff * (Math.PI / 2) + (i - 1) * 0.5 : i * 0.9 + 0.5;
-      const r = low ? r0 * 0.75 : r0 * (1.62 + (i % 3) * 0.08);
-      dummy.position.set(mx + Math.sin(a) * r, floor + (low ? 8 : 14 + (i % 2) * 10), mz - Math.cos(a) * r);
+      const a = i * 0.9 + 0.5;
+      const r = r0 * (1.62 + (i % 3) * 0.08);
+      dummy.position.set(mx + Math.sin(a) * r, floor + 14 + (i % 2) * 10, mz - Math.cos(a) * r);
       dummy.rotation.set(0, a + Math.PI / 2, 0);
-      const s = low ? 70 : 150 + (i % 3) * 40;
+      const s = 150 + (i % 3) * 40;
       dummy.scale.set(s * 1.6, s * 0.18, s * 0.8);
       dummy.updateMatrix();
       ms.setMatrixAt(i, dummy.matrix);
