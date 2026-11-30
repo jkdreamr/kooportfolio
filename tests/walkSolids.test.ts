@@ -147,6 +147,10 @@ const OPEN_REVIEWED: { why: string; match: (c: Open) => boolean }[] = [
     why: "a bush's skirt on the north bank, 0.93 m up: soft foliage brushed past",
     match: (c) => c.cells <= 8 && c.what[0].startsWith("korea-environment Buffer 1.89x1.45x2.13"),
   },
+  {
+    why: "a riverside cyclist caught mid-lane: riders move (parked bikes stand in their dock solids)",
+    match: (c) => c.what.every((w) => w.startsWith("bikes ")),
+  },
 ];
 
 installWalkFloors();

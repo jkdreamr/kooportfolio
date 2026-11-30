@@ -151,16 +151,17 @@ for (let r = 0; r < F.rows; r++)
 
 // Flower beds: flanking the jets and along the statue's sides.
 function bed(x: number, z: number, w: number, d: number, seed: number) {
-  add([x, G + 0.06, z], [w, 0.14, d], "#9d958a");
-  add([x, G + 0.14, z], [w - 0.14, 0.03, d - 0.14], "#5b4a38", "block");
+  // Ankle-high: under the walker's knees (tests/walkSolids open pass).
+  add([x, G + 0.03, z], [w, 0.1, d], "#9d958a");
+  add([x, G + 0.075, z], [w - 0.14, 0.02, d - 0.14], "#5b4a38", "block");
   const n = Math.round(Math.max(w, d) / 0.3);
   for (let k = 0; k < n; k++) {
     const t = (k + 0.5) / n - 0.5;
     const along = w > d;
     const off = (((k * 7 + seed) % 3) - 1) * 0.12;
     add(
-      [x + (along ? t * (w - 0.2) : off), G + 0.21, z + (along ? off : t * (d - 0.2))],
-      [0.13, 0.1, 0.13],
+      [x + (along ? t * (w - 0.2) : off), G + 0.095, z + (along ? off : t * (d - 0.2))],
+      [0.11, 0.045, 0.11],
       FLOWERS[(k + seed) % FLOWERS.length],
       "rock",
     );
@@ -253,7 +254,7 @@ function kiosk([x, z, w, d]: Box, body: string, roof: string) {
 // The ring sculpture: a spiral of taegeuk-coloured hoops on a granite drum.
 {
   const [x, z] = PLAZA.art;
-  add([x, G + 0.25, z], [1.4, 0.5, 1.4], "#7f7a73", "column");
+  add([x, G + 0.25, z], [0.7, 0.5, 0.7], "#7f7a73", "column");
   const colors = ["#c8463a", "#2f5fa8", "#f1ede4", "#e0a83a"];
   for (let i = 0; i < 12; i++) {
     const a = i * 0.62;
