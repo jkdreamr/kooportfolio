@@ -53,8 +53,8 @@ export const KOREA_PLAZA_SOLIDS: readonly (readonly [number, number, number, num
   [busker[0], busker[1] - 0.6, 0.65, 0.25],
 ];
 
-/** A ledge seat on a planter's south side, facing south (+z). */
-const ledge = ([x, z]: P) => ({ position: [x, z + 0.58] as [number, number], height: 0.62 });
+/** A ledge seat on a planter's south side, facing south (+z); height is the cap top. */
+const ledge = ([x, z]: P) => ({ position: [x, z + 0.58] as [number, number], height: 0.765 });
 // The tour (the palace guide with her flag, two school-trip kids beside her):
 // one loop, the same stops, each walker offset a little from the guide.
 const tour = (dx: number, dz: number) =>
