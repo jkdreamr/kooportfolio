@@ -157,7 +157,7 @@ export const extraLocals: Villager[] = [
     place: "photo",
     lines: ["Worth the wait.", "I'm getting the same thing as yesterday."],
     route: [
-      [23, -13.7],
+      [26.6, -14],
       [23, 15],
       [14, 10],
       [10, 3],

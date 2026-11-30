@@ -3,6 +3,7 @@ import { BIKE_RACK_SOLIDS } from "../core/bikeRacks";
 import { KOREA_MARKET, KOREA_PICNIC } from "../core/koreaDistrict";
 import { KOREA_EXERCISE_YARD } from "../core/regionalActivities";
 import { WORKOUT_SOLIDS } from "../core/workoutStations";
+import { FOOD_SOLIDS } from "../core/foodMarket";
 import { beam, WorldSceneryParts, type SceneryPart } from "./WorldSceneryParts";
 import { Glazing, type Pane } from "./ArchitectureDetail";
 
@@ -160,7 +161,8 @@ const coldFramePanes: Pane[] = [];
 }
 
 const { z: marketZ } = KOREA_MARKET;
-for (const [i, x] of KOREA_MARKET.stalls.entries()) {
+// The stalls themselves are drawn by world/korea/food (the food market chunk).
+for (const x of KOREA_MARKET.stalls) {
   // Only the counter, the back shelf and the four posts are solid: the
   // aisle between them under the canopy is open to walk through.
   koreaSolids.push(
@@ -170,94 +172,8 @@ for (const [i, x] of KOREA_MARKET.stalls.entries()) {
       [-2.8, 2.8].map((dz) => [x + dx, marketZ + dz, 0.07, 0.07] as const),
     ),
   );
-  part(korea, x, 0.22, marketZ, 9.6, 0.12, 6.6, "#b6ada0");
-  for (const dx of [-4.4, 4.4])
-    for (const dz of [-2.8, 2.8])
-      part(korea, x + dx, 1.95, marketZ + dz, 0.14, 3.5, 0.14, "#5e6e65");
-  for (const side of [-1, 1])
-    part(
-      korea,
-      x,
-      3.8,
-      marketZ + side * 1.65,
-      10,
-      0.13,
-      3.8,
-      i === 1 ? "#bd9861" : "#b76d52",
-      "block",
-      [side * 0.22, 0, 0],
-    );
-  part(korea, x, 1.2, marketZ + 2.2, 8.5, 1.6, 1.25, "#a28c69");
-  part(korea, x, 2.03, marketZ + 2.2, 8.8, 0.13, 1.5, "#c7bda6");
-  part(korea, x, 1.6, marketZ - 2.3, 8.5, 0.18, 1.3, "#879389");
-  for (let j = 0; j < 4; j++) {
-    part(
-      korea,
-      x - 2.7 + j * 1.8,
-      1.99,
-      marketZ - 2.3,
-      1.15,
-      0.65,
-      1.15,
-      "#a8b3a8",
-      "column",
-    );
-    part(
-      korea,
-      x - 2.7 + j * 1.8,
-      2.35,
-      marketZ - 2.3,
-      1.28,
-      0.1,
-      1.28,
-      "#c5cbbd",
-      "column",
-    );
-    part(
-      korea,
-      x - 2.7 + j * 1.8,
-      2.46,
-      marketZ - 2.3,
-      0.2,
-      0.2,
-      0.2,
-      "#556b63",
-      "column",
-    );
-    part(
-      korea,
-      x - 2.7 + j * 1.8,
-      2.19,
-      marketZ + 2.2,
-      0.85,
-      0.25,
-      0.85,
-      "#d1c6aa",
-      "column",
-    );
-    part(
-      korea,
-      x - 2.7 + j * 1.8,
-      2.32,
-      marketZ + 2.2,
-      0.72,
-      0.04,
-      0.72,
-      "#ba774e",
-      "column",
-    );
-    part(
-      korea,
-      x - 2.7 + j * 1.8,
-      2.38,
-      marketZ + 2.2,
-      0.6,
-      0.04,
-      0.08,
-      "#d5b477",
-    );
-  }
 }
+koreaSolids.push(...FOOD_SOLIDS);
 picnic(korea, koreaSolids, 31, -6.5);
 picnic(korea, koreaSolids, 43, -6.5);
 
@@ -304,44 +220,7 @@ for (const side of [-1, 1]) {
   part(korea, deckX, 3.31, shelterZ + side * 2.65, 11.5, 0.29, 0.19, "#8e6150");
 }
 part(korea, deckX, 4.68, shelterZ, 12.6, 0.23, 0.37, "#3d5450");
-// Dancheong: painted rafter ends under both eaves, a jade band with cinnabar
-// lozenges on the purlins, and gilded ridge ends. Colour, not new structure.
-const dancheong = ["#3f8a70", "#c9483b", "#2f62ad", "#f0e8d2", "#e0a93f"];
-for (const side of [-1, 1]) {
-  for (let i = 0; i < 17; i++) {
-    const x = deckX - 5.76 + i * 0.72;
-    part(korea, x, 3.3, shelterZ + side * 3.5, 0.2, 0.2, 0.42, dancheong[i % 4]);
-    part(korea, x, 3.3, shelterZ + side * 3.73, 0.24, 0.24, 0.05, dancheong[4]);
-  }
-  part(korea, deckX, 3.31, shelterZ + side * 2.76, 11.5, 0.2, 0.03, dancheong[0]);
-  for (let i = 0; i < 8; i++)
-    part(
-      korea,
-      deckX - 5.04 + i * 1.44,
-      3.31,
-      shelterZ + side * 2.78,
-      0.2,
-      0.2,
-      0.03,
-      dancheong[1],
-      "block",
-      [0, 0, Math.PI / 4],
-    );
-  part(korea, deckX + side * 6.38, 4.72, shelterZ, 0.12, 0.42, 0.5, dancheong[4]);
-}
-// Market canopies carry the same five colours as a scalloped front valance.
-for (const x of KOREA_MARKET.stalls)
-  for (let i = 0; i < 13; i++)
-    part(
-      korea,
-      x - 4.5 + i * 0.75,
-      3.26 - (i % 2) * 0.07,
-      marketZ + 3.52,
-      0.7,
-      0.3 + (i % 2) * 0.12,
-      0.06,
-      dancheong[i % 4],
-    );
+// Its dancheong (painted rafter ends and purlins) is drawn by korea/food.
 for (let i = 0; i < 19; i++)
   part(
     korea,

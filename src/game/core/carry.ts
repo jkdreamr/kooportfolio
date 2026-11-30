@@ -21,8 +21,11 @@ import {
   type RegionalAction,
 } from "./regionalActivities";
 
-export type CarryKind = "basket" | "parcel" | "ramen" | "book";
+export type CarryKind = "basket" | "parcel" | "ramen" | "book" | "snack";
+/** `parcel`: the parcel's door, or the snack's menu index. */
 export type Carried = { kind: CarryKind; count: number; parcel: number | null };
+/** Snack names by menu index (filled by the market's food chunk). */
+export const snackNames: string[] = [];
 
 /** Dropped items return to where they came from after this long. */
 export const DROP_RETURN_SECONDS = 120;
@@ -33,6 +36,7 @@ export const ITEM_NAMES: Record<CarryKind, string> = {
   parcel: "Parcel",
   ramen: "Bowl of ramen",
   book: "Library book",
+  snack: "Street food",
 };
 
 /** What is in the player's hands in this world, or null. */
@@ -40,12 +44,13 @@ export function carriedIn(world: WorldId, s: ActivityState): Carried | null {
   if (world === "home" && s.basket > 0) return { kind: "basket", count: s.basket, parcel: null };
   if (world === "home" && s.parcel !== null) return { kind: "parcel", count: 1, parcel: s.parcel };
   if (world === "korea" && s.bowl) return { kind: "ramen", count: 1, parcel: null };
+  if (world === "korea" && s.snack !== null) return { kind: "snack", count: 1, parcel: s.snack };
   if (world === "stanford" && s.books > 0) return { kind: "book", count: s.books, parcel: null };
   return null;
 }
 
 /** The action that takes each kind out of your hands at its destination. */
-const DELIVER: Record<CarryKind, (c: Carried) => RegionalAction> = {
+const DELIVER: Partial<Record<CarryKind, (c: Carried) => RegionalAction>> = {
   basket: () => "produce",
   parcel: (c) => `parcel-${c.parcel ?? 0}` as RegionalAction,
   ramen: () => "picnic",
@@ -64,7 +69,8 @@ export const spotOf = (id: RegionalAction): readonly [number, number] => activit
 
 /** Where the carried thing goes (beacons, chip arrow). */
 export function destinations(c: Carried): (readonly [number, number])[] {
-  return [spotOf(DELIVER[c.kind](c))];
+  const to = DELIVER[c.kind];
+  return to ? [spotOf(to(c))] : [];
 }
 
 /** One rule: a different kind of thing cannot be picked up with full hands. */
@@ -103,7 +109,9 @@ export function purposeOf(world: WorldId, c: Carried, s: ActivityState, done: (s
         ? `Deliver to the ${PARCEL_DOORS[c.parcel ?? 0].name} door`
         : c.kind === "ramen"
           ? "Serve the picnic guest"
-          : "Return to the book drop";
+          : c.kind === "snack"
+            ? "Eat it"
+            : "Return to the book drop";
   const q = questFor(world, c.kind);
   if (!q || done(q.stamp)) return base;
   return `${base} · ${q.name} ${Math.min(q.progress(s), q.goal)}/${q.goal}`;
@@ -118,8 +126,8 @@ export const POND_REACH = 9;
 export function bestUse(world: WorldId, c: Carried, s: ActivityState, x: number, z: number, now: number): BestUse {
   // At its destination: give / deliver it (the existing step does the work).
   const near = nearbyRegionalActivity(world, x, z, s);
-  const deliver = DELIVER[c.kind](c);
-  if (near?.id === deliver) {
+  const deliver = DELIVER[c.kind]?.(c);
+  if (deliver && near?.id === deliver) {
     const ok = stepRegionalActivity(s, deliver, now) !== s;
     return {
       action: "give",
@@ -135,7 +143,7 @@ export function bestUse(world: WorldId, c: Carried, s: ActivityState, x: number,
       ? { action: "feed-ducks", label: "Feed the ducks" }
       : { action: "feed-ducks", label: "Feed the ducks", disabled: true, reason: "Find the pond to feed the ducks" };
   }
-  if (c.kind === "ramen") return { action: "eat", label: "Eat" };
+  if (c.kind === "ramen" || c.kind === "snack") return { action: "eat", label: "Eat" };
   if (c.kind === "book") return { action: "read", label: "Read a page" };
   return { action: "shake", label: "Shake" };
 }
@@ -144,7 +152,7 @@ export function bestUse(world: WorldId, c: Carried, s: ActivityState, x: number,
  * stepRegionalActivity). Returns the same object when nothing changes. */
 export function applyUse(s: ActivityState, action: UseAction): ActivityState {
   if (action === "feed-ducks") return s.basket > 0 ? { ...s, basket: s.basket - 1 } : s;
-  if (action === "eat") return s.bowl ? { ...s, bowl: false } : s;
+  if (action === "eat") return s.snack !== null ? { ...s, snack: null } : s.bowl ? { ...s, bowl: false } : s;
   return s;
 }
 
@@ -169,7 +177,9 @@ export function drop(world: WorldId, s: ActivityState, x: number, z: number, now
         ? { ...s, parcel: null }
         : c.kind === "ramen"
           ? { ...s, bowl: false }
-          : { ...s, books: 0 };
+          : c.kind === "snack"
+            ? { ...s, snack: null }
+            : { ...s, books: 0 };
   return { play, dropped: { ...c, x, z, at: now } };
 }
 
@@ -179,10 +189,11 @@ export function pickUp(world: WorldId, s: ActivityState, d: Dropped): ActivitySt
   if (d.kind === "basket") return { ...s, basket: d.count };
   if (d.kind === "parcel") return { ...s, parcel: d.parcel };
   if (d.kind === "ramen") return { ...s, bowl: true };
+  if (d.kind === "snack") return { ...s, snack: d.parcel };
   return { ...s, books: d.count };
 }
 
 export const dropExpired = (d: Dropped, now: number) => now - d.at >= DROP_RETURN_SECONDS;
 
 /** Which world each kind belongs to (a dropped item stays in its world). */
-export const KIND_WORLD: Record<CarryKind, WorldId> = { basket: "home", parcel: "home", ramen: "korea", book: "stanford" };
+export const KIND_WORLD: Record<CarryKind, WorldId> = { basket: "home", parcel: "home", ramen: "korea", book: "stanford", snack: "korea" };

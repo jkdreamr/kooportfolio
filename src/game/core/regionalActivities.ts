@@ -59,6 +59,8 @@ export type ActivityState = {
   basket: number;
   produceCrates: number;
   bowl: boolean;
+  /** A street-food snack in hand (its index on the food chunk's menu). */
+  snack: number | null;
   guestFedUntil: number;
   mealsServed: number;
   parcel: number | null;
@@ -75,6 +77,7 @@ export const freshActivities = (): ActivityState => ({
   basket: 0,
   produceCrates: 0,
   bowl: false,
+  snack: null,
   guestFedUntil: 0,
   mealsServed: 0,
   parcel: null,

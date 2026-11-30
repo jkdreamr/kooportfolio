@@ -88,12 +88,12 @@ describe("save: memories, daily and kit (J0)", () => {
 });
 
 describe("passport stamps (J0 skeleton)", () => {
-  it("has the 48 stamps of §3.2 (with Banner Rush's keep and ground, the gym's circuit, the Silver River, the two golf courses, the two subway rides), unique ids, four worlds", () => {
-    expect(STAMPS).toHaveLength(50);
-    expect(new Set(STAMP_IDS).size).toBe(50);
+  it("has the 48 stamps of §3.2 (with Banner Rush's keep and ground, the gym's circuit, the Silver River, the two golf courses, the two subway rides, the market foodie), unique ids, four worlds", () => {
+    expect(STAMPS).toHaveLength(51);
+    expect(new Set(STAMP_IDS).size).toBe(51);
     expect(STAMPS.filter((s) => s.world === "home")).toHaveLength(16);
     expect(STAMPS.filter((s) => s.world === "stanford")).toHaveLength(14);
-    expect(STAMPS.filter((s) => s.world === "korea")).toHaveLength(14);
+    expect(STAMPS.filter((s) => s.world === "korea")).toHaveLength(15);
     expect(STAMPS.filter((s) => s.world === "village")).toHaveLength(6);
     for (const s of STAMPS) {
       expect(s.id.startsWith(`${s.world}.`)).toBe(true);
@@ -106,7 +106,7 @@ describe("passport stamps (J0 skeleton)", () => {
   });
   it("a fresh save has none; every stamp can be earned by its memory flag", () => {
     expect(stampsEarned(save()).size).toBe(0);
-    expect(stampsEarned(save({ memories: STAMP_IDS.map(stampMemory) })).size).toBe(50);
+    expect(stampsEarned(save({ memories: STAMP_IDS.map(stampMemory) })).size).toBe(51);
   });
   it("derived stamps: true and false cases", () => {
     const cases: [string, PassportSave, PassportSave][] = [

@@ -97,6 +97,9 @@
   font-weight: 700;
   transition: transform 180ms linear;
 }
+.game-shell .carry-chip-arrow[hidden] {
+  display: none;
+}
 .game-shell .carry-chip-use,
 .game-shell .carry-chip-drop {
   flex: none;

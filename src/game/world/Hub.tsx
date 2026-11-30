@@ -48,6 +48,7 @@ const GolfPavilion = lazy(() => import("./GolfPavilion").then((m) => ({ default:
 const WorkoutYard = lazy(() =>
   import("./korea/WorkoutYard").then((m) => ({ default: m.WorkoutYard })),
 );
+const FoodMarket = lazy(() => import("./korea/food/FoodMarket").then((m) => ({ default: m.FoodMarket })));
 import { carriedIn } from "../core/carry";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -952,6 +953,7 @@ export function Hub() {
           <Suspense fallback={null}>
             <HanRiverLife />
             <WorkoutYard />
+            <FoodMarket />
           </Suspense>
         </>
       )}

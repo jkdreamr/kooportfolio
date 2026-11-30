@@ -96,6 +96,7 @@ export const STAMPS: readonly Stamp[] = [
   // Korea
   { id: "korea.photo", world: "korea", name: "Photo Strip", how: "Take a photo strip" },
   { id: "korea.ramen", world: "korea", name: "Lunch by the River", how: "Bring ramen to the picnic" },
+  { id: "korea.foodie", world: "korea", name: "Street Foodie", how: "Taste five market foods" },
   { id: "korea.fish", world: "korea", name: "Catch of the Day", how: "Bring two fish to the cat" },
   { id: "korea.sights", world: "korea", name: "Four Sights", how: "Visit Gwanghwamun, Bukchon, Sejong and Namsan", when: { all: KOREA_SIGHTS.map((id) => ({ memory: sightMemory(id) })) } },
   { id: "korea.bridge", world: "korea", name: "Night Bridge", how: "Cross the bridge at night" },

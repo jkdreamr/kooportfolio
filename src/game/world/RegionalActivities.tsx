@@ -1,6 +1,6 @@
-import { KOREA_PICNIC_GUEST, KOREA_RAMEN_COUNTER } from "../core/koreaDistrict";
+import { KOREA_PICNIC_GUEST } from "../core/koreaDistrict";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { Html } from "@react-three/drei";
 import { create } from "zustand";
@@ -98,7 +98,8 @@ export const useActivities = create<{
       showToast("The ducks paddle over for the greens.");
     } else if (best.action === "eat") {
       cue("splash", { gain: 0.5 });
-      showToast("Delicious. The bowl is empty.");
+      // A snack's toast is the market's (it counts the tasting).
+      if (held.kind === "ramen") showToast("Delicious. The bowl is empty.");
     } else if (best.action === "read") {
       const stories = Object.values(roomStories).filter((x) => !!x);
       const story = stories[(play.booksReturned + play.books) % Math.max(1, stories.length)];
@@ -352,8 +353,11 @@ function ParcelMarker({ p }: { p: readonly [number, number] }) {
     </group>
   );
 }
+/** Models drawn by lazy chunks (the market's snacks). */
+export const heldArt: { snack?: (item: Carried) => ReactNode } = {};
 /** A carried or dropped item's model. */
 function HeldItem({ item }: { item: Carried }) {
+  if (item.kind === "snack") return heldArt.snack?.(item) ?? null;
   if (item.kind === "basket") return <Basket count={item.count} />;
   if (item.kind === "parcel") return <WorldSceneryParts parts={parcel} />;
   if (item.kind === "ramen") return <Bowl />;
@@ -585,16 +589,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
       )}
       {world === "korea" && (
         <>
-          <group
-            position={[KOREA_RAMEN_COUNTER[0], 2.25, KOREA_RAMEN_COUNTER[1]]}
-            onPointerDown={(e) => selectActivity("ramen", world, e)}
-          >
-            <Bowl />
-            <mesh position={[0, 0, 0]}>
-              <boxGeometry args={[2.5, 1, 2]} />
-              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-            </mesh>
-          </group>
+          {/* The ramen on the market counter is drawn (and tapped) by korea/food. */}
           <group onPointerDown={(e) => selectActivity("picnic", world, e)}>
             <PicnicGuest fed={play.guestFedUntil > now} />
             <mesh
