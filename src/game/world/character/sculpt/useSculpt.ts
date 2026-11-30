@@ -46,7 +46,7 @@ function glowFor(o: Outfit) {
 }
 export function sculptCharFor(npc: Villager): SculptChar {
   const o = outfitFor(npc);
-  return { id: npc.id, palette: outfitPalette(o, mix, shade), glow: glowFor(o), holds: holdsFor(o), scale: o.build?.height ?? 1 };
+  return { id: npc.figure ?? npc.id, palette: outfitPalette(o, mix, shade), glow: glowFor(o), holds: holdsFor(o), scale: o.build?.height ?? 1 };
 }
 export const PLAYER_SCULPT = { hat: "player:hat", bare: "player:bare" } as const;
 export function sculptPaletteFor(p: PaletteLike) {

@@ -5,6 +5,7 @@ import { islandLocals } from "./npcPopulation";
 import { STANFORD_NPC_WALKS } from "./stanfordLayout";
 import { HOME_NPC_WALKS } from "./homeLayout";
 import { KOREA_VISITORS } from "./koreaVisitors";
+import { KOREA_PLAZA_PEOPLE } from "./koreaPlaza";
 
 type Point = [number, number];
 export const TALK_DISTANCE = 2.7;
@@ -33,6 +34,8 @@ export type Villager = {
   lines: string[];
   route: Point[];
   stops?: Record<number, NpcStop>;
+  /** Wears this cast member's baked figure and outfit (no new bake). */
+  figure?: string;
 };
 // Fictional village locals, not claims about people in Joshua's life.
 const locals: Villager[] = [
@@ -349,6 +352,8 @@ export const villagers: Villager[] = [
   ...locals.map((npc) => ({ ...npc, ...routines[npc.id] })),
   ...extraLocals,
   ...islandLocals,
+  // Before the guide, so her school trip keeps pace beside her.
+  ...KOREA_PLAZA_PEOPLE,
   ...KOREA_VISITORS,
 ].map((npc) => {
   const homeWalk = HOME_NPC_WALKS[npc.id] ?? HOME_NPC_WALKS[npc.place];

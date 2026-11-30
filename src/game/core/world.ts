@@ -23,6 +23,7 @@ import {
   KOREA_STREET_BUILDINGS,
 } from "./koreaLandmarks";
 import { KOREA_SIGHT_SOLIDS } from "./koreaSights";
+import { KOREA_PLAZA_SOLIDS } from "./koreaPlaza";
 import { campusObstacles } from "./campus";
 import { POND } from "./pond";
 import {
@@ -578,6 +579,7 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   ["koreaPark", world === "korea" ? KOREA_PARK_OBSTACLES : []],
   ["koreaLandmarks", world === "korea" ? KOREA_LANDMARK_SOLIDS : []],
   ["koreaSights", world === "korea" ? KOREA_SIGHT_SOLIDS : []],
+  ["koreaPlaza", world === "korea" ? KOREA_PLAZA_SOLIDS : []],
   [
     "koreaParkTrees",
     world === "korea"

@@ -1,4 +1,5 @@
 import type { Villager } from "./npcs";
+import { PALACE_TOUR } from "./koreaPlaza";
 
 /**
  * Visitors who explain the Korea landmarks. Fictional people; the facts are
@@ -20,12 +21,8 @@ export const KOREA_VISITORS: Villager[] = [
       "Gwanghwamun is its main gate. The palace burned down in 1592 and was rebuilt in the 1860s.",
       "See the colours under the eaves? That painting is called dancheong. It protects the wood and marks an important building.",
     ],
-    route: [
-      [-25.5, -12],
-      [-18.5, -12],
-      [-18.5, -8.6],
-      [-25.5, -8.6],
-    ],
+    // Leads a school trip from the palace gate to the statue (core/koreaPlaza).
+    ...PALACE_TOUR,
   },
   {
     id: "hall-docent",

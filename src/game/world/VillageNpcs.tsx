@@ -70,7 +70,7 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
   // hero bake only exists on high, the one tier that shows it.
   const [sculpt, setSculpt] = useState<Sculpts | null>(null);
   useLayoutEffect(() => {
-    if (!cast || MID_RADIUS[stageTier] <= 0 || !crowd.every(({ npc }) => cast.has(npc.id))) {
+    if (!cast || MID_RADIUS[stageTier] <= 0 || !crowd.every(({ npc }) => cast.has(npc.figure ?? npc.id))) {
       setSculpt(null);
       return;
     }

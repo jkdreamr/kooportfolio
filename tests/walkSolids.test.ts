@@ -43,8 +43,9 @@ const near = (s: number[], x: number, z: number, d = 0.05) =>
 const REVIEWED: { world: string; why: string; match: (row: Row) => boolean }[] = [
   {
     world: "korea",
-    why: "public bike dock: the rear halves are thin tyres, stays and mudguards the 0.2 m grid falls between (close-up screenshots)",
-    match: ({ source, solid }) => source === "koreaPark" && near(solid, BIKE_RACK_SOLIDS.korea[0][0], BIKE_RACK_SOLIDS.korea[0][1]),
+    why: "public bike docks (riverside, plaza): the rear halves are thin tyres, stays and mudguards the 0.2 m grid falls between (close-up screenshots)",
+    match: ({ source, solid }) =>
+      source === "koreaPark" && [0, 2].some((i) => near(solid, BIKE_RACK_SOLIDS.korea[i][0], BIKE_RACK_SOLIDS.korea[i][1])),
   },
   {
     world: "korea",

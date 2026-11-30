@@ -741,8 +741,9 @@ const FACE: Record<string, { expr: NonNullable<Outfit["face"]>["expr"]; eyes?: s
   postie: { expr: "grin" }, mapmaker: { expr: "smile", eyes: "#8a6a32" }, "play-caller": { expr: "proud" },
 };
 export const outfitFor = (npc: Villager): Outfit => {
-  const o = CAST[npc.id]?.make(npc) ?? casualOutfit(npc);
-  const f = FACE[npc.id];
+  const id = npc.figure ?? npc.id;
+  const o = CAST[id]?.make(npc) ?? casualOutfit(npc);
+  const f = FACE[id];
   return f ? { ...o, eyes: o.eyes ?? f.eyes, face: { expr: f.expr, flick: f.flick } } : o;
 };
 

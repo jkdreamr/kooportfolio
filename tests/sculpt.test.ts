@@ -149,7 +149,7 @@ describe("sculpted characters (F3/F5/F6)", () => {
     const buf = readFileSync(castFile);
     const cast = new Cast(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
     let hero = 0, mid = 0;
-    const ids = ["player:hat", "player:bare", ...villagers.map((v) => v.id)];
+    const ids = ["player:hat", "player:bare", ...villagers.map((v) => v.figure ?? v.id)];
     for (const id of ids) {
       expect(cast.has(id), id).toBe(true);
       hero += cast.triangles(id, "hero");

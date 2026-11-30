@@ -48,7 +48,7 @@ export function castList(only?: string[]) {
   let chars: { id: string; outfit: Outfit }[] = [
     { id: PLAYER_IDS.hat, outfit: outfitFromPalette({ ...DEFAULT, hasHat: true }) },
     { id: PLAYER_IDS.bare, outfit: outfitFromPalette({ ...DEFAULT, hasHat: false }) },
-    ...villagers.map((v) => ({ id: v.id, outfit: outfitFor(v) })),
+    ...villagers.filter((v) => !v.figure).map((v) => ({ id: v.id, outfit: outfitFor(v) })),
   ];
   if (only?.length) chars = chars.filter((c) => only.includes(c.id));
   return chars;

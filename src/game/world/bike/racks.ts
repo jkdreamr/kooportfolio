@@ -99,7 +99,7 @@ function dock(bike: RackBike, out: BikePart[]) {
 
 /** Home main street: three village bikes on their stands. */
 const [[hx, hz]] = BIKE_RACK_SOLIDS.home,
-  [[kx, kz], [px, pz]] = BIKE_RACK_SOLIDS.korea,
+  [[kx, kz], [px, pz], [sx, sz]] = BIKE_RACK_SOLIDS.korea,
   [[cx, cz], [qx, qz]] = BIKE_RACK_SOLIDS.campus;
 export const HOME_RACK = [hx, hz] as const;
 /** Korea riverside deck: the public bike dock west of the picnic deck. */
@@ -121,6 +121,7 @@ function build(world: WorldId): BikeRacks {
     };
   if (world === "korea") {
     const bikes = row("korea-dock", "city", 6, KOREA_DOCK, 0.6, -Math.PI / 2, ["#3fae6a"], { along: "z" });
+    bikes.push(...row("korea-plaza-dock", "city", 5, [sx, sz - 0.15], 0.6, 0, ["#3fae6a"], { along: "x" }));
     for (const bike of bikes) dock(bike, props);
     // The Cyclist's own road bike by the picnic mat: his, not rideable.
     bikes.push({

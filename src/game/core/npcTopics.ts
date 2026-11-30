@@ -410,6 +410,10 @@ const topics: Record<string, readonly NpcTopic[]> = {
       "Long enough. Every house gets something eventually, even the ones that only ever get flyers.",
     ),
   ],
+  "dog-walker": [
+    ask("walk", "Where do you walk him?", "Round the square, then down to the river path.", "river"),
+    ask("name", "What's his name?", "Bori. It means barley."),
+  ],
   "booth-visitor": [
     ask(
       "strip",

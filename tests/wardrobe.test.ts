@@ -15,9 +15,10 @@ import { createGait, stepGait, FULL_STRIDE_SPEED } from "../src/game/world/chara
 
 describe("wardrobe and cast (F3)", () => {
   it("dresses every villager from a cast entry that follows who they are", () => {
-    const missing = villagers.filter((v) => !CAST[v.id]).map((v) => v.id);
+    // Plaza people borrow another island's figure (no new bake).
+    const missing = villagers.filter((v) => !CAST[v.figure ?? v.id]).map((v) => v.id);
     expect(missing).toEqual([]);
-    for (const v of villagers) expect(CAST[v.id].why.length).toBeGreaterThan(20);
+    for (const v of villagers) expect(CAST[v.figure ?? v.id].why.length).toBeGreaterThan(20);
   });
 
   it("keeps the near rig at about 2.5k triangles and the far rig under 1k", () => {

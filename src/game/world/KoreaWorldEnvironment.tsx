@@ -15,8 +15,7 @@ import {
   KOREA_ACTIVITY_OBSTACLES,
 } from "./CommunityScenery";
 
-const paving: SceneryPart[] = [],
-  park: SceneryPart[] = [];
+const paving: SceneryPart[] = [];
 const trees: TreePlacement[] = [];
 export const KOREA_PARK_TREES: readonly TreePlacement[] = trees;
 function slab(x: number, z: number, sx: number, sz: number, c = "#aaa99e") {
@@ -91,61 +90,20 @@ export const KOREA_PAVING_FOOTPRINTS: readonly (readonly [
   ...KOREA_SIGHT_PAVING,
 ];
 
-const benchFootprints: readonly (readonly [number, number, number, number])[] =
+export const KOREA_PARK_BENCHES: readonly (readonly [number, number, number, number])[] =
   [
     [-5, 53.5, 1.7, 0.55],
     [13, 53.5, 1.7, 0.55],
     [31, 53.5, 1.7, 0.55],
   ];
 export const KOREA_PARK_OBSTACLES = [
-  ...benchFootprints,
+  ...KOREA_PARK_BENCHES,
   ...KOREA_ACTIVITY_OBSTACLES,
   ...KOREA_PUBLIC_TREES.map(({ p: [x, , z] }) => [x, z, 0.4, 0.4] as const),
 ] as const;
-for (const [x, z] of benchFootprints) {
-  for (const dx of [-1.2, 1.2])
-    park.push({
-      p: [x + dx, 0.55, z],
-      s: [0.14, 0.85, 0.7],
-      c: "#627870",
-      shape: "block",
-    });
-  for (let j = 0; j < 4; j++)
-    park.push({
-      p: [x, 0.92, z - 0.3 + j * 0.2],
-      s: [3.2, 0.12, 0.15],
-      c: "#a68c64",
-      shape: "block",
-    });
-  for (let j = 0; j < 3; j++)
-    park.push({
-      p: [x, 1.2 + j * 0.18, z + 0.43],
-      s: [3.2, 0.13, 0.12],
-      c: "#a68c64",
-      shape: "block",
-    });
-}
-for (let i = 0; i < 8; i++) {
-  const x = -5 + i * 5.7;
-  const z = 55.8;
-  trees.push({ p: [x, 0, z], size: 0.85 + (i % 3) * 0.08, variant: 2 });
-  for (let j = 0; j < 6; j++) {
-    const a = j * 2.4 + i;
-    park.push({
-      p: [x + Math.cos(a), 0.48, z + Math.sin(a)],
-      s: [0.055, 0.7, 0.11],
-      r: [0.3 * Math.cos(a), a, 0.3 * Math.sin(a)],
-      c: "#8a9965",
-      shape: "block",
-    });
-    park.push({
-      p: [x + Math.cos(a), 0.8, z + Math.sin(a)],
-      s: [0.09, 0.25, 0.09],
-      c: "#b8aa7e",
-      shape: "column",
-    });
-  }
-}
+// Bench and planting art: korea/KoreaPlaza (own chunk).
+for (let i = 0; i < 8; i++)
+  trees.push({ p: [-5 + i * 5.7, 0, 55.8], size: 0.85 + (i % 3) * 0.08, variant: 2 });
 
 // The Han: broad slow ripples, foam along both embankments and, after dark,
 // the bridge's rainbow lights smeared across the water either side of it.
@@ -203,7 +161,6 @@ export function KoreaWorldEnvironment({
     <group name="korea-environment">
       <KoreaPublicGrounds onVisit={onVisitLandmark} />
       <WorldSceneryParts parts={paving} />
-      <WorldSceneryParts parts={park} />
       <NaturalTrees trees={trees} />
       <NamsanTower onVisit={onVisitLandmark} />
       <KoreaHistoricLandmarks onVisit={onVisitLandmark} />
