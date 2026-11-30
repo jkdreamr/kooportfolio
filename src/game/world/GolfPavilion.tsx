@@ -146,12 +146,12 @@ const CORNER = {
     bag: [15.55, 71.4],
   },
   korea: {
-    green: [-34.8, -36.3, 2.2, 1.5],
+    green: [-34.8, -36.3, 3, 1.8],
     cup: [-34.4, -36.5],
     bunker: [-31.6, -33.75, 0.9, 0.5],
     tee: [-27.4, -35.3],
-    fairway: [-31.9, -28.6, -35.4, 1.2],
-    chip: [-28.6, -28.6, 1.4, 1.1],
+    fairway: [-31.9, -28.6, -35.4, 1.7],
+    chip: [-28.6, -28.6, 1.8, 1.4],
     path: [-33.2, -38.1, -34, -37.1],
     cart: [-34.3, -38.9, -Math.PI / 2],
     bag: [-32.85, -39.7],
@@ -235,8 +235,8 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
     e.stopPropagation();
     useGame.getState().go("golf");
   };
-  const grass = korea ? "#5aa547" : "#5ca946";
-  const surface = korea ? "#9ee07e" : "#a3e47f";
+  const grass = korea ? "#4fb83e" : "#5ca946";
+  const surface = korea ? "#b6f57f" : "#a3e47f";
   return (
     <>
       <StaticBatch id={`golf-corner-${world}`}>
@@ -283,11 +283,11 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
       </StaticBatch>
       {/* Click the green: a mini-putt into the cup. */}
       <group onClick={holeOut}>
-        <Ball p={[gx, gy + 0.03, gz]} s={[grx + 0.6, 0.12, grz + 0.6]} c={grass} />
+        <Ball p={[gx, gy + 0.03, gz]} s={[grx + (korea ? 0.45 : 0.6), 0.12, grz + (korea ? 0.45 : 0.6)]} c={grass} />
         <Ball p={[gx, gy + 0.06, gz]} s={[grx, 0.14, grz]} c={surface} />
         <Cylinder p={[cupX, cy + 0.2, cupZ]} s={[0.16, 0.012, 0.16]} c="#1c241b" />
         <Cylinder p={[cupX, cy + 0.21, cupZ]} s={[0.3, 0.006, 0.3]} c="#ffffff" />
-        <Cylinder p={[cupX, cy + 2, cupZ]} s={[0.05, 3.6, 0.05]} c="#f2efe6" />
+        <Cylinder p={[cupX, cy + (korea ? 2.7 : 2), cupZ]} s={[korea ? 0.07 : 0.05, korea ? 5 : 3.6, korea ? 0.07 : 0.05]} c="#f2efe6" />
       </group>
       <group ref={putt} visible={false}>
         <Ball p={[0, 0.05, 0]} s={[0.06, 0.06, 0.06]} c="#ffffff" />
@@ -309,8 +309,8 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
         ))}
       </group>
       {/* The flags flutter (outside the batch so they can move). */}
-      <group ref={flag} position={[cupX, cy + 3.5, cupZ]}>
-        <Box p={[0.5, 0, 0]} s={[0.95, 0.58, 0.03]} c={korea ? "#e04a3a" : "#f0c43c"} sharp />
+      <group ref={flag} position={[cupX, cy + (korea ? 4.75 : 3.5), cupZ]}>
+        <Box p={korea ? [0.7, 0, 0] : [0.5, 0, 0]} s={korea ? [1.35, 0.85, 0.03] : [0.95, 0.58, 0.03]} c={korea ? "#ff3322" : "#f0c43c"} sharp />
       </group>
       <group ref={flag2} position={[hx + 0.3, hy + 2.35, hz]}>
         <Box p={[0.32, 0, 0]} s={[0.6, 0.38, 0.03]} c={korea ? "#f0c43c" : "#e04a3a"} sharp />

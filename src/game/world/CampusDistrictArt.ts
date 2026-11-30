@@ -227,6 +227,8 @@ for (const side of [-1, 1]) {
 for (const x of [-6, 6])
   for (const z of [-14, 0]) {
     box(x, 0.35, z, 5.4, 0.3, 4.4, "#b79c6c");
+    // A thin mid-tone border strip blends the lawn edge into the stone.
+    box(x, 0.53, z, 5.2, 0.08, 4.2, "#8e9258");
     box(x, 0.56, z, 5, 0.15, 4, "#6c9746");
     for (let i = 0; i < 7; i++)
       part(
