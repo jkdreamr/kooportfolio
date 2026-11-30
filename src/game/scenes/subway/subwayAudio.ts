@@ -6,8 +6,11 @@ import { useGame } from "../../core/store";
  * a room tone on the ambience bus, the train's rumble, wheel clicks and
  * brakes, and the chimes, beeps and door air on the effects bus. Every node
  * goes through the engine's mixer (mute, levels, the room reverb).
- * Announcements are a PA chime plus the words on the LED boards and as a
- * caption: no browser text-to-speech (its Korean voices are robotic).
+ * Announcements are pre-rendered clips (MeloTTS, MIT; scripts/gen-subway-
+ * voice.py) in public/audio/subway/, fetched on station entry and played
+ * after a PA chime with the room ducked; the same words are always on the LED
+ * boards and in a caption, and a clip that is missing or fails to decode is
+ * just the chime. No browser text-to-speech.
  */
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
@@ -258,6 +261,7 @@ export const subwaySound = {
       gain.disconnect();
     }
     stopRumble();
+    stopVoice();
   },
 };
 function stopRumble() {
@@ -271,4 +275,61 @@ function stopRumble() {
   }
   off();
   gain.disconnect();
+}
+
+// --- Announcements (pre-rendered voice) -----------------------------------------
+export type VoiceId = "approach" | "closing" | `bound-${string}` | `arrive-${string}`;
+const VOICES: VoiceId[] = ["approach", "closing", "bound-plaza", "bound-pier", "bound-airport", "arrive-plaza", "arrive-pier", "arrive-airport"];
+const clips = new Map<string, AudioBuffer>();
+let fetching: Promise<unknown> | null = null;
+let voice: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+/** Fetch and decode the clips once (on station entry, or the first announcement). */
+export function loadVoices() {
+  const c = audio.ctx;
+  if (fetching || !c) return;
+  fetching = Promise.all(
+    VOICES.map((id) =>
+      fetch(`/audio/subway/${id}.webm`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+        .then((data) => c.decodeAudioData(data))
+        .then((buffer) => void clips.set(id, buffer))
+        .catch(() => {}),
+    ),
+  );
+}
+/** PA chime, then the clip with ambience and music ducked under it.
+ * Returns false (chime only) when the clip is not available. */
+export function announce(id: VoiceId, delay = 0.85, chime = true) {
+  loadVoices();
+  const c = live();
+  if (chime) subwaySound.pa();
+  const buffer = clips.get(id);
+  if (!c || !buffer) return false;
+  stopVoice();
+  const src = c.createBufferSource(),
+    gain = c.createGain();
+  src.buffer = buffer;
+  gain.gain.value = 0.95;
+  src.connect(gain);
+  gain.connect(out(c));
+  const at = c.currentTime + delay;
+  src.start(at);
+  audio.duck("ambience", -10, 0.15, buffer.duration + delay, 0.8);
+  audio.duck("music", -14, 0.15, buffer.duration + delay, 0.8);
+  src.onended = () => {
+    src.disconnect();
+    gain.disconnect();
+    if (voice?.src === src) voice = null;
+  };
+  voice = { src, gain };
+  return true;
+}
+export function stopVoice() {
+  if (!voice) return;
+  try {
+    voice.src.stop();
+  } catch {
+    /* already stopped */
+  }
+  voice = null;
 }

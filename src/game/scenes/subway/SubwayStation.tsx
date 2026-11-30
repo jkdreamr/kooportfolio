@@ -68,7 +68,7 @@ import {
   trainParts,
   trainQuadsA,
 } from "./SubwayShell";
-import { subwaySound } from "./subwayAudio";
+import { announce, loadVoices, subwaySound } from "./subwayAudio";
 import { useNpcs } from "../../core/npcState";
 import type { Script } from "../../core/npcConversation";
 import { NpcDialog, registerSpeaker } from "../../ui/NpcConversation";
@@ -299,7 +299,7 @@ function board(w: Who, seat: [number, number] | null) {
 // The upper level (concourse and street stair) is cut away while you are down
 // on the platform, like other rooms' camera-side walls: split by z.
 const UPPER_Z = 1.9;
-const upper = (q: { p: readonly number[] }) => q.p[2] > UPPER_Z;
+const upper = (q: { p: readonly number[]; low?: boolean }) => q.p[2] > UPPER_Z && !q.low;
 const lower = (q: { p: readonly number[] }) => !upper(q);
 const PARTS = stationParts();
 const UPPER_PARTS = PARTS.filter(upper);
@@ -532,6 +532,7 @@ export function SubwayStation() {
       gateMsg: 0,
     });
     paintStation(art, sim.station);
+    loadVoices();
     roomFloor.at = floorAt;
     runtime.heading = Math.PI;
     seatCast(cast);
@@ -654,6 +655,8 @@ export function SubwayStation() {
     setRiding({ skip: sim.rides > 0 });
     setChips(null);
     subwaySound.brake();
+    announce(`bound-${dest}`, 1.4);
+    notice(`이 열차는 ${STATIONS[dest].ko}행 열차입니다 · This train is bound for ${STATIONS[dest].en}.`);
   };
   const endRide = () => {
     const ride = sim.ride!;
@@ -810,10 +813,11 @@ export function SubwayStation() {
       // Rail joints every 12 m.
       if (Math.floor(run / 12) !== Math.floor(ride.run / 12) && speed > 1) subwaySound.clack(speed);
       ride.run = run;
-      if (!ride.said && ride.t / S > (ride.stops > 1 ? 0.72 : 0.6)) {
+      if (!ride.said && ride.t / S > (ride.stops > 1 ? 0.62 : 0.5)) {
         ride.said = true;
         const d = STATIONS[ride.dest];
-        subwaySound.pa();
+        if (ride.fast <= 1) announce(`arrive-${ride.dest}`);
+        else subwaySound.pa();
         notice(`이번 역은 ${d.ko} · This stop is ${d.en}. Doors on your right.`);
       }
       if (ride.t / S > 0.86 && ride.t / S - (step * ride.fast) / S <= 0.86) subwaySound.brake();
@@ -831,7 +835,7 @@ export function SubwayStation() {
         if (crossed(prev, p, 0.01)) {
           subwaySound.approach();
           if (sim.onPlatform) {
-            subwaySound.pa();
+            announce("approach", 1.5);
             notice("열차가 들어오고 있습니다 · A train is arriving. Please stand back from the doors.");
           }
         }
@@ -841,7 +845,10 @@ export function SubwayStation() {
           subwaySound.doorAir();
           onDoorsOpen();
         }
-        if (crossed(prev, p, T_CLOSE - 2)) subwaySound.closing();
+        if (crossed(prev, p, T_CLOSE - 2)) {
+          subwaySound.closing();
+          if (sim.onPlatform || aboard(runtime.x, runtime.z)) announce("closing", 0.1, false);
+        }
         if (crossed(prev, p, T_CLOSE)) {
           subwaySound.doorAir();
           // Someone in a doorway is nudged clear of it.
@@ -1027,7 +1034,9 @@ export function SubwayStation() {
           put(4.72, 1.9, zc, 0.06, 0.08, 5.9, "#30343a");
           put(8.65, -0.5, zc, 0.3, 1.8, 5.9, "#4a4640");
           put(6.7, -1.35, zc, 4.0, 0.1, 5.9, "#2f2f31");
-          for (const zz of [-2.25, -0.75, 0.75, 2.25]) put(6.7, -1.27, zc + zz, 2.3, 0.08, 0.22, "#5b534b");
+          for (const zz of [-2.4, -1.6, -0.8, 0, 0.8, 1.6, 2.4]) put(6.7, -1.27, zc + zz, 2.3, 0.08, 0.22, "#5b534b");
+          for (const dx of [-0.75, 0.75]) put(6.7 + dx, -1.18, zc, 0.08, 0.14, 6.02, "#9a9ca0");
+          put(7.82, -1.2, zc, 0.1, 0.1, 6.02, "#6f6a5a");
           put(4.74, 0.7, zc + 2.6, 0.08, 0.6, 0.2, "#8d9499");
           const lz = -24 + i * 12 + off + 12;
           const lh = stationZ !== null && lz > stationZ - 26 && lz < stationZ + 26;
@@ -1325,7 +1334,7 @@ export function SubwayStation() {
         <instancedMesh ref={strapRef} args={[geo.box, mats.silver, strapCount]} frustumCulled={false} />
       </group>
       <group ref={tunnelRef}>
-        <instancedMesh ref={partsRef} args={[geo.box, mats.tunnel, 11 * 11]} frustumCulled={false} />
+        <instancedMesh ref={partsRef} args={[geo.box, mats.tunnel, 11 * 18]} frustumCulled={false} />
         <instancedMesh ref={barsRef} args={[geo.plane, mats.light, 11]} frustumCulled={false} />
       </group>
       <RigMeshes batch={crowd} />

@@ -46,8 +46,13 @@ const C = {
   floorCar: "#9ea5ac",
   seat: "#4157a0",
 };
-const b = (p: V3, s: V3, c: string, r?: V3) => ({ p, s, c, r });
+const b = (p: V3, s: V3, c: string, r?: V3, low = false) => ({ p, s, c, r, low });
+/** Track parts that run under the concourse but belong to the platform level. */
+const t = (p: V3, s: V3, c: string) => b(p, s, c, undefined, true);
 type Part = ReturnType<typeof b>;
+/** The east track's centre (under the car) and half its gauge. */
+const TRACK_X = (CAR.inner + CAR.outer) / 2;
+const RAIL_HALF = 0.75;
 const RISE_S = (FLOOR.street - FLOOR.concourse) / STREET_STAIR.treads;
 const RISE_P = (FLOOR.concourse - FLOOR.platform) / PLATFORM_STAIR.treads;
 const sloped = (x: number, w: number, z0: number, y0: number, z1: number, y1: number, h: number, c: string): Part => {
@@ -90,7 +95,7 @@ export function stationParts(): Part[] {
     add(sloped(s * 1.62, 0.06, SZ.z0, FLOOR.concourse + 0.9, SZ.z1, FLOOR.street + 0.9, 0.06, C.steel));
   }
   // The street: a paved landing with the entrance's posts and sign mast.
-  add(b([0, FLOOR.street - 0.05, 22.4], [3.9, 0.1, 1.4], "#a7a39b"));
+  add(b([0, FLOOR.street - 0.04, 22.4], [3.9, 0.1, 1.4], "#a7a39b"));
   add(b([-1.65, FLOOR.street + 1.15, 22.6], [0.09, 2.3, 0.09], "#59606a"));
   add(b([-1.65, FLOOR.street + 2.45, 22.62], [1.05, 0.42, 0.1], "#23314f"));
   // --- Gate line.
@@ -146,21 +151,27 @@ export function stationParts(): Part[] {
   add(sloped(0, 3.9, PS.z0, -0.2, PS.z1, FLOOR.concourse - 0.2, 0.2, C.dark));
   for (const x of [-1.85, 0, 1.85]) add(sloped(x, 0.16, PS.z0, 0.1, PS.z1, FLOOR.concourse + 0.1, 0.95, x ? C.granite : C.steel));
   // --- Platform: deck, edges, the west (out of service) track.
-  add(b([0, -0.65, (PLATFORM.z0 + PLATFORM.z1) / 2 - 0.6], [10, 1.3, PLATFORM.z1 - PLATFORM.z0 + 2.4], C.concrete));
+  // (The deck stops 0.1 under the granite: coplanar tops flickered.)
+  add(b([0, -0.7, (PLATFORM.z0 + PLATFORM.z1) / 2 - 0.6], [10, 1.2, PLATFORM.z1 - PLATFORM.z0 + 2.4], C.concrete));
   add(b([0, -0.05, (PLATFORM.z0 + PLATFORM.z1) / 2 - 0.6], [10, 0.1, PLATFORM.z1 - PLATFORM.z0 + 2.4], C.granite));
+  // Both tracks run unbroken from the far tunnel mouth on under the
+  // concourse (the east one to the room's end): trench, sleepers, running
+  // rails and the third rail, centred under the train.
   for (const s of [-1, 1]) {
-    const xc = s * 6.75;
-    // The west track runs on under the concourse (no wall facing the camera).
-    const zc = s < 0 ? -10.5 : -13.5,
-      len = s < 0 ? 25.4 : 19.4;
-    add(b([xc, -1.35, zc], [3.5, 0.1, len], C.trench));
-    for (const dx of [-0.75, 0.75]) add(b([xc + dx, -1.22, zc], [0.08, 0.16, len], C.rail));
-    for (let z = s < 0 ? 1.8 : -4.4; z > -23; z -= 0.8) add(b([xc, -1.27, z], [2.3, 0.08, 0.22], C.sleeper));
+    const xc = s < 0 ? -6.75 : TRACK_X;
+    const z1 = s < 0 ? 2.2 : 23,
+      z0 = -26,
+      zc = (z0 + z1) / 2,
+      len = z1 - z0;
+    add(t([xc, -1.35, zc], [3.5, 0.1, len], C.trench));
+    for (const dx of [-RAIL_HALF, RAIL_HALF]) add(t([xc + dx, -1.18, zc], [0.08, 0.14, len], C.rail));
+    add(t([xc + s * 1.12, -1.2, zc], [0.1, 0.1, len], "#6f6a5a"));
+    for (let z = z1 - 0.4; z > z0; z -= 0.8) add(t([xc, -1.27, z], [2.3, 0.08, 0.22], C.sleeper));
   }
   // The track wall behind the west track (posters and names painted on it).
   add(b([-8.6, 1.9, -10.6], [0.2, 6.6, 25.2], C.wall));
   // The near cut wall of the east trench (low).
-  add(b([8.6, -0.7, -13.5], [0.2, 1.4, 19.4], C.cut));
+  add(t([8.6, -0.7, -1.5], [0.2, 1.4, 49], C.cut));
   // End wall with the tunnel mouth of the west track.
   add(b([-1.75, 1.9, -23.3], [13.7, 6.6, 0.4], C.wall));
   add(b([PROPS.platformVending.x, 1.0, PROPS.platformVending.z - 0.1], [0.9, 2.0, 0.8], "#346db3"));
@@ -191,7 +202,11 @@ export function trainParts(): Part[] {
       len = z1 - z0;
     add(b([xm, -0.06, zc], [w, 0.16, len], C.floorCar));
     add(b([xm, -0.55, zc], [w - 0.3, 0.8, len - 0.6], C.dark));
-    for (const zz of [z0 + 1.6, z1 - 1.6]) add(b([xm, -1.0, zz], [w - 0.6, 0.35, 2.0], "#1c1d20"));
+    // Bogies on the rails: a frame and two axles of wheels on each.
+    for (const zz of [z0 + 1.6, z1 - 1.6]) {
+      add(b([TRACK_X, -0.72, zz], [RAIL_HALF * 2 + 0.3, 0.22, 2.0], "#1c1d20"));
+      for (const dz of [-0.65, 0.65]) for (const dx of [-RAIL_HALF, RAIL_HALF]) add(b([TRACK_X + dx, -0.8, zz + dz], [0.12, 0.66, 0.66], "#2a2a2c"));
+    }
     // Far (near-the-camera) wall: cut low; purple band outside.
     add(b([xo - 0.05, 0.56, zc], [0.1, 1.08, len], C.silver));
     add(b([xo + 0.005, 0.72, zc], [0.02, 0.12, len - 0.2], LINE_COLOR));
