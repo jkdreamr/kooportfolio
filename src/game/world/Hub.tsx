@@ -77,7 +77,7 @@ import { installStepFloors } from "../core/walkSteps";
 // The buildings' front steps are climbable from the first frame; the hill's
 // stairs and the decks come with OutdoorLife (core/walkFloors).
 installStepFloors();
-import { playerSeat, seatedRootY, stepSeatBlend } from "../core/seats";
+import { playerSeat, sitRootY, stepSeatBlend } from "../core/seats";
 import { LabelProjection } from "./Labels";
 import { Landscape } from "./Landscape";
 import { IslandUnderside } from "./IslandUnderside";
@@ -475,7 +475,7 @@ export function Walker({
     if (sat === 0) l.own = false;
     let avatarY = 0.18 + l.floor;
     // (A room kit's seat is lifted by its SeatLift instead.)
-    if (l.own && sat > 0) avatarY += (seatedRootY(l.seatTop) - avatarY) * sat;
+    if (l.own && sat > 0) avatarY += (sitRootY(l.seatTop) - avatarY) * sat;
     if (avatar.current) {
       avatar.current.position.set(runtime.x, avatarY, runtime.z);
       avatar.current.rotation.y = THREE.MathUtils.damp(
@@ -975,7 +975,7 @@ export function Hub() {
           useGame.getState().travel(destination, mode)
         }
       />
-      <mesh
+      <mesh visible={false}
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0.24, WORLD_ELLIPSE.centerZ]}
         onPointerDown={(e) => {

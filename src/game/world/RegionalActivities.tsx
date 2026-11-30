@@ -12,6 +12,7 @@ import {
   activitySpots,
   BOOK_SPOTS,
   FISHING_SPOTS,
+  PRODUCE_CRATE,
   freshActivities,
   PARCEL_DOORS,
   nearbyRegionalActivity,
@@ -511,7 +512,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
                   <WorldSceneryParts parts={ripeBeds[i]} />
                 </group>
               )}
-              <mesh
+              <mesh visible={false}
                 position={[x, 1.2, z]}
                 onPointerDown={(e) =>
                   selectActivity(`harvest-${i}` as RegionalAction, world, e)
@@ -523,7 +524,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
             </group>
           ))}
           <group
-            position={[25, 2, -10]}
+            position={[PRODUCE_CRATE[0], 0.2, PRODUCE_CRATE[1]]}
             onPointerDown={(e) => selectActivity("produce", world, e)}
           >
             <Basket count={Math.min(3, play.produceCrates)} />
@@ -534,7 +535,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
             onPointerDown={(e) => selectActivity("postbox", world, e)}
           >
             <WorldSceneryParts parts={postbox} />
-            <mesh position={[0, 1, 0]}>
+            <mesh visible={false} position={[0, 1, 0]}>
               <boxGeometry args={[1.4, 2, 1.4]} />
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
@@ -567,7 +568,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
                 }
               >
                 <Book c={bookColors[i]} />
-                <mesh>
+                <mesh visible={false}>
                   <boxGeometry args={[1.4, 1, 1.4]} />
                   <meshBasicMaterial
                     transparent
@@ -592,7 +593,7 @@ export function RegionalActivities({ world }: { world: WorldId }) {
           {/* The ramen on the market counter is drawn (and tapped) by korea/food. */}
           <group onPointerDown={(e) => selectActivity("picnic", world, e)}>
             <PicnicGuest fed={play.guestFedUntil > now} />
-            <mesh
+            <mesh visible={false}
               position={[KOREA_PICNIC_GUEST[0], 1.2, KOREA_PICNIC_GUEST[1]]}
             >
               <boxGeometry args={[2, 2.5, 2]} />

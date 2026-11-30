@@ -36,7 +36,7 @@ import { villageGardenSolids } from "./villageGardens";
 import { HOME_GARDEN_OBSTACLES } from "./homeGardens";
 import { HOME_DESTINATION_CENTERS } from "./homeLayout";
 import { BUILDING_PROPS, propFootprint } from "./buildingProps";
-import { FISHING_SPOTS } from "./regionalActivities";
+import { FISHING_SPOTS, PRODUCE_CRATE } from "./regionalActivities";
 import {
   TOWN_HALL_DOOR,
   TOWN_HALL_FOOTPRINT,
@@ -488,6 +488,8 @@ function fittingSolids(world?: WorldId): Solid[] {
   // The two benches by the flag on every island (Landscape).
   const out: Solid[] = [...benchSolids(-2.7, 3.4, 0), ...benchSolids(2.8, -2.9, Math.PI)];
   if (world === "home") {
+    // The produce crate on the apron by the jet (RegionalActivities).
+    out.push([PRODUCE_CRATE[0], PRODUCE_CRATE[1], 0.48, 0.36]);
     // The fountain garden (OutdoorLife Garden): its benches and twelve pots.
     out.push(...benchSolids(-3, 1.8, 0.4), ...benchSolids(3, 1.8, -0.4));
     for (let i = 0; i < 12; i++)

@@ -200,7 +200,7 @@ function WalkFloor() {
   const scene = useGame((s) => s.scene);
   const room = roomFor(scene);
   return (
-    <mesh
+    <mesh visible={false}
       rotation={[-Math.PI / 2, 0, 0]}
       position={[0, 0.13, 0]}
       onPointerDown={(e) => {

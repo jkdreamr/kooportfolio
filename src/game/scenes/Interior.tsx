@@ -66,7 +66,7 @@ export function Interior() {
   const back = -room.depth / 2 + 0.2;
   const left = -room.width / 2 + 0.2;
   const walkFloor = (
-    <mesh
+    <mesh visible={false}
       rotation={[-Math.PI / 2, 0, 0]}
       position={[0, 0.2, 0]}
       onPointerDown={(event) => {

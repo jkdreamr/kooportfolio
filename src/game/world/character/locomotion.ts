@@ -328,15 +328,18 @@ function smoothN(a: number, b: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-export function seatPose(p: Pose, seated: number) {
+export function seatPose(p: Pose, seated: number, low = false) {
   if (seated <= 0) return p;
   const k = Math.min(1, seated);
   p.seat = k;
   const lerp = (a: number, b: number) => a + (b - a) * k;
-  p.hipL = lerp(p.hipL, Math.PI / 2);
-  p.hipR = lerp(p.hipR, Math.PI / 2);
-  p.kneeL = lerp(p.kneeL, Math.PI / 2);
-  p.kneeR = lerp(p.kneeR, Math.PI / 2);
+  // On a low stool the knees come up (thighs 0.55 rad above level, shins
+  // still upright) so the feet reach the ground.
+  const bend = Math.PI / 2 + (low ? 0.55 : 0);
+  p.hipL = lerp(p.hipL, bend);
+  p.hipR = lerp(p.hipR, bend);
+  p.kneeL = lerp(p.kneeL, bend);
+  p.kneeR = lerp(p.kneeR, bend);
   p.ankleL = lerp(p.ankleL, 0);
   p.ankleR = lerp(p.ankleR, 0);
   p.armL = lerp(p.armL, 0.55);

@@ -38,6 +38,10 @@ export const BOOK_SPOTS = [
   [3, 32],
   [44, 42],
 ] as const;
+/** The produce crate by the jet, on the apron (its top at 0.2): where the
+ * basket's harvest is loaded (RegionalActivities draws it, core/world
+ * makes it solid). */
+export const PRODUCE_CRATE = [23.4, -7.3] as const;
 export const FISHING_SPOTS = [
   [0, 21],
   [40, 21],

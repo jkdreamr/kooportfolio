@@ -5,7 +5,7 @@ import { RigBatch, RigMeshes } from "./character/CharacterRig";
 import { createGait, seatPose, stepGait } from "./character/locomotion";
 import { NEAR_RIG, nearRig } from "./character/rig";
 import { assignTiers, type TierSlots } from "./character/crowdTiers";
-import { HIP } from "./character/skeleton";
+import { LOW_SEAT, sitRootY } from "../core/seats";
 import { NpcPortraitShot } from "./NpcPortraitShot";
 import { SculptBatch } from "./character/sculpt/runtime";
 import { sculptCharFor, useCast } from "./character/sculpt/useSculpt";
@@ -124,13 +124,12 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
     const clock = performance.now() / 1000;
     let nearCount = 0,
       farCount = 0;
-    const seatY = HIP * NPC_SCALE - 0.008;
     for (let i = 0; i < crowd.length; i++) {
       const { actor } = crowd[i];
       const seated = actor.seat ? actor.posture : 0;
       const x = actor.x + ((actor.seat?.position[0] ?? actor.x) - actor.x) * seated;
       const z = actor.z + ((actor.seat?.position[1] ?? actor.z) - actor.z) * seated;
-      const y = 0.2 + ((actor.seat?.height ?? seatY) + 0.04 - seatY) * seated;
+      const y = 0.2 + (actor.seat ? sitRootY(actor.seat.height, NPC_SCALE) - 0.2 : 0) * seated;
       slots.at[i * 3] = x;
       slots.at[i * 3 + 1] = y;
       slots.at[i * 3 + 2] = z;
@@ -182,7 +181,7 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
         talking: isTalking,
         look,
       });
-      seatPose(pose, seated);
+      seatPose(pose, seated, !!actor.seat && actor.seat.height < LOW_SEAT);
       if (seated <= 0) pose.seat = 0;
       // The villager you are talking to moves their mouth.
       // Syllable-like mouth motion while speaking (with short pauses).

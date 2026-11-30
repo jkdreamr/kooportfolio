@@ -12,6 +12,7 @@ import { installWalkFloors } from "../src/game/core/walkFloors";
 import { KOREA_MARKET, KOREA_PICNIC } from "../src/game/core/koreaDistrict";
 import { BIKE_RACK_SOLIDS } from "../src/game/core/bikeRacks";
 import { HOME_AIRPORT_GATE } from "../src/game/core/homeIsland";
+import { PRODUCE_CRATE } from "../src/game/core/regionalActivities";
 
 /**
  * Invisible walls: every solid must stand under something drawn and hug it
@@ -181,5 +182,28 @@ describe("nothing drawn at body height where the walker stands", () => {
     expect(canStand(fx, face + WALK_PAD + 0.05, "home")).toBe(true);
     expect(walkHeightAt(fx, face + WALK_PAD + 0.05, "home")).toBeGreaterThan(0.4);
     expect(Math.hypot(study.x - fx, study.z - face - WALK_PAD)).toBeLessThan(1.9);
+  });
+});
+
+describe("nothing floats", () => {
+  it("every landmark prop stands on the ground (0.2) or on the crate below it", () => {
+    for (const world of ["home", "stanford"] as const)
+      for (const [id, props] of Object.entries(BUILDING_PROPS[world]))
+        for (const prop of props) {
+          if (Math.abs(prop.p[1] - 0.2) < 1e-6) continue;
+          const below = props.find(
+            (q) =>
+              q !== prop &&
+              q.kind === "crate" &&
+              Math.abs(q.p[1] + (q.size ?? 0.6) - prop.p[1]) < 0.02 &&
+              Math.hypot(q.p[0] - prop.p[0], q.p[2] - prop.p[2]) < (q.size ?? 0.6) / 2,
+          );
+          expect(below, `${world} ${id} ${prop.kind} at ${prop.p[1]}`).toBeDefined();
+        }
+  });
+  it("the produce crate sits on the apron by the jet, solid, clear of its stairs", () => {
+    const [x, z] = PRODUCE_CRATE;
+    expect(canStand(x, z, "home")).toBe(false);
+    expect(canStand(x + 0.48 + WALK_PAD + 0.05, z, "home")).toBe(true);
   });
 });

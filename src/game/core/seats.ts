@@ -46,6 +46,18 @@ export function seatedRootY(top: number) {
   return 0.2 + top + 0.04 - (HIP * PLAYER_SCALE - 0.008);
 }
 
+/** The seated pelvis's depth below its hip joint: the hip joint rests this
+ * far above the seat top. */
+export const SEAT_HIP = 0.1;
+/** A seat this low (the Hangang picnic stools) is sat on knees-up. */
+export const LOW_SEAT = 0.45;
+/** Root height that rests a seated figure drawn at `scale` (the player
+ * 0.65, villagers 0.67) on a seat top: the rig drops its body 0.02 when
+ * seated (core of solveJoints), then the pelvis sits on the seat. */
+export function sitRootY(top: number, scale = PLAYER_SCALE) {
+  return top + SEAT_HIP - (HIP - 0.02) * scale;
+}
+
 /** Ease for the sit blend: about 0.35 s to settle, no overshoot. */
 export function stepSeatBlend(dt: number) {
   const target = playerSeat.seat || playerSeat.indoor ? 1 : 0;

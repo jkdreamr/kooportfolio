@@ -7,7 +7,7 @@ import { PlayerMarker } from "../PlayerMarker";
 import { exposeQa, qaEnabled } from "../../../stage/qa";
 import { useStage } from "../../../stage/contract";
 import { createGait, seatPose, stepGait, type Gait, type Pose } from "./locomotion";
-import { playerSeat } from "../../core/seats";
+import { LOW_SEAT, playerSeat } from "../../core/seats";
 import { playerPose } from "./playerPose";
 import {
   DEFAULT_PALETTE,
@@ -263,7 +263,7 @@ export function Character({
       still: forced === false,
     });
     // The player sitting down (core/seats): fold the legs onto the seat.
-    if (player && playerSeat.blend > 0) seatPose(pose, playerSeat.blend);
+    if (player && playerSeat.blend > 0) seatPose(pose, playerSeat.blend, (playerSeat.seat?.top ?? 1) < LOW_SEAT);
     if (player && playerPose.override) playerPose.override(pose);
     scaled.makeScale(1, 1, 1);
     if (sculpt) {
