@@ -3,6 +3,7 @@ import * as f from "../furniture";
 import { onBack, onLeft, wallsOf } from "./common";
 
 function lifeJackets(k: Kit) {
+  k.solid(2.4, 0.3);
   k.slab([0, 1.5, 0], [2.4, 0.08, 0.08], f.DARK_WOOD);
   for (const x of [-1.1, 1.1]) k.slab([x, 0.78, 0], [0.08, 1.56, 0.08], f.DARK_WOOD);
   for (let i = 0; i < 5; i++) k.box([-0.9 + i * 0.45, 1.1, 0], [0.36, 0.6, 0.2], i % 2 ? "#e07a2f" : "#e9a23b", [0, 0, (i - 2) * 0.03]);
@@ -16,6 +17,7 @@ export function boathouse(k: Kit) {
 
   // A shell on slings, back middle, mid-repair.
   k.at(-4.6, -11.4, Math.PI / 2, () => {
+    k.solid(9.2, 0.8);
     for (const x of [-2.6, 2.6]) {
       k.slab([x, 0.5, -0.4], [0.08, 1.05, 0.08], f.STEEL, [0.3, 0, 0]);
       k.slab([x, 0.5, 0.4], [0.08, 1.05, 0.08], f.STEEL, [-0.3, 0, 0]);
@@ -52,6 +54,7 @@ export function boathouse(k: Kit) {
   // Back wall: jackets, buoys, the stroke-rate clock.
   k.at(4, -17.6, 0, () => lifeJackets(k));
   k.at(-0.4, -17.2, 0, () => {
+    k.solid(1.4, 1.3, 0.3, -0.1);
     for (const [x, z, c] of [[0, 0, "#e07a2f"], [0.7, 0.3, "#f1e8d0"], [0.3, -0.5, "#e9a23b"]] as const) k.ball([x, 0.32, z], [0.32, 0.32, 0.32], c);
     k.at(1.4, 0.6, 0, () => f.bouncyBall(k, "buoy", "soccer", "Buoy"));
   });

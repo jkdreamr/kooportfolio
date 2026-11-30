@@ -427,7 +427,10 @@ export function IslandTrain({
       <StaticBatch id={`rail-station-${world}`}>
         <group position={[rail.station[0] - 4.2, 0, rail.station[1]]}>
           <Box p={[-0.5, 0.6, 0]} s={[12.4, 0.5, 4.5]} c="#9c7952" />
-          <Box p={[4.6, 0.2, 0]} s={[2.2, 0.3, 4]} c="#b39a72" />
+          {/* Three steps up from the street (core/walkFloors treads them). */}
+          {[0.68, 0.51, 0.34].map((top, i) => (
+            <Box key={top} p={[6.05 + i * 0.7, top / 2, 0]} s={[0.7, top, 4]} c={i % 2 ? "#a88d66" : "#b39a72"} />
+          ))}
           {[-5, -1, 3].flatMap((x) =>
             [-1.6, 1.6].map((z) => (
               <Box

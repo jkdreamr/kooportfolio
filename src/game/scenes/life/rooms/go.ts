@@ -6,6 +6,7 @@ const TATAMI = "#b9b07a",
   EDGE = "#3c5a50";
 
 function lowTable(k: Kit, w = 1.6, d = 1.1) {
+  k.solid(w, d);
   k.box([0, 0.34, 0], [w, 0.1, d], "#6b4a33");
   for (const x of [-1, 1]) k.slab([x * (w / 2 - 0.14), 0.15, 0], [0.12, 0.3, d - 0.2], "#4e3327");
 }

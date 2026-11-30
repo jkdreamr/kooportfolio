@@ -197,6 +197,8 @@ function roomDetails(scene: PlaceId, solids: FloorSolid[] = []) {
     }
     cylinder([x + 1.16, 1.4, z + 0.3], [0.13, 0.28, 0.13], "#cbbd97");
     ring([x + 1.3, 1.41, z + 0.3], 0.09, "#cbbd97", [0, Math.PI / 2, 0]);
+    // The desk chair, pulled out from the desk.
+    solid(x, z + 1.66, 1.35, 1.14);
     box([x, 0.75, z + 1.65], [1.35, 0.24, 1.12], "#496159");
     box([x, 1.15, z + 2.12], [1.35, 0.9, 0.2], "#496159");
     cylinder([x, 0.35, z + 1.65], [0.11, 0.7, 0.11], steel);

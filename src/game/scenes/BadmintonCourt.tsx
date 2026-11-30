@@ -964,7 +964,7 @@ export function BadmintonPavilion() {
   return (
     <StaticBatch id="BadmintonPavilion">
       <group>
-        <Box p={[0, 0.3, 0]} s={[8, 0.6, 10]} c="#6c7053" />
+        <Box p={[0, 0.3, 0]} s={[8, 0.6, 9.5]} c="#6c7053" />
         <Box p={[0, 0.62, 0]} s={[7.5, 0.15, 9.5]} c="#bca67c" />
         <Box p={[0, 0.72, 0]} s={[4.8, 0.06, 7.7]} c="#337b7f" />
         {[-2.2, 2.2].map((x) => (

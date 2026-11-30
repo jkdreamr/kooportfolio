@@ -8,6 +8,7 @@ import * as f from "../furniture";
 import type { RoomBuilder } from "./common";
 
 function oarTrestle(k: Kit) {
+  k.solid(5.8, 0.9, 0.5);
   for (const x of [-1.6, 1.6]) {
     k.slab([x, 0.45, -0.3], [0.08, 0.95, 0.08], f.DARK_WOOD, [0.3, 0, 0]);
     k.slab([x, 0.45, 0.3], [0.08, 0.95, 0.08], f.DARK_WOOD, [-0.3, 0, 0]);

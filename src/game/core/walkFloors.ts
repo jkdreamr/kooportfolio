@@ -1,13 +1,18 @@
 /**
  * The raised floors' shapes (core/walkSurfaces has the numbers): which
- * points of the stargazing hill are tread, summit or wall, and the village
- * houses' front steps. `installWalkFloors` hands them to core/world, whose
- * canStand / walkHeightAt / moveWorld then climb them; until it runs the
- * hill is simply solid. Installed by Hub at engine load (a few hundred
- * bytes), so the stairs climb before the hill's art chunk arrives.
+ * points of the stargazing hill are tread, summit or wall, the raised decks
+ * (the rail platform and its steps, the Oval, the Hangang picnic deck) and,
+ * from core/walkSteps, the buildings' front steps. `installWalkFloors` hands
+ * them to core/world, whose canStand / walkHeightAt / moveWorld then climb
+ * them. It loads and runs with the hill's art (OutdoorLife); until then the
+ * hill and the decks are simply solid (core/walkSteps covers the steps).
  */
-import { doors, doorsInWorld, setWalkFloors } from "./world";
-import { HILL, hillCentre } from "./walkSurfaces";
+import { setWalkFloors, solidsInWorld } from "./world";
+import { stepFloorAt } from "./walkSteps";
+import { GROUND_Y, HILL, MAX_STEP, hillCentre } from "./walkSurfaces";
+import { railForWorld } from "./islandRail";
+import { campusStops } from "./campus";
+import { KOREA_PICNIC } from "./koreaDistrict";
 import type { WorldId } from "./worlds";
 
 /** The hill's stairway, summit and furniture, in its own frame (core/
@@ -87,97 +92,56 @@ export function hillFloorAt(lx: number, lz: number): number | undefined {
   return floor;
 }
 
-/** The village houses' front steps, in each shell's frame (Steps in
- * VillageBuildings): z of the upper step and its width. */
-export const HOUSE_STEPS: Readonly<Record<string, { z: number; width: number }>> = {
-  kappa: { z: 3.1, width: 3.2 },
-  cognition: { z: 3.1, width: 2 },
-  kitchen: { z: 2.2, width: 2 },
-  gym: { z: 2.8, width: 2.3 },
-};
-
-/** Floor height on a house's front steps at a point in its frame, or
- * undefined off them. Upper step: w × 0.8 at z, top 0.475; lower: (w+0.4)
- * × 1 at z+0.35, top 0.285. */
-export function houseStepAt(id: string, lx: number, lz: number): number | undefined {
-  const steps = HOUSE_STEPS[id];
-  if (!steps) return undefined;
-  if (Math.abs(lx) <= steps.width / 2 && Math.abs(lz - steps.z) <= 0.4) return 0.475;
-  if (Math.abs(lx) <= steps.width / 2 + 0.2 && Math.abs(lz - steps.z - 0.35) <= 0.5) return 0.285;
-  return undefined;
-}
-
-/** Other landmarks' front steps, in each building's frame (before its
- * scale): [x0, x1, z0, z1, top], the higher tread first. */
-type Tread = readonly [number, number, number, number, number];
-const CABIN_STOOP: readonly Tread[] = [
-  // House in world/Models: upper block 1.8 × 1 at z 2.58, lower 2.1 × 0.7 at z 3.
-  [-0.9, 0.9, 2.08, 3.08, 0.52],
-  [-1.05, 1.05, 2.65, 3.35, 0.28],
-];
-const LAB_STEPS: readonly Tread[] = [
-  // LabDoor in world/LabBuildings.
-  [-0.95, 0.95, 1.935, 2.785, 0.42],
-  [-1.15, 1.15, 2.05, 3.35, 0.275],
-];
-export const FRONT_STEPS: Readonly<Record<string, readonly Tread[]>> = {
-  office: CABIN_STOOP,
-  boathouse: CABIN_STOOP,
-  music: LAB_STEPS,
-  math: LAB_STEPS,
-  go: [
-    [-1.15, 1.15, 2.3, 3.1, 0.525],
-    [-1.3, 1.3, 2.8, 3.5, 0.295],
-  ],
-  writing: [
-    [-1, 1, 2.4, 3.2, 0.465],
-    [-1.2, 1.2, 2.55, 3.65, 0.33],
-  ],
-  stadium: [[-1.15, 1.15, 3.1, 4.2, 0.45]],
-  // One 0.53 block (MovieTheater): the walker treads it at MAX_STEP, its
-  // shoes a few centimetres into the top.
-  theater: [[-1.8, 1.8, 4, 5.4, 0.45]],
-};
-/** Floor height on a landmark's front steps (its frame), or undefined. */
-export function frontStepAt(id: string, lx: number, lz: number): number | undefined {
-  for (const [x0, x1, z0, z1, top] of FRONT_STEPS[id] ?? [])
-    if (lx >= x0 && lx <= x1 && lz >= z0 && lz <= z1) return top;
-  return undefined;
-}
-
-type StepDoor = { id: string; footprint: readonly number[]; scale: readonly number[] };
-const stepDoors = new Map<string, readonly StepDoor[]>();
-function stepDoorsIn(world?: WorldId): readonly StepDoor[] {
-  const key = world ?? "all";
-  let list = stepDoors.get(key);
-  if (!list) {
-    list = (world ? doorsInWorld(world) : doors).filter(
-      (door) => door.id in HOUSE_STEPS || door.id in FRONT_STEPS,
-    ) as readonly StepDoor[];
-    stepDoors.set(key, list);
+/** Raised decks, [cx, cz, halfX, halfZ, top (world y)], a sixth value for an
+ * ellipse: the world's deck solids (the rail platform) and these low ones,
+ * stepped straight onto. A deck taller than a step is a wall from below,
+ * WALK_PAD out, except where another deck (its steps) meets it. */
+function lowDecks(world?: WorldId): number[][] {
+  if (world === "korea") {
+    // The Hangang picnic deck and its two mats (CommunityScenery).
+    const [x, z] = KOREA_PICNIC;
+    return [
+      [x, z, 7, 7.5, 0.31],
+      [x - 2, z - 3, 1.8, 1.4, 0.37],
+      [x + 3, z + 3, 1.8, 1.4, 0.37],
+    ];
   }
-  return list;
+  if (!world) return [];
+  // The station's three steps up to the platform (IslandTrain).
+  const [sx, sz] = railForWorld(world).station;
+  const out = [0.68, 0.51, 0.34].map((top, i) => [sx + 1.85 + i * 0.7, sz, 0.35, 2, top]);
+  // Stanford's Oval, its lawn raised inside the path (CampusDistrictArt).
+  if (world === "stanford") out.push([...campusStops.oval, 6.9, 4.9, 0.365, 1]);
+  return out;
+}
+const decks = new Map<string, readonly (readonly number[])[]>();
+function deckAt(x: number, z: number, world?: WorldId) {
+  const key = world ?? "all";
+  let list = decks.get(key);
+  if (!list) decks.set(key, (list = [...solidsInWorld(world).filter((s) => s.length > 4), ...lowDecks(world)]));
+  // The platform's track edge: the coaches run past it.
+  const [sx, sz] = railForWorld(world).station;
+  if (world !== "korea" && Math.abs(x - sx + 10.15) < 0.75 + PAD && Math.abs(z - sz) < 2.25 + PAD) return NaN;
+  let top: number | undefined,
+    wall = false;
+  for (const [cx, cz, hw, hd, t, round] of list) {
+    const dx = Math.abs(x - cx),
+      dz = Math.abs(z - cz);
+    if (round ? (dx / hw) ** 2 + (dz / hd) ** 2 <= 1 : dx <= hw && dz <= hd) top = Math.max(top ?? t, t);
+    else if (t - GROUND_Y > MAX_STEP && dx < hw + PAD && dz < hd + PAD) wall = true;
+  }
+  return top ?? (wall ? NaN : undefined);
 }
 
-/** Floor top (world y) at a point: a tread, the summit, a house step; NaN
- * where the hill is a wall; undefined on plain lawn. */
+/** Floor top (world y) at a point: a tread, the summit, a house step, a
+ * deck; NaN where the hill or a deck is a wall; undefined on plain lawn. */
 export function walkFloorAt(x: number, z: number, world?: WorldId): number | undefined {
   const [cx, cz] = hillCentre(world);
-  const hill = hillFloorAt(x - cx, z - cz);
-  if (hill !== undefined) return hill;
-  for (const door of stepDoorsIn(world)) {
-    const [fx, fz, , hz] = door.footprint;
-    if (Math.abs(z - fz) > hz + 2.5 || Math.abs(x - fx) > 3) continue;
-    // Shells are drawn scaled (the larger houses 1.5× wide, 1.2× tall).
-    const [h, v] = door.scale;
-    const lx = (x - fx) / h,
-      lz = (z - fz) / h;
-    const step = houseStepAt(door.id, lx, lz) ?? frontStepAt(door.id, lx, lz);
-    if (step !== undefined) return step * v;
-  }
-  return undefined;
+  return hillFloorAt(x - cx, z - cz) ?? stepFloorAt(x, z, world) ?? deckAt(x, z, world);
 }
 
+/** Installed with the hill's art (OutdoorLife): the hill, the steps, the
+ * decks. Until then core/walkSteps has the steps and decks stay solid. */
 export function installWalkFloors() {
-  setWalkFloors(walkFloorAt);
+  setWalkFloors(walkFloorAt, true);
 }

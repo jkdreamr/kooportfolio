@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { HOUSE_PARTITIONS, findInteriorPath, freeNear, inFurniture, moveInterior, setRoomExtraSolids, setRoomSolids } from "../src/game/core/houseRooms";
+import { readFileSync } from "node:fs";
+import { HOUSE_PARTITIONS, findInteriorPath, freeNear, inFurniture, moveInterior, roomFloorAt, setRoomExtraSolids, setRoomSolids } from "../src/game/core/houseRooms";
 import { DEFAULT_REACH } from "../src/game/core/interactables";
 import { roomFor } from "../src/game/core/room";
 import { ROOM_LIFE, buildRoomLife } from "../src/game/scenes/life/rooms";
@@ -254,3 +255,95 @@ describe("the packed gym", () => {
     for (const [kind, x, z] of GYM_DECOR) expect(Math.abs(x) <= room.walkX + 0.5 && z >= room.minZ - 0.5 && z <= room.maxZ, kind).toBe(true);
   });
 });
+
+describe("nothing at body height to walk through", () => {
+  it("the Math Lab's proof floor lifts the walker onto its top (0.43) and its tiles (0.72)", () => {
+    expect(roomFloorAt("math", 1.25, -0.75) + 0.18).toBeCloseTo(0.43, 5);
+    expect(roomFloorAt("math", 0, -2) + 0.18).toBeCloseTo(0.72, 5);
+    expect(roomFloorAt("math", 2.5, 0.5) + 0.18).toBeCloseTo(0.72, 5);
+    expect(roomFloorAt("math", 0, 4)).toBe(0);
+    expect(roomFloorAt("office", 0, -2)).toBe(0);
+  });
+  /** Every kit piece standing in the walker's way at body height (top at
+   * 0.5 m or more, bottom under 1.25 m, 0.36 m across or more, clear of the
+   * hall's walls by 0.45 m) must stand in a footprint: a chair, a stool, a
+   * lamp, a basket of sacks. Wall-hung decor and things on tables are
+   * covered by the walls and the tables. */
+  it.each(ROOMS)("%s: every kit piece at body height stands in a footprint", (id) => {
+    const scene = sceneOf(id);
+    const kit = buildRoomLife(id)!;
+    setRoomSolids(scene, solidsOf(id));
+    const room = roomFor(scene);
+    const parts = [
+      ...kit.statics,
+      ...kit.props.flatMap((prop) =>
+        prop.parts.map((part) => {
+          const c = Math.cos(prop.turn),
+            s = Math.sin(prop.turn);
+          const [x, y, z] = part.p.map((v) => v * prop.scale);
+          return { ...part, p: [prop.x + x * c + z * s, prop.y + y, prop.z - x * s + z * c], s: part.s.map((v) => v * prop.scale) };
+        }),
+      ),
+    ];
+    const open: string[] = [];
+    for (const part of parts) {
+      if (Math.abs(part.r[0]) > 0.2 || Math.abs(part.r[2]) > 0.2) continue;
+      const h = part.shape === "ball" ? part.s[1] : part.s[1] / 2;
+      const across = part.shape === "box" || part.shape === "slab" ? Math.max(part.s[0], part.s[2]) : Math.max(part.s[0], part.s[2]) * 2;
+      if (part.p[1] + h < 0.5 || part.p[1] - h > 1.25 || across < 0.36) continue;
+      const [x, , z] = part.p;
+      if (Math.abs(x) > room.walkX - 0.45 || z < room.minZ + 0.45 || z > room.maxZ - 0.45) continue;
+      if (inFurniture(scene, x, z)) continue;
+      // A wall or partition there: the mover refuses a step onto it.
+      const [mx] = moveInterior(scene, x + 0.01, z, -0.01, 0);
+      if (Math.abs(mx - x) > 1e-6) continue;
+      open.push(`${part.shape} ${part.c} at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+    }
+    expect(open).toEqual([]);
+  });
+
+  /**
+   * The same, measured in the live rooms: tests/fixtures/room-open.json is
+   * written by scripts/qa/walk-solids.mjs (its rooms pass) over every floor
+   * cell the walker reaches. Each touching cluster of four cells or more
+   * must be gone or listed here with a reason.
+   */
+  type Open = { cells: number; box: number[]; low: number; what: string[]; at?: number[] };
+  const roomOpen = JSON.parse(readFileSync(new URL("./fixtures/room-open.json", import.meta.url), "utf8")) as Record<string, Open[]>;
+  it("every room was measured", () => expect(Object.keys(roomOpen).sort()).toEqual([...ROOMS].sort()));
+  it.each(ROOMS)("%s: every open cluster is solid or reviewed", (id) => {
+    const bad = (roomOpen[id] ?? []).filter((c) => c.cells >= 4 && !ROOM_OPEN_REVIEWED.some((entry) => entry.match(c, id)));
+    expect(bad).toEqual([]);
+  });
+});
+
+/** Open clusters in the live rooms, reviewed by eye (screenshots in the
+ * walk audits): what the walker may pass through or under, and why. */
+/** Width and depth of a cluster's "what" ("... 0.98x0.4x0.67"). */
+const across = (what: string) => {
+  const m = / (\d+(?:\.\d+)?)x[\d.]+x(\d+(?:\.\d+)?)/.exec(what);
+  return m ? Math.max(Number(m[1]), Number(m[2])) : Infinity;
+};
+const ROOM_OPEN_REVIEWED: { why: string; match: (c: Open2, room: string) => boolean }[] = [
+  {
+    why: "overhead: shelves, wall decor, lamp shades and hanging plants at or above 1.25 m (the avatar stands 1.31 m)",
+    match: (c) => c.low >= 1.25,
+  },
+  {
+    why: "knee-low clutter under 0.45 m and a metre across at most (a waste basket, a dropped duffel, wellies, a kettlebell): brushed past, like the village's small planting",
+    match: (c) => c.low <= 0.45 && c.what.every((w) => across(w) <= 1),
+  },
+  {
+    why: "a potted plant's leaves reaching past its pot (soft foliage; the pot is solid)",
+    match: (c) => c.cells <= 8 && c.what.every((w) => /(Sphere #(537943|719b51)|Icosahedron 0\.\d+x0\.8x)/.test(w)),
+  },
+  {
+    why: "the Beat Lab's four beat pads: its rhythm game is played standing among them (the room's game spot, (0, -2), is between two)",
+    match: (c, room) => room === "music" && c.what.every((w) => /Cylinder #(7699bb|75a59a|bf8791|aa9cc0) /.test(w)),
+  },
+  {
+    why: "the badminton opponent (a figure in red with a racket, standing at the far baseline): the court game owns its place",
+    match: (c, room) => room === "badminton" && /#c45e44/.test(c.what[0]),
+  },
+];
+type Open2 = { cells: number; box: number[]; low: number; what: string[]; at?: number[] };

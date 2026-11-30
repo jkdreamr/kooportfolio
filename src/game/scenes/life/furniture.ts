@@ -78,11 +78,13 @@ export function armchair(k: Kit, color = "#a35e46", pillow?: string) {
 }
 /** A round pouf or ottoman. */
 export function pouf(k: Kit, color = "#c98a4b", r = 0.48) {
+  k.solid(r * 2, r * 2);
   k.cyl([0, 0.24, 0], [r, 0.44, r], color);
   k.cyl([0, 0.47, 0], [r * 0.86, 0.06, r * 0.86], shade(color, 1.12));
 }
 /** A bean bag: one squashed ball and a dent. */
 export function beanBag(k: Kit, color = "#7a5578") {
+  k.solid(1.3, 1.2);
   k.ball([0, 0.36, 0], [0.72, 0.4, 0.68], color);
   k.ball([0, 0.62, -0.26], [0.5, 0.36, 0.3], shade(color, 1.1));
 }
@@ -92,11 +94,13 @@ export function cushion(k: Kit, color = "#b5a16e", size = 0.8) {
   k.slab([0, 0.23, 0], [size * 0.3, 0.02, size * 0.3], shade(color, 0.8));
 }
 export function stool(k: Kit, color = "#a7543d") {
+  k.solid(0.6, 0.6);
   k.cyl([0, 0.62, 0], [0.34, 0.12, 0.34], color);
   for (const [x, z] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) k.slab([x, 0.28, z], [0.08, 0.56, 0.08], DARK_WOOD);
 }
 /** A simple side chair, back to −z. */
 export function chair(k: Kit, color = "#496159", wood = DARK_WOOD) {
+  k.solid(0.62, 0.6);
   k.box([0, 0.56, 0], [0.62, 0.12, 0.6], color);
   k.box([0, 1.02, -0.27], [0.62, 0.7, 0.1], color);
   for (const [x, z] of [[-0.25, -0.24], [0.25, -0.24], [-0.25, 0.24], [0.25, 0.24]]) k.slab([x, 0.26, z], [0.07, 0.52, 0.07], wood);
@@ -117,7 +121,7 @@ export function coffeeTable(k: Kit, w = 1.7, d = 0.9, color = WOOD) {
   for (const x of [-1, 1]) for (const z of [-1, 1]) k.slab([x * (w / 2 - 0.1), 0.22, z * (d / 2 - 0.1)], [0.08, 0.44, 0.08], shade(color, 0.72));
 }
 export function sideTable(k: Kit, color = WOOD, r = 0.42, h = 0.7) {
-  if (r >= 0.55) k.solid(r * 2, r * 2);
+  k.solid(r * 2, r * 2);
   k.cyl([0, h, 0], [r, 0.07, r], color);
   k.cyl([0, h / 2, 0], [0.06, h, 0.06], shade(color, 0.72));
   k.cyl([0, 0.04, 0], [r * 0.6, 0.06, r * 0.6], shade(color, 0.72));
@@ -270,6 +274,7 @@ export function hangingPlant(k: Kit) {
 
 /** A floor lamp you can switch. `on` lamps are lit when you walk in. */
 export function floorLamp(k: Kit, id: string, on = true, shadeColor = "#e8d2a0") {
+  k.solid(0.52, 0.52);
   k.cyl([0, 0.04, 0], [0.26, 0.07, 0.26], STEEL);
   k.cyl([0, 0.9, 0], [0.035, 1.7, 0.035], BRASS);
   k.ball([0, 1.86, 0], [0.32, 0.27, 0.32], shadeColor);
@@ -289,6 +294,7 @@ export function tableLamp(k: Kit, id: string, on = true, shadeColor = "#24715b",
 }
 /** A paper lantern on the floor. */
 export function lantern(k: Kit, id: string, on = true) {
+  k.solid(0.6, 0.6);
   k.cyl([0, 0.05, 0], [0.24, 0.08, 0.24], DARK_WOOD);
   k.ball([0, 0.46, 0], [0.34, 0.4, 0.34], "#f0e2bd");
   k.cyl([0, 0.88, 0], [0.14, 0.06, 0.14], DARK_WOOD);
@@ -323,6 +329,7 @@ export function windowLight(k: Kit, x: number, wallZ: number, out = 2.6) {
 }
 /** A pin board on two legs, facing +z; `id` makes it readable. */
 export function standingBoard(k: Kit, init?: { id: string; label: string; title: string; text: string }, seed = 2) {
+  k.solid(1.8, 0.7);
   for (const side of [-1, 1]) {
     k.slab([side * 0.8, 0.9, 0], [0.07, 1.8, 0.07], DARK_WOOD);
     k.slab([side * 0.8, 0.04, 0], [0.1, 0.08, 0.7], DARK_WOOD);
@@ -444,6 +451,7 @@ export function speaker(k: Kit, h = 1.2, color = "#3a3f3f") {
 }
 /** An acoustic guitar on a stand, leaning back. */
 export function guitar(k: Kit, body = "#c98a4b") {
+  k.solid(0.6, 0.5);
   k.slab([0, 0.05, 0], [0.5, 0.06, 0.4], STEEL);
   k.slab([0, 0.45, -0.12], [0.04, 0.9, 0.04], STEEL, [-0.2, 0, 0]);
   k.cyl([0, 0.42, 0.02], [0.3, 0.12, 0.3], body, [Math.PI / 2 - 0.2, 0, 0]);
@@ -454,6 +462,7 @@ export function guitar(k: Kit, body = "#c98a4b") {
 }
 /** A coat rack with a coat and a hat. */
 export function coatRack(k: Kit, coat = "#435668") {
+  k.solid(0.6, 0.6);
   k.cyl([0, 0.04, 0], [0.3, 0.07, 0.3], DARK_WOOD);
   k.cyl([0, 0.95, 0], [0.04, 1.85, 0.04], DARK_WOOD);
   for (let i = 0; i < 4; i++) k.slab([Math.sin((i * Math.PI) / 2) * 0.14, 1.76, Math.cos((i * Math.PI) / 2) * 0.14], [0.05, 0.05, 0.3], DARK_WOOD, [0.5, (i * Math.PI) / 2, 0]);
@@ -492,6 +501,7 @@ export function candles(k: Kit) {
 export function globe(k: Kit, id = "globe", floor = true) {
   const h = floor ? 0.9 : 0.12;
   if (floor) {
+    k.solid(0.7, 0.7);
     k.cyl([0, 0.04, 0], [0.3, 0.07, 0.3], DARK_WOOD);
     k.cyl([0, 0.45, 0], [0.05, 0.8, 0.05], DARK_WOOD);
   } else k.cyl([0, 0.04, 0], [0.16, 0.07, 0.16], DARK_WOOD);
@@ -693,6 +703,7 @@ export function erg(k: Kit, id: string) {
 }
 /** A water cooler; the bottle glugs. */
 export function waterCooler(k: Kit, id = "water") {
+  k.solid(0.42, 0.42);
   k.box([0, 0.5, 0], [0.42, 1, 0.42], CREAM);
   k.slab([0, 0.72, 0.22], [0.2, 0.1, 0.04], STEEL);
   k.prop({ id, label: "Water cooler", verb: "Fill a cup", motion: { kind: "pulse", amount: 0.1 }, pivot: [0, 1, 0], sound: "swish", pop: "💧", anchor: 1.7 }, () => {
@@ -702,6 +713,7 @@ export function waterCooler(k: Kit, id = "water") {
 }
 /** A pedestal fan: the blades run until switched off. Faces +z. */
 export function fan(k: Kit, id = "fan") {
+  k.solid(0.6, 0.6);
   k.cyl([0, 0.04, 0], [0.3, 0.07, 0.3], STEEL);
   k.cyl([0, 0.7, 0], [0.04, 1.3, 0.04], STEEL);
   k.cyl([0, 1.4, -0.06], [0.1, 0.2, 0.1], STEEL, [Math.PI / 2, 0, 0]);
@@ -726,6 +738,7 @@ export function popcorn(k: Kit, id = "popcorn") {
 }
 /** A film projector on a stand: its lamp throws a pool down the aisle. */
 export function projector(k: Kit, id = "projector") {
+  k.solid(0.72, 0.8);
   k.cyl([0, 0.04, 0], [0.36, 0.07, 0.36], STEEL);
   k.cyl([0, 0.6, 0], [0.05, 1.1, 0.05], STEEL);
   k.box([0, 1.3, 0], [0.5, 0.36, 0.8], "#2b3134");

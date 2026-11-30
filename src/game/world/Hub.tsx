@@ -73,10 +73,10 @@ import {
   walkHeightAt,
 } from "../core/world";
 import { HILL, easeFloor, hillCentre } from "../core/walkSurfaces";
-import { installWalkFloors } from "../core/walkFloors";
-// The hill's stairs and the house steps are climbable from the first frame
-// (the walk data is tiny; the hill's art still loads with OutdoorLife).
-installWalkFloors();
+import { installStepFloors } from "../core/walkSteps";
+// The buildings' front steps are climbable from the first frame; the hill's
+// stairs and the decks come with OutdoorLife (core/walkFloors).
+installStepFloors();
 import { playerSeat, seatedRootY, stepSeatBlend } from "../core/seats";
 import { LabelProjection } from "./Labels";
 import { Landscape } from "./Landscape";
@@ -133,7 +133,7 @@ import { BeatLabShell, MathLabShell } from "./LabBuildings";
 import { GoShell } from "./GoShell";
 import { HooverKey } from "./HooverTowerDoor";
 import { HOOVER, HOOVER_KEY, HOOVER_STASH } from "../core/hoover";
-import { moveInterior, roomFloor } from "../core/houseRooms";
+import { moveInterior, roomFloor, roomFloorAt } from "../core/houseRooms";
 import {
   KappaShell,
   CognitionShell,
@@ -466,7 +466,9 @@ export function Walker({
     const l = lift.current;
     l.floor = easeFloor(
       l.floor,
-      interior ? (roomFloor.at?.(runtime.x, runtime.z) ?? 0) : walkHeightAt(runtime.x, runtime.z, state.world),
+      interior
+        ? (roomFloor.at?.(runtime.x, runtime.z) ?? roomFloorAt(state.scene, runtime.x, runtime.z))
+        : walkHeightAt(runtime.x, runtime.z, state.world),
       dt,
     );
     const sat = stepSeatBlend(dt);

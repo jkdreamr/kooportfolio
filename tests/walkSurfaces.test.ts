@@ -11,6 +11,10 @@ import { MAX_STEP, hillCentre } from "../src/game/core/walkSurfaces";
 import { seatedRootY } from "../src/game/core/seats";
 import { indoorSeats, outdoorSeats, standSpot } from "../src/game/core/seatPlaces";
 import { installWalkFloors } from "../src/game/core/walkFloors";
+import { railForWorld } from "../src/game/core/islandRail";
+import { campusStops } from "../src/game/core/campus";
+import { KOREA_PICNIC } from "../src/game/core/koreaDistrict";
+import { doorsInWorld } from "../src/game/core/world";
 
 installWalkFloors();
 import { inFurniture, setRoomSolids } from "../src/game/core/houseRooms";
@@ -126,5 +130,44 @@ describe("indoor seats", () => {
   });
   it("the picture house has no hall benches (its seats have their own flow)", () => {
     expect(indoorSeats("theater", roomFor("theater"))).toEqual([]);
+  });
+});
+
+describe("raised decks are floors at their real height", () => {
+  it.each(["home", "stanford"] as const)("%s: the rail platform is climbed by its steps and walked on top", (world) => {
+    const [sx, sz] = railForWorld(world).station;
+    // From the street, west up the three steps onto the deck.
+    let [x, z]: number[] = [sx + 4.4, sz];
+    const heights: number[] = [];
+    for (let i = 0; i < 160; i++) {
+      [x, z] = moveWorld(x, z, -0.1, 0, world);
+      heights.push(walkHeightAt(x, z, world));
+    }
+    // All the way to the track end of the deck, out past the lawn's edge,
+    // stopping short of the coaches running past it.
+    expect(x).toBeLessThan(sx - 8.9);
+    expect(x).toBeGreaterThan(sx - 9.2);
+    expect(walkHeightAt(x, z, world)).toBeCloseTo(0.85 - 0.18, 5);
+    for (let i = 1; i < heights.length; i++) expect(Math.abs(heights[i] - heights[i - 1])).toBeLessThanOrEqual(MAX_STEP);
+    // From the lawn beside it, the deck's side is a wall (no wading in).
+    expect(canStand(sx - 4.7, sz + 2.25 + 0.2, world)).toBe(false);
+    const [, nz] = moveWorld(sx - 4.7, sz + 3.2, 0, -2, world);
+    expect(nz).toBeGreaterThan(sz + 2.25 + 0.29);
+    // Its bench and sign posts stand on it.
+    expect(canStand(sx - 5, sz - 1.2, world)).toBe(false);
+  });
+  it("Stanford's Oval lawn and Korea's picnic deck lift the walker onto them", () => {
+    expect(walkHeightAt(...campusStops.oval, "stanford")).toBeCloseTo(0.365 - 0.18, 5);
+    expect(walkHeightAt(KOREA_PICNIC[0] - 5, KOREA_PICNIC[1], "korea")).toBeCloseTo(0.31 - 0.18, 5);
+    expect(walkHeightAt(KOREA_PICNIC[0] - 2, KOREA_PICNIC[1] - 3, "korea")).toBeCloseTo(0.37 - 0.18, 5);
+  });
+  it("the badminton pavilion's plinth is solid out to its drawn edge", () => {
+    for (const world of WORLDS) {
+      const door = doorsInWorld(world).find((d) => d.id === "badminton");
+      if (!door) continue;
+      const [fx, fz] = door.footprint;
+      expect(canStand(fx, fz + 4.75, world)).toBe(false);
+      expect(canStand(fx + 4 + 0.25, fz, world)).toBe(false);
+    }
   });
 });

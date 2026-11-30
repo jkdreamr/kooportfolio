@@ -107,6 +107,18 @@ const clamp = (value: number, min: number, max: number) =>
 
 /** A room's own floor height (the subway's stairs), set by its scene. */
 export const roomFloor: { at: ((x: number, z: number) => number) | null } = { at: null };
+/** Raised floors indoors, walked on at their height: [cx, cz, halfX,
+ * halfZ, lift above the floor]. The Math Lab's proof floor and its nine
+ * puzzle tiles on top (LabRooms). */
+const ROOM_FLOORS: Record<string, readonly number[][]> = {
+  math: [[0, -2, 4.3, 4.3, 0.25], ...Array.from({ length: 9 }, (_, i) => [(i % 3) * 2.5 - 2.5, Math.floor(i / 3) * 2.5 - 4.5, 1.1, 1.1, 0.54])],
+};
+export function roomFloorAt(scene: string, x: number, z: number) {
+  let lift = 0;
+  for (const [cx, cz, hx, hz, top] of ROOM_FLOORS[scene] ?? [])
+    if (Math.abs(x - cx) <= hx && Math.abs(z - cz) <= hz) lift = Math.max(lift, top);
+  return lift;
+}
 
 /** The avatar's radius: every wall and footprint is padded by it. */
 export const AVATAR_RADIUS = 0.34;

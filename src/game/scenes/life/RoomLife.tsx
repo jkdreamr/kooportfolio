@@ -12,7 +12,7 @@ import { sound } from "../../core/sound";
 import { gameInputEnabled, useStage } from "../../../stage/contract";
 import { exposeQa } from "../../../stage/qa";
 import { roomFor } from "../../core/room";
-import { freeNear, inFurniture, setRoomSolids } from "../../core/houseRooms";
+import { freeNear, inFurniture, moveInterior, roomFloorAt, setRoomSolids } from "../../core/houseRooms";
 import { roomDressingSolids } from "../RoomDressing";
 import { isDiscovered, onDiscovery, roomProgress, useDiscoveries } from "../../core/discoveries";
 import {
@@ -542,6 +542,8 @@ export function RoomLifeLive({ kit, roomId }: { kit: Kit; roomId: string }) {
         model.runs.map((run) => ({ id: run.prop.id, label: run.prop.label, verb: verbOf(run.item), kind: run.prop.action.type, x: +run.prop.x.toFixed(2), z: +run.prop.z.toFixed(2), tapY: +(run.prop.y + Math.min(run.prop.anchor, 1.2) * 0.6).toFixed(2), found: isDiscovered(roomId, run.prop.id), on: run.on })),
       roomLife: {
         roomId,
+        /** The walker's collision (scripts/qa/walk-solids.mjs --rooms). */
+        walk: { moveInterior, roomFor, roomFloorAt },
         progress: () => roomProgress(roomId),
         /** What a tap at this screen point would pick (debugging taps). */
         pickAt: (x: number, y: number) => {

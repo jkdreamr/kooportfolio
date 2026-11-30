@@ -1,0 +1,1550 @@
+{
+ "office": [
+  {
+   "cells": 4,
+   "box": [
+    -4.75,
+    -4.5,
+    16.25,
+    16.5
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.61x0.04x0.62"
+   ],
+   "at": [
+    -4.6,
+    16.4
+   ]
+  },
+  {
+   "cells": 6,
+   "box": [
+    3.5,
+    4,
+    -6.25,
+    -6
+   ],
+   "low": 1.93,
+   "what": [
+    "scene-root Box #7b8b72 0.17x0.55x0.55",
+    "scene-root Box #b97d62 0.17x0.55x0.55",
+    "scene-root Box #c4ab74 0.17x0.55x0.55"
+   ],
+   "at": [
+    3.94,
+    -6.2
+   ]
+  }
+ ],
+ "music": [
+  {
+   "cells": 46,
+   "box": [
+    -4.25,
+    -2.5,
+    -2.75,
+    -1.25
+   ],
+   "low": 1.23,
+   "what": [
+    "scene-root Cylinder #7699bb 2x1x2"
+   ],
+   "at": [
+    -3.3,
+    -2
+   ]
+  },
+  {
+   "cells": 29,
+   "box": [
+    -3.5,
+    3.5,
+    -10.75,
+    -10.75
+   ],
+   "low": 1.35,
+   "what": [
+    "scene-root Box #493d2e 7.1x0.9x0.14"
+   ],
+   "at": [
+    0,
+    -10.8
+   ]
+  },
+  {
+   "cells": 48,
+   "box": [
+    -2,
+    -0.25,
+    -2.75,
+    -1.25
+   ],
+   "low": 1.23,
+   "what": [
+    "scene-root Cylinder #75a59a 2x1x2"
+   ],
+   "at": [
+    -1.1,
+    -2
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -0.75,
+    -0.5,
+    0.5,
+    0.75
+   ],
+   "low": 0.45,
+   "what": [
+    "scene-root Torus #b1bdca 1.91x0.08x1.91"
+   ],
+   "at": [
+    0,
+    1.3
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -0.75,
+    -0.5,
+    1.75,
+    2
+   ],
+   "low": 0.44,
+   "what": [
+    "scene-root Torus #b1bdca 1.91x0.08x1.91"
+   ],
+   "at": [
+    0,
+    1.3
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -0.5,
+    -0.5,
+    -3.25,
+    -3.25
+   ],
+   "low": 0.35,
+   "what": [
+    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+   ],
+   "at": [
+    0,
+    -2
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -0.5,
+    -0.5,
+    -0.75,
+    -0.75
+   ],
+   "low": 0.35,
+   "what": [
+    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+   ],
+   "at": [
+    0,
+    -2
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    0,
+    0,
+    2.25,
+    2.25
+   ],
+   "low": 0.44,
+   "what": [
+    "scene-root Torus #b1bdca 1.91x0.08x1.91"
+   ],
+   "at": [
+    0,
+    1.3
+   ]
+  },
+  {
+   "cells": 48,
+   "box": [
+    0.25,
+    2,
+    -2.75,
+    -1.25
+   ],
+   "low": 1.23,
+   "what": [
+    "scene-root Cylinder #bf8791 2x1x2"
+   ],
+   "at": [
+    1.1,
+    -2
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    0.5,
+    0.5,
+    -3.25,
+    -3.25
+   ],
+   "low": 0.35,
+   "what": [
+    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+   ],
+   "at": [
+    0,
+    -2
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    0.5,
+    0.5,
+    -0.75,
+    -0.75
+   ],
+   "low": 0.35,
+   "what": [
+    "scene-root Torus #e8c26e 2.88x0.1x2.88"
+   ],
+   "at": [
+    0,
+    -2
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    0.5,
+    0.75,
+    0.5,
+    0.75
+   ],
+   "low": 0.45,
+   "what": [
+    "scene-root Torus #b1bdca 1.91x0.08x1.91"
+   ],
+   "at": [
+    0,
+    1.3
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    0.5,
+    0.75,
+    1.75,
+    2
+   ],
+   "low": 0.44,
+   "what": [
+    "scene-root Torus #b1bdca 1.91x0.08x1.91"
+   ],
+   "at": [
+    0,
+    1.3
+   ]
+  },
+  {
+   "cells": 46,
+   "box": [
+    2.5,
+    4.25,
+    -2.75,
+    -1.25
+   ],
+   "low": 1.23,
+   "what": [
+    "scene-root Cylinder #aa9cc0 2x1x2"
+   ],
+   "at": [
+    3.3,
+    -2
+   ]
+  }
+ ],
+ "writing": [
+  {
+   "cells": 3,
+   "box": [
+    -14,
+    -13.75,
+    10,
+    10.25
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
+   ],
+   "at": [
+    -13.78,
+    10.07
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -5.5,
+    -5.25,
+    13.5,
+    13.5
+   ],
+   "low": 0.45,
+   "what": [
+    "room-life-static<scene-root Box 0.52x0.09x0.51"
+   ],
+   "at": [
+    -5.47,
+    13.5
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    5.5,
+    5.75,
+    -17.75,
+    -17.5
+   ],
+   "low": 0.36,
+   "what": [
+    "room-life-static<scene-root Box 0.52x0.09x0.52",
+    "room-life-static<scene-root Box 0.54x0.09x0.53"
+   ],
+   "at": [
+    5.62,
+    -17.59
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    11,
+    11.25,
+    -1.25,
+    -1
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.48x0.04x0.46"
+   ],
+   "at": [
+    11.1,
+    -1.2
+   ]
+  },
+  {
+   "cells": 5,
+   "box": [
+    13.25,
+    13.75,
+    -18.75,
+    -18.5
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Box 0.64x0.05x0.07",
+    "room-life-static<scene-root Box 0.07x3.42x0.9"
+   ],
+   "at": [
+    13.4,
+    -18.52
+   ]
+  }
+ ],
+ "go": [
+  {
+   "cells": 1,
+   "box": [
+    -16,
+    -16,
+    -10.5,
+    -10.5
+   ],
+   "low": 2.1,
+   "what": [
+    "room-life-static<scene-root Box 0.28x2.1x0.88"
+   ],
+   "at": [
+    -15.98,
+    -10.5
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -11.5,
+    -11.5,
+    -18.75,
+    -18.75
+   ],
+   "low": 2.1,
+   "what": [
+    "room-life-static<scene-root Box 0.88x2.1x0.28"
+   ],
+   "at": [
+    -11.86,
+    -18.63
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    12.25,
+    12.25,
+    -18.75,
+    -18.75
+   ],
+   "low": 2.1,
+   "what": [
+    "room-life-static<scene-root Box 0.88x2.1x0.28"
+   ],
+   "at": [
+    11.86,
+    -18.87
+   ]
+  }
+ ],
+ "kitchen": [
+  {
+   "cells": 4,
+   "box": [
+    -9,
+    -8.75,
+    -14,
+    -13.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.58x0.04x0.59"
+   ],
+   "at": [
+    -8.91,
+    -13.86
+   ]
+  },
+  {
+   "cells": 6,
+   "box": [
+    -5,
+    -4.5,
+    4,
+    4.5
+   ],
+   "low": 1.62,
+   "what": [
+    "character-rig<scene-root Sphere 0.69x0.67x0.65",
+    "character-rig<scene-root Sphere 0.73x0.64x0.69"
+   ],
+   "at": [
+    -4.82,
+    4.33
+   ]
+  },
+  {
+   "cells": 18,
+   "box": [
+    -0.5,
+    0.5,
+    3.75,
+    4.75
+   ],
+   "low": 2,
+   "what": [
+    "character-rig<scene-root Lathe 1.16x0.24x1.19",
+    "character-rig<scene-root Sphere 0.73x0.64x0.69",
+    "character-rig<scene-root Lathe 0.59x0.3x0.61"
+   ],
+   "at": [
+    0.02,
+    4.29
+   ]
+  },
+  {
+   "cells": 7,
+   "box": [
+    4.5,
+    5,
+    4,
+    4.5
+   ],
+   "low": 1.63,
+   "what": [
+    "character-rig<scene-root Sphere 0.73x0.63x0.69",
+    "character-rig<scene-root Sphere 0.69x0.66x0.65",
+    "character-rig<scene-root Lathe 0.16x0.17x0.18"
+   ],
+   "at": [
+    4.79,
+    4.32
+   ]
+  }
+ ],
+ "theater": [
+  {
+   "cells": 3,
+   "box": [
+    -14.25,
+    -14,
+    -11,
+    -10.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
+   ],
+   "at": [
+    -14.18,
+    -10.93
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    -7.25,
+    -6.75
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    -7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    -0.25,
+    0.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    0
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    6.75,
+    7.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    7
+   ]
+  },
+  {
+   "cells": 6,
+   "box": [
+    -3.5,
+    -3.25,
+    -16,
+    -15.5
+   ],
+   "low": 0.41,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.72x0.09x0.75"
+   ],
+   "at": [
+    -3.37,
+    -15.72
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    -7.25,
+    -6.75
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    -7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    -0.25,
+    0.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    0
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    6.75,
+    7.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    13.5,
+    13.75,
+    1.25,
+    1.5
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.46x0.04x0.48"
+   ],
+   "at": [
+    13.6,
+    1.4
+   ]
+  }
+ ],
+ "kappa": [
+  {
+   "cells": 15,
+   "box": [
+    -14.25,
+    -10.75,
+    -18.75,
+    -18.75
+   ],
+   "low": 2.12,
+   "what": [
+    "scene-root Buffer #a27843 3.6x0.16x0.9",
+    "scene-root Buffer #465a6e 0.44x0.78x0.56",
+    "scene-root Buffer #b48b49 0.27x0.68x0.56"
+   ],
+   "at": [
+    -12.5,
+    -19
+   ]
+  },
+  {
+   "cells": 70,
+   "box": [
+    -13.5,
+    -10.25,
+    16.25,
+    17.25
+   ],
+   "low": 1.29,
+   "what": [
+    "scene-root Buffer #ae8044 3.6x0.16x1.2",
+    "scene-root Buffer #35473d 1.35x0.17x0.86",
+    "scene-root Buffer #42586b 0.84x0.05x0.84"
+   ],
+   "at": [
+    -11.8,
+    16.8
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -4.75,
+    -4.75,
+    14.25,
+    14.5
+   ],
+   "low": 0.36,
+   "what": [
+    "room-life-static<scene-root Box 0.53x0.09x0.51"
+   ],
+   "at": [
+    -4.8,
+    14.4
+   ]
+  },
+  {
+   "cells": 7,
+   "box": [
+    -4,
+    -3.25,
+    17.5,
+    17.75
+   ],
+   "low": 0.39,
+   "what": [
+    "room-life-static<scene-root Buffer 0.98x0.4x0.67"
+   ],
+   "at": [
+    -3.6,
+    17.6
+   ]
+  },
+  {
+   "cells": 280,
+   "box": [
+    -3.5,
+    1.25,
+    -4.75,
+    -1.5
+   ],
+   "low": 1.66,
+   "what": [
+    "scene-root Buffer #225b43 4.31x0.1x2.88",
+    "scene-root Buffer #553321 5.04x0.5x3.57",
+    "scene-root Buffer #2f4a56 0.78x0.2x1.06"
+   ],
+   "at": [
+    -1.2,
+    -3.2
+   ]
+  },
+  {
+   "cells": 5,
+   "box": [
+    -2.5,
+    -2,
+    17.25,
+    17.5
+   ],
+   "low": 0.4,
+   "what": [
+    "room-life-static<scene-root Buffer 0.99x0.4x0.74"
+   ],
+   "at": [
+    -2.2,
+    17.4
+   ]
+  },
+  {
+   "cells": 299,
+   "box": [
+    4.5,
+    7.5,
+    3.25,
+    8.75
+   ],
+   "low": 1.33,
+   "what": [
+    "scene-root Buffer #446c56 2.8x0.08x5.55",
+    "scene-root Buffer #6f422c 3.15x0.4x5.9",
+    "scene-root Buffer #e6e2d6 0.03x0.02x5.4"
+   ],
+   "at": [
+    6,
+    6
+   ]
+  },
+  {
+   "cells": 8,
+   "box": [
+    9.5,
+    10.25,
+    -7.25,
+    -7
+   ],
+   "low": 0.38,
+   "what": [
+    "room-life-static<scene-root Buffer 0.9x0.4x0.42"
+   ],
+   "at": [
+    9.8,
+    -7.1
+   ]
+  }
+ ],
+ "gym": [
+  {
+   "cells": 4,
+   "box": [
+    -7,
+    -6.25,
+    9.25,
+    9.25
+   ],
+   "low": 0.43,
+   "what": [
+    "gym-regulars<gym-floor Lathe 0.28x0.28x0.11",
+    "gym-regulars<gym-floor Lathe 0.43x0.4x0.32",
+    "gym-regulars<gym-floor Sphere 0.51x0.5x0.4"
+   ],
+   "at": [
+    -6.31,
+    9.26
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    10.75,
+    11,
+    1.25,
+    1.25
+   ],
+   "low": 1.27,
+   "what": [
+    "gym-regulars<gym-floor Sphere 0.4x0.37x0.41"
+   ],
+   "at": [
+    10.9,
+    1.2
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    12,
+    12.5,
+    -3.25,
+    -3.25
+   ],
+   "low": 0.84,
+   "what": [
+    "gym-regulars<gym-floor Lathe 0.45x0.43x0.35",
+    "gym-regulars<gym-floor Sphere 0.49x0.48x0.4",
+    "gym-regulars<gym-floor Buffer 0.11x0.08x0.17"
+   ],
+   "at": [
+    12.07,
+    -3.2
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    12,
+    12.5,
+    1.25,
+    1.25
+   ],
+   "low": 0.53,
+   "what": [
+    "gym-floor<scene-root Box 0.38x0.12x0.06",
+    "gym-floor<scene-root Box 0.38x0.08x0.06"
+   ],
+   "at": [
+    12.35,
+    1.25
+   ]
+  }
+ ],
+ "boathouse": [
+  {
+   "cells": 1,
+   "box": [
+    -15,
+    -15,
+    5,
+    5
+   ],
+   "low": 0.49,
+   "what": [
+    "scene-root Torus 1.08x0.11x1.08"
+   ],
+   "at": [
+    -14.7,
+    5.4
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -15,
+    -15,
+    5.75,
+    5.75
+   ],
+   "low": 0.49,
+   "what": [
+    "scene-root Torus 1.08x0.11x1.08"
+   ],
+   "at": [
+    -14.7,
+    5.4
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -14.5,
+    -14.25,
+    5,
+    5.5
+   ],
+   "low": 0.49,
+   "what": [
+    "scene-root Torus 1.08x0.11x1.08"
+   ],
+   "at": [
+    -14.7,
+    5.4
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -13.5,
+    -13.5,
+    -18.75,
+    -18.25
+   ],
+   "low": 1.49,
+   "what": [
+    "scene-root Sphere #b94e30 0.9x0.46x9"
+   ],
+   "at": [
+    -13.5,
+    -14.4
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -13.5,
+    -13.5,
+    -10.5,
+    -10
+   ],
+   "low": 1.48,
+   "what": [
+    "scene-root Sphere #b94e30 0.9x0.46x9"
+   ],
+   "at": [
+    -13.5,
+    -14.4
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -10.5,
+    -10.25,
+    -15.25,
+    -15
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
+   ],
+   "at": [
+    -10.38,
+    -15.09
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -10.5,
+    -10.25,
+    -4.25,
+    -4
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.58x0.04x0.59"
+   ],
+   "at": [
+    -10.31,
+    -4.06
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -6,
+    -5.75,
+    -2,
+    -2
+   ],
+   "low": 0.48,
+   "what": [
+    "scene-root Box #eee3c5 0.51x0.35x0.28"
+   ],
+   "at": [
+    -5.86,
+    -2.1
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -6,
+    -5.75,
+    -1.25,
+    -1.25
+   ],
+   "low": 0.48,
+   "what": [
+    "scene-root Box #c1745c 0.52x0.35x0.3"
+   ],
+   "at": [
+    -5.86,
+    -1.15
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -6,
+    -5.75,
+    -0.25,
+    -0.25
+   ],
+   "low": 0.48,
+   "what": [
+    "scene-root Box #eee3c5 0.53x0.36x0.31"
+   ],
+   "at": [
+    -5.86,
+    -0.19
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -6,
+    -5.5,
+    0.75,
+    0.75
+   ],
+   "low": 0.48,
+   "what": [
+    "scene-root Box #b49773 1.74x1.07x0.22",
+    "scene-root Box #c1745c 0.53x0.36x0.32"
+   ],
+   "at": [
+    -4.97,
+    0.67
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -5.25,
+    -4.75,
+    -0.25,
+    -0.25
+   ],
+   "low": 0.94,
+   "what": [
+    "scene-root Box #b49773 1.74x1.08x0.16"
+   ],
+   "at": [
+    -4.97,
+    -0.25
+   ]
+  },
+  {
+   "cells": 7,
+   "box": [
+    -5.25,
+    -4.5,
+    9,
+    9.25
+   ],
+   "low": 0.38,
+   "what": [
+    "room-life-static<scene-root Buffer 0.97x0.4x0.59"
+   ],
+   "at": [
+    -4.8,
+    9.1
+   ]
+  },
+  {
+   "cells": 7,
+   "box": [
+    -4.5,
+    -3.75,
+    10,
+    10.5
+   ],
+   "low": 0.39,
+   "what": [
+    "room-life-static<scene-root Buffer 0.99x0.4x0.8"
+   ],
+   "at": [
+    -4.2,
+    10.2
+   ]
+  },
+  {
+   "cells": 53,
+   "box": [
+    -4.25,
+    -3,
+    -3.25,
+    1.75
+   ],
+   "low": 1.43,
+   "what": [
+    "scene-root Box #9e7957 0.46x0.3x4.3",
+    "scene-root Sphere #e6bc77 0.89x0.69x5.6",
+    "scene-root Sphere #efc5a0 0.5x0.52x0.36"
+   ],
+   "at": [
+    -3.91,
+    -0.7
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -3.5,
+    -3.5,
+    -8,
+    -8
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.59x0.04x0.58"
+   ],
+   "at": [
+    -3.5,
+    -8
+   ]
+  },
+  {
+   "cells": 6,
+   "box": [
+    3.5,
+    4.75,
+    16.75,
+    16.75
+   ],
+   "low": 0.4,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.15x0.4x0.16"
+   ],
+   "at": [
+    3.5,
+    16.8
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    13.5,
+    13.5,
+    -18.75,
+    -18.25
+   ],
+   "low": 1.49,
+   "what": [
+    "scene-root Sphere #e7bc5c 0.9x0.46x9"
+   ],
+   "at": [
+    13.5,
+    -14.4
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    13.5,
+    13.5,
+    -10.5,
+    -10
+   ],
+   "low": 1.48,
+   "what": [
+    "scene-root Sphere #e7bc5c 0.9x0.46x9"
+   ],
+   "at": [
+    13.5,
+    -14.4
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    15.5,
+    15.5,
+    4.5,
+    4.5
+   ],
+   "low": 1.91,
+   "what": [
+    "scene-root Torus 0.15x1.46x1.46"
+   ],
+   "at": [
+    15.5,
+    5
+   ]
+  }
+ ],
+ "badminton": [
+  {
+   "cells": 15,
+   "box": [
+    -0.75,
+    0.5,
+    -11,
+    -10
+   ],
+   "low": 1.02,
+   "what": [
+    "scene-root Box #c45e44 0.83x0.09x0.67",
+    "scene-root Buffer #e4b28a 0.8x0.7x0.68",
+    "scene-root Torus #c45e44 0.65x0.42x0.85"
+   ],
+   "at": [
+    0,
+    -10.74
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -0.5,
+    -0.25,
+    -16,
+    -15.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
+   ],
+   "at": [
+    -0.38,
+    -15.93
+   ]
+  },
+  {
+   "cells": 12,
+   "box": [
+    9.25,
+    10.25,
+    14,
+    15
+   ],
+   "low": 0.39,
+   "what": [
+    "room-life-static<scene-root Buffer 0.99x0.4x0.8",
+    "room-life-static<scene-root Buffer 0.99x0.4x0.74"
+   ],
+   "at": [
+    9.6,
+    14.9
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    9.5,
+    9.5,
+    -5.5,
+    -5.5
+   ],
+   "low": 1.13,
+   "what": [
+    "scene-root Torus #dba752 0.8x0.58x0.23"
+   ],
+   "at": [
+    9.78,
+    -5.55
+   ]
+  }
+ ],
+ "math": [
+  {
+   "cells": 3,
+   "box": [
+    -12,
+    -11.75,
+    -11.5,
+    -11.25
+   ],
+   "low": 0.36,
+   "what": [
+    "room-life-static<scene-root Box 0.47x0.09x0.46",
+    "room-life-static<scene-root Box 0.45x0.09x0.4"
+   ],
+   "at": [
+    -11.8,
+    -11.3
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    8.25,
+    8.5,
+    -11.25,
+    -11
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.46x0.04x0.48"
+   ],
+   "at": [
+    8.4,
+    -11.1
+   ]
+  }
+ ],
+ "secret": [
+  {
+   "cells": 4,
+   "box": [
+    -9,
+    -8.75,
+    -9.75,
+    -9.5
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.58x0.04x0.59"
+   ],
+   "at": [
+    -8.91,
+    -9.66
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -2.25,
+    -2,
+    5,
+    5.25
+   ],
+   "low": 0.45,
+   "what": [
+    "room-life-static<scene-root Box 0.47x0.09x0.45"
+   ],
+   "at": [
+    -2.21,
+    5.15
+   ]
+  }
+ ],
+ "theater-korea": [
+  {
+   "cells": 3,
+   "box": [
+    -14.25,
+    -14,
+    -11,
+    -10.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.54x0.04x0.56"
+   ],
+   "at": [
+    -14.18,
+    -10.93
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    -7.25,
+    -6.75
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    -7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    -0.25,
+    0.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    0
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    -9.75,
+    -9.5,
+    6.75,
+    7.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    -9.8,
+    7
+   ]
+  },
+  {
+   "cells": 6,
+   "box": [
+    -3.5,
+    -3.25,
+    -16,
+    -15.5
+   ],
+   "low": 0.41,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.72x0.09x0.75"
+   ],
+   "at": [
+    -3.37,
+    -15.72
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    -7.25,
+    -6.75
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    -7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    -0.25,
+    0.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    0
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    9.5,
+    9.75,
+    6.75,
+    7.25
+   ],
+   "low": 1.95,
+   "what": [
+    "picture-house-interior<scene-root Box #b59b5d 0.3x0.9x0.55",
+    "picture-house-interior<scene-root Box #f3d997 0.35x0.55x0.33"
+   ],
+   "at": [
+    9.8,
+    7
+   ]
+  },
+  {
+   "cells": 4,
+   "box": [
+    13.5,
+    13.75,
+    1.25,
+    1.5
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.46x0.04x0.48"
+   ],
+   "at": [
+    13.6,
+    1.4
+   ]
+  }
+ ],
+ "cognition": [
+  {
+   "cells": 4,
+   "box": [
+    8,
+    8.25,
+    -11,
+    -10.75
+   ],
+   "low": 0.43,
+   "what": [
+    "room-life-static<scene-root Cylinder 0.58x0.04x0.59"
+   ],
+   "at": [
+    8.09,
+    -10.86
+   ]
+  }
+ ]
+}

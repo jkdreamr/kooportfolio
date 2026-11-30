@@ -66,7 +66,7 @@ const villageDoors = [
     name: "Skate park",
     x: -50,
     z: 63.8,
-    anchor: [-50, 10, 50] as const,
+    top: 10,
     footprint: [-50, 50, 16, 12] as const,
   },
   {
@@ -74,7 +74,7 @@ const villageDoors = [
     name: "Cinema",
     x: -38,
     z: -33.8,
-    anchor: [-38, 9, -39] as const,
+    top: 9,
     footprint: [-38, -39, 5, 4] as const,
   },
   {
@@ -82,7 +82,7 @@ const villageDoors = [
     name: "Badminton",
     x: -42,
     z: -14.8,
-    anchor: [-42, 7, -20] as const,
+    top: 7,
     footprint: [-42, -20, 5.5, 4.2] as const,
   },
   {
@@ -90,7 +90,7 @@ const villageDoors = [
     name: "Go",
     x: -42,
     z: 23.2,
-    anchor: [-42, 7, 19] as const,
+    top: 7,
     footprint: [-42, 19, 3.6, 2.7] as const,
   },
   {
@@ -98,7 +98,7 @@ const villageDoors = [
     name: "Writing",
     x: 0,
     z: -42.5,
-    anchor: [0, 7.5, -46] as const,
+    top: 7.5,
     footprint: [0, -46, 3.6, 2.5] as const,
   },
   {
@@ -106,7 +106,7 @@ const villageDoors = [
     name: "49ers Stadium",
     x: 43,
     z: -16.5,
-    anchor: [43, 8, -21] as const,
+    top: 8,
     footprint: [43, -21, 4, 3.5] as const,
   },
   {
@@ -114,7 +114,7 @@ const villageDoors = [
     name: "Boathouse",
     x: -22,
     z: 8,
-    anchor: [-22, 6.8, 5] as const,
+    top: 6.8,
     footprint: [-22, 5, 3.25, 2.1] as const,
   },
   {
@@ -122,7 +122,7 @@ const villageDoors = [
     name: "Court",
     x: 23,
     z: 7.2,
-    anchor: [23, 4.3, 4] as const,
+    top: 4.3,
     footprint: [23, 4, 3.2, 2.5] as const,
   },
   {
@@ -130,7 +130,7 @@ const villageDoors = [
     name: "Study",
     x: 0,
     z: -19,
-    anchor: [0, 8.1, -22] as const,
+    top: 8.1,
     footprint: [0, -22, 3.1, 2.1] as const,
   },
   {
@@ -138,7 +138,7 @@ const villageDoors = [
     name: "Kappa Sigma",
     x: -18,
     z: -10.5,
-    anchor: [-18, 8.8, -14] as const,
+    top: 8.8,
     footprint: [-18, -14, 3.7, 2.7] as const,
   },
   {
@@ -146,7 +146,7 @@ const villageDoors = [
     name: "Cognition",
     x: 18,
     z: -10.5,
-    anchor: [18, 7.6, -14] as const,
+    top: 7.6,
     footprint: [18, -14, 3.5, 2.6] as const,
   },
   {
@@ -154,7 +154,7 @@ const villageDoors = [
     name: "Kitchen",
     x: -8,
     z: 14.9,
-    anchor: [-8, 5.8, 12] as const,
+    top: 5.8,
     footprint: [-8, 12, 2.35, 1.95] as const,
   },
   {
@@ -162,7 +162,7 @@ const villageDoors = [
     name: "Gym",
     x: 8,
     z: 20.3,
-    anchor: [8, 6.2, 17] as const,
+    top: 6.2,
     footprint: [8, 17, 2.85, 2.5] as const,
   },
   {
@@ -170,7 +170,7 @@ const villageDoors = [
     name: "Beat Lab",
     x: -11,
     z: -22,
-    anchor: [-11, 7, -25] as const,
+    top: 7,
     footprint: [-11, -25, 3.1, 2.1] as const,
   },
   {
@@ -178,7 +178,7 @@ const villageDoors = [
     name: "Math Lab",
     x: 11,
     z: -22,
-    anchor: [11, 7, -25] as const,
+    top: 7,
     footprint: [11, -25, 3.1, 2.1] as const,
   },
   // Home only, already in Home's coordinates (see core/townHall.ts).
@@ -187,11 +187,7 @@ const villageDoors = [
     name: "Town Hall",
     x: TOWN_HALL_DOOR[0],
     z: TOWN_HALL_DOOR[1],
-    anchor: [
-      TOWN_HALL_FOOTPRINT[0],
-      TOWN_HALL_TOP + 0.6,
-      TOWN_HALL_FOOTPRINT[1],
-    ] as const,
+    top: TOWN_HALL_TOP + 0.6,
     footprint: TOWN_HALL_FOOTPRINT,
   },
 ] as const;
@@ -218,7 +214,8 @@ export const doors = villageDoors.map((door) => {
     ...door,
     x: cx + (door.x - oldX) * horizontal,
     z: cz + (door.z - oldZ) * horizontal * (rotation ? -1 : 1),
-    anchor: [cx, door.anchor[1] * vertical, cz] as const,
+    // The label's anchor: over the footprint's centre, at the roof (`top`).
+    anchor: [cx, door.top * vertical, cz] as const,
     footprint: [cx, cz, hx * horizontal, hz * horizontal] as const,
     scale: [horizontal, vertical, horizontal] as const,
     rotation,
@@ -417,7 +414,9 @@ type Solid = readonly number[];
  * places the label and keeps scenery back): walls hug what is drawn. */
 const DRAWN_HALF_SIZE: Partial<Record<string, readonly [number, number]>> = {
   skate: [14.6, 11],
-  badminton: [3.9, 4.2],
+  // The pavilion's 0.6 m plinth (BadmintonPavilion: 8 × 9.5); its door and
+  // Stanford's frontage street run just past its edge.
+  badminton: [4, 4.5],
 };
 /** What stands in front of a landmark's walls, in its frame (before its
  * scale): door slabs, window sills, column plinths, planters, each
@@ -506,9 +505,11 @@ function fittingSolids(world?: WorldId): Solid[] {
     if (door.id === "basketball")
       out.push(...benchSolids(door.footprint[0] + 3.8, door.footprint[1] + 0.4, -Math.PI / 2));
   if (world !== "korea") {
-    // The rail station's platform deck (IslandTrain), 0.85 high.
+    // The rail station's platform (IslandTrain): a deck, its top (0.85) a
+    // fifth value; the walker climbs it by its steps (core/walkFloors). On
+    // it, the sign's two posts and the bench.
     const [sx, sz] = railForWorld(world).station;
-    out.push([sx - 4.7, sz, 6.2, 2.25]);
+    out.push([sx - 4.7, sz, 6.2, 2.25, 0.85], [sx - 7.6, sz - 1.7, 0.11, 0.11], [sx - 2.4, sz - 1.7, 0.11, 0.11], [sx - 5, sz - 1.2, 1.9, 0.33]);
   }
   if (world === "korea") {
     // The fishing rods' stands (RegionalActivities), 0.5 square.
@@ -633,11 +634,21 @@ if (qaEnabled())
   exposeQa({
     walk: { solidsInWorld, solidSourcesInWorld, canStand, walkHeightAt, terrainHeightAt, WALK_PAD },
   });
-/** Walkable floor, ignoring the stargazing hill (see canWalk / canStand). */
-function onFloor(x: number, z: number, world?: WorldId) {
-  const island = islandForWorld(world);
+/** Walkable floor, ignoring the stargazing hill (see canWalk / canStand).
+ * `stand`: a deck (a solid with its top as a fifth value) is a floor. */
+function onFloor(x: number, z: number, world?: WorldId, stand?: boolean) {
+  const island = islandForWorld(world),
+    solids = regionalObstacles[world ?? "all"];
   if (
-    (world === "stanford" && !onStanfordLand(x, z, STANFORD_SHORE_CLEARANCE)) ||
+    // A deck is its own floor, out past the lawn's edge.
+    !(
+      stand &&
+      solids.some(
+        ([cx, cz, w, d, top]) =>
+          top && Math.abs(x - cx) <= w && Math.abs(z - cz) <= d,
+      )
+    ) &&
+    ((world === "stanford" && !onStanfordLand(x, z, STANFORD_SHORE_CLEARANCE)) ||
     x < WORLD_BOUNDS.minX ||
     x > WORLD_BOUNDS.maxX ||
     z < WORLD_BOUNDS.minZ ||
@@ -648,12 +659,14 @@ function onFloor(x: number, z: number, world?: WorldId) {
           ((z - island.centerZ) / island.radiusZ) ** 2 >
         1) ||
     // Home's coves bite into the old ellipse; its headlands stay scenery.
-    (world === "home" && !isHomeLand(x, z, HOME_SHORE_CLEARANCE))
+    (world === "home" && !isHomeLand(x, z, HOME_SHORE_CLEARANCE)))
   )
     return false;
-  return !regionalObstacles[world ?? "all"].some(
-    ([cx, cz, w, d]) =>
-      Math.abs(x - cx) < w + WALK_PAD && Math.abs(z - cz) < d + WALK_PAD,
+  return !solids.some(
+    ([cx, cz, w, d, top]) =>
+      !(stand && top) &&
+      Math.abs(x - cx) < w + WALK_PAD &&
+      Math.abs(z - cz) < d + WALK_PAD,
   );
 }
 /** Inside the stargazing hill's old solid square: scenery, NPC posts and
@@ -671,12 +684,16 @@ export function canWalk(x: number, z: number, world?: WorldId) {
  * NaN on a wall, undefined on plain lawn. */
 type FloorAt = (x: number, z: number, world?: WorldId) => number | undefined;
 let floorAt: FloorAt = () => undefined;
-export function setWalkFloors(floors: FloorAt) {
+/** Decks are floors once their floor lookups are in (core/walkFloors);
+ * until then they are solid. */
+let decks: boolean | undefined;
+export function setWalkFloors(floors: FloorAt, withDecks?: boolean) {
   floorAt = floors;
+  decks = withDecks;
 }
 /** Where the player can stand: canWalk plus the hill's stairway and summit. */
 export function canStand(x: number, z: number, world?: WorldId) {
-  if (!onFloor(x, z, world)) return false;
+  if (!onFloor(x, z, world, decks)) return false;
   const floor = floorAt(x, z, world);
   return floor === undefined ? !onHill(x, z, world) : !Number.isNaN(floor);
 }

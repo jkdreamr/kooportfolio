@@ -126,7 +126,7 @@ const OPEN_REVIEWED: { why: string; match: (c: Open) => boolean }[] = [
     match: (c) => c.low >= 1.25,
   },
   {
-    why: "Stanford's raised oval lawn and the Hangang decks: flat floors 0.35–0.37 m up that the shoes meet",
+    why: "Stanford's Oval and the Hangang decks are walk floors now (core/walkFloors); what is left is the Oval's ten-sided rim just past the floor's ellipse, 0.19 m over the shoes",
     match: (c) => c.low <= 0.38 && c.what.every((w) => /(Cylinder 13\.68x|Icosahedron 0\.9|Box 3\.6x0\.05|Cylinder 1\.[13]\dx0\.\d+x1\.\d+)/.test(w)),
   },
   {
@@ -136,10 +136,6 @@ const OPEN_REVIEWED: { why: string; match: (c: Open) => boolean }[] = [
   {
     why: "the parked jet: boarded on foot up its stairs (tests/journey walks into the cabin), so it stays open",
     match: (c) => /^(passenger-stairs<)?island-airport (Box #356a67|Box #d6d4c5|Box #a9b2b9|Buffer #a9b2b9|Sphere #ece5cf)/.test(c.what[0]),
-  },
-  {
-    why: "the badminton court's 0.6 m plinth edge: Stanford's frontage street and the court's door run along it (layout tests)",
-    match: (c) => c.what[0].startsWith("- Box #bca67c 7.5x0.15x9.5"),
   },
   {
     why: "Memorial Church's low front step (0.42 m, under a step's height): its reading spot stands there",

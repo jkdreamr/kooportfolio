@@ -32,6 +32,9 @@ import { Ball, Bench, Box, Cylinder, Flowers } from "./Models";
 import { GlazedPanel } from "./GlazedPanel";
 import { StargazingHill } from "./StargazingHill";
 import { hillCentre } from "../core/walkSurfaces";
+import { installWalkFloors } from "../core/walkFloors";
+// The hill's stairs and summit and the raised decks walk with their art.
+installWalkFloors();
 import { StaticBatch } from "./StaticBatch";
 import {
   PartBatch,

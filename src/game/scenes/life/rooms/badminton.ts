@@ -31,6 +31,7 @@ export function badminton(k: Kit) {
   k.at(-6.8, 12.6, 0.3, () => {
     f.roundRug(k, 2.2, "#35615a", "#e2cf9f");
     for (const x of [-0.7, 0.7]) k.slab([x, 0.8, 0], [0.08, 1.6, 0.08], f.STEEL);
+    k.solid(1.9, 0.3);
     k.box([0, 1.5, 0], [1.9, 1, 0.14], "#2b3134");
     k.slab([-0.45, 1.5, 0.08], [0.7, 0.74, 0.02], "#8c2f2f");
     k.prop({ id: "scoreboard", label: "Scoreboard", verb: "Flip a point", motion: { kind: "flip", height: 0 }, pivot: [0.45, 1.5, 0.09], sound: "card", anchor: 2.2 }, () => k.slab([0.45, 1.5, 0.09], [0.7, 0.74, 0.02], "#35615a"));
@@ -70,6 +71,7 @@ export function badminton(k: Kit) {
   });
   k.at(7, -16, 0, () => {
     // Spare net, rolled; a bench of towels.
+    k.solid(3.4, 0.4);
     k.cyl([0, 0.2, 0], [0.2, 3.4, 0.2], "#dfe6e2", [0, 0, Math.PI / 2]);
     k.at(0, 1.4, 0, () => f.bench(k, 2.6, "#9f805b"));
     k.at(-0.6, 1.4, 0, () => f.duffel(k, "#d9b765"), 0.56);

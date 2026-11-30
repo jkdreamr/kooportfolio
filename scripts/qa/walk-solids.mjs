@@ -24,6 +24,13 @@
 // what was hit (its ancestors' names, geometry, colour and size), skipping
 // what moves (villagers, animals). The test requires every cluster to be
 // fixed or listed there with a reason (small planting, overhead eaves).
+//
+// The rooms pass (--rooms=all, the default; --rooms=none skips it) enters
+// every room with a furniture kit and runs the same open test over each
+// floor cell the walker can reach from the door (core/houseRooms'
+// moveInterior, a 0.25 m flood fill), writing tests/fixtures/room-open.json
+// (--room-open=...). tests/roomSolids.test.ts requires every cluster there
+// to be solid or listed with a reason.
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { args, launch, serve, gatedContext, waitForGame, sleep } from "./lib.mjs";
@@ -32,12 +39,18 @@ const arg = args("WALK");
 const worlds = String(arg("worlds", "home,stanford,korea")).split(",");
 const out = String(arg("out", "tests/fixtures/walk-drawn.json"));
 const openOut = String(arg("open", "tests/fixtures/walk-open.json"));
+const roomsArg = String(arg("rooms", "all"));
+const roomOut = String(arg("room-open", "tests/fixtures/room-open.json"));
+const rooms = {};
+/** Rooms with a furniture kit (scenes/life/rooms ROOM_LIFE, by scene). */
+const ROOM_SCENES = ["office", "music", "writing", "go", "kitchen", "theater", "cognition", "kappa", "gym", "boathouse", "badminton", "math", "secret"];
 const server = await serve({ dir: String(arg("dist", "dist/client")), port: Number(arg("port", 0)) });
 const browser = await launch();
 const result = {};
 const open = {};
 try {
-  for (const world of worlds) {
+  for (const world of ["home", "stanford", "korea"]) {
+    if (!worlds.includes(world) && roomsArg === "none") continue;
     const seed = { version: 1, revision: 0, coins: 0, xp: 0, position: [0, 5], world, upgrades: { boathouse: 1, garden: 1 }, color: "#6f8670", hat: true, bestRace: null, bestBasket: 0, memories: [], rewards: [] };
     const { context } = await gatedContext(browser, server.base, { viewport: { width: 800, height: 600 } }, { seed });
     const page = await context.newPage();
@@ -45,22 +58,61 @@ try {
     await waitForGame(page);
     // Lazy art (life, landmarks) settles in after the first frames.
     await sleep(15000);
-    result[world] = await page.evaluate(audit, world);
-    open[world] = await page.evaluate(openAudit, world);
+    if (worlds.includes(world)) {
+      result[world] = await page.evaluate(audit, world);
+      open[world] = await page.evaluate(openAudit, { world });
+      console.log(`${world}: ${result[world].length} solids, ${open[world].length} open clusters`);
+    }
+    if (roomsArg !== "none") {
+      for (const scene of ROOM_SCENES) {
+        if (roomsArg !== "all" && !roomsArg.split(",").includes(scene)) continue;
+        // go() ignores a room whose door is in another village.
+        const entered = await page.evaluate((scene) => {
+          const game = window.__qa.game;
+          game.getState().go(scene);
+          return game.getState().scene === scene;
+        }, scene);
+        if (!entered) continue;
+        await page.waitForFunction(
+          (scene) => window.__qa.roomLife?.walk && window.__qa.indoorSeats && window.__qa.usePresented.getState().scene === scene,
+          scene,
+          { timeout: 600000 },
+        );
+        // The room component's own furniture registers with its seats
+        // (OutdoorLife's IndoorSeats); give a slow renderer time to settle.
+        await sleep(10000);
+        const id = await page.evaluate(() => window.__qa.roomLife.roomId);
+        if (!rooms[id]) {
+          rooms[id] = await page.evaluate(openAudit, { world, scene });
+          console.log(`${world} ${id}: ${rooms[id].length} open clusters`);
+          // Written as it goes: a long run that stops keeps what it measured.
+          writeFileSync(roomOut, JSON.stringify(rooms, null, 1) + "\n");
+        }
+        await page.evaluate(() => window.__qa.game.getState().go("hub"));
+        await page.waitForFunction(() => window.__qa.usePresented.getState().scene === "hub", null, { timeout: 600000 });
+      }
+    }
     await context.close();
-    console.log(`${world}: ${result[world].length} solids, ${open[world].length} open clusters`);
   }
 } finally {
   await browser.close();
   server.close();
 }
 mkdirSync(path.dirname(out), { recursive: true });
-writeFileSync(out, JSON.stringify(result, null, 1) + "\n");
-writeFileSync(openOut, JSON.stringify(open, null, 1) + "\n");
-console.log(`wrote ${out}, ${openOut}`);
+if (Object.keys(result).length) {
+  writeFileSync(out, JSON.stringify(result, null, 1) + "\n");
+  writeFileSync(openOut, JSON.stringify(open, null, 1) + "\n");
+  console.log(`wrote ${out}, ${openOut}`);
+}
+if (Object.keys(rooms).length) {
+  writeFileSync(roomOut, JSON.stringify(rooms, null, 1) + "\n");
+  console.log(`wrote ${roomOut}`);
+}
 
-/** In the page: drawn things at body height where the walker can stand. */
-function openAudit(world) {
+/** In the page: drawn things at body height where the walker can stand (a
+ * village, or with `scene` the room on screen: the floor cells the walker
+ * reaches from the door). */
+function openAudit({ world, scene }) {
   const q = window.__qa;
   const T = q.water.THREE;
   const W = q.walk;
@@ -128,8 +180,12 @@ function openAudit(world) {
     const mat = [].concat(o.material)[0];
     boxOf(hit).getSize(size);
     const color = mat.color && !(o.isInstancedMesh && o.instanceColor) ? "#" + mat.color.getHexString() : "";
-    return `${names.join("<") || "-"} ${o.geometry.type.replace("Geometry", "")}${color ? " " + color : ""} ${r(size.x)}x${r(size.y)}x${r(size.z)}`;
+    const what = `${names.join("<") || "-"} ${o.geometry.type.replace("Geometry", "")}${color ? " " + color : ""} ${r(size.x)}x${r(size.y)}x${r(size.z)}`;
+    // Where it stands (its box's centre).
+    centre = [r((box.min.x + box.max.x) / 2), r((box.min.z + box.max.z) / 2)];
+    return what;
   };
+  let centre = null;
   const hitAt = (x, z, g) => {
     const list = bins.get(binKey(x, z));
     if (!list) return null;
@@ -137,7 +193,7 @@ function openAudit(world) {
     rc.set(origin, down);
     for (const hit of rc.intersectObjects(list, false)) {
       const y = hit.point.y - g;
-      if (y > 0.35 && y < 2.2) return { y, what: describe(hit) };
+      if (y > 0.35 && y < 2.2) return { y, what: describe(hit), c: centre };
     }
     // Inside a closed mesh: the first surface straight up faces up, and the
     // thing it belongs to spans the walker's body (not a roof's underside).
@@ -147,16 +203,40 @@ function openAudit(world) {
     if (!first?.face) return null;
     const n = first.normal ?? first.face.normal.clone().transformDirection(first.object.matrixWorld);
     if (n.y <= 0.3 || !boxOf(first).containsPoint(origin.set(x, g + 1, z))) return null;
-    return { y: first.point.y - g, what: describe(first) + " (inside)" };
+    return { y: first.point.y - g, what: describe(first) + " (inside)", c: centre };
   };
   const STEP = 0.25;
   const cells = [];
-  for (let x = -83; x <= 83; x += STEP)
-    for (let z = -55; z <= 100; z += STEP) {
-      if (!W.canStand(x, z, world)) continue;
-      const hit = hitAt(x, z, W.terrainHeightAt(x, z, world) + W.walkHeightAt(x, z, world));
-      if (hit) cells.push({ i: Math.round(x / STEP), j: Math.round(z / STEP), ...hit });
+  if (scene) {
+    // Flood fill from the spawn point with the walker's own mover.
+    const { moveInterior, roomFor, roomFloorAt } = q.roomLife.walk;
+    const room = roomFor(scene);
+    const seen = new Set(["0,0"]);
+    const queue = [[0, 0]];
+    for (let head = 0; head < queue.length; head++) {
+      const [i, j] = queue[head];
+      const fx = i * STEP, fz = room.spawnZ + j * STEP;
+      // A raised floor (the Math Lab's proof floor) lifts the walker.
+      const hit = hitAt(fx, fz, roomFloorAt ? roomFloorAt(scene, fx, fz) : 0);
+      if (hit) cells.push({ i, j, ...hit });
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ni = i + di, nj = j + dj, k = ni + "," + nj;
+        if (seen.has(k)) continue;
+        const tx = ni * STEP, tz = room.spawnZ + nj * STEP;
+        if (Math.abs(tx) > room.walkX || tz < room.minZ || tz > room.maxZ) continue;
+        const [mx, mz] = moveInterior(scene, fx, fz, tx - fx, tz - fz);
+        if (Math.hypot(mx - tx, mz - tz) > 1e-6) continue;
+        seen.add(k);
+        queue.push([ni, nj]);
+      }
     }
+  } else
+    for (let x = -83; x <= 83; x += STEP)
+      for (let z = -55; z <= 100; z += STEP) {
+        if (!W.canStand(x, z, world)) continue;
+        const hit = hitAt(x, z, W.terrainHeightAt(x, z, world) + W.walkHeightAt(x, z, world));
+        if (hit) cells.push({ i: Math.round(x / STEP), j: Math.round(z / STEP), ...hit });
+      }
   const at = new Map(cells.map((c, n) => [c.i * 10000 + c.j, n]));
   const seen = new Uint8Array(cells.length);
   const clusters = [];
@@ -179,12 +259,14 @@ function openAudit(world) {
     const count = {};
     for (const c of members) count[c.what] = (count[c.what] ?? 0) + 1;
     const is = members.map((c) => c.i), js = members.map((c) => c.j);
+    const z0 = scene ? q.roomLife.walk.roomFor(scene).spawnZ : 0;
     clusters.push({
       cells: members.length,
-      box: [Math.min(...is) * STEP, Math.max(...is) * STEP, Math.min(...js) * STEP, Math.max(...js) * STEP],
+      box: [Math.min(...is) * STEP, Math.max(...is) * STEP, z0 + Math.min(...js) * STEP, z0 + Math.max(...js) * STEP],
       low: r(Math.min(...members.map((c) => c.y))),
       what: Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => w),
     });
+    if (scene) clusters.at(-1).at = members.find((c) => c.what === clusters.at(-1).what[0]).c;
   }
   return clusters.sort((a, b) => a.box[0] - b.box[0] || a.box[2] - b.box[2]);
 }

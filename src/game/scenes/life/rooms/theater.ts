@@ -4,6 +4,8 @@ import { byLeft, onLeft, wallsOf } from "./common";
 
 function stanchions(k: Kit, x: number, z0: number, z1: number, rope: string) {
   const n = Math.max(2, Math.round(Math.abs(z1 - z0) / 2.2) + 1);
+  // The rope line is a wall to walk along, not through.
+  k.solid(0.36, Math.abs(z1 - z0) + 0.36, x, (z0 + z1) / 2);
   for (let i = 0; i < n; i++) {
     const z = z0 + ((z1 - z0) * i) / (n - 1);
     k.cyl([x, 0.03, z], [0.18, 0.05, 0.18], "#b99a4a");

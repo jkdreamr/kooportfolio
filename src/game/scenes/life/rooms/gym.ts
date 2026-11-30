@@ -72,13 +72,16 @@ export function gym(k: Kit) {
     }));
   k.at(9.4, 6.9, 0, () => f.bouncyBall(k, "med-ball", "soccer", "Medicine ball"));
   // The mat corner: a ball to bounce and a fan.
-  k.at(-5.2, 13, 0, () =>
-    k.prop({ id: "exercise-ball", label: "Exercise ball", verb: "Bounce", motion: { kind: "hop", height: 0.5, bounces: 3 }, sound: "bounce", anchor: 1 }, () => k.ball([0, 0.32, 0], [0.32, 0.32, 0.32], "#4f86a0")));
+  k.at(-5.2, 13, 0, () => {
+    k.solid(0.64, 0.64);
+    k.prop({ id: "exercise-ball", label: "Exercise ball", verb: "Bounce", motion: { kind: "hop", height: 0.5, bounces: 3 }, sound: "bounce", anchor: 1 }, () => k.ball([0, 0.32, 0], [0.32, 0.32, 0.32], "#4f86a0"));
+  });
   k.at(-5.4, 15.6, 0, () => f.fan(k, "fan"));
 
   // Front right: chalk, towels, a bench to catch your breath.
   k.at(6.6, 15.4, 0, () => {
     k.at(-1.6, 0, 0, () => {
+      k.solid(0.6, 0.6);
       k.cyl([0, 0.45, 0], [0.06, 0.9, 0.06], f.STEEL);
       k.cyl([0, 0.04, 0], [0.3, 0.07, 0.3], f.STEEL);
       k.cyl([0, 0.92, 0], [0.3, 0.14, 0.3], "#2b3134");

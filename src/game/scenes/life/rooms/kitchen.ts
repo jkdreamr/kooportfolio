@@ -69,6 +69,7 @@ export function kitchen(k: Kit) {
   // Pantry (back left): sacks, crates, and a fridge that opens.
   k.at(-8.6, -17.6, 0, () => f.fridge(k, "fridge"));
   k.at(-12.6, -10.2, 0.2, () => {
+    k.solid(1.6, 1.6, 0.35, -0.15);
     for (const [x, z, c] of [[0, 0, "#bda478"], [0.7, 0.3, "#c9b68c"], [0.3, -0.6, "#b29668"]] as const) {
       k.ball([x, 0.36, z], [0.42, 0.4, 0.36], c);
       k.cyl([x, 0.76, z], [0.14, 0.12, 0.14], f.shade(c, 0.8));
