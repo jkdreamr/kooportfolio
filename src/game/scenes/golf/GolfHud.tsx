@@ -40,6 +40,7 @@ import {
   useGolf,
   windText,
 } from "./store";
+import { HowToPlay, useHelp } from "./HowToPlay";
 import "./golf.css";
 
 const K = ({ children }: { children: React.ReactNode }) => <kbd className="golf-kbd">{children}</kbd>;
@@ -101,6 +102,9 @@ function TeeSheet({ course }: { course: CourseId }) {
         ))}
       </div>
       <LightRow course={course} />
+      <button className="quiet-button" onClick={() => useHelp.setState({ from: "sheet" })}>
+        How to play <span>swing, clubs, aim, wind, putting, scoring</span>
+      </button>
       <Rules course={course} />
       <button className="quiet-button" onClick={() => go("hub")}>
         Back to the island
@@ -437,6 +441,9 @@ function PauseCard({ round }: { round: Round }) {
           </button>
         ))}
       </div>
+      <button className="quiet-button" onClick={() => useHelp.setState({ from: "pause" })}>
+        How to play
+      </button>
       <Controls />
       <Rules course={round.course} />
       <button className="quiet-button" onClick={backToSheet}>
@@ -499,6 +506,7 @@ export function GolfHud() {
   const announce = useGolf((s) => s.announce);
   const meterPhase = useGolf((s) => s.meter.phase);
   const touch = useMemo(touchFirst, []);
+  const help = useHelp((s) => s.from);
   const info = useMeterInfo(round);
   if (g.result) return null;
   const phase = round?.phase;
@@ -508,7 +516,15 @@ export function GolfHud() {
       <p className="golf-live" aria-live="polite">
         {announce}
       </p>
-      {view === "sheet" && <TeeSheet course={course} />}
+      {view === "sheet" && !help && <TeeSheet course={course} />}
+      {help && (
+        <HowToPlay
+          onClose={() => {
+            if (help === "play") setPaused(false);
+            useHelp.setState({ from: null });
+          }}
+        />
+      )}
       {round && view === "play" && (
         <>
           <div className="golf-top">
@@ -520,6 +536,21 @@ export function GolfHud() {
                   Map {!touch && <K>V</K>}
                 </button>
               )}
+              {phase === "rest" && (
+                <button className="golf-chip" onClick={next}>
+                  Skip {!touch && <K>Space</K>}
+                </button>
+              )}
+              <button
+                className="golf-chip golf-step"
+                aria-label="How to play"
+                onClick={() => {
+                  setPaused(true);
+                  useHelp.setState({ from: "play" });
+                }}
+              >
+                ?
+              </button>
               <button className="golf-chip" onClick={() => setPaused(true)} aria-label="Golf menu: relief, rules, leave">
                 Menu {!touch && <K>Esc</K>}
               </button>
@@ -544,7 +575,7 @@ export function GolfHud() {
               </button>
             </div>
           )}
-          {phase === "address" && (
+          {phase === "address" && !paused && !help && (
             <div className="golf-bottom">
               <GolfMeter info={info} onPress={press} />
               <div className="golf-row">
@@ -579,7 +610,7 @@ export function GolfHud() {
               </div>
             </div>
           )}
-          {paused && <PauseCard round={round} />}
+          {paused && !help && <PauseCard round={round} />}
         </>
       )}
     </div>

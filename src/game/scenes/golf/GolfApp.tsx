@@ -26,6 +26,7 @@ import { GolfBackdrop } from "./GolfBackdrop";
 import { GolfGreenGrid } from "./GolfGreenGrid";
 import { GolfSky } from "./GolfSky";
 import { postcard } from "./compose";
+import { GolfCart, ride, rideMs, ridePose, RIDE_DELAY } from "./cart";
 import { GolfGolfer } from "./GolfGolfer";
 import * as cam from "./camera";
 import {
@@ -60,7 +61,7 @@ const REST_MS = 1100;
 const HOLED_MS = 1900;
 
 /** QA: playback speed and the bot that times the presses. */
-const qa = { speed: 1, auto: null as Policy | null, autoAt: 0, rng: mulberry32(7), introU: -1, postcard: null as null | { score: number; groundShare: number; nearest: number }, plan: null as null | { club: string; type: string; power: number; aimDeg: number } };
+const qa = { speed: 1, auto: null as Policy | null, autoAt: 0, rng: mulberry32(7), introU: -1, rideU: -1, postcard: null as null | { score: number; groundShare: number; nearest: number }, plan: null as null | { club: string; type: string; power: number; aimDeg: number } };
 
 function qaState() {
   const s = useGolf.getState();
@@ -134,6 +135,7 @@ function qaAct(name: string, value?: unknown) {
       qa.plan = { club: p.club, type: p.type, power: p.power, aimDeg: (p.aim * 180) / Math.PI };
     }
   } else if (name === "introAt") qa.introU = typeof value === "number" ? value : -1;
+  else if (name === "rideAt") qa.rideU = typeof value === "number" ? value : -1;
   else if (name === "next") next();
   else if (name === "relief") relief();
   else if (name === "pause") setPaused(!!value);
@@ -246,6 +248,7 @@ export function Golf() {
       tickMeter(t);
       heldAim(Math.min(delta, 0.1), keys.has("shift"));
     }
+    if (!r || r.phase !== "rest") ride.on = false;
     if (r) {
       const pb = r.players[r.turn].ball;
       golfAim.pinDistance = Math.hypot(pb.x - pin[0], pb.z - pin[1]);
@@ -292,7 +295,15 @@ export function Golf() {
         v.z = showRest ? rest.rest.z : rest.next.z;
         v.y = h(v.x, v.z);
         v.visible = true;
-        if (t - s.since > REST_MS / qa.speed && !s.paused) next();
+        // The cart ride to the ball (none for putts, short hops, reduced motion).
+        const rd = rideMs(r, hole, reduced);
+        const into = (t - s.since) * qa.speed - RIDE_DELAY;
+        ride.on = rd > 0 && (into > 0 || qa.rideU >= 0);
+        if (ride.on) {
+          ride.u = qa.rideU >= 0 ? qa.rideU : Math.min(1, into / rd);
+          ridePose(h, rest.from.x, rest.from.z, rest.next.x, rest.next.z, ride.u);
+        }
+        if (t - s.since > (rd ? RIDE_DELAY + rd : REST_MS) / qa.speed && !s.paused && qa.rideU < 0) next();
       } else if (r.phase === "holed" || r.phase === "card" || r.phase === "done") {
         v.visible = false;
         if (r.phase === "holed" && t - s.since > HOLED_MS / qa.speed) next();
@@ -434,6 +445,18 @@ export function Golf() {
         tmpPose.ty = v.y + (isPutt ? 0 : 0.5);
         cam.lerpPose(current, tmpPose, 1 - Math.exp(-delta * (isPutt ? 3 : 4)));
       }
+    } else if (r.phase === "rest" && ride.on) {
+      // Follow the cart from behind and above.
+      cut = "ride";
+      const hx = Math.sin(ride.heading),
+        hz = Math.cos(ride.heading);
+      tmpPose.px = ride.x - hx * 7.5;
+      tmpPose.pz = ride.z - hz * 7.5;
+      tmpPose.py = Math.max(h(tmpPose.px, tmpPose.pz), ride.y) + 3.4;
+      tmpPose.tx = ride.x + hx * 9;
+      tmpPose.tz = ride.z + hz * 9;
+      tmpPose.ty = h(tmpPose.tx, tmpPose.tz) + 0.8;
+      cam.lerpPose(current, tmpPose, 1 - Math.exp(-delta * (ride.u < 0.15 ? 3 : 6)));
     } else if (r.phase === "rest") {
       cut = st.current.cut;
       current.tx += (v.x - current.tx) * (1 - Math.exp(-delta * 6));
@@ -482,6 +505,7 @@ export function Golf() {
       <GolfBall key={`ball-${hole.id}-${pinIndex}`} field={field} pin={pin} tier={tier} />
       <GolfGreenGrid key={`grid-${hole.id}`} field={field} />
       <GolfGolfer field={field} />
+      <GolfCart roof={courseId === "korea" ? "#2f4f7a" : "#2f6b3f"} />
       <GolfSky hole={hole} tint={courseId === "korea" ? "#e9edf2" : "#fbf6ee"} mist={courseId === "korea" ? "#eef2f3" : "#f4f5f2"} />
     </group>
   );

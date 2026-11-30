@@ -185,6 +185,8 @@ export function press(t: number) {
   if (!r || s.paused || s.view !== "play") return;
   if (r.phase === "intro") return skipIntro();
   if (r.phase === "card") return next();
+  // Skips the ride to the ball (and the rest beat).
+  if (r.phase === "rest") return next();
   if (r.phase !== "address" || s.overview) return;
   // A press meant to skip the fly-over or a card must not start a swing:
   // the first press counts only once address has been up for a moment.

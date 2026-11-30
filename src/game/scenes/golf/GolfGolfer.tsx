@@ -19,6 +19,8 @@ import { frame, neutral, reachArm, solveBody, toWorld, FLOOR } from "../../world
 import type { HoleField } from "../../core/golf/terrain";
 import { useGolf } from "./store";
 import { ballView } from "./GolfBall";
+import { ride, SEAT } from "./cart";
+import { seatPose } from "../../world/character/locomotion";
 
 /** Real-size golfer: the rig at its exercise scale, grown to ~1.75 m. */
 const GS = 1.4;
@@ -61,7 +63,7 @@ const DOWN = [TOP, HALF_BACK, IMPACT] as const;
 const THRU = [IMPACT, HALF_THRU, FINISH] as const;
 
 /** Where the golfer stands and what the swing is doing (written each frame). */
-const g = { x: 0, z: 0, y: 0, heading: 0, putt: false, d: 0.66, on: false };
+const g = { x: 0, z: 0, y: 0, heading: 0, putt: false, d: 0.66, on: false, seated: false };
 const tmpA = new THREE.Vector3(),
   tmpB = new THREE.Vector3(),
   dir = new THREE.Vector3();
@@ -74,6 +76,14 @@ function target(lx: number, ly: number, lz: number, out: THREE.Vector3) {
 function golfPose(p: Pose) {
   if (!g.on) return;
   neutral(p);
+  if (g.seated) {
+    // In the cart: seated, hands forward on the wheel.
+    seatPose(p, 1);
+    p.armL = p.armR = 0.95;
+    p.elbowL = p.elbowR = 0.7;
+    p.walk = 0;
+    return;
+  }
   frame.x = g.x;
   frame.z = g.z;
   frame.heading = g.heading;
@@ -122,6 +132,16 @@ export function GolfGolfer({ field }: { field: HoleField }) {
     grp.visible = c.visible = show;
     g.on = show;
     if (!show || !r) return;
+    g.seated = ride.on;
+    c.visible = !ride.on;
+    if (ride.on) {
+      // Hips on the driver's seat (the rig's hips sit ~0.73 m above its feet).
+      const cs = Math.cos(ride.heading),
+        sn = Math.sin(ride.heading);
+      grp.position.set(ride.x + SEAT.x * cs - 0.12 * sn, ride.y + SEAT.y - 0.73, ride.z - SEAT.x * sn - 0.12 * cs);
+      grp.rotation.set(0, ride.heading, 0);
+      return;
+    }
     // Stand to the ball where it was struck (during the flight and rest) or
     // where it lies now (address).
     const flying = r.phase !== "address" && r.last;
