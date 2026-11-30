@@ -13,6 +13,10 @@ import {
   repLift,
   startSet,
   workoutStationAt,
+  PARK_MACHINES,
+  YARD_BENCH,
+  YARD_SIGN,
+  YARD_TREE,
   type Exercise,
   type ExerciseId,
   type WorkoutSet,
@@ -24,6 +28,7 @@ import { restPose } from "../character/skeleton";
 import { screenOverlayNoOcclude } from "../screenOverlay";
 import { ModeCamera } from "./modeCamera";
 import { beam, WorldSceneryParts, type SceneryPart } from "../WorldSceneryParts";
+import { NaturalTrees, type TreePlacement } from "../TreeArt";
 import * as THREE from "three";
 import { exposeQa } from "../../../stage/qa";
 import "./workout.css";
@@ -87,15 +92,15 @@ const MAT = units(0.3);
  * against the body as posed so far (exercisePose), then eased in. */
 const reachPose = restPose(),
   grip = new THREE.Vector3();
-function gripBar(p: Pose, id: ExerciseId, x: number, y: number) {
+function gripBar(p: Pose, id: ExerciseId, x: number, y: number, z = 0) {
   const e = exercise(id);
   frame.x = e.spot[0];
   frame.z = e.spot[1];
   frame.heading = e.heading;
   Object.assign(reachPose, p);
   solveBody(reachPose);
-  reachArm(reachPose, 1, toWorld(x, y, 0, grip));
-  reachArm(reachPose, -1, toWorld(-x, y, 0, grip));
+  reachArm(reachPose, 1, toWorld(x, y, z, grip));
+  reachArm(reachPose, -1, toWorld(-x, y, z, grip));
   for (const key of ["armL", "armR", "spreadL", "spreadR", "elbowL", "elbowR"] as const) put(p, key, reachPose[key]);
 }
 /** Two-bone arm reach: [upper-arm offset from the target line, elbow bend]. */
@@ -168,6 +173,31 @@ export function workoutPose(p: Pose) {
     reach(shoulder - MAT - 0.03);
     arms(p, lean - ik.alpha, ik.elbow, 0.22);
     legs(p, 0, 0, 0.5);
+  } else if (set.id === "twist") {
+    // Waist twister: up on the turntable, hands on the handle bar, the hips
+    // swinging one way and back each rep while the shoulders stay square.
+    const swing = (set.reps % 2 ? 1 : -1) * lift;
+    put(p, "bob", 0.16);
+    put(p, "lean", 0.06);
+    put(p, "hipYaw", 0.75 * swing);
+    put(p, "chestYaw", -0.55 * swing);
+    put(p, "headPitch", 0.05);
+    gripBar(p, set.id, 0.18, 1.12, 0.36);
+    legs(p, 0.05, 0.12, 0.05);
+  } else if (set.id === "walker") {
+    // Air walker: on the footplates, hands on the side rails, the legs
+    // striding through the air, swapping each rep.
+    const stride = (set.reps % 2 ? 1 : -1) * (lift * 2 - 1) * 0.55;
+    put(p, "bob", 0.3);
+    put(p, "lean", 0.04);
+    put(p, "headPitch", 0);
+    gripBar(p, set.id, 0.3, 1.18, 0.05);
+    put(p, "hipL", stride);
+    put(p, "hipR", -stride);
+    put(p, "kneeL", 0.12 + Math.max(0, -stride) * 0.4);
+    put(p, "kneeR", 0.12 + Math.max(0, stride) * 0.4);
+    put(p, "ankleL", 0.1);
+    put(p, "ankleR", 0.1);
   } else {
     // Sit-up: hips on the mat, knees up, feet under the bar.
     const back = 1.45 - 1.0 * lift;
@@ -202,6 +232,27 @@ const apparatus: SceneryPart[] = [];
         for (const dz of [-0.34, 0.34]) rod([x + dx * 1.15, 0.22, z + dz], [x + dx, 0.95, z + dz], 0.05, "#516b64");
         rod([x + dx, 0.95, z - 0.5], [x + dx, 0.95, z + 0.5], 0.045, "#c9cfbf");
       }
+    } else if (id === "twist") {
+      // A yellow turntable with a handle post in front of it.
+      block([x, 0.27, z], [1.3, 0.025, 1.3], "#b0483d");
+      apparatus.push({ p: [x, 0.33, z], s: [0.62, 0.1, 0.62], c: "#e2b23a", shape: "column" });
+      apparatus.push({ p: [x, 0.39, z], s: [0.5, 0.02, 0.5], c: "#3c4a52", shape: "column" });
+      rod([x, 0.22, z + 0.5], [x, 1.1, z + 0.5], 0.09, "#2f68b0");
+      rod([x - 0.24, 1.08, z + 0.42], [x + 0.24, 1.08, z + 0.42], 0.045, "#e2b23a");
+      apparatus.push({ p: [x, 1.18, z + 0.5], s: [0.13, 0.06, 0.13], c: "#e2b23a", shape: "column" });
+    } else if (id === "walker") {
+      // A green A-frame with two pendulum swings and side rails.
+      block([x, 0.27, z], [1.8, 0.025, 1.3], "#3f7a52");
+      for (const dx of [-0.62, 0.62]) {
+        rod([x + dx, 0.22, z - 0.32], [x + dx * 0.9, 1.55, z], 0.08, "#3f8a5a");
+        rod([x + dx, 0.22, z + 0.32], [x + dx * 0.9, 1.55, z], 0.08, "#3f8a5a");
+        rod([x + dx * 0.9, 1.18, z - 0.25], [x + dx * 0.9, 1.18, z + 0.25], 0.04, "#e2b23a");
+      }
+      rod([x - 0.6, 1.55, z], [x + 0.6, 1.55, z], 0.08, "#3f8a5a");
+      for (const dx of [-0.16, 0.16]) {
+        rod([x + dx, 1.52, z], [x + dx, 0.48, z], 0.035, "#c9cfbf");
+        block([x + dx, 0.45, z + 0.03], [0.2, 0.04, 0.34], "#e2b23a");
+      }
     } else {
       const situp = id === "situp";
       block([x, 0.285, z - (situp ? 0.15 : 0.05)], [0.62, 0.03, 1.5], situp ? "#4f7f8c" : "#8c5a4f");
@@ -210,6 +261,84 @@ const apparatus: SceneryPart[] = [];
         for (const dx of [-0.24, 0.24]) block([x + dx, 0.34, z + 0.32], [0.06, 0.12, 0.06], "#516b64");
       }
     }
+  }
+}
+
+// --- The park machines (scenery) and the yard's furniture ------------------
+// Korean park gyms: primary-coloured steel on rubber safety tiles.
+const yardTrees: TreePlacement[] = [{ p: [YARD_TREE[0], 0.22, YARD_TREE[1]], size: 1.05, variant: 1 }];
+{
+  const v = new THREE.Vector3(),
+    w = new THREE.Vector3();
+  const rod = (a: THREE.Vector3Tuple, b: THREE.Vector3Tuple, width: number, c: string) =>
+    beam(apparatus, v.set(...a), w.set(...b), width, c);
+  const block = (p: THREE.Vector3Tuple, s: THREE.Vector3Tuple, c: string, shape: SceneryPart["shape"] = "block") =>
+    apparatus.push({ p, s, c, shape });
+  const M = PARK_MACHINES;
+  // Shoulder wheel: a blue post, a yellow wheel each side with handles.
+  {
+    const [x, z] = M.shoulder;
+    block([x, 0.27, z], [1.6, 0.025, 1.3], "#b0483d");
+    rod([x, 0.22, z], [x, 1.75, z], 0.12, "#2f68b0");
+    for (const s of [-1, 1]) {
+      apparatus.push({ p: [x + s * 0.16, 1.45, z], s: [0.62, 0.62, 0.05], c: "#e2b23a", shape: "ring", r: [0, Math.PI / 2, 0] });
+      rod([x + s * 0.16, 1.45, z], [x + s * 0.3, 1.66, z + 0.2], 0.03, "#c9cfbf");
+      block([x + s * 0.32, 1.67, z + 0.22], [0.06, 0.12, 0.06], "#c8463a");
+    }
+    block([x, 1.8, z], [0.18, 0.1, 0.18], "#e2b23a", "column");
+  }
+  // Leg press: a seat with a backrest and a footplate on a lever.
+  {
+    const [x, z] = M.legPress;
+    block([x, 0.27, z], [1.3, 0.025, 1.6], "#3f7a52");
+    rod([x, 0.22, z + 0.35], [x, 0.55, z + 0.35], 0.1, "#c8463a");
+    block([x, 0.6, z + 0.3], [0.5, 0.08, 0.45], "#e2b23a");
+    block([x, 0.95, z + 0.55], [0.5, 0.6, 0.07], "#e2b23a");
+    rod([x, 0.22, z - 0.3], [x, 0.7, z - 0.45], 0.08, "#c8463a");
+    block([x, 0.62, z - 0.5], [0.45, 0.35, 0.05], "#2f68b0");
+    for (const s of [-1, 1]) rod([x + s * 0.3, 0.6, z + 0.15], [x + s * 0.3, 0.85, z + 0.1], 0.035, "#c9cfbf");
+  }
+  // Back stretcher: a curved blue bench to lie back over.
+  {
+    const [x, z] = M.backStretch;
+    block([x, 0.27, z], [1.3, 0.025, 1.9], "#b0483d");
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 6 - 0.5) * 2.2;
+      block([x, 0.5 + Math.cos(a) * 0.38, z + Math.sin(a) * 0.68], [0.55, 0.07, 0.24], "#2f68b0");
+    }
+    for (const dz of [-0.55, 0.55]) rod([x, 0.22, z + dz], [x, 0.7, z + dz * 0.8], 0.08, "#e2b23a");
+    for (const s of [-1, 1]) rod([x + s * 0.3, 0.9, z - 0.15], [x + s * 0.3, 0.9, z + 0.15], 0.035, "#c9cfbf");
+  }
+  // Hula disc: a standing turntable with a hoop handle.
+  {
+    const [x, z] = M.hula;
+    block([x, 0.27, z], [1.3, 0.025, 1.3], "#3f7a52");
+    apparatus.push({ p: [x - 0.35, 0.31, z], s: [0.55, 0.08, 0.55], c: "#c8463a", shape: "column" });
+    rod([x + 0.12, 0.22, z], [x + 0.12, 1.15, z], 0.09, "#e2b23a");
+    apparatus.push({ p: [x + 0.12, 1.15, z], s: [0.5, 0.5, 0.05], c: "#2f68b0", shape: "ring", r: [0, Math.PI / 2, 0] });
+  }
+  // The shade tree's grate, the bench (a water bottle and a towel on it)
+  // and the rules board by the path.
+  block([YARD_TREE[0], 0.27, YARD_TREE[1]], [1.5, 0.02, 1.5], "#3d4144");
+  {
+    const [x, z] = YARD_BENCH;
+    for (const dx of [-0.65, 0.65]) block([x + dx, 0.45, z], [0.12, 0.5, 0.5], "#576454");
+    for (let k = 0; k < 3; k++) block([x, 0.73, z - 0.18 + k * 0.18], [1.7, 0.1, 0.15], "#b58b5e");
+    block([x, 1.08, z + 0.32], [1.7, 0.35, 0.1], "#bd976d");
+    apparatus.push({ p: [x + 0.45, 0.9, z - 0.05], s: [0.08, 0.24, 0.08], c: "#8fc8e0", shape: "column" });
+    apparatus.push({ p: [x + 0.45, 1.03, z - 0.05], s: [0.05, 0.04, 0.05], c: "#2f68b0", shape: "column" });
+    block([x - 0.3, 0.8, z], [0.42, 0.03, 0.34], "#f0e6d2");
+    block([x - 0.3, 0.66, z - 0.2], [0.42, 0.2, 0.02], "#f0e6d2");
+  }
+  {
+    const [x, z] = YARD_SIGN;
+    for (const dx of [-0.6, 0.6]) rod([x + dx, 0.22, z], [x + dx, 1.6, z], 0.07, "#4a5058");
+    block([x, 1.25, z], [1.5, 0.85, 0.06], "#2f5d4f");
+    block([x, 1.25, z + 0.035], [1.38, 0.73, 0.01], "#f1ede4");
+    block([x, 1.52, z + 0.042], [1.2, 0.1, 0.01], "#2f5d4f");
+    // Pictograms of the machines, then lines of the rules.
+    ["#e2b23a", "#3f8a5a", "#2f68b0", "#c8463a"].forEach((c, k) => block([x - 0.45 + k * 0.3, 1.3, z + 0.042], [0.18, 0.18, 0.01], c));
+    for (let k = 0; k < 3; k++) block([x - 0.1, 1.08 - k * 0.09, z + 0.042], [1.0 - k * 0.2, 0.035, 0.01], "#7d8a92");
   }
 }
 
@@ -381,6 +510,7 @@ export function WorkoutYard() {
   return (
     <group name="korea-workout-yard">
       <WorldSceneryParts parts={apparatus} />
+      <NaturalTrees trees={yardTrees} />
       {active && <WorkoutHud />}
       {!active && near && (
         <Html position={[near.spot[0], 2.05, near.spot[1]]} center zIndexRange={[19, 0]}>

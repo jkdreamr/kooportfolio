@@ -1,4 +1,6 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { registerInteractables } from "../../core/interactables";
+import { koreaPropItems, plazaFx } from "./koreaProps";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KOREA_LANDMARKS } from "../../core/koreaLandmarks";
@@ -12,6 +14,7 @@ import { KOREA_GROUNDS, KOREA_PUBLIC_TREES } from "../KoreaPublicGrounds";
 import { KOREA_PARK_BENCHES, KOREA_PARK_TREES } from "../KoreaWorldEnvironment";
 import { POND } from "../../core/pond";
 import { sculptedMaterial } from "../Surface";
+import { cloudGeometry, cloudLikeMaterial } from "../env/Clouds";
 import { makeParts, type V3 } from "./kit";
 import { LIGHT, SignBuilder, signMaterial, windowLight } from "./signs";
 
@@ -140,14 +143,16 @@ for (const [x, z, d] of [
   [F.x, F.z, 6.6],
 ] as const)
   add([x, 0.19, z], [d, d, 0.05], "#dccbb3", "ring", [Math.PI / 2, 0, 0]);
-slab(F.x, F.z, F.cols * F.gap + 0.8, F.rows * F.gap + 0.8, "#8e8b85", 0.191);
+// Wet paving: darker, with a cooler sheen where the jets fall back.
+slab(F.x, F.z, F.cols * F.gap + 0.8, F.rows * F.gap + 0.8, "#6f7b80", 0.191);
+slab(F.x, F.z, F.cols * F.gap + 1.5, F.rows * F.gap + 1.5, "#838a8b", 0.1895);
 const JETS: [number, number][] = [];
 for (let r = 0; r < F.rows; r++)
   for (let c = 0; c < F.cols; c++) {
     const x = F.x + (c - (F.cols - 1) / 2) * F.gap,
       z = F.z + (r - (F.rows - 1) / 2) * F.gap;
     JETS.push([x, z]);
-    add([x, 0.2, z], [0.14, 0.012, 0.14], "#d9dcdc", "column");
+    add([x, 0.2, z], [0.14, 0.012, 0.14], "#4a5257", "column");
   }
 
 // Flower beds: flanking the jets and along the statue's sides.
@@ -282,6 +287,104 @@ function kiosk([x, z, w, d]: Box, body: string, roof: string) {
   add([x, G + 0.065, z - 1.25], [0.7, 0.01, 0.24], "#a8323a", "block");
 }
 
+// The pocket park on the grey square by the bulletin board (PLAZA.pocket).
+{
+  const P = PLAZA.pocket;
+  // Street trees in cast-iron grates, a ring of mondo grass round each.
+  P.grates.forEach(([x, z], i) => {
+    add([x, 0.215, z], [1.5, 0.02, 1.5], "#3d4144", "block");
+    for (let k = -2; k <= 2; k++) {
+      add([x + k * 0.26, 0.228, z], [0.05, 0.012, 1.3], "#565b5e", "block");
+      add([x, 0.229, z + k * 0.26], [1.3, 0.012, 0.05], "#565b5e", "block");
+    }
+    add([x, 0.24, z], [0.62, 0.03, 0.62], "#5b4a38", "column");
+    for (let k = 0; k < 6; k++) {
+      const a = k * 1.05 + i;
+      add([x + Math.cos(a) * 0.36, 0.28, z + Math.sin(a) * 0.36], [0.2, 0.1, 0.2], "#5d7d4a", "rock");
+    }
+    trees.push({ p: [x, 0.22, z], size: 0.66 + (i % 2) * 0.06, variant: 2 - (i % 2) });
+  });
+  // Box planters of clipped boxwood with a granite rim.
+  P.planters.forEach(([x, z, w, d], i) => {
+    add([x, G + 0.22, z], [w, 0.44, d], "#9d958a");
+    add([x, G + 0.45, z], [w + 0.08, 0.05, d + 0.08], "#b3ab9e", "block");
+    const n = Math.round(Math.max(w, d) / 0.42);
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n - 0.5;
+      add(
+        [x + (w > d ? t * (w - 0.3) : 0), G + 0.6, z + (w > d ? 0 : t * (d - 0.3))],
+        [0.42, 0.34 + ((k + i) % 2) * 0.06, 0.42],
+        (k + i) % 3 ? "#4f7340" : "#5d8549",
+        "rock",
+      );
+    }
+  });
+  // A flower bed between the flag and the south bench's walk.
+  bed(2.7, 6.6, 2.6, 0.7, 4);
+  bed(-5.8, 0, 0.7, 2.2, 1);
+  // Lamps: a slim park post with a lantern head.
+  for (const [x, z] of P.lamps) {
+    add([x, G + 0.12, z], [0.32, 0.24, 0.32], "#5d6268");
+    add([x, G + 1.7, z], [0.08, 3, 0.08], "#3b4046", "column");
+    add([x, G + 3.25, z], [0.36, 0.32, 0.36], "#3b4046");
+    add([x, G + 3.08, z], [0.28, 0.2, 0.28], "#f3ead2", "block");
+    for (const r of [0, Math.PI / 2, Math.PI, -Math.PI / 2])
+      signs.quad(x + Math.sin(r) * 0.142, G + 3.08, z + Math.cos(r) * 0.142, 0.24, 0.17, r, "white", "#ffe6b0", windowLight(1));
+    add([x, G + 3.46, z], [0.46, 0.06, 0.46], "#3b4046", "block");
+  }
+  // The janggi table: a stone table with the board inlaid, two stools, and
+  // a game in progress (red Han and green Cho pieces).
+  {
+    const [x, z] = P.janggi;
+    add([x, G + 0.32, z], [0.32, 0.64, 0.32], "#9d958a", "column");
+    add([x, G + 0.68, z], [0.86, 0.08, 0.86], "#b3ab9e", "block");
+    add([x, G + 0.725, z], [0.62, 0.012, 0.68], "#d8b878", "block");
+    for (let k = 0; k < 9; k++) add([x - 0.28 + k * 0.07, G + 0.733, z], [0.008, 0.004, 0.64], "#6b4b2a", "block");
+    for (let k = 0; k < 10; k++) add([x, G + 0.733, z - 0.315 + k * 0.07], [0.57, 0.004, 0.008], "#6b4b2a", "block");
+    for (const s of [-1, 1]) {
+      add([x + s * 0.78, G + 0.2, z], [0.34, 0.4, 0.34], "#9d958a", "column");
+      add([x + s * 0.78, G + 0.41, z], [0.4, 0.04, 0.4], "#b3ab9e", "column");
+      for (let k = 0; k < 7; k++)
+        add([x + s * (0.2 - (k % 2) * 0.07), G + 0.745, z - 0.27 + k * 0.09], [0.05, 0.02, 0.05], s < 0 ? "#3f8a5a" : "#c8463a", "column");
+    }
+  }
+  // Two vending machines, lit fronts toward the walk.
+  {
+    const [x, z] = P.vending;
+    [
+      ["#c8463a", -0.46],
+      ["#2f68b0", 0.46],
+    ].forEach(([c, dx]) => {
+      const vx = x + (dx as number);
+      add([vx, G + 0.92, z], [0.86, 1.84, 0.66], c as string);
+      add([vx, G + 1.86, z], [0.9, 0.06, 0.7], "#e9e5dc", "block");
+      signs.quad(vx - 0.1, G + 1.25, z + 0.335, 0.56, 0.8, 0, "white", "#f2f6f8", windowLight(1));
+      for (let r = 0; r < 3; r++)
+        for (let k = 0; k < 4; k++)
+          add([vx - 0.3 + k * 0.135, G + 0.98 + r * 0.24, z + 0.345], [0.07, 0.14, 0.02], ["#e9c46a", "#f4efe6", "#5f9e6e", "#d9534f"][(k + r) % 4], "block");
+      add([vx + 0.3, G + 1.2, z + 0.34], [0.12, 0.42, 0.02], "#3a3f45", "block");
+      add([vx - 0.1, G + 0.45, z + 0.34], [0.52, 0.14, 0.03], "#2a2d31", "block");
+    });
+  }
+  // A granite drinking fountain with a steel bowl.
+  {
+    const [x, z] = P.fountain;
+    add([x, G + 0.42, z], [0.34, 0.84, 0.34], "#a39a87", "column");
+    add([x, G + 0.88, z], [0.5, 0.08, 0.5], "#c9cfd2", "column");
+    add([x, G + 0.86, z], [0.38, 0.06, 0.38], "#7d8a92", "column");
+    add([x + 0.06, G + 0.95, z], [0.04, 0.08, 0.04], "#c9cfd2", "column");
+    add([x, 0.215, z], [0.9, 0.02, 0.9], "#8e8b85", "column");
+  }
+  // Bins: separate recycling, a grey body with coloured lids.
+  for (const [x, z] of P.bins) {
+    add([x, G + 0.38, z], [0.4, 0.76, 0.4], "#6c7380", "column");
+    add([x - 0.06, G + 0.78, z], [0.2, 0.05, 0.38], "#3f8a5a", "block");
+    add([x + 0.1, G + 0.78, z], [0.18, 0.05, 0.38], "#2f68b0", "block");
+  }
+  // A paper bag of rice on the south bench, beside the grandmother.
+  add([-2.05, 0.95, 3.45], [0.16, 0.2, 0.12], "#d8c29a", "block");
+}
+
 const signGeometry = signs.geometry();
 const motionMaterial = sculptedMaterial({ roughness: 0.88 });
 const column = new THREE.CylinderGeometry(0.8, 1, 1, 10);
@@ -289,8 +392,15 @@ const rock = new THREE.IcosahedronGeometry(1, 1);
 const box = new THREE.BoxGeometry();
 
 /* --------------------------------------------------- moving pieces */
-const N_PIGEONS = 9;
-const PIGEONS = [-13.6, -6.6] as const;
+/** Two flocks: by the statue, and at the pocket park's grandmother's feet. */
+const FLOCKS = [
+  { at: [-13.6, -6.6] as const, from: 0, n: 9, lift: 0, away: 0 },
+  { at: PLAZA.pocket.pigeons, from: 9, n: 7, lift: 0, away: 0 },
+];
+const N_PIGEONS = 16;
+/** Droplets per jet, falling back round it. */
+const DROPS_PER = 3;
+const DROPS = JETS.length * DROPS_PER;
 const DOG = 9;
 const o = new THREE.Object3D(),
   tint = new THREE.Color();
@@ -306,11 +416,13 @@ const birds = Array.from({ length: N_PIGEONS }, (_, i) => ({
   r: 0.5 + ((i * 37) % 10) / 9,
   phase: i * 1.7,
 }));
-const flock = { lift: 0, away: 0 };
 const dog = { x: NaN, z: NaN, h: 0, stride: 0 };
 
 function PlazaMotion() {
   const jets = useRef<THREE.InstancedMesh>(null);
+  const spray = useRef<THREE.InstancedMesh>(null);
+  // The river mist's soft sprite material (HanRiverLife): no new program.
+  const sprayMaterial = useMemo(() => Object.assign(cloudLikeMaterial(), { opacity: 0.68 }), []);
   const rocks = useRef<THREE.InstancedMesh>(null);
   const dogMesh = useRef<THREE.InstancedMesh>(null);
   const active = useWorldActive();
@@ -321,42 +433,68 @@ function PlazaMotion() {
       for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, tint.set(color(i)));
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     };
-    paint(jets.current, () => "#e6f6fc");
-    paint(rocks.current, (i) => (i < JETS.length ? "#eef8fb" : (i - JETS.length) % 2 ? "#6c7380" : "#9a9ea6"));
+    paint(jets.current, () => "#d4eef8");
+    paint(rocks.current, (i) => (i < DROPS ? "#e4f4fb" : (i - DROPS) % 2 ? "#6c7380" : "#9a9ea6"));
+    paint(spray.current, (i) => (i < JETS.length ? "#f2fbff" : "#cfe6ef"));
     paint(dogMesh.current, (i) => (i === DOG - 1 ? "#c8463a" : i >= 3 && i < 7 ? "#9a6a3e" : "#c58a4e"));
   }, []);
-  useFrame(({ clock }, delta) => {
-    if (!active || !jets.current || !rocks.current || !dogMesh.current) return;
+  useFrame(({ clock, camera }, delta) => {
+    if (!active || !jets.current || !rocks.current || !dogMesh.current || !spray.current) return;
     const t = clock.elapsedTime,
       dt = Math.min(delta, 0.05);
     // Jets: a slow wave rolling across the grid, every few beats a hush.
-    const hush = 0.55 + 0.45 * Math.sin(t * 0.21);
+    // Each is a thin glassy core inside a soft translucent plume (turned to
+    // the camera), a splash spreading where it lands and droplets falling
+    // back round it.
+    // A splash (koreaProps) sends every jet leaping for a few seconds.
+    const leap = Math.max(0, Math.min(1, plazaFx.burst - performance.now() / 1000));
+    const hush = 0.55 + 0.45 * Math.sin(t * 0.21) + leap * 0.9;
+    const sp = spray.current!;
     JETS.forEach(([x, z], i) => {
       const h = 0.15 + hush * (0.55 + 0.55 * Math.sin(t * 2.1 - (i % F.cols) * 0.8 - Math.floor(i / F.cols) * 0.5));
-      place(jets.current!, i, x, G + h / 2, z, 0.07, h, 0.07);
-      place(rocks.current!, i, x, G + h + 0.04, z, 0.09, 0.07, 0.09);
+      place(jets.current!, i, x, G + h / 2, z, 0.035, h, 0.035);
+      const yaw = Math.atan2(camera.position.x - x, camera.position.z - z);
+      place(sp, i, x, G + h * 0.52, z, 0.2 + h * 0.08, h * 2.3, 1, yaw);
+      o.position.set(x, G + 0.02, z);
+      o.rotation.set(-Math.PI / 2, 0, t * 0.6 + i);
+      const splash = 0.45 + h * 0.5;
+      o.scale.set(splash, splash * 2, 1);
+      o.updateMatrix();
+      sp.setMatrixAt(JETS.length + i, o.matrix);
+      for (let k = 0; k < DROPS_PER; k++) {
+        const s = (t * 1.3 + k / DROPS_PER + i * 0.37) % 1;
+        const a = i * 2.1 + k * 2.09;
+        const r = 0.05 + s * (0.18 + h * 0.15);
+        place(rocks.current!, i * DROPS_PER + k, x + Math.cos(a) * r, G + 0.02 + h * 4 * s * (1 - s), z + Math.sin(a) * r, 0.03, 0.04, 0.03);
+      }
     });
     // Pigeons peck round their spot, lift off when the walker comes close
     // and settle again once they have gone.
-    const [px, pz] = PIGEONS;
-    const near = Math.hypot(runtime.x - px, runtime.z - pz) < 3;
-    flock.away = near ? 6 : Math.max(0, flock.away - dt);
-    flock.lift += ((flock.away > 0 ? 1 : 0) - flock.lift) * (1 - Math.exp(-dt * (flock.away > 0 ? 3 : 0.8)));
-    birds.forEach((b, i) => {
-      const a = b.a + flock.lift * (t * 0.9 + i * 0.3);
-      const r = b.r + flock.lift * 2.5;
-      const x = px + Math.cos(a) * r,
-        z = pz + Math.sin(a) * r;
-      const y = G + 0.09 + flock.lift * (2.6 + Math.sin(t * 3 + i) * 0.3);
-      const peck = flock.lift < 0.05 ? Math.max(0, Math.sin(t * 4 + b.phase)) ** 6 : 0;
-      const h = flock.lift > 0.05 ? a + Math.PI : b.a + Math.sin(t * 0.7 + b.phase) * 1.2;
-      const fx = Math.sin(h),
-        fz = Math.cos(h);
-      place(rocks.current!, JETS.length + i * 2, x, y, z, 0.09, 0.08, 0.13, h);
-      place(rocks.current!, JETS.length + i * 2 + 1, x + fx * 0.12, y + 0.07 - peck * 0.08, z + fz * 0.12, 0.055, 0.055, 0.055);
-    });
+    const clockNow = performance.now() / 1000;
+    for (let f = 0; f < FLOCKS.length; f++) {
+      const flock = FLOCKS[f];
+      const [px, pz] = flock.at;
+      const near = Math.hypot(runtime.x - px, runtime.z - pz) < 3 || clockNow - plazaFx.scatter[f] < 0.3;
+      flock.away = near ? 6 : Math.max(0, flock.away - dt);
+      flock.lift += ((flock.away > 0 ? 1 : 0) - flock.lift) * (1 - Math.exp(-dt * (flock.away > 0 ? 3 : 0.8)));
+      for (let i = flock.from; i < flock.from + flock.n; i++) {
+        const b = birds[i];
+        const a = b.a + flock.lift * (t * 0.9 + i * 0.3);
+        const r = b.r + flock.lift * 2.5;
+        const x = px + Math.cos(a) * r,
+          z = pz + Math.sin(a) * r;
+        const y = G + 0.09 + flock.lift * (2.6 + Math.sin(t * 3 + i) * 0.3);
+        const peck = flock.lift < 0.05 ? Math.max(0, Math.sin(t * 4 + b.phase)) ** 6 : 0;
+        const h = flock.lift > 0.05 ? a + Math.PI : b.a + Math.sin(t * 0.7 + b.phase) * 1.2;
+        const fx = Math.sin(h),
+          fz = Math.cos(h);
+        place(rocks.current!, DROPS + i * 2, x, y, z, 0.09, 0.08, 0.13, h);
+        place(rocks.current!, DROPS + i * 2 + 1, x + fx * 0.12, y + 0.07 - peck * 0.08, z + fz * 0.12, 0.055, 0.055, 0.055);
+      }
+    }
     // The dog trots at the walker's right hand, on a short red lead.
     const m = dogMesh.current;
+    for (const mesh of [jets.current, rocks.current, sp]) mesh.instanceMatrix.needsUpdate = true;
     if (!walker) return;
     const h = walker.heading,
       fx = Math.sin(h),
@@ -402,12 +540,13 @@ function PlazaMotion() {
     o.lookAt(cx, G + 0.42, cz);
     o.updateMatrix();
     m.setMatrixAt(8, o.matrix);
-    for (const mesh of [jets.current, rocks.current, m]) mesh.instanceMatrix.needsUpdate = true;
+    m.instanceMatrix.needsUpdate = true;
   });
   return (
     <>
       <instancedMesh ref={jets} args={[column, motionMaterial, JETS.length]} frustumCulled={false} dispose={null} />
-      <instancedMesh ref={rocks} args={[rock, motionMaterial, JETS.length + N_PIGEONS * 2]} frustumCulled={false} castShadow dispose={null} />
+      <instancedMesh ref={spray} args={[cloudGeometry, sprayMaterial, JETS.length * 2]} frustumCulled={false} renderOrder={1} dispose={null} />
+      <instancedMesh ref={rocks} args={[rock, motionMaterial, DROPS + N_PIGEONS * 2]} frustumCulled={false} castShadow dispose={null} />
       <instancedMesh ref={dogMesh} args={[box, motionMaterial, DOG]} frustumCulled={false} castShadow dispose={null} />
     </>
   );
@@ -476,6 +615,9 @@ function KingSejong({ onVisit }: { onVisit: (x: number, z: number) => void }) {
 
 export default function KoreaPlaza({ onVisit }: { onVisit: (x: number, z: number) => void }) {
   const material = useMemo(() => signMaterial(), []);
+  const active = useWorldActive();
+  // The props answer K while Korea is the live world.
+  useEffect(() => (active ? registerInteractables(koreaPropItems()) : undefined), [active]);
   return (
     <group name="korea-public-grounds">
       {grounds.map(({ name, geometry, color }) => (

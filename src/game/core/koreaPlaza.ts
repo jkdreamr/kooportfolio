@@ -38,7 +38,42 @@ export const PLAZA = {
   dock: [-16.4, 9.35] as P,
   art: [-28.4, -2.2] as P,
   stage: [-28.6, 2.4] as P,
+  /** The pocket park on the grey square by the bulletin board and flag
+   * (its two benches are Landscape's, at (-2.7, 3.4) and (2.8, -2.9)):
+   * the north-south and east-west walks through its middle stay open. */
+  pocket: {
+    /** Street trees in cast-iron grates. */
+    grates: [
+      [-5.1, -4.4],
+      [-4.9, 5.6],
+      [5.3, -1.9],
+      [4.6, 6],
+    ] as P[],
+    /** Box planters of clipped shrubs [x, z, width, depth]. */
+    planters: [
+      [-3.6, -5.7, 2.2, 0.8],
+      [5.9, 2.6, 0.8, 2.4],
+    ],
+    lamps: [
+      [-4.4, 2.2],
+      [3.6, 4.2],
+    ] as P[],
+    /** The janggi table, its two stools east and west of it. */
+    janggi: [-4.1, -2.4] as P,
+    vending: [5, -6.3] as P,
+    fountain: [5.8, -0.1] as P,
+    bins: [
+      [-1.5, 3.65],
+      [4, -2.65],
+    ] as P[],
+    /** Where the pigeons peck, in front of the south bench. */
+    pigeons: [-2.5, 5.1] as P,
+  },
 } as const;
+const pocket = PLAZA.pocket;
+const [jx, jz] = pocket.janggi;
+/** Stool tops (world y) and seats either side of the janggi table. */
+const STOOL = 0.62;
 
 const busker = PLAZA.stage;
 export const KOREA_PLAZA_SOLIDS: readonly (readonly [number, number, number, number])[] = [
@@ -48,6 +83,17 @@ export const KOREA_PLAZA_SOLIDS: readonly (readonly [number, number, number, num
   [...PLAZA.art, 0.7, 0.7],
   // The busker's buckets, amp and open case, in front of where he plays.
   [busker[0], busker[1] - 0.6, 0.65, 0.25],
+  // The pocket park: tree trunks, planters, lamps, the janggi table and its
+  // stools, the vending machines, the drinking fountain, the bins.
+  ...pocket.grates.map(([x, z]) => [x, z, 0.3, 0.3] as const),
+  ...pocket.planters.map(([x, z, w, d]) => [x, z, w / 2, d / 2] as const),
+  ...pocket.lamps.map(([x, z]) => [x, z, 0.2, 0.2] as const),
+  [jx, jz, 0.45, 0.45],
+  [jx - 0.78, jz, 0.2, 0.2],
+  [jx + 0.78, jz, 0.2, 0.2],
+  [pocket.vending[0], pocket.vending[1], 0.95, 0.35],
+  [...pocket.fountain, 0.3, 0.3],
+  ...pocket.bins.map(([x, z]) => [x, z, 0.22, 0.22] as const),
 ];
 
 /** A ledge seat on a planter's south side, facing south (+z); height is the cap top. */
@@ -70,6 +116,10 @@ const tourStops = {
   3: { duration: 12, heading: Math.PI },
 };
 export const PALACE_TOUR = { route: tour(0, 0), stops: tourStops };
+/** School-trip children's size against a grown-up villager (the route
+ * only places them: they keep with the guide, behind her as she faces the
+ * first stop). */
+const CHILD = 0.76;
 
 /** Plaza people: each wears an existing baked figure from another island. */
 export const KOREA_PLAZA_PEOPLE: Villager[] = [
@@ -81,7 +131,6 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#e3b48e",
     hat: true,
     place: "sejong",
-    lines: ["One more. The statue's head keeps getting cut off."],
     route: [
       [-17, 2.9],
       [-12.4, -1.6],
@@ -100,7 +149,6 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#c08a64",
     hat: true,
     place: "sejong",
-    lines: ["He knows every lamp post on this square."],
     route: [
       [-12, -3.6],
       [-12.6, 3.6],
@@ -118,7 +166,6 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#d6a882",
     hat: false,
     place: "sejong",
-    lines: ["Ten minutes of sun, then back upstairs."],
     route: [
       [-9.5, 10.6],
       [-16.4, -8.7],
@@ -138,7 +185,6 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#a87050",
     hat: false,
     place: "sejong",
-    lines: ["Buckets carry further than you'd think."],
     route: [
       [busker[0], busker[1] + 0.3],
       [-26.2, -3.4],
@@ -155,9 +201,9 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#e6b995",
     hat: false,
     place: "gwanghwamun",
-    lines: ["There's a quiz on the statue later. He made Hangul!"],
     route: tour(1.2, 0.6),
-    stops: tourStops,
+    scale: CHILD,
+    follow: { leader: "palace-guide", offset: [0.7, 1.1] },
   },
   {
     id: "school-trip-b",
@@ -167,8 +213,104 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#cf9d78",
     hat: false,
     place: "gwanghwamun",
-    lines: ["Can we see the fountain next?"],
     route: tour(-0.6, 1),
-    stops: tourStops,
+    scale: CHILD,
+    follow: { leader: "palace-guide", offset: [-0.75, 1.8] },
+  },
+  // The pocket park: two grandfathers over a janggi board (they stretch
+  // their legs to the vending machines between games) and a grandmother
+  // feeding the pigeons from the south bench.
+  {
+    id: "janggi-cho",
+    figure: "go-player",
+    name: "Janggi player",
+    color: "#6b7d5a",
+    skin: "#c99a74",
+    hat: true,
+    place: "sejong",
+    route: [
+      [jx - 1.3, jz],
+      [3.9, -4.9],
+      [-1.6, -2.2],
+    ],
+    stops: {
+      0: { duration: 48, heading: Math.PI / 2, seat: { position: [jx - 0.78, jz], height: STOOL } },
+      1: { duration: 5, heading: Math.PI },
+    },
+  },
+  {
+    id: "janggi-han",
+    figure: "go-regular",
+    name: "Janggi player",
+    color: "#8a5a4a",
+    skin: "#b98463",
+    hat: false,
+    place: "sejong",
+    route: [
+      [jx + 1.3, jz],
+      [5.2, -0.9],
+      [1.6, 7.2],
+      [-1.6, 1.6],
+    ],
+    stops: {
+      0: { duration: 44, heading: -Math.PI / 2, seat: { position: [jx + 0.78, jz], height: STOOL } },
+      1: { duration: 4, heading: Math.PI / 2 },
+    },
+  },
+  {
+    id: "pigeon-grandmother",
+    figure: "home-neighbor",
+    name: "Grandmother",
+    color: "#9a6a7a",
+    skin: "#d3a582",
+    hat: true,
+    place: "sejong",
+    route: [
+      [-2.7, 4.2],
+      [-1.4, 6.8],
+      [5.6, 4.6],
+      [1.9, -3.6],
+      [-1.6, 1.4],
+    ],
+    stops: { 0: { duration: 40, heading: 0, seat: { position: [-2.7, 3.4], height: 0.86 } } },
+  },
+  // The workout yard's regulars: a power-walker doing laps of the yard
+  // with a stretch on the back stretcher, and a retiree working round the
+  // machines (core/workoutStations).
+  {
+    id: "yard-walker",
+    figure: "gym-walker",
+    name: "Power walker",
+    color: "#c8463a",
+    skin: "#c99a74",
+    hat: true,
+    place: "sejong",
+    route: [
+      [-50.6, -1.6],
+      [-35.4, -1.6],
+      [-35.4, 8],
+      [-49.9, 8],
+      [-49.6, 5.6],
+    ],
+    stops: { 4: { duration: 9, heading: Math.PI / 2 } },
+  },
+  {
+    id: "yard-retiree",
+    figure: "gardener",
+    name: "Retiree",
+    color: "#5f7f8c",
+    skin: "#d0a07c",
+    hat: true,
+    place: "sejong",
+    route: [
+      [-41.2, 1.35],
+      [-37.7, 1.5],
+      [-39.4, 6.6],
+      [-45.6, 6.6],
+    ],
+    stops: {
+      0: { duration: 16, heading: Math.PI },
+      1: { duration: 10, heading: Math.PI },
+    },
   },
 ];
