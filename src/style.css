@@ -618,7 +618,7 @@ html:is(.play, .torn) body::after {
   animation: boot-in 200ms linear 400ms forwards;
 }
 html:is(.play, .torn) body::before {
-  content: "JOSHUA.EXE" / "";
+  content: "joshuakoo.xyz" / "";
   top: 46%;
   transform: translate(-50%, -50%);
   font: 700 15px/1 Arial, Helvetica, sans-serif;

@@ -1,4 +1,4 @@
-# JOSHUA.EXE
+# joshuakoo.xyz
 
 A very serious portfolio. A very unserious game.
 

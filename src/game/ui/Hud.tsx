@@ -748,7 +748,7 @@ export function Hud({ interact }: { interact: () => void }) {
         <a className="game-brand" href="/">
           <div>
             <b>
-              JOSHUA<span>.EXE</span>
+              joshuakoo<span>.xyz</span>
             </b>
           </div>
         </a>
