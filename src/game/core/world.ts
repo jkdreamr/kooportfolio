@@ -622,6 +622,9 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   ["buildingProps", world === "home" || world === "stanford" ? buildingPropSolids(world) : []],
   ["buildingFronts", world ? buildingFrontSolids(world) : []],
   ["fittings", fittingSolids(world)],
+  // Home's and Stanford's lawn dressing: core/villageFill installs it with
+  // its art (a lazy chunk), so nothing is solid before it is drawn.
+  ["villageFill", (world && lateSolids[world]) || []],
 ];
 /** DRAWN_FRONT in each building group's frame and scale. */
 function buildingFrontSolids(world: WorldId): Solid[] {
@@ -645,6 +648,12 @@ function buildingPropSolids(world: "home" | "stanford"): Solid[] {
       return [[fx + f[0] * sx, fz + f[1] * sz, f[2] * sx, f[3] * sz]];
     }),
   );
+}
+const lateSolids: Partial<Record<WorldId, readonly Solid[]>> = {};
+/** Adds a world's lazily drawn solids (core/villageFill). */
+export function setLateSolids(world: WorldId, solids: readonly Solid[]) {
+  lateSolids[world] = solids;
+  regionalObstacles[world] = obstaclesFor(world);
 }
 const obstaclesFor = (world?: WorldId): ReadonlyArray<Solid> =>
   solidGroupsFor(world).flatMap(([, solids]) => solids);

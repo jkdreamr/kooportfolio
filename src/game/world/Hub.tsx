@@ -34,6 +34,8 @@ const GolfPavilion = lazy(() => import("./GolfPavilion").then((m) => ({ default:
 const WorkoutYard = lazy(() =>
   import("./korea/WorkoutYard").then((m) => ({ default: m.WorkoutYard })),
 );
+// Home's and Stanford's lawn dressing and what it does (core/villageFill).
+const VillageFill = lazy(() => import("./VillageFill"));
 const FoodMarket = lazy(() => import("./korea/food/FoodMarket").then((m) => ({ default: m.FoodMarket })));
 import { carriedIn } from "../core/carry";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -824,6 +826,7 @@ export function Hub() {
       <Suspense fallback={null}>
         <OutdoorLife world={world} />
         {world !== "home" && <GolfPavilion key={world} world={world} />}
+        {world !== "korea" && <VillageFill key={world} world={world} />}
       </Suspense>
       <Walker locked={trainRiding || traveling} />
       <LabelProjection active={active} />

@@ -125,7 +125,7 @@ export function pickFocus(
 ): Interactable | null {
   let best: Interactable | null = null,
     bestScore = Infinity;
-  for (const item of items) {
+  for (const item of nearby(items, x, z)) {
     if (item.enabled && !item.enabled()) continue;
     // No tuple for fixed items: this runs every frame for every item.
     let ix = item.x,
@@ -145,6 +145,23 @@ export function pickFocus(
     }
   }
   return best;
+}
+
+/** Long lists (a village's props): only what is within reach (plus the
+ * slack) of where the list was last gathered, re-gathered every 2 m walked;
+ * moving items always count. */
+const near = { items: null as readonly Interactable[] | null, x: 0, z: 0, list: [] as Interactable[] };
+function nearby(items: readonly Interactable[], x: number, z: number) {
+  if (items.length < 24) return items;
+  if (near.items !== items || Math.abs(near.x - x) + Math.abs(near.z - z) > 2) {
+    near.items = items;
+    near.x = x;
+    near.z = z;
+    near.list.length = 0;
+    for (const item of items)
+      if (item.position || Math.hypot(item.x - x, item.z - z) < (item.reach ?? DEFAULT_REACH) + 2.5) near.list.push(item);
+  }
+  return near.list;
 }
 
 /**

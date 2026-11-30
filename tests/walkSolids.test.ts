@@ -15,6 +15,11 @@ import { HOME_AIRPORT_GATE } from "../src/game/core/homeIsland";
 import { PRODUCE_CRATE } from "../src/game/core/regionalActivities";
 import { WORKOUT_SOLIDS } from "../src/game/core/workoutStations";
 import { KOREA_FILL } from "../src/game/core/koreaPlaza";
+import { FILL_SOLIDS, installFillSolids, placeRect, VILLAGE_FILL, type FillKind } from "../src/game/core/villageFill";
+
+// The lawn dressing's solids arrive with its lazy art; the audit measures
+// the scene once it is drawn.
+installFillSolids();
 
 /**
  * Invisible walls: every solid must stand under something drawn and hug it
@@ -40,6 +45,14 @@ const MAX_EXCESS = WALK_PAD + 0.45;
 const r = (n: number) => Math.round(n * 100) / 100;
 const near = (s: number[], x: number, z: number, d = 0.05) =>
   Math.abs(s[0] - x) < d && Math.abs(s[1] - z) < d;
+
+/** The lawn dressing's kind behind a villageFill solid. */
+const fillKind = (world: string, solid: number[]): FillKind | undefined =>
+  world === "home" || world === "stanford"
+    ? VILLAGE_FILL[world].find(([kind, x, z, turn]) =>
+        (FILL_SOLIDS[kind] ?? []).some((rect) => placeRect(x, z, turn, rect).every((v, i) => Math.abs(v - solid[i]) < 0.01)),
+      )?.[0]
+    : undefined;
 
 /** Solids checked by eye, where the downward raycast cannot see the art. */
 const REVIEWED: { world: string; why: string; match: (row: Row) => boolean }[] = [
@@ -74,6 +87,23 @@ const REVIEWED: { world: string; why: string; match: (row: Row) => boolean }[] =
     why: "market canopy posts, 0.14 m square: thinner than the grid",
     match: ({ source, solid }) => source === "koreaPark" && solid[2] === 0.07,
   },
+  ...(["home", "stanford"] as const).flatMap((world) => [
+    {
+      world,
+      why: "lawn bike racks: hoops and parked bikes are thin rings and tubes the 0.2 m grid falls between (walk-view screenshots after-*-walk*)",
+      match: ({ source, solid }: Row) => source === "villageFill" && fillKind(world, solid) === "rack",
+    },
+    {
+      world,
+      why: "the playground swing: a frame of thin legs round two seats; you do not walk through a swing (screenshot after-home-walk0)",
+      match: ({ source, solid }: Row) => source === "villageFill" && fillKind(world, solid) === "swing",
+    },
+    {
+      world,
+      why: "the little pond: water you should not wade into; the audit sees only its low rim stones",
+      match: ({ source, solid }: Row) => source === "villageFill" && fillKind(world, solid) === "pond",
+    },
+  ]),
   {
     world: "home",
     why: "pergola post, drawn in the same loop as its three measured siblings",

@@ -3,6 +3,19 @@
   {
    "cells": 1,
    "box": [
+    -39,
+    -39,
+    -27.25,
+    -27.25
+   ],
+   "low": 0.46,
+   "what": [
+    "village-fill Box 0.47x0.24x0.4"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
     -37.25,
     -37.25,
     -3.25,
@@ -24,6 +37,20 @@
    "low": 2.15,
    "what": [
     "home-planted-courts-and-fruit-walk<home-environment Cylinder 0.31x0.75x1.1"
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -36.75,
+    -36.25,
+    -12.5,
+    -12.5
+   ],
+   "low": 0.36,
+   "what": [
+    "village-fill Icosahedron 0.52x0.26x0.38",
+    "village-fill Icosahedron 0.24x0.22x0.22"
    ]
   },
   {
@@ -199,6 +226,19 @@
    "low": 2.15,
    "what": [
     "village-orchards-and-allotments Icosahedron 0.36x0.38x0.36"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -30.25,
+    -30,
+    6.5,
+    6.5
+   ],
+   "low": 0.46,
+   "what": [
+    "village-fill Box 0.45x0.24x0.37"
    ]
   },
   {
@@ -658,11 +698,11 @@
    ]
   },
   {
-   "cells": 7,
+   "cells": 6,
    "box": [
     17,
     17.5,
-    -5.75,
+    -5.5,
     -5.25
    ],
    "low": 1.57,
@@ -759,6 +799,19 @@
     "island-airport Sphere #ece5cf 1.3x1.3x8",
     "island-airport Box #356a67 3.5x0.12x1"
    ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    28.75,
+    29,
+    -34,
+    -34
+   ],
+   "low": 0.46,
+   "what": [
+    "village-fill Box 0.49x0.24x0.43"
+   ]
   }
  ],
  "stanford": [
@@ -779,6 +832,19 @@
   {
    "cells": 1,
    "box": [
+    -29.25,
+    -29.25,
+    74.5,
+    74.5
+   ],
+   "low": 2.14,
+   "what": [
+    "village-fill Cylinder 1.16x0.9x1.22"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
     -28,
     -28,
     37.5,
@@ -800,6 +866,19 @@
    "low": 0.42,
    "what": [
     "- Sphere #b4b49a 1x0.7x0.9"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -26.75,
+    -26.75,
+    27.25,
+    27.25
+   ],
+   "low": 2.13,
+   "what": [
+    "village-fill Cylinder 0.44x0.86x1.41"
    ]
   },
   {
@@ -852,6 +931,32 @@
    "low": 0.42,
    "what": [
     "- Sphere #b4b49a 1x0.7x0.9"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -23.25,
+    -23.25,
+    1.75,
+    1.75
+   ],
+   "low": 2.18,
+   "what": [
+    "village-fill Cylinder 1.34x0.86x0.68"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -21,
+    -21,
+    9.75,
+    10
+   ],
+   "low": 2.13,
+   "what": [
+    "village-fill Cylinder 0.84x0.89x1.41"
    ]
   },
   {
@@ -865,6 +970,32 @@
    "low": 2.1,
    "what": [
     "env Icosahedron 1.8x1.54x1.94"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -19,
+    -19,
+    16,
+    16
+   ],
+   "low": 2.08,
+   "what": [
+    "village-fill Cylinder 0.29x0.11x0.3"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -16.75,
+    -16.75,
+    -2.75,
+    -2.5
+   ],
+   "low": 2.13,
+   "what": [
+    "village-fill Cylinder 0.87x0.89x1.51"
    ]
   },
   {
@@ -895,6 +1026,19 @@
    ]
   },
   {
+   "cells": 2,
+   "box": [
+    -11.5,
+    -11.25,
+    -2.75,
+    -2.75
+   ],
+   "low": 0.46,
+   "what": [
+    "village-fill Box 0.45x0.24x0.37"
+   ]
+  },
+  {
    "cells": 1,
    "box": [
     -11,
@@ -919,6 +1063,59 @@
    "what": [
     "env Icosahedron 1.45x1.24x1.6",
     "env Icosahedron 1.59x1.29x1.56"
+   ]
+  },
+  {
+   "cells": 3,
+   "box": [
+    -7.25,
+    -6.75,
+    16.5,
+    16.5
+   ],
+   "low": 0.36,
+   "what": [
+    "village-fill Icosahedron 0.52x0.26x0.38",
+    "village-fill Icosahedron 0.24x0.22x0.22"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -7.25,
+    -7.25,
+    17.75,
+    17.75
+   ],
+   "low": 2.11,
+   "what": [
+    "village-fill Cylinder 1.22x0.9x1.36"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    -5.5,
+    -5.5,
+    57,
+    57
+   ],
+   "low": 2.16,
+   "what": [
+    "village-fill Cylinder 1.55x0.87x0.8"
+   ]
+  },
+  {
+   "cells": 2,
+   "box": [
+    -0.5,
+    -0.25,
+    -3.25,
+    -3.25
+   ],
+   "low": 2.06,
+   "what": [
+    "village-fill Cylinder 1.65x0.82x0.33"
    ]
   },
   {
@@ -1023,6 +1220,19 @@
    "low": 0.37,
    "what": [
     "- Cylinder 13.68x0.12x10.01"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    17.5,
+    17.5,
+    7.75,
+    7.75
+   ],
+   "low": 2.1,
+   "what": [
+    "village-fill Cylinder 0.77x0.88x1.47"
    ]
   },
   {
@@ -1157,6 +1367,19 @@
    ]
   },
   {
+   "cells": 1,
+   "box": [
+    26.5,
+    26.5,
+    68,
+    68
+   ],
+   "low": 2.08,
+   "what": [
+    "village-fill Cylinder 0.29x0.11x0.3"
+   ]
+  },
+  {
    "cells": 18,
    "box": [
     30.5,
@@ -1168,6 +1391,19 @@
    "what": [
     "- Box 2.32x0.22x0.75",
     "- Box 1.57x0.07x0.15"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    30.5,
+    30.5,
+    73.75,
+    73.75
+   ],
+   "low": 0.46,
+   "what": [
+    "village-fill Box 0.4x0.24x0.3"
    ]
   },
   {
@@ -1223,6 +1459,19 @@
    ]
   },
   {
+   "cells": 1,
+   "box": [
+    36.75,
+    36.75,
+    73.5,
+    73.5
+   ],
+   "low": 2.19,
+   "what": [
+    "village-fill Cylinder 1.51x0.83x0.41"
+   ]
+  },
+  {
    "cells": 2,
    "box": [
     37.25,
@@ -1262,6 +1511,19 @@
    ]
   },
   {
+   "cells": 1,
+   "box": [
+    42,
+    42,
+    26.25,
+    26.25
+   ],
+   "low": 2.17,
+   "what": [
+    "village-fill Cylinder 0.76x0.88x1.25"
+   ]
+  },
+  {
    "cells": 12,
    "box": [
     42,
@@ -1272,6 +1534,32 @@
    "low": 1.36,
    "what": [
     "stanford-physical-activities Box 0.95x0.16x0.75"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    49.25,
+    49.25,
+    59.75,
+    59.75
+   ],
+   "low": 2.16,
+   "what": [
+    "village-fill Cylinder 0.55x0.86x1.28"
+   ]
+  },
+  {
+   "cells": 1,
+   "box": [
+    49.5,
+    49.5,
+    46.75,
+    46.75
+   ],
+   "low": 2.15,
+   "what": [
+    "village-fill Cylinder 1.57x0.84x0.49"
    ]
   },
   {
