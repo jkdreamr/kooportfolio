@@ -68,7 +68,11 @@ import {
   trainParts,
   trainQuadsA,
 } from "./SubwayShell";
-import { speech, subwaySound } from "./subwayAudio";
+import { subwaySound } from "./subwayAudio";
+import { useNpcs } from "../../core/npcState";
+import type { Script } from "../../core/npcConversation";
+import { NpcDialog, registerSpeaker } from "../../ui/NpcConversation";
+import { createPortal } from "react-dom";
 
 /**
  * The Line 5 station under the Korea plaza: walk down from the street, tap
@@ -154,6 +158,12 @@ type Who = {
   top: number;
   wait: number;
   role: "loop" | "wait" | "ride" | "come";
+  /** Sit blend 0 standing .. 1 seated, and the seat it slides onto. */
+  blend: number;
+  seatX: number | null;
+  /** Talk: who they are and what they say. */
+  who: number;
+  offered: boolean;
 };
 const OUTFITS: Partial<Palette>[] = [
   { shirt: "#2f3e55", pants: "#2a2a30", hair: "#1d1a18", hasHat: false },
@@ -172,6 +182,8 @@ const RIDER_SEATS: [number, number][] = [
   [7.85, -19.4],
 ];
 const STRAP: [number, number] = [6.95, -12.2];
+/** A door-side seat whose rider offers it to a standing player. */
+const OFFER_SEAT: [number, number] = [CAR.inner + 0.32, -9.4];
 const STREET_TOP: Waypoint = [0.5, 20.4];
 const PLATFORM_EDGE = 5.05;
 const laneX = (i: number) => LANES[i].x;
@@ -193,10 +205,14 @@ function makeCast(count: number): Who[] {
     top: 0.46,
     wait: 0,
     role: "loop",
+    blend: 0,
+    seatX: null,
+    who: i,
+    offered: false,
   }));
 }
 function place(w: Who, frame: Who["frame"], x: number, z: number, yaw: number, mode: Mode) {
-  Object.assign(w, { frame, x, z, yaw, mode, rest: mode, route: [], i: 0, done: null, vx: 0, vz: 0 });
+  Object.assign(w, { frame, x, z, yaw, mode, rest: mode, route: [], i: 0, done: null, vx: 0, vz: 0, blend: mode === "sit" ? 1 : 0, seatX: mode === "sit" ? x : null });
 }
 function go(w: Who, route: Waypoint[], rest: Mode, done: (() => void) | null = null) {
   w.route = route;
@@ -222,8 +238,9 @@ function seatCast(cast: Who[]) {
       place(w, "station", x - 0.6, z + 0.3, Math.PI / 2, waiter ? "phone" : "idle");
       waiter++;
     } else if (w.role === "ride") {
-      if (rider < RIDER_SEATS.length - (n >= 8 ? 1 : 0)) {
-        const [x, z] = RIDER_SEATS[rider];
+      if (rider === 0) place(w, "train", OFFER_SEAT[0], OFFER_SEAT[1], Math.PI / 2, "sit");
+      else if (rider <= RIDER_SEATS.length - (n >= 8 ? 1 : 0)) {
+        const [x, z] = RIDER_SEATS[rider - 1];
         place(w, "train", x, z, -Math.PI / 2, "sit");
       } else place(w, "train", STRAP[0], STRAP[1], -Math.PI / 2, "strap");
       rider++;
@@ -271,12 +288,78 @@ function goUp(w: Who, door: number) {
 function board(w: Who, seat: [number, number] | null) {
   const door = DOORS.reduce((a, d) => (Math.abs(d - w.z) < Math.abs(a - w.z) ? d : a), DOORS[0]);
   const [sx, sz] = seat ?? STRAP;
-  go(w, [[4.4, door], [5.6, door], [6.4, door], [sx - (seat ? 0.6 : 0), sz]], seat ? "sit" : "strap", () => {
+  go(w, [[4.4, door], [5.6, door], [6.4, door], [sx - (seat ? 0.55 : 0), sz]], seat ? "sit" : "strap", () => {
     w.frame = "train";
-    if (seat) w.x = sx;
+    // Turn, then lower onto the seat (the sit blend slides the last bit).
+    w.seatX = seat ? sx : null;
     w.yaw = -Math.PI / 2;
   });
 }
+
+// --- What commuters say (fictional locals; short, bilingual) ---------------------
+const say = (text: string, mood: "neutral" | "happy" | "surprised" = "neutral") => ({ text, mood });
+const bye = (label = "Have a good trip · 안녕히 가세요") => ({ id: "bye", label, reply: [], end: true });
+type Persona = { name: string; script: (here: StationId) => Script };
+const PERSONAS: Persona[] = [
+  {
+    name: "Ji-woo · 지우",
+    script: (here) => [
+      { say: say("안녕하세요! Morning. I take this line every day.", "happy") },
+      { say: say(`${STATIONS[here].ko} is the quiet one. Blink and you miss it.`) },
+      {
+        ask: [
+          { id: "where", label: "Where are you headed?", reply: [say("Hangang Pier. Lunch on the grass if the magpies let me.", "happy")] },
+          { id: "tip", label: "Any tips for riding?", reply: [say("Stand behind the yellow line, let people off first."), say("And never run for the doors. It's on the poster for a reason.")] },
+          bye(),
+        ],
+      },
+      { say: say("다음에 봬요 · See you around!", "happy") },
+    ],
+  },
+  {
+    name: "Min-jun · 민준",
+    script: () => [
+      { say: say("잠깐만요… sorry, one second. My group chat is on fire.", "surprised") },
+      {
+        ask: [
+          { id: "chat", label: "What happened?", reply: [say("Someone booked the late show at Seoul Cinema for the wrong night. Again."), say("It was me. Don't tell them.", "happy")] },
+          { id: "seoul", label: "What should I see here?", reply: [say("Take the ferry at dusk. They float lanterns on the river.", "happy")] },
+          bye("I'll let you get back to it"),
+        ],
+      },
+      { say: say("Okay, back to damage control. 화이팅!", "happy") },
+    ],
+  },
+  {
+    name: "Halmeoni · 할머니",
+    script: () => [
+      { say: say("아이고, young one. Mind the gap, hm?", "happy") },
+      { say: say("I've ridden Line 5 since the tiles were new.") },
+      {
+        ask: [
+          { id: "then", label: "What was it like back then?", reply: [say("Paper tickets, louder brakes, same purple stripe."), say("The trains got quieter. The people didn't.", "happy")] },
+          { id: "help", label: "Can I help you with anything?", reply: [say("Such manners! Just keep me company until my stop.", "happy")] },
+          bye("Take care · 조심히 가세요"),
+        ],
+      },
+      { say: say("잘 가요 · Off you go, then.") },
+    ],
+  },
+  {
+    name: "Seo-yeon · 서연",
+    script: () => [
+      { say: say("Oh, hi! Are you going to the airport too?", "surprised") },
+      {
+        ask: [
+          { id: "fly", label: "Where are you flying?", reply: [say("Home to Stanford for a week. The island with the boathouse."), say("I'm bringing hotteok for everyone. They won't survive the flight.", "happy")] },
+          { id: "how", label: "How long to the Airport?", reply: [say("Two stops from the Plaza, one from the Pier. Pick it on the chips by the doors.")] },
+          bye("Safe flight · 잘 다녀오세요"),
+        ],
+      },
+      { say: say("Have fun exploring!", "happy") },
+    ],
+  },
+];
 
 // --- The scene ---------------------------------------------------------------------
 type Prompt =
@@ -286,6 +369,7 @@ type Prompt =
   | { kind: "locker" }
   | { kind: "board" }
   | { kind: "poster"; text: string; at: [number, number, number] }
+  | { kind: "talk"; who: number }
   | null;
 const PROMPT_LABEL: Record<string, string> = {
   gate: "Tap card · 카드를 대 주세요",
@@ -293,6 +377,7 @@ const PROMPT_LABEL: Record<string, string> = {
   vend: "Buy a drink · 음료",
   locker: "Open locker · 보관함",
   board: "Read the map · 주변 안내",
+  talk: "Say hi · 말 걸기",
 };
 const free = () => {
   const g = useGame.getState();
@@ -410,6 +495,7 @@ export function SubwayStation() {
   const [riding, setRiding] = useState<{ skip: boolean } | null>(null);
   const led = useRef<LedText & { key: string }>({ board: ["", ""], ticker: "", gate: "", strip: { at: 0, next: 1, blink: false }, key: "" });
   const poll = useRef(0);
+  const [shell] = useState(() => (typeof document === "undefined" ? null : document.querySelector<HTMLElement>(".game-shell")));
   const tick = useRef(0);
 
   // Mount: this station's floors, collision, dress; cleared on leaving.
@@ -465,6 +551,12 @@ export function SubwayStation() {
         m.compose(new THREE.Vector3(x, FLOOR.concourse + 1.06, GATE_Z + 0.55), new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0)), new THREE.Vector3(0.18, 0.18, 1));
         reader.setMatrixAt(i, m);
         reader.setColorAt(i, c.set("#e25b4a"));
+      });
+      // Door lamps on the screen-door header, facing the train.
+      DOORS.forEach((d, k) => {
+        m.compose(new THREE.Vector3(PLATFORM_EDGE + 0.04, 2.78, d), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(0.16, 0.1, 1));
+        reader.setMatrixAt(GATE_CABINETS.length + k, m);
+        reader.setColorAt(GATE_CABINETS.length + k, c.set("#3a3530"));
       });
       reader.instanceMatrix.needsUpdate = true;
       if (reader.instanceColor) reader.instanceColor.needsUpdate = true;
@@ -586,6 +678,18 @@ export function SubwayStation() {
       sim.crane = true;
     } else if (p.kind === "board") notice("Line 5 · 광장 Plaza — 한강나루 Hangang Pier — 공항 Airport. The blue band is the Han River.");
     else if (p.kind === "poster") notice(p.text);
+    else if (p.kind === "talk") {
+      const w = cast.find((c) => c.who === p.who);
+      if (!w) return;
+      const id = `commuter-${w.who}`;
+      const persona = PERSONAS[w.who % PERSONAS.length];
+      const pal = OUTFITS[w.who % OUTFITS.length];
+      registerSpeaker({ id, name: persona.name, color: pal.shirt ?? "#556", skin: DEFAULT_PALETTE.skin, hat: !!pal.hasHat, place: "photo", lines: [], route: [] });
+      runtime.target = null;
+      runtime.path = [];
+      useNpcs.setState({ talking: id, line: 0, topic: null, sub: 0, script: persona.script(sim.station), pending: null });
+      useGame.setState({ panel: "npc" });
+    }
   };
   const latest = useRef({ act, prompt });
   latest.current = { act, prompt };
@@ -686,7 +790,7 @@ export function SubwayStation() {
       if (!ride.said && ride.t / S > (ride.stops > 1 ? 0.72 : 0.6)) {
         ride.said = true;
         const d = STATIONS[ride.dest];
-        if (!speech.say(`이번 역은 ${d.ko}, ${d.ko}역입니다. 내리실 문은 오른쪽입니다.`, `This stop is ${d.en}. The doors are on your right.`)) subwaySound.pa();
+        subwaySound.pa();
         notice(`이번 역은 ${d.ko} · This stop is ${d.en}. Doors on your right.`);
       }
       if (ride.t / S > 0.86 && ride.t / S - (step * ride.fast) / S <= 0.86) subwaySound.brake();
@@ -703,7 +807,10 @@ export function SubwayStation() {
       if (step > 0) {
         if (crossed(prev, p, 0.01)) {
           subwaySound.approach();
-          if (sim.onPlatform && !speech.say("열차가 들어오고 있습니다. 안전선 밖으로 한 걸음 물러서 주세요.", "A train is arriving. Please step back from the doors.")) subwaySound.pa();
+          if (sim.onPlatform) {
+            subwaySound.pa();
+            notice("열차가 들어오고 있습니다 · A train is arriving. Please stand back from the doors.");
+          }
         }
         if (crossed(prev, p, T.approach - 1.3)) subwaySound.brake();
         if (crossed(prev, p, T_OPEN)) {
@@ -749,6 +856,16 @@ export function SubwayStation() {
     sim.gateMsg = Math.max(0, sim.gateMsg - step);
     // --- Commuters ---
     stepCast(step);
+    // A rider gives up their seat to a player standing beside them.
+    if (step > 0 && sim.doors < 0.05 && !playerSeat.seat && aboard(runtime.x, runtime.z))
+      for (const w of cast)
+        if (w.frame === "train" && w.mode === "sit" && w.x < 6 && !w.offered && Math.hypot(runtime.x - w.x, runtime.z - w.z) < 2.2) {
+          w.offered = true;
+          notice("“여기 앉으세요.” · “Please, take my seat.”");
+          go(w, [[6.7, w.z + 1.4]], "strap", () => {
+            w.yaw = -Math.PI / 2;
+          });
+        }
     syncSolids();
     // --- Draw: groups ---
     const station = stationRef.current,
@@ -768,7 +885,7 @@ export function SubwayStation() {
     if (train) {
       train.position.z = trainZ;
       train.visible = ride !== null || !(sunk && trainZ > 22);
-      const sway = ride ? Math.sin(tick.current * 1.7) * 0.004 * Math.min(1, speed / 15) : 0;
+      const sway = ride ? Math.sin(tick.current * 1.7) * 0.009 * Math.min(1, speed / 15) : 0;
       train.rotation.z = sway;
       train.position.y = ride ? Math.sin(tick.current * 9.1) * 0.006 * Math.min(1, speed / 20) : 0;
     }
@@ -820,6 +937,11 @@ export function SubwayStation() {
         const on = sim.open[lane] > 0 || (i > 0 && sim.open[i - 1] > 0);
         reader.setColorAt(i, scratch.c.set(on ? "#53e07a" : "#e25b4a"));
       });
+      // Door lamps blink amber while the doors move or are about to close.
+      const ph = sim.train.phase;
+      const warn = !ride && sim.train.present && ((sim.doors > 0.02 && sim.doors < 0.98) || (ph > T_CLOSE - 2 && ph < T_CLOSED));
+      const lit = warn && Math.floor(tick.current * 6) % 2 === 0;
+      for (let k = 0; k < DOORS.length; k++) reader.setColorAt(GATE_CABINETS.length + k, scratch.c.set(lit ? "#ffa630" : warn ? "#7a4a18" : "#3a3530"));
       if (reader.instanceColor) reader.instanceColor.needsUpdate = true;
     }
     // Straps hang from the rails and swing with the ride.
@@ -890,10 +1012,13 @@ export function SubwayStation() {
       if (frameZ === null || (w.frame === "train" && !ride && !t.present)) continue;
       const pose = stepGait(w.gait, step, w.vx / 0.65, w.vz / 0.65, w.yaw, { still: w.mode !== "walk" });
       let y = 0.18 + (w.frame === "train" ? CAR.floor : floorAt(w.x, w.z));
-      if (w.mode === "sit") {
-        seatPose(pose, 1);
-        y = seatedRootY(w.top);
-      } else if (w.mode === "phone") {
+      let x = w.x;
+      if (w.blend > 0) {
+        seatPose(pose, w.blend);
+        y += (seatedRootY(w.top) - y) * w.blend;
+        if (w.seatX !== null) x += (w.seatX - w.x) * w.blend;
+      }
+      if (w.mode === "phone") {
         pose.armR = 1.25;
         pose.elbowR = 1.9;
         pose.headPitch = 0.35;
@@ -902,7 +1027,7 @@ export function SubwayStation() {
         pose.elbowR = 0.25;
       }
       q.setFromAxisAngle(scratch.up, w.yaw);
-      m.compose(v.set(w.x, y + (w.frame === "train" && train ? train.position.y : 0), w.z + frameZ), q, s.setScalar(0.65));
+      m.compose(v.set(x, y + (w.frame === "train" && train ? train.position.y : 0), w.z + frameZ), q, s.setScalar(0.65));
       crowd.write(n++, pose, m, w.look);
     }
     crowd.commit(n);
@@ -930,7 +1055,7 @@ export function SubwayStation() {
     let alighted = false;
     let seat = 0;
     for (const w of cast) {
-      if (w.frame === "train" && w.role === "ride" && !alighted && w.mode !== "walk") {
+      if (w.frame === "train" && w.role === "ride" && !alighted && w.mode !== "walk" && !(w.mode === "sit" && w.x < 6)) {
         alighted = true;
         const door = DOORS.reduce((a, d) => (Math.abs(d - w.z) < Math.abs(a - w.z) ? d : a), DOORS[0]);
         w.mode = "walk";
@@ -951,7 +1076,11 @@ export function SubwayStation() {
     const riders = cast.filter((w) => w.frame === "train");
     const seated = new Set<number>();
     riders.forEach((w, i) => {
-      if (i < Math.max(1, cast.length >= 8 ? 3 : 2)) {
+      if (i === 0) {
+        place(w, "train", OFFER_SEAT[0], OFFER_SEAT[1], Math.PI / 2, "sit");
+        w.role = "ride";
+        w.offered = false;
+      } else if (i < Math.max(1, cast.length >= 8 ? 3 : 2)) {
         const at = RIDER_SEATS.findIndex((_, k) => !seated.has(k));
         seated.add(at);
         place(w, "train", RIDER_SEATS[at][0], RIDER_SEATS[at][1], -Math.PI / 2, "sit");
@@ -982,7 +1111,20 @@ export function SubwayStation() {
         }
         continue;
       }
-      if (w.mode !== "walk") {
+      // Lower onto a seat, or get up from one before walking off.
+      const sitting = w.mode === "sit" && w.seatX !== null;
+      w.blend += ((sitting ? 1 : 0) - w.blend) * Math.min(1, dt * 5);
+      if (!sitting && w.blend < 0.04) {
+        w.blend = 0;
+        w.seatX = null;
+      }
+      if (useNpcs.getState().talking === `commuter-${w.who}`) {
+        // In conversation: stop and face the player.
+        w.vx = w.vz = 0;
+        if (w.mode === "walk" || w.mode === "idle" || w.mode === "phone") w.yaw = Math.atan2(runtime.x - w.x, runtime.z - w.z);
+        continue;
+      }
+      if (w.mode !== "walk" || w.blend > 0.05) {
         w.vx = w.vz = 0;
         continue;
       }
@@ -1026,14 +1168,30 @@ export function SubwayStation() {
 
   function findPrompt(): Prompt {
     const g = useGame.getState();
-    if (!free() || g.near || sim.ride || playerSeat.seat) return null;
+    if (!free() || g.near) return null;
     const x = runtime.x,
       z = runtime.z;
+    // Someone to talk to (seated next to you counts).
+    const docked = sim.ride !== null || (sim.train.present && sim.train.offset === 0);
+    let talk = -1,
+      td = playerSeat.seat ? 1.6 : 1.25;
+    for (const w of cast) {
+      if (w.mode === "hidden" || (w.frame === "station" && sim.ride) || (w.frame === "train" && !docked)) continue;
+      const d = Math.hypot(w.x - x, w.z - z);
+      if (d < td) {
+        td = d;
+        talk = w.who;
+      }
+    }
+    if (talk >= 0) return { kind: "talk", who: talk };
+    if (sim.ride || playerSeat.seat) return null;
     if (aboard(x, z)) {
       if (x > 6.7) return null;
       let best = -1,
         bd = 0.6;
       CAR_SEATS.forEach((s, i) => {
+        // Taken: a rider sits on the door-side bench there.
+        if (cast.some((w) => w.frame === "train" && w.mode === "sit" && w.x < 6 && Math.abs(w.z - s.z) < 0.45)) return;
         const d = Math.abs(s.z - z);
         if (d < bd) {
           bd = d;
@@ -1057,6 +1215,10 @@ export function SubwayStation() {
     if (p.kind === "gate") return [LANES[p.lane].x, FLOOR.concourse + 1.7, GATE_Z + 0.6];
     if (p.kind === "sit") return [CAR.inner + 0.4, 1.4, CAR_SEATS[p.seat].z];
     if (p.kind === "poster") return p.at;
+    if (p.kind === "talk") {
+      const w = cast.find((c) => c.who === p.who);
+      return w ? [w.x, (w.frame === "train" ? 0 : floorAt(w.x, w.z)) + 1.75, w.z] : [runtime.x, 2, runtime.z];
+    }
     return [-7.4, y + 2.4, runtime.z];
   };
 
@@ -1085,7 +1247,7 @@ export function SubwayStation() {
         <mesh geometry={geo.esc} material={esc.material} position={[0, FLOOR.concourse / 2 + 0.02, (PS.z0 + PS.z1) / 2]} rotation={[-Math.PI / 2 - Math.atan2(3.2, 6), 0, 0]} />
         <instancedMesh ref={screenRef} args={[geo.box, mats.pane, DOORS.length * 2]} frustumCulled={false} renderOrder={2} />
         <instancedMesh ref={flapRef} args={[geo.box, mats.pane, LANES.length * 2]} frustumCulled={false} renderOrder={2} />
-        <instancedMesh ref={readerRef} args={[geo.plane, mats.reader, GATE_CABINETS.length]} frustumCulled={false} />
+        <instancedMesh ref={readerRef} args={[geo.plane, mats.reader, GATE_CABINETS.length + DOORS.length]} frustumCulled={false} />
         {/* Tap planes for the upper floors and the stairs. */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.65, FLOOR.concourse + 0.02, (CONCOURSE.z0 + CONCOURSE.z1) / 2]} material={invisible} onPointerDown={tapWalk}>
           <planeGeometry args={[13.3, CONCOURSE.z1 - CONCOURSE.z0]} />
@@ -1122,6 +1284,7 @@ export function SubwayStation() {
         <instancedMesh ref={barsRef} args={[geo.plane, mats.light, 11]} frustumCulled={false} />
       </group>
       <RigMeshes batch={crowd} />
+      <Html>{shell ? createPortal(<NpcDialog />, shell) : null}</Html>
       {prompt && (
         <Html position={promptAt(prompt)} center zIndexRange={[19, 0]}>
           <button type="button" className="side-quest-action" onPointerDown={(e) => e.stopPropagation()} onClick={() => act(prompt)}>

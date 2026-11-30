@@ -5,15 +5,16 @@ import { useGame } from "../../core/store";
  * The station's sounds, all synthesised (pattern: scenes/labAudio.ts):
  * a room tone on the ambience bus, the train's rumble, wheel clicks and
  * brakes, and the chimes, beeps and door air on the effects bus. Every node
- * goes through the engine's mixer (mute, levels, the room reverb). The
- * announcements use speechSynthesis when the browser has Korean and English
- * voices; the same words are always on the LED boards.
+ * goes through the engine's mixer (mute, levels, the room reverb).
+ * Announcements are a PA chime plus the words on the LED boards and as a
+ * caption: no browser text-to-speech (its Korean voices are robotic).
  */
 type Ctx = AudioContext;
 let ctx: Ctx | null = null;
 let sfx: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let tone: { src: AudioBufferSourceNode; hum: OscillatorNode[]; gain: GainNode; off: () => void } | null = null;
+let crowdSrc: AudioBufferSourceNode | null = null;
 let rumble: { src: AudioBufferSourceNode; filter: BiquadFilterNode; gain: GainNode; off: () => void } | null = null;
 
 function live(): Ctx | null {
@@ -188,8 +189,32 @@ export const subwaySound = {
       o.start();
       return o;
     });
+    // A far-off murmur of the platform crowd, breathing slowly.
+    const crowd = c.createBufferSource(),
+      band = c.createBiquadFilter(),
+      cg = c.createGain(),
+      lfo = c.createOscillator(),
+      depth = c.createGain();
+    crowd.buffer = brown(c);
+    crowd.loop = true;
+    crowd.playbackRate.value = 1.9;
+    band.type = "bandpass";
+    band.frequency.value = 520;
+    band.Q.value = 1.6;
+    cg.gain.value = 0.16;
+    lfo.frequency.value = 0.13;
+    depth.gain.value = 0.07;
+    lfo.connect(depth);
+    depth.connect(cg.gain);
+    crowd.connect(band);
+    band.connect(cg);
+    cg.connect(gain);
+    crowd.start(c.currentTime, 0.7);
+    lfo.start();
+    hum.push(lfo);
     src.start();
     const off = audio.connect("ambience", gain);
+    crowdSrc = crowd;
     tone = { src, hum, gain, off };
   },
   /** The train's rumble: `level` 0..1 (distance and speed). */
@@ -225,6 +250,7 @@ export const subwaySound = {
       try {
         src.stop();
         for (const o of hum) o.stop();
+        crowdSrc?.stop();
       } catch {
         /* already stopped */
       }
@@ -232,7 +258,6 @@ export const subwaySound = {
       gain.disconnect();
     }
     stopRumble();
-    speech.cancel();
   },
 };
 function stopRumble() {
@@ -247,37 +272,3 @@ function stopRumble() {
   off();
   gain.disconnect();
 }
-
-// --- Announcements -----------------------------------------------------------
-const synth = (): SpeechSynthesis | null =>
-  typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
-const reduced = () =>
-  typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-export const speech = {
-  /** Speak Korean then English, when both voices exist; true if spoken. */
-  say(ko: string, en: string) {
-    const s = synth();
-    if (!s || useGame.getState().muted || reduced()) return false;
-    const voices = s.getVoices();
-    const kv = voices.find((v) => v.lang.toLowerCase().startsWith("ko"));
-    const ev = voices.find((v) => v.lang.toLowerCase().startsWith("en"));
-    if (!kv || !ev) return false;
-    s.cancel();
-    const volume = Math.max(0, Math.min(1, useGame.getState().sound.effects / 100));
-    for (const [line, voice] of [
-      [ko, kv],
-      [en, ev],
-    ] as const) {
-      const u = new SpeechSynthesisUtterance(line);
-      u.voice = voice;
-      u.lang = voice.lang;
-      u.volume = volume;
-      u.rate = 1.02;
-      s.speak(u);
-    }
-    return true;
-  },
-  cancel() {
-    synth()?.cancel();
-  },
-};

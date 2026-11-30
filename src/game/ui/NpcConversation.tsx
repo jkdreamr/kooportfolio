@@ -18,6 +18,12 @@ import { prefersReducedMotion } from "./motion";
 import "./npc-conversation.css";
 import { is } from "../core/keymap";
 
+/** Speakers outside the village cast (the subway's commuters), by id. */
+const guests = new Map<string, Villager>();
+export function registerSpeaker(v: Villager) {
+  guests.set(v.id, v);
+}
+
 /** Characters revealed per second by the typewriter. */
 const REVEAL_RATE = 48;
 
@@ -40,9 +46,9 @@ function lineOnScreen(): { say: Say | undefined; asking: boolean } {
 export function NpcDialog() {
   const { talking, script, line, topic, sub } = useNpcs();
   const visible = useGame(
-    (game) => game.scene === "hub" && game.panel === "npc" && !game.paused,
+    (game) => (game.scene === "hub" || game.scene === "subway") && game.panel === "npc" && !game.paused,
   );
-  const npc = villagers.find((npc) => npc.id === talking);
+  const npc = villagers.find((npc) => npc.id === talking) ?? (talking ? guests.get(talking) : undefined);
   const step = script?.[line];
   const choice = topic ? currentChoice() : undefined;
   const { say, asking } = lineOnScreen();

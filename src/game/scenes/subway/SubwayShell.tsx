@@ -309,10 +309,10 @@ export function stationQuadsB(): Quad[] {
   for (const [x, z] of PROPS.columns) {
     const top = z > 0 ? cy + 2.3 : 2.3;
     const half = z > 0 ? 0.41 : 0.32;
-    q.push({ cell: z > 0 ? "exitSign" : "plate", p: [x, top, z + half], w: z > 0 ? 0.78 : 0.6, h: z > 0 ? 0.2 : 0.23, face: "+z" });
-    if (z < 0) q.push({ cell: "plate", p: [x + half, top, z], w: 0.6, h: 0.23, face: "+x" });
+    q.push({ cell: z > 0 ? "exitSign" : "plate", p: [x, top, z + half], w: z > 0 ? 0.78 : 0.96, h: z > 0 ? 0.2 : 0.36, face: "+z" });
+    if (z < 0) q.push({ cell: "plate", p: [x + half, top, z], w: 0.96, h: 0.36, face: "+x" });
   }
-  for (const z of [-8.8, -17.8]) q.push({ cell: "trackName", p: [-8.48, 3.1, z], w: 2.4, h: 0.8, face: "+x" });
+  for (const z of [-8.8, -17.8]) q.push({ cell: "trackName", p: [-8.48, 3.2, z], w: 3.0, h: 1.0, face: "+x" });
   q.push({ cell: "exitSign", p: [0, 5.75, 2.65], w: 1.5, h: 0.38, face: "+z" });
   // The accent band along both screen-door headers.
   for (const s of [-1, 1]) q.push({ cell: "band", p: [s * PLATFORM.half + 0.09, 2.62, -13], w: 18.2, h: 0.05, face: "+x" });
