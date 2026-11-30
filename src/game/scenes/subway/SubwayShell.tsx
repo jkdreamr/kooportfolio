@@ -236,7 +236,10 @@ export function trainParts(): Part[] {
     }
     // Over each door a header (the strip map is painted on it).
     for (const d of doors) add(b([xi + 0.05, 2.28, d], [0.1, 0.36, DOOR_HALF * 2], C.metal));
-    add(b([xi + 0.05, 2.5, zc], [0.14, 0.08, len], C.metal));
+    // Roof line, above the screen-door header seen from the camera (a lower
+    // top let the header and its lamps read as the car's own moving top on a ride).
+    add(b([xi + 0.05, 2.77, zc], [0.1, 0.62, len], C.silver));
+    add(b([xi + 0.2, 3.1, zc], [0.4, 0.06, len], C.metal));
     // Long bench on the far side, poles and grab rails.
     add(b([xo - 0.32, 0.24, zc], [0.44, 0.44, len - 1.2], C.steel));
     add(b([xo - 0.32, 0.47, zc], [0.46, 0.06, len - 1.2], C.seat));
@@ -248,11 +251,13 @@ export function trainParts(): Part[] {
     // Ends: the cab at the front of car 1, end walls with gangway openings.
     if (car === 0) {
       add(b([xm, 0.5, z1 - 0.08], [w, 1.36, 0.16], C.silver));
-      add(b([xm, 2.38, z1 - 0.08], [w, 0.14, 0.16], C.silver));
+      add(b([xm, 2.7, z1 - 0.08], [w, 0.76, 0.16], C.silver));
       add(b([xm, -0.55, z1 + 0.15], [w - 0.2, 0.7, 0.3], C.dark));
-    } else add(b([xm, 1.2, z0 + 0.08], [w, 2.4, 0.16], C.silver));
-    for (const z of car === 0 ? [z0 + 0.08] : [z1 - 0.08])
-      for (const [a, c] of [[xi, 5.95], [7.15, xo]] as const) add(b([(a + c) / 2, 1.2, z], [c - a, 2.4, 0.16], C.silver));
+    } else add(b([xm, 1.54, z0 + 0.08], [w, 3.08, 0.16], C.silver));
+    for (const z of car === 0 ? [z0 + 0.08] : [z1 - 0.08]) {
+      for (const [a, c] of [[xi, 5.95], [7.15, xo]] as const) add(b([(a + c) / 2, 1.54, z], [c - a, 3.08, 0.16], C.silver));
+      add(b([6.55, 2.74, z], [1.2, 0.68, 0.16], C.silver));
+    }
   });
   // The gangway floor between the cars.
   add(b([6.55, 0.0, (CARS[0].z0 + CARS[1].z1) / 2], [1.2, 0.06, CARS[0].z0 - CARS[1].z1], C.floorCar));

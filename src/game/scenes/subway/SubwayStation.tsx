@@ -1042,7 +1042,7 @@ export function SubwayStation() {
           put(4.74, 0.7, zc + 2.6, 0.08, 0.6, 0.2, "#8d9499");
           const lz = -24 + i * 12 + off + 12;
           const lh = stationZ !== null && lz > stationZ - 26 && lz < stationZ + 26;
-          m.compose(v.set(4.72, 2.7, lz), q.setFromEuler(e.set(0, Math.PI / 2, 0)), s.set(lh ? 0 : 2.4, lh ? 0 : 0.14, 1));
+          m.compose(v.set(4.72, 3.3, lz), q.setFromEuler(e.set(0, Math.PI / 2, 0)), s.set(lh ? 0 : 2.4, lh ? 0 : 0.14, 1));
           if (l < bars.instanceMatrix.count) bars.setMatrixAt(l++, m);
         }
         parts.count = k;
