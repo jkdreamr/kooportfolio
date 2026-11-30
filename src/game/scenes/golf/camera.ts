@@ -17,27 +17,31 @@ export function address(out: Pose, h: H, x: number, z: number, aim: number, reac
   const y = h(x, z);
   if (putt) {
     const d = Math.hypot(pinX - x, pinZ - z);
-    const back = portrait ? 4.2 : 3.2;
-    const up = (portrait ? 1.9 : 1.35) + Math.min(2.5, d * 0.06);
-    out.px = x - dx * back;
-    out.pz = z - dz * back;
+    // Behind the ball and off to the right, so the golfer (left of the
+    // ball, leaning over it) stands aside and the line, cup and flag are
+    // clear above the putter.
+    const back = portrait ? 4.4 : 3.8;
+    const up = (portrait ? 2.1 : 1.65) + Math.min(2.5, d * 0.07);
+    const side = portrait ? 0.8 : 1.15;
+    out.px = x - dx * back - dz * side;
+    out.pz = z - dz * back + dx * side;
     out.py = Math.max(y, h(out.px, out.pz)) + up;
-    // Look past the hole along the aim line, low.
-    const look = Math.min(d * 0.75, 14);
-    out.tx = x + dx * look;
-    out.tz = z + dz * look;
-    out.ty = h(out.tx, out.tz) + 0.1;
+    // Look down the aim line toward the hole, low.
+    const look = Math.min(d * 0.85, 14);
+    out.tx = x + dx * look - dz * side * 0.35;
+    out.tz = z + dz * look + dx * side * 0.35;
+    out.ty = h(out.tx, out.tz) - 0.15;
     return out;
   }
   // Behind and a little above the ball, pitched down so the ball sits in
   // the lower third (above the meter) and the hole runs up to the horizon.
   void reach;
-  const back = portrait ? 6.4 : 5.1;
-  const up = portrait ? 2 : 1.65;
+  const back = portrait ? 6.6 : 5.4;
+  const up = portrait ? 2.2 : 1.9;
   const pitch = (portrait ? 12.5 : 8.5) * (Math.PI / 180);
   // Off to the right of the line, so the golfer (left of the ball) frames
   // the shot instead of hiding it.
-  const side = portrait ? 0.35 : 1.5;
+  const side = portrait ? 0.7 : 2.1;
   out.px = x - dx * back - dz * side;
   out.pz = z - dz * back + dx * side;
   out.py = Math.max(y + up, h(out.px, out.pz) + 1.2);

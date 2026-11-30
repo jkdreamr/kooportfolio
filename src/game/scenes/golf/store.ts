@@ -187,6 +187,9 @@ export function press(t: number) {
   if (r.phase === "card") return next();
   // Skips the ride to the ball (and the rest beat).
   if (r.phase === "rest") return next();
+  // Fast-forward a ball in flight to where it stops (not on the swing's
+  // own last press).
+  if (r.phase === "flight") return void (t - s.since > 600 && settled());
   if (r.phase !== "address" || s.overview) return;
   // A press meant to skip the fly-over or a card must not start a swing:
   // the first press counts only once address has been up for a moment.
@@ -208,10 +211,24 @@ export function tickMeter(t: number) {
   }
 }
 
+/** Practice only: the round as it stood before the last stroke (mulligan). */
+let beforeShot: Round | null = null;
+export const canMulligan = (r: Round | null) => !!r && r.mode === "practice" && !!beforeShot && beforeShot.hole === r.hole;
+/** Practice: take the last stroke back and play it again (no penalty). */
+export function mulligan() {
+  const r = useGolf.getState().round;
+  if (!canMulligan(r) || !beforeShot) return;
+  const back = beforeShot;
+  beforeShot = null;
+  useGolf.setState({ paused: false });
+  toAddress(back);
+}
+
 function commit(m: Meter) {
   const s = useGolf.getState();
   const r = s.round;
   if (!r || r.phase !== "address") return;
+  beforeShot = r;
   const input = { club: s.club, type: s.club === "P" ? ("putt" as const) : s.type, shape: s.club === "P" ? 0 : s.shape, aim: s.aim, power: m.power, contact: m.contact };
   const nr = reduce(r, { type: "shot", input });
   const strike =

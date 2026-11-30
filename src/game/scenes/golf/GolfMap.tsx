@@ -11,7 +11,7 @@ import { courseOf } from "../../core/golf/courses";
 import { holeOf, pinOf, strokeContext } from "../../core/golf/round";
 import type { Hole, CourseId } from "../../core/golf/types";
 import { PALETTES } from "./GolfHole";
-import { aimAt, distText, useGolf } from "./store";
+import { aimAt, distText, toggleMap, useGolf } from "./store";
 
 const RES = 2.5; // metres per map pixel
 
@@ -51,7 +51,9 @@ function holeImage(hole: Hole, course: CourseId) {
   return { canvas: c, b };
 }
 
-export function GolfMap() {
+/** The full map (V), or `mini`: a small always-on map in the corner (tap
+ * opens the full one). */
+export function GolfMap({ mini = false }: { mini?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const round = useGolf((s) => s.round);
   const aim = useGolf((s) => s.aim);
@@ -122,6 +124,16 @@ export function GolfMap() {
   const d = Math.hypot(dx, dz);
   const depth = Math.max(g.rx, g.rz) * 0.85;
   const fmt = (m: number) => distText(round.course, Math.max(0, m));
+  if (mini)
+    return (
+      <button
+        aria-label="Hole map"
+        onClick={() => toggleMap(true)}
+        style={{ position: "absolute", right: 16, top: 150, width: 92, height: 132, padding: 3, borderRadius: 12, background: "var(--glass-fill, rgb(19 33 44 / .88))", border: "var(--glass-edge, 1px solid #e6f0ff45)", pointerEvents: "auto", cursor: "pointer" }}
+      >
+        <canvas ref={ref} style={{ width: "100%", height: "100%", display: "block" }} />
+      </button>
+    );
   return (
     <div className="golf-map" role="dialog" aria-label="Hole map">
       <canvas

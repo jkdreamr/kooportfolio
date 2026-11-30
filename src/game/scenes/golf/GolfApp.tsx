@@ -28,10 +28,13 @@ import { GolfSky } from "./GolfSky";
 import { postcard } from "./compose";
 import { GolfCart, ride, rideMs, ridePose, RIDE_DELAY } from "./cart";
 import { GolfGolfer } from "./GolfGolfer";
+import { pinView } from "./PinMarker";
+import { windCarry } from "./windCarry";
 import * as cam from "./camera";
 import {
   aimAt,
   aimBy,
+  distText,
   clubBy,
   cycleType,
   next,
@@ -185,6 +188,8 @@ const tmpPose = cam.pose(),
   current = cam.pose(),
   landPose = cam.pose();
 const lookAt = new THREE.Vector3();
+const pinP = new THREE.Vector3();
+let pinD = -1;
 
 export function Golf() {
   const world = useGame((s) => s.world);
@@ -354,8 +359,10 @@ export function Golf() {
         }
         v.arcN = m;
         void y0;
-        const cx = p.ball.x + dx * hint.carry,
-          cz = p.ball.z + dz * hint.carry;
+        // The carry ring sits where a pure shot lands in today's wind.
+        const wc = windCarry(ctx.course.tuning, s.club, s.type, s.shape, ctx.launch.lie, ctx.launch.greenside, ctx.wind.x, ctx.wind.z, s.aim);
+        const cx = p.ball.x + dx * wc.fwd + Math.cos(s.aim) * wc.side,
+          cz = p.ball.z + dz * wc.fwd + Math.sin(s.aim) * wc.side;
         v.carry.x = cx;
         v.carry.z = cz;
         v.carry.y = h(cx, cz);
@@ -482,6 +489,35 @@ export function Golf() {
     camera.position.set(current.px, current.py, current.pz);
     lookAt.set(current.tx, current.ty, current.tz);
     camera.lookAt(lookAt);
+    // The flag on screen (or the way to it) for the HUD's pin marker.
+    pinView.on = !!r && r.phase === "address" && !s.overview && !s.paused;
+    if (pinView.on && r) {
+      camera.updateMatrixWorld();
+      pinP.set(pin[0], h(pin[0], pin[1]) + 2.4, pin[1]).project(camera);
+      const behind = pinP.z > 1;
+      let nx = pinP.x,
+        ny = pinP.y;
+      if (behind) {
+        nx = -nx;
+        ny = -ny;
+      }
+      pinView.off = behind || Math.abs(nx) > 0.96 || Math.abs(ny) > 0.96;
+      pinView.x = 0.5 + nx * 0.5;
+      pinView.y = 0.5 - ny * 0.5;
+      if (pinView.off) {
+        // Push an off-screen point out along its direction from the centre.
+        const l = Math.max(Math.abs(nx), Math.abs(ny)) || 1;
+        pinView.x = 0.5 + (nx / l) * 0.5;
+        pinView.y = 0.5 - (ny / l) * 0.5;
+      }
+      pinView.angle = Math.atan2(-ny, nx);
+      const pb = r.players[r.turn].ball;
+      const d = Math.hypot(pin[0] - pb.x, pin[1] - pb.z);
+      if (Math.abs(d - pinD) > 0.05) {
+        pinD = d;
+        pinView.text = d < 30 ? `${d.toFixed(1)} m` : distText(r.course, d);
+      }
+    }
     const fov = portrait ? 62 : 50;
     // The far ranges sit 0.8-1.8 km out: hold golf's clip planes even if
     // the scene camera rig re-applies its own after mount (it did under load).

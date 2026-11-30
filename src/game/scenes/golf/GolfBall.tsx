@@ -230,6 +230,11 @@ export function GolfBall({ field, pin, tier }: { field: HoleField; pin: readonly
         <circleGeometry args={[0.073, 20]} />
         <meshBasicMaterial color="#1a1f17" toneMapped={false} />
       </mesh>
+      {/* A white ring round the cup, so the hole reads from the ball. */}
+      <mesh position={[pin[0], py + 0.008, pin[1]]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.1, 0.16, 24]} />
+        <meshBasicMaterial color="#ffffff" toneMapped={false} />
+      </mesh>
     </group>
   );
 }

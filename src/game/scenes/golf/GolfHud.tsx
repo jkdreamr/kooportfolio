@@ -24,6 +24,8 @@ import { GolfMap } from "./GolfMap";
 import {
   aimBy,
   backToSheet,
+  canMulligan,
+  mulligan,
   clubBy,
   cycleType,
   distText,
@@ -41,6 +43,7 @@ import {
   windText,
 } from "./store";
 import { HowToPlay, useHelp } from "./HowToPlay";
+import { PinMarker } from "./PinMarker";
 import "./golf.css";
 
 const K = ({ children }: { children: React.ReactNode }) => <kbd className="golf-kbd">{children}</kbd>;
@@ -536,6 +539,11 @@ export function GolfHud() {
                   Map {!touch && <K>V</K>}
                 </button>
               )}
+              {phase === "address" && canMulligan(round) && (
+                <button className="golf-chip" onClick={mulligan} aria-label="Mulligan: replay the last shot (practice, no penalty)">
+                  Retake
+                </button>
+              )}
               {phase === "rest" && (
                 <button className="golf-chip" onClick={next}>
                   Skip {!touch && <K>Space</K>}
@@ -559,6 +567,8 @@ export function GolfHud() {
           {phase === "intro" && <IntroCard round={round} />}
           {phase === "address" && !overview && <DistanceChip round={round} />}
           {phase === "address" && overview && <GolfMap />}
+          {phase === "address" && !overview && !paused && !help && <GolfMap mini />}
+          <PinMarker />
           {(phase === "rest" || phase === "holed" || phase === "flight") && (label || strike) && (
             <div className="golf-result" role="status">
               {strike && phase === "flight" && <small>{strike}</small>}
