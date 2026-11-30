@@ -19,8 +19,6 @@ export const PLAZA = {
     [-30.2, -6.4],
     [-27, -6.4],
   ] as P[],
-  /** Floor fountain: jets in the paving south of the statue. */
-  fountain: { x: -18.8, z: 5.6, cols: 5, rows: 3, gap: 0.9 },
   lamps: [
     [-19.3, -12],
     [-10, -8],
@@ -40,7 +38,6 @@ export const PLAZA = {
   dock: [-16.4, 9.35] as P,
   art: [-28.4, -2.2] as P,
   stage: [-28.6, 2.4] as P,
-  pigeons: [-13.6, -6.6] as P,
 } as const;
 
 const busker = PLAZA.stage;

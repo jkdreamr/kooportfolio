@@ -133,7 +133,8 @@ for (const [z0, z1] of [
   slab(-18.8, (z0 + z1) / 2, 0.5, z1 - z0, "#8f8577", 0.19);
   for (let z = z0 + 0.6; z < z1 - 0.3; z += 1.2) slab(-18.8, z, 0.28, 0.28, "#b39252", 0.196);
 }
-const F = PLAZA.fountain;
+/** Floor fountain: jets in the paving south of the statue (walk-through). */
+const F = { x: -18.8, z: 5.6, cols: 5, rows: 3, gap: 0.9 };
 for (const [x, z, d] of [
   [-18.8, -2.4, 8.6],
   [F.x, F.z, 6.6],
@@ -289,6 +290,7 @@ const box = new THREE.BoxGeometry();
 
 /* --------------------------------------------------- moving pieces */
 const N_PIGEONS = 9;
+const PIGEONS = [-13.6, -6.6] as const;
 const DOG = 9;
 const o = new THREE.Object3D(),
   tint = new THREE.Color();
@@ -336,7 +338,7 @@ function PlazaMotion() {
     });
     // Pigeons peck round their spot, lift off when the walker comes close
     // and settle again once they have gone.
-    const [px, pz] = PLAZA.pigeons;
+    const [px, pz] = PIGEONS;
     const near = Math.hypot(runtime.x - px, runtime.z - pz) < 3;
     flock.away = near ? 6 : Math.max(0, flock.away - dt);
     flock.lift += ((flock.away > 0 ? 1 : 0) - flock.lift) * (1 - Math.exp(-dt * (flock.away > 0 ? 3 : 0.8)));
