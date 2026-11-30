@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useGameMode } from "../core/gameMode";
 import { roomFor } from "../core/room";
 import { Box, Ball, Cylinder, Ring } from "../world/Models";
@@ -173,12 +174,27 @@ function Pennant({ x }: { x: number }) {
 }
 
 /** Furnishings/game only, inside the shared expanded house shell. */
+/** The party loop (scenes/partyMusic, its own chunk) while the house is open. */
+function PartyMusic() {
+  useEffect(() => {
+    let live = true;
+    const party = import("./partyMusic");
+    void party.then((m) => live && m.startParty());
+    return () => {
+      live = false;
+      void party.then((m) => m.stopParty());
+    };
+  }, []);
+  return null;
+}
+
 export function HouseInterior() {
   const playing = useGameMode(
     (s) => s.active?.id === "blackjack" || s.active?.id === "pong",
   );
   return (
     <group>
+      <PartyMusic />
       <group visible={!playing}>
         <HouseRooms scene="kappa" />
         <Pennant x={0} />

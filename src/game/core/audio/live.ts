@@ -44,15 +44,17 @@ function bind() {
     const s = useGame.getState();
     const playing = useGameMode.getState().active !== null;
     const outdoor = OUTDOOR_SCENES.has(s.scene);
+    // The Kappa Sigma house plays its own party loop in the room: not muffled.
+    const open = outdoor || s.scene === "kappa";
     audio.setSpace(outdoor ? "outdoor" : "room");
-    audio.setMusicTone(outdoor ? 18000 : ROOM_MUSIC_CUTOFF);
+    audio.setMusicTone(open ? 18000 : ROOM_MUSIC_CUTOFF);
     const talking = s.panel === "npc";
     const held = holds.size > 0;
     audio.holdDuck("ambience", held ? HOLD_DUCK.ambience : talking ? DIALOGUE_DUCK.ambience : 0);
     // Music sits out mini-games, the cinema and external players; rooms hear it muffled.
     audio.holdDuck(
       "music",
-      held || playing || s.scene === "theater" ? HOLD_DUCK.music : talking ? DIALOGUE_DUCK.music : outdoor ? 0 : ROOM_MUSIC_DB,
+      held || playing || s.scene === "theater" ? HOLD_DUCK.music : talking ? DIALOGUE_DUCK.music : open ? 0 : ROOM_MUSIC_DB,
     );
   };
   applyPrefs();
