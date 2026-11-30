@@ -204,7 +204,7 @@ async function shareCard() {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.addStyleTag({
       content:
-        ".site-header,.site-footer,.portfolio-nav{display:none!important}.portfolio{min-height:630px;justify-content:center}.editorial{flex:0;padding:0 32px!important}",
+        ".sheet,.portfolio-nav{display:none!important}.portfolio{min-height:630px;justify-content:center}.masthead{padding:0 32px!important}",
     });
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: "public/og.png" });

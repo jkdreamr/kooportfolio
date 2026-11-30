@@ -5,7 +5,9 @@
  * the upper left. A drag bunches the sheet ahead of the finger: ripples
  * lying across its path, each with its shadow behind it. Let go and the
  * paper relaxes: the facets flatten in a second or two, the fold lines
- * linger a while longer, then the sheet is clean again.
+ * linger a while longer, then the sheet is clean again. Where a fold runs
+ * through type the ink cracks along it. And the corner nearest the pointer
+ * lifts off the desk a little, showing the back of the sheet.
  *
  * One canvas over the page (it only ever darkens: the paper is white), drawn
  * only while something is relaxing. Its own chunk, fetched on the visitor's
@@ -25,6 +27,10 @@ const MAX = 28;
 const DRAG_STEP = 36;
 /** Off-canvas distance for shadow-only strokes. */
 const FAR = 8192;
+/** The corner starts to lift with the pointer this close (CSS px), up to
+ * this much of each edge. */
+const CORNER_REACH = 260;
+const CORNER_MAX = 54;
 
 type Fold = { a: number; len: number; kink: number; bend: number };
 type Crumple = {
@@ -105,6 +111,57 @@ function tip(c: Crumple, f: Fold, grow: number, part = 1): { x: number; y: numbe
   return { x: kx + Math.cos(f.a + f.bend) * rest, y: ky + Math.sin(f.a + f.bend) * rest };
 }
 
+/** Paper showing through cracked ink along a fold from 1 to 2. */
+function crack(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, k: number) {
+  const g = ctx.createLinearGradient(x1, y1, x2, y2);
+  g.addColorStop(0, "rgba(255,255,255,0)");
+  g.addColorStop(0.3, `rgba(255,255,255,${(0.9 * k).toFixed(3)})`);
+  g.addColorStop(0.75, `rgba(255,255,255,${(0.7 * k).toFixed(3)})`);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  return g;
+}
+
+/**
+ * The lifted corner. `corner` is the window corner (x, y) with (sx, sy) the
+ * signs pointing back into the page, `s` how far along each edge the fold
+ * starts. Under the lifted part: the desk's shade. On top: the back of the
+ * sheet, folded over, and the shadow it throws on the page.
+ */
+export function drawCorner(ctx: CanvasRenderingContext2D, x: number, y: number, sx: number, sy: number, s: number) {
+  if (s < 1) return;
+  const ax = x + sx * s;
+  const bx = x;
+  const ay = y;
+  const by = y + sy * s;
+  // The corner folded over the line A–B lands here.
+  const fx = x + sx * s;
+  const fy = y + sy * s;
+  ctx.save();
+  // What the lifted corner uncovers.
+  ctx.fillStyle = `rgba(${INK},0.2)`;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.lineTo(x, y);
+  ctx.fill();
+  // The flap, with its shadow thrown into the page.
+  ctx.shadowColor = `rgba(${INK},0.3)`;
+  ctx.shadowBlur = 0.35 * s * ctx.getTransform().a;
+  ctx.shadowOffsetX = sx * 0.1 * s * ctx.getTransform().a;
+  ctx.shadowOffsetY = sy * 0.1 * s * ctx.getTransform().a;
+  const g = ctx.createLinearGradient((ax + bx) / 2, (ay + by) / 2, fx, fy);
+  g.addColorStop(0, "#e9eae6");
+  g.addColorStop(0.35, "#fbfbfa");
+  g.addColorStop(1, "#f1f2ef");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(bx, by);
+  ctx.lineTo(fx, fy);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Draw one crumple at time t (seconds). Returns false once it has gone. */
 export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number, scrollY: number, still: boolean) {
   const age = t - c.born;
@@ -151,6 +208,10 @@ export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number
     ctx.strokeStyle = fade(0.34 * lines, 0);
     ctx.lineWidth = 1;
     path(0, 0);
+    ctx.stroke();
+    // The ink cracks on the ridge: paper white, seen only across type.
+    ctx.strokeStyle = crack(ctx, rp.x1, rp.y1, rp.x2, rp.y2, lines);
+    path(-rp.bx * 1.2, -rp.by * 1.2);
     ctx.stroke();
     ctx.restore();
     return true;
@@ -207,6 +268,14 @@ export function drawCrumple(ctx: CanvasRenderingContext2D, c: Crumple, t: number
       ctx.lineTo(e.x + dx, e.y + dy);
       ctx.stroke();
     }
+    // The ink cracks on the fold: paper white, seen only across type.
+    ctx.strokeStyle = crack(ctx, c.x, c.y, e.x, e.y, lines);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(c.x - ox * 0.45, c.y - oy * 0.45);
+    ctx.lineTo(k.x - ox * 0.45, k.y - oy * 0.45);
+    ctx.lineTo(e.x - ox * 0.45, e.y - oy * 0.45);
+    ctx.stroke();
   }
   ctx.restore();
   return true;
@@ -234,13 +303,35 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     canvas.width = Math.round(innerWidth * dpr);
     canvas.height = Math.round(innerHeight * dpr);
   };
+  // The corner nearest the pointer lifts as it comes close (mouse and pen).
+  const corner = { x: 0, y: 0, sx: 1, sy: 1, want: 0, lift: 0 };
   const frame = () => {
     raf = 0;
     const t = now();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     for (let i = live.length - 1; i >= 0; i--) if (!drawCrumple(ctx, live[i], t, scrollY, still)) live.splice(i, 1);
-    if (live.length) raf = requestAnimationFrame(frame);
+    const gap = corner.want - corner.lift;
+    corner.lift = still || Math.abs(gap) < 0.4 ? corner.want : corner.lift + gap * 0.16;
+    drawCorner(ctx, corner.x, corner.y, corner.sx, corner.sy, corner.lift);
+    if (live.length || corner.lift !== corner.want) raf = requestAnimationFrame(frame);
+  };
+  const hover = (e: PointerEvent) => {
+    if (e.pointerType === "touch") return;
+    const right = e.clientX > innerWidth / 2;
+    const low = e.clientY > innerHeight / 2;
+    const x = right ? innerWidth : 0;
+    const y = low ? innerHeight : 0;
+    const near = 1 - Math.hypot(e.clientX - x, e.clientY - y) / CORNER_REACH;
+    const want = near > 0 ? CORNER_MAX * near * near * (3 - 2 * near) : 0;
+    // Changing corners: the old one is down before the new one comes up.
+    if ((x !== corner.x || y !== corner.y) && corner.lift < 1) Object.assign(corner, { x, y, sx: right ? -1 : 1, sy: low ? -1 : 1 });
+    corner.want = x === corner.x && y === corner.y ? want : 0;
+    if (corner.want !== corner.lift) wake();
+  };
+  const leave = () => {
+    corner.want = 0;
+    wake();
   };
   const wake = () => {
     if (!raf) raf = requestAnimationFrame(frame);
@@ -267,6 +358,7 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     if (!touch) add(e.clientX, e.clientY, 110, undefined, true);
   };
   const onMove = (e: PointerEvent) => {
+    hover(e);
     if (!held || e.pointerId !== held.id) return;
     const dx = e.clientX - held.x;
     const dy = e.clientY - held.y;
@@ -302,7 +394,9 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
   window.addEventListener("pointercancel", onUp, { passive: true });
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", size);
+  document.documentElement.addEventListener("pointerleave", leave);
   return () => {
+    document.documentElement.removeEventListener("pointerleave", leave);
     cancelAnimationFrame(raf);
     root.removeEventListener("pointerdown", onDown);
     window.removeEventListener("pointermove", onMove);

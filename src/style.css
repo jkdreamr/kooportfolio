@@ -108,21 +108,43 @@ body {
   font-size: 16px;
   line-height: 1.6;
   transition: opacity 160ms linear;
+  /* A hand playing with the paper never highlights words (the email has a
+     copy button: Portfolio.tsx). */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
-.editorial,
+/* One column. Centred on the window, not on what is left of it beside a
+   scrollbar: the name does not move when a longer page brings one. */
+.masthead,
+.page,
 .site-footer,
 .noscript-note {
-  width: min(100% - 48px, 640px);
-  margin-inline: auto;
+  --col: min(100vw - 48px, 640px);
+  width: var(--col);
+  margin-left: calc(50vw - var(--col) / 2);
   position: relative;
 }
-.editorial {
-  flex: 1;
+.masthead {
   /* The name sits a third of the way down a tall screen. */
-  padding: clamp(120px, 26vh, 280px) 0 96px;
+  padding-top: clamp(120px, 26vh, 280px);
   z-index: 2;
 }
-.editorial h1 {
+/* Everything under the name and the nav: the sheet a link turns. */
+.sheet {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.page {
+  flex: 1;
+  padding-bottom: 96px;
+}
+.masthead h1:focus,
+.page h2:focus {
+  outline: none;
+}
+.masthead h1 {
   font:
     clamp(70px, 8vw, 112px) / 1.05 Georgia,
     "Times New Roman",
@@ -189,19 +211,17 @@ body {
 .ink-defs {
   position: absolute;
 }
-.editorial h1 {
+.masthead h1 {
   filter: url(#ink);
 }
 .editorial-content h2 {
   filter: url(#ink-fine);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home h1 > *,
-  .home .portfolio-nav,
-  .editorial-content {
+  .portfolio:not(.turned) :is(.fresh h1 > *, .fresh .portfolio-nav, .editorial-content) {
     animation: ink-settle 720ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
-  .home .portfolio-nav {
+  .portfolio:not(.turned) .fresh .portfolio-nav {
     animation-delay: 140ms;
   }
 }
@@ -415,8 +435,16 @@ body {
 .portfolio a:active {
   transform: translateY(1px) scale(0.985);
 }
-.portfolio ::selection {
-  background: rgb(31 35 33 / 0.16);
+/* The email's copy button: small soft type beside the address. */
+.copy {
+  margin-left: 14px;
+  padding: 0;
+  background: none;
+  font-size: 14px;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 4px;
 }
 .noscript-note {
   margin-bottom: 40px;
@@ -430,6 +458,7 @@ body {
   .support-link a,
   .site-footer a,
   .projects a,
+  .copy,
   .editorial-content > p > a {
     display: inline-flex;
     align-items: center;
@@ -613,36 +642,38 @@ html.play.boot-skip body::after {
     opacity: 0;
   }
 }
-/* Portfolio routes cross-fade into each other where the browser can
-   (cross-document view transitions); elsewhere they navigate as before.
-   The opt-in itself (@view-transition) is inline in index.html: Chromium
-   reads it when the new document is first revealed, which can be before
-   this stylesheet has arrived, and then aborts the transition with an
-   unhandled "opt-in disabled" rejection on every navigation. */
-@media (prefers-reduced-motion: no-preference) {
-  /* The top sheet is lifted off the stack by its corner; the next one is
-     already lying underneath (and its ink settles: ink-settle). */
-  ::view-transition-image-pair(root) {
-    isolation: auto;
-  }
-  ::view-transition-old(root) {
-    z-index: 1;
-    mix-blend-mode: normal;
-    transform-origin: 0 0;
-    animation: sheet-off 280ms cubic-bezier(0.5, 0, 0.9, 0.6) both;
-  }
-  ::view-transition-new(root) {
-    mix-blend-mode: normal;
-    animation: none;
-  }
+/* ------------------------------------------------------ turning a page */
+/* A link deals the next page's sheet onto the stack (Portfolio.tsx): it
+   slides up from the bottom edge over the old page, which stays where it is
+   and is covered, never faded. The name and the nav are not part of it and
+   do not move. The sheet is opaque only while it travels, its grain
+   registered with the page's (--sheet-y), its shadow gone as it lands. */
+.turning .sheet {
+  view-transition-name: sheet;
+  background: var(--paper) url("/paper-grain.png") 0 calc(0px - var(--sheet-y, 0px)) / 64px 64px;
 }
-@keyframes sheet-off {
-  70% {
-    opacity: 1;
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(sheet) {
+  animation: sheet-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(var(--sheet-travel, 60vh));
+    box-shadow: 0 -10px 36px rgb(31 35 33 / 0.22);
+  }
+  75% {
+    box-shadow: 0 -10px 36px rgb(31 35 33 / 0.22);
   }
   to {
-    opacity: 0;
-    transform: translate(-3%, -9%) rotate(-3deg);
+    box-shadow: 0 -10px 36px rgb(31 35 33 / 0);
   }
 }
 @keyframes fade-in {
@@ -659,16 +690,19 @@ html.play.boot-skip body::after {
   .site-footer {
     height: 72px;
   }
-  .editorial {
-    padding: clamp(112px, 22svh, 200px) 0 72px;
+  .masthead {
+    padding-top: clamp(112px, 22svh, 200px);
   }
-  .editorial h1 {
+  .page {
+    padding-bottom: 72px;
+  }
+  .masthead h1 {
     /* 76 px from 371 px up; below that the name scales with the screen so
        the full stop is never cut off (320 px: 66 px). */
     font-size: clamp(56px, 20.5vw, 76px);
   }
   /* "Nothing here." is longer than the name: sized to stay on the sheet. */
-  .not-found .editorial h1 {
+  .not-found h1 {
     font-size: clamp(40px, 13.5vw, 76px);
   }
   .editorial-content {

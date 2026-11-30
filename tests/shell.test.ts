@@ -152,9 +152,9 @@ describe("prerendered portfolio", () => {
     const year = String(new Date().getFullYear());
     for (const [route, text] of [
       ["/", 'aria-label="Joshua Koo"'],
-      ["/about", "<h2>About</h2>"],
-      ["/work", "<h2>Experience</h2>"],
-      ["/contact", "<h2>Contact</h2>"],
+      ["/about", '<h2 tabindex="-1">About</h2>'],
+      ["/work", '<h2 tabindex="-1">Experience</h2>'],
+      ["/contact", '<h2 tabindex="-1">Contact</h2>'],
     ]) {
       const a = renderRoute(route);
       expect(a).toBe(renderRoute(route));
@@ -174,6 +174,25 @@ describe("prerendered portfolio", () => {
     expect(contact).toContain('href="https://buymeacoffee.com/joshuakoo"');
     expect(contact).toContain("Buy me a coffee");
     expect(renderNotFound()).toContain("Nothing here.");
+    // One document for the four pages: the name and nav sit outside the
+    // sheet a link turns, the page and the footer inside it, on every route.
+    for (const route of ["/", "/about", "/work", "/contact"]) {
+      const html = renderRoute(route);
+      const sheet = html.indexOf('<div class="sheet">');
+      expect(sheet).toBeGreaterThan(html.indexOf("</nav>"));
+      expect(html.indexOf("<main")).toBeGreaterThan(sheet);
+      expect(html.indexOf("<footer")).toBeGreaterThan(sheet);
+      expect(html.indexOf("<h1")).toBeLessThan(sheet);
+    }
+    // Client navigation sets the same titles the prerender writes, and the
+    // old cross-document transition is not opted into any more.
+    const { TITLES } = await import("../src/site/Portfolio");
+    const prerender = readFileSync(new URL("../scripts/prerender.mjs", import.meta.url), "utf8");
+    for (const [route, title] of Object.entries(TITLES)) expect(prerender).toContain(`"${route}": { title: "${title}"`);
+    expect(readFileSync(new URL("../index.html", import.meta.url), "utf8")).not.toContain("@view-transition");
+    // The email cannot be selected (nothing on the paper can), so it has a
+    // copy button beside the mailto link.
+    expect(contact).toMatch(/href="mailto:[^"]+">[^<]+<\/a><button type="button" class="copy"/);
     // /work: the experience list from src/content/work.ts, newest first, and
     // a Projects column that is only its heading until the owner fills it.
     const work = renderRoute("/work");

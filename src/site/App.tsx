@@ -20,7 +20,4 @@ export function App({ path, play }: { path: string; play: boolean }) {
   );
 }
 
-/** "/about/" → "/about"; "" → "/". */
-export function normalizePath(pathname: string) {
-  return pathname.replace(/\/+$/, "") || "/";
-}
+export { normalizePath } from "./route";

@@ -242,6 +242,14 @@ export class PeepholeController {
     this.root = null;
   }
 
+  /** The page under the name changed (a sheet was turned): the WebGL sheet
+   * must tear the page that is showing now. */
+  pageChanged() {
+    this.originPath = location.pathname;
+    if (!this.armedFlag || this.phase !== "rest" || !this.rebuildRaster()) return;
+    useStage.getState().setWorldScissor(this.glyphRect());
+  }
+
   /** Called when the visitor shows intent (Save-Data: load only then). */
   onInterest(fn: () => void) {
     this.interest.add(fn);

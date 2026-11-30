@@ -8,7 +8,7 @@ import { NavDot, NavLink } from "./Portfolio";
 export function NotFound() {
   return (
     <div className="portfolio not-found">
-      <main className="editorial">
+      <main className="masthead">
         <h1>Nothing here.</h1>
         <p className="bio">That page does not exist, or it moved.</p>
         <nav className="portfolio-nav" aria-label="Portfolio">
