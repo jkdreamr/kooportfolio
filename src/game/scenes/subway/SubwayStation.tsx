@@ -296,13 +296,22 @@ function board(w: Who, seat: [number, number] | null) {
   });
 }
 
+// The upper level (concourse and street stair) is cut away while you are down
+// on the platform, like other rooms' camera-side walls: split by z.
+const UPPER_Z = 1.9;
+const upper = (q: { p: readonly number[] }) => q.p[2] > UPPER_Z;
+const lower = (q: { p: readonly number[] }) => !upper(q);
+const PARTS = stationParts();
+const UPPER_PARTS = PARTS.filter(upper);
+const LOWER_PARTS = PARTS.filter(lower);
+
 // --- What commuters say (fictional locals; short, bilingual) ---------------------
 const say = (text: string, mood: "neutral" | "happy" | "surprised" = "neutral") => ({ text, mood });
 const bye = (label = "Have a good trip · 안녕히 가세요") => ({ id: "bye", label, reply: [], end: true });
 type Persona = { name: string; script: (here: StationId) => Script };
 const PERSONAS: Persona[] = [
   {
-    name: "Ji-woo · 지우",
+    name: "Ji-woo",
     script: (here) => [
       { say: say("안녕하세요! Morning. I take this line every day.", "happy") },
       { say: say(`${STATIONS[here].ko} is the quiet one. Blink and you miss it.`) },
@@ -317,7 +326,7 @@ const PERSONAS: Persona[] = [
     ],
   },
   {
-    name: "Min-jun · 민준",
+    name: "Min-jun",
     script: () => [
       { say: say("잠깐만요… sorry, one second. My group chat is on fire.", "surprised") },
       {
@@ -331,7 +340,7 @@ const PERSONAS: Persona[] = [
     ],
   },
   {
-    name: "Halmeoni · 할머니",
+    name: "Halmeoni",
     script: () => [
       { say: say("아이고, young one. Mind the gap, hm?", "happy") },
       { say: say("I've ridden Line 5 since the tiles were new.") },
@@ -346,7 +355,7 @@ const PERSONAS: Persona[] = [
     ],
   },
   {
-    name: "Seo-yeon · 서연",
+    name: "Seo-yeon",
     script: () => [
       { say: say("Oh, hi! Are you going to the airport too?", "surprised") },
       {
@@ -430,10 +439,14 @@ export function SubwayStation() {
     const mouth: Quad[] = [{ cell: "mouth", p: [6.7, 0.9, -23.42], w: 3.3, h: 4.0, face: "+z" }];
     const glow: Quad[] = [{ cell: "glow", p: [6.7, 0.5, -23.4], w: 3.0, h: 2.4, face: "+z" }];
     const g = {
-      sA: buildQuads(art.A, stationQuadsA()),
-      sB: buildQuads(art.B, stationQuadsB()),
-      sC: buildQuads(art.C, ledStation),
-      sG: buildQuads(art.A, stationGlass()),
+      sA: buildQuads(art.A, stationQuadsA().filter(lower)),
+      sB: buildQuads(art.B, stationQuadsB().filter(lower)),
+      sC: buildQuads(art.C, ledStation.filter(lower)),
+      sG: buildQuads(art.A, stationGlass().filter(lower)),
+      uA: buildQuads(art.A, stationQuadsA().filter(upper)),
+      uB: buildQuads(art.B, stationQuadsB().filter(upper)),
+      uC: buildQuads(art.C, ledStation.filter(upper)),
+      uG: buildQuads(art.A, stationGlass().filter(upper)),
       tA: buildQuads(art.A, [...trainQuadsA(), ...head]),
       tC: buildQuads(art.C, ledTrain),
       tG: buildQuads(art.A, trainGlass()),
@@ -482,6 +495,8 @@ export function SubwayStation() {
     trainRef = useRef<THREE.Group>(null),
     coverRef = useRef<THREE.Group>(null),
     nearRef = useRef<THREE.Mesh>(null),
+    upperRef = useRef<THREE.Group>(null),
+    lampRef = useRef<THREE.InstancedMesh>(null),
     tunnelRef = useRef<THREE.Group>(null),
     screenRef = useRef<THREE.InstancedMesh>(null),
     leafRef = useRef<THREE.InstancedMesh>(null),
@@ -552,17 +567,25 @@ export function SubwayStation() {
         reader.setMatrixAt(i, m);
         reader.setColorAt(i, c.set("#e25b4a"));
       });
-      // Door lamps on the screen-door header, facing the train.
-      DOORS.forEach((d, k) => {
-        m.compose(new THREE.Vector3(PLATFORM_EDGE + 0.04, 2.78, d), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(0.16, 0.1, 1));
-        reader.setMatrixAt(GATE_CABINETS.length + k, m);
-        reader.setColorAt(GATE_CABINETS.length + k, c.set("#3a3530"));
-      });
       reader.instanceMatrix.needsUpdate = true;
       if (reader.instanceColor) reader.instanceColor.needsUpdate = true;
     }
   }, []);
 
+  useLayoutEffect(() => {
+    const lamp = lampRef.current;
+    if (!lamp) return;
+    // Door lamps on the screen-door header, facing the train.
+    const m = new THREE.Matrix4(),
+      c = new THREE.Color("#3a3530");
+    DOORS.forEach((d, k) => {
+      m.compose(new THREE.Vector3(PLATFORM_EDGE + 0.04, 2.78, d), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), new THREE.Vector3(0.16, 0.1, 1));
+      lamp.setMatrixAt(k, m);
+      lamp.setColorAt(k, c);
+    });
+    lamp.instanceMatrix.needsUpdate = true;
+    if (lamp.instanceColor) lamp.instanceColor.needsUpdate = true;
+  }, []);
   // Solids follow the state (gates, doors, a train in the platform).
   const syncSolids = () => {
     const paid = runtime.z < GATE_Z - 0.2;
@@ -882,6 +905,16 @@ export function SubwayStation() {
     const near = nearRef.current;
     if (near) near.position.y += ((low ? -4.6 : 0) - near.position.y) * Math.min(1, step * 6 || (live ? 0 : 1));
     const sunk = !!near && near.position.y < -2;
+    // The whole upper level sinks away while you are well out on the
+    // platform (hysteresis so it never flickers at the stair foot).
+    const up = upperRef.current;
+    if (up) {
+      const out = floorAt(runtime.x, runtime.z) < 0.3 && runtime.z < (up.userData.cut ? -3.6 : -5.2);
+      up.userData.cut = out && !ride;
+      const target = up.userData.cut ? -6 : 0;
+      up.position.y += (target - up.position.y) * Math.min(1, step * 7 || (live ? 0 : 1));
+      up.visible = up.position.y > -5.5;
+    }
     if (train) {
       train.position.z = trainZ;
       train.visible = ride !== null || !(sunk && trainZ > 22);
@@ -941,7 +974,11 @@ export function SubwayStation() {
       const ph = sim.train.phase;
       const warn = !ride && sim.train.present && ((sim.doors > 0.02 && sim.doors < 0.98) || (ph > T_CLOSE - 2 && ph < T_CLOSED));
       const lit = warn && Math.floor(tick.current * 6) % 2 === 0;
-      for (let k = 0; k < DOORS.length; k++) reader.setColorAt(GATE_CABINETS.length + k, scratch.c.set(lit ? "#ffa630" : warn ? "#7a4a18" : "#3a3530"));
+      const lamp = lampRef.current;
+      if (lamp) {
+        for (let k = 0; k < DOORS.length; k++) lamp.setColorAt(k, scratch.c.set(lit ? "#ffa630" : warn ? "#7a4a18" : "#3a3530"));
+        if (lamp.instanceColor) lamp.instanceColor.needsUpdate = true;
+      }
       if (reader.instanceColor) reader.instanceColor.needsUpdate = true;
     }
     // Straps hang from the rails and swing with the ride.
@@ -1239,15 +1276,21 @@ export function SubwayStation() {
   return (
     <group name="subway-station">
       <group ref={stationRef}>
-        <StaticBatch id="interior-korea-subway">{partBoxes(stationParts())}</StaticBatch>
+        <StaticBatch id="interior-korea-subway">{partBoxes(LOWER_PARTS)}</StaticBatch>
         <mesh geometry={geo.sA} material={mats.A} />
         <mesh geometry={geo.sB} material={mats.B} />
         <mesh geometry={geo.sC} material={mats.C} />
         <mesh geometry={geo.sG} material={mats.glass} renderOrder={2} />
+        <instancedMesh ref={lampRef} args={[geo.plane, mats.reader, DOORS.length]} frustumCulled={false} />
+        <group ref={upperRef}>
+        <StaticBatch id="interior-korea-subway-upper">{partBoxes(UPPER_PARTS)}</StaticBatch>
+        <mesh geometry={geo.uA} material={mats.A} />
+        <mesh geometry={geo.uB} material={mats.B} />
+        <mesh geometry={geo.uC} material={mats.C} />
+        <mesh geometry={geo.uG} material={mats.glass} renderOrder={2} />
         <mesh geometry={geo.esc} material={esc.material} position={[0, FLOOR.concourse / 2 + 0.02, (PS.z0 + PS.z1) / 2]} rotation={[-Math.PI / 2 - Math.atan2(3.2, 6), 0, 0]} />
-        <instancedMesh ref={screenRef} args={[geo.box, mats.pane, DOORS.length * 2]} frustumCulled={false} renderOrder={2} />
         <instancedMesh ref={flapRef} args={[geo.box, mats.pane, LANES.length * 2]} frustumCulled={false} renderOrder={2} />
-        <instancedMesh ref={readerRef} args={[geo.plane, mats.reader, GATE_CABINETS.length + DOORS.length]} frustumCulled={false} />
+        <instancedMesh ref={readerRef} args={[geo.plane, mats.reader, GATE_CABINETS.length]} frustumCulled={false} />
         {/* Tap planes for the upper floors and the stairs. */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.65, FLOOR.concourse + 0.02, (CONCOURSE.z0 + CONCOURSE.z1) / 2]} material={invisible} onPointerDown={tapWalk}>
           <planeGeometry args={[13.3, CONCOURSE.z1 - CONCOURSE.z0]} />
@@ -1258,6 +1301,8 @@ export function SubwayStation() {
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, FLOOR.street + 0.02, (SZ.z1 + 22) / 2]} material={invisible} onPointerDown={tapWalk}>
           <planeGeometry args={[3.4, 22 - SZ.z1]} />
         </mesh>
+        </group>
+        <instancedMesh ref={screenRef} args={[geo.box, mats.pane, DOORS.length * 2]} frustumCulled={false} renderOrder={2} />
         {[-1, 1].map((sgn) => (
           <mesh key={sgn} rotation={[slope(PS.z0, 0, PS.z1, FLOOR.concourse) - Math.PI / 2, 0, 0]} position={[(sgn * (PS.x0 + PS.x1)) / 2, FLOOR.concourse / 2 + 0.05, (PS.z0 + PS.z1) / 2]} material={invisible} onPointerDown={tapWalk}>
             <planeGeometry args={[PS.x1 - PS.x0, Math.hypot(PS.z1 - PS.z0, FLOOR.concourse)]} />
