@@ -8,7 +8,7 @@
  * putting green with a mown collar, a cup and a fluttering flag (click it:
  * a mini-putt drops a ball in), a bunker with its lip, a striped approach
  * from a tee box (click: start a round) to a chipping flag, practice balls,
- * a golf bag (click: a tip), a cart path and the cart parked beside the
+ * a golf bag inside the walk solid (click: a tip), a cart path and the cart parked beside the
  * pavilion inside its walk solid, and a GOLF board on the roof. The flat
  * pieces are walkable; only the pavilion and the cart are solid.
  */
@@ -143,7 +143,7 @@ const CORNER = {
     chip: [-0.6, 72.8, 1.9, 1.4],
     path: [17.2, 71.2, 21.5, 72],
     cart: [16.35, 70.5, Math.PI],
-    bag: [20.2, 70.3],
+    bag: [15.55, 71.4],
   },
   korea: {
     green: [-34.8, -36.3, 2.2, 1.5],
@@ -154,7 +154,7 @@ const CORNER = {
     chip: [-28.6, -28.6, 1.4, 1.1],
     path: [-33.2, -38.1, -34, -37.1],
     cart: [-34.3, -38.9, -Math.PI / 2],
-    bag: [-36.9, -34.8],
+    bag: [-32.85, -39.7],
   },
 } as const;
 
