@@ -133,30 +133,44 @@ export function GolfPavilion({ world }: { world: "stanford" | "korea" }) {
  * the putting green [x, z, rx, rz] and its cup, the bunker beside it, a
  * striped approach from the tee box toward a chipping flag, a cart path,
  * and the cart parked inside the pavilion's walk solid. */
-const CORNER = {
+export const CORNER = {
   stanford: {
-    green: [25.4, 72.7, 4.2, 2.5],
-    cup: [26.9, 72.4],
-    bunker: [19.2, 74, 1.3, 0.8],
+    green: [25.4, 71.7, 4.2, 1.95],
+    cup: [26.9, 71.5],
+    bunker: [19.4, 73.2, 1.2, 0.7],
     tee: [10.9, 72.8],
-    fairway: [1.6, 9.8, 72.8, 3],
-    chip: [-0.6, 72.8, 1.9, 1.4],
+    fairway: [1.6, 9.8, 72.3, 2.6],
+    chip: [-0.6, 72.3, 1.7, 1.2],
     path: [17.2, 71.2, 21.5, 72],
     cart: [16.35, 70.5, Math.PI],
     bag: [15.55, 71.4],
   },
   korea: {
-    green: [-34.8, -36.3, 3, 1.8],
-    cup: [-34.4, -36.5],
-    bunker: [-31.6, -33.75, 0.9, 0.5],
+    green: [-33.6, -35.9, 2.1, 1.35],
+    cup: [-34.2, -36.2],
+    bunker: [-31.6, -33.4, 0.9, 0.5],
     tee: [-27.4, -35.3],
     fairway: [-31.9, -28.6, -35.4, 1.7],
-    chip: [-28.6, -28.6, 1.8, 1.4],
+    chip: [-26.9, -27.9, 1.3, 1.0],
     path: [-33.2, -38.1, -34, -37.1],
     cart: [-34.3, -38.9, -Math.PI / 2],
     bag: [-32.85, -39.7],
   },
 } as const;
+
+/** Every piece's footprint [x, z, rx, rz] (for the land test). */
+export function cornerPieces(world: "stanford" | "korea"): [string, number, number, number, number][] {
+  const L = CORNER[world];
+  const [f0, f1, fz, fw] = L.fairway;
+  return [
+    ["green", L.green[0], L.green[1], L.green[2] + 0.75, L.green[3] + 0.75],
+    ["chip", L.chip[0], L.chip[1], L.chip[2] + 0.75, L.chip[3] + 0.75],
+    ["bunker", L.bunker[0], L.bunker[1], L.bunker[2] + 0.35, L.bunker[3] + 0.3],
+    ["tee", L.tee[0], L.tee[1], 0.9, 0.9],
+    ["fairway", (f0 + f1) / 2, fz + fw * 0.2, Math.abs(f1 - f0) / 2, fw * 0.6],
+    ["path", (L.path[0] + L.path[2]) / 2, (L.path[1] + L.path[3]) / 2, 0.65, 0.65],
+  ];
+}
 
 const TIPS = [
   "Golf tip: three presses. Start, set the power, then hit as the bar crosses the green line.",
@@ -165,10 +179,41 @@ const TIPS = [
   "Golf tip: from the rough or sand, take a club more; the lie chip says how much it costs.",
 ];
 
+const LAWN = 0.15;
+
+/** A green that grows out of the lawn: an organic, lobed outline (no
+ * polygon edge) in three soft steps (fringe, collar, putting surface),
+ * a lighter sheen in the middle and, for the putting green, wide mown
+ * stripes. Flattened Models balls: the hub's own material. */
+function GreenPatch({ x, y, z, rx, rz, seed, fringe, collar, surface, stripes = false }: { x: number; y: number; z: number; rx: number; rz: number; seed: number; fringe: string; collar: string; surface: string; stripes?: boolean }) {
+  const lobes = Array.from({ length: 6 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2 + seed;
+    const k = 0.55 + 0.15 * Math.sin(seed * 7 + i * 2.3);
+    return { dx: Math.cos(a) * rx * 0.42, dz: Math.sin(a) * rz * 0.42, sx: rx * k, sz: rz * k };
+  });
+  const layer = (grow: number, h: number, lift: number, c: string, key: string) => [
+    <Ball key={`${key}c`} p={[x, y + lift, z]} s={[rx * 0.78 + grow, h, rz * 0.78 + grow]} c={c} />,
+    ...lobes.map((l, i) => <Ball key={`${key}${i}`} p={[x + l.dx, y + lift, z + l.dz]} s={[l.sx + grow, h, l.sz + grow]} c={c} />),
+  ];
+  return (
+    <>
+      {layer(0.75, 0.05, -0.02, fringe, "f")}
+      {layer(0.35, 0.07, -0.01, collar, "c")}
+      {layer(0, 0.09, 0, surface, "s")}
+      {stripes &&
+        [-0.5, 0, 0.5].map((u, i) => (
+          <Ball key={`m${i}`} p={[x + u * rx * 0.9, y + 0.004, z]} s={[rx * 0.2, 0.091, rz * (0.95 - Math.abs(u) * 0.5)]} c={i % 2 ? surface : "#bdf08f"} />
+        ))}
+      <Ball p={[x - rx * 0.1, y + 0.006, z - rz * 0.1]} s={[rx * 0.45, 0.092, rz * 0.4]} c="#c4f39a" />
+    </>
+  );
+}
+
 function Landscape({ world }: { world: "stanford" | "korea" }) {
   const L = CORNER[world];
   const korea = world === "korea";
-  const at = (x: number, z: number) => walkHeightAt(x, z, world);
+  // The drawn lawn sits ~0.15 m above the walk floor: everything rests on it.
+  const at = (x: number, z: number) => walkHeightAt(x, z, world) + LAWN;
   const [gx, gz, grx, grz] = L.green;
   const [cupX, cupZ] = L.cup;
   const [bx, bz, brx, brz] = L.bunker;
@@ -204,7 +249,7 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
     const u = Math.min(1, r.t / 1.6);
     const k = 1 - (1 - u) * (1 - u);
     b.visible = true;
-    b.position.set(r.sx + (cupX - r.sx) * k, at(cupX, cupZ) + 0.05 - (u >= 1 ? Math.min(0.12, (r.t - 1.6) * 0.6) : 0), r.sz + (cupZ - r.sz) * k);
+    b.position.set(r.sx + (cupX - r.sx) * k, at(cupX, cupZ) + 0.12 - (u >= 1 ? Math.min(0.12, (r.t - 1.6) * 0.6) : 0), r.sz + (cupZ - r.sz) * k);
     if (u >= 1 && r.t - 1.6 < dt) sound("rim", { gain: 0.5 });
     if (r.t > 2.2) {
       r.t = -1;
@@ -236,6 +281,8 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
     useGame.getState().go("golf");
   };
   const grass = korea ? "#4fb83e" : "#5ca946";
+  // The fringe: close to the lawn round it, so the green grows out of it.
+  const fringe = korea ? "#6aa955" : "#6db34c";
   const surface = korea ? "#b6f57f" : "#a3e47f";
   return (
     <>
@@ -247,19 +294,24 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
           return <Box sharp p={[(ax + ex) / 2, at((ax + ex) / 2, (az + ez) / 2) + 0.015, (az + ez) / 2]} s={[1.3, 0.03, len]} r={[0, Math.atan2(ex - ax, ez - az), 0]} c="#d9cdb0" />;
         })()}
         {/* The striped approach, tee box to chipping flag. */}
-        {Array.from({ length: stripes }, (_, i) => {
-          const a = Math.min(f0, f1),
-            w = Math.abs(f1 - f0) / stripes;
-          return <Box key={i} sharp p={[a + (i + 0.5) * w, at(a + (i + 0.5) * w, fz) + 0.02, fz]} s={[w, 0.04, fw]} c={i % 2 ? "#78c24a" : "#8fd35c"} />;
+        {Array.from({ length: stripes * 2 }, (_, i) => {
+          // A gently curving, softly edged strip of mown bands.
+          const n = stripes * 2,
+            u = (i + 0.5) / n;
+          const x = f0 + (f1 - f0) * u,
+            z = fz + Math.sin(u * Math.PI) * fw * 0.45;
+          const w = Math.abs(f1 - f0) / n;
+          return <Ball key={i} p={[x, at(x, z) + 0.005, z]} s={[w * 1.05, 0.05, fw * (0.42 + 0.12 * Math.sin(u * Math.PI))]} c={Math.floor(i / 2) % 2 ? "#7fc650" : "#92d662"} />;
         })}
         {/* Chipping green and its flagstick. */}
-        <Ball p={[hx, hy + 0.02, hz]} s={[hrx + 0.4, 0.09, hrz + 0.4]} c={grass} />
-        <Ball p={[hx, hy + 0.05, hz]} s={[hrx, 0.09, hrz]} c={surface} />
-        <Cylinder p={[hx + 0.3, hy + 0.11, hz]} s={[0.13, 0.01, 0.13]} c="#2c3a2c" />
+        <GreenPatch x={hx} y={hy} z={hz} rx={hrx} rz={hrz} seed={3} fringe={fringe} collar={grass} surface={surface} />
+        <Cylinder p={[hx + 0.3, hy + 0.075, hz]} s={[0.13, 0.008, 0.13]} c="#1c241b" />
         <Cylinder p={[hx + 0.3, hy + 1.3, hz]} s={[0.04, 2.5, 0.04]} c="#f2efe6" />
         {/* The bunker and its grassy lip. */}
-        <Ball p={[bx, at(bx, bz) + 0.03, bz]} s={[brx + 0.35, 0.12, brz + 0.35]} c="#57903a" />
-        <Ball p={[bx, at(bx, bz) + 0.05, bz]} s={[brx, 0.1, brz]} c="#f4ead0" />
+        {/* Two lobes of sand with a soft grassy lip round them. */}
+        <Ball p={[bx, at(bx, bz) - 0.02, bz]} s={[brx + 0.35, 0.08, brz + 0.3]} c={grass} />
+        <Ball p={[bx - brx * 0.25, at(bx, bz) - 0.005, bz + brz * 0.1]} s={[brx * 0.85, 0.07, brz * 0.9]} c="#efe3c4" />
+        <Ball p={[bx + brx * 0.3, at(bx, bz) - 0.005, bz - brz * 0.1]} s={[brx * 0.7, 0.07, brz * 0.8]} c="#f4ead0" />
         {/* Practice balls on the green and a ball on a tee. */}
         {[
           [-0.55, 0.3],
@@ -267,7 +319,7 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
           [0.1, 0.55],
           [-0.75, -0.1],
         ].map(([u, v], i) => (
-          <Ball key={i} p={[gx + u * grx, at(gx + u * grx, gz + v * grz) + 0.17, gz + v * grz]} s={[0.05, 0.05, 0.05]} c="#ffffff" />
+          <Ball key={i} p={[gx + u * grx, at(gx + u * grx, gz + v * grz) + 0.13, gz + v * grz]} s={[0.05, 0.05, 0.05]} c="#ffffff" />
         ))}
         {/* The parked cart. */}
         <group position={[cx, at(cx, cz), cz]} rotation={[0, cr, 0]}>
@@ -283,10 +335,9 @@ function Landscape({ world }: { world: "stanford" | "korea" }) {
       </StaticBatch>
       {/* Click the green: a mini-putt into the cup. */}
       <group onClick={holeOut}>
-        <Ball p={[gx, gy + 0.03, gz]} s={[grx + (korea ? 0.45 : 0.6), 0.12, grz + (korea ? 0.45 : 0.6)]} c={grass} />
-        <Ball p={[gx, gy + 0.06, gz]} s={[grx, 0.14, grz]} c={surface} />
-        <Cylinder p={[cupX, cy + 0.2, cupZ]} s={[0.16, 0.012, 0.16]} c="#1c241b" />
-        <Cylinder p={[cupX, cy + 0.21, cupZ]} s={[0.3, 0.006, 0.3]} c="#ffffff" />
+        <GreenPatch x={gx} y={gy} z={gz} rx={grx} rz={grz} seed={1} fringe={fringe} collar={grass} surface={surface} stripes />
+        <Cylinder p={[cupX, cy + 0.105, cupZ]} s={[0.3, 0.004, 0.3]} c="#ffffff" />
+        <Cylinder p={[cupX, cy + 0.108, cupZ]} s={[0.16, 0.004, 0.16]} c="#1c241b" />
         <Cylinder p={[cupX, cy + (korea ? 2.7 : 2), cupZ]} s={[korea ? 0.07 : 0.05, korea ? 5 : 3.6, korea ? 0.07 : 0.05]} c="#f2efe6" />
       </group>
       <group ref={putt} visible={false}>
