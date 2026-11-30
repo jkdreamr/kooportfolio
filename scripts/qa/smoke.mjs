@@ -129,7 +129,6 @@ async function siteRun(browser, label, options) {
       `site ${label}`,
       route.path,
       async () => {
-        const from = gate.requests.length;
         const response = await page.goto(BASE + route.path, { waitUntil: "load" });
         const status = response?.status() ?? 0;
         if (status !== 200 && !(route.unknown && status === 404)) throw new Error(`HTTP ${status}`);
@@ -153,9 +152,17 @@ async function siteRun(browser, label, options) {
             description: document.querySelector('meta[name="description"]')?.content ?? "",
             imagesWithoutAlt: [...document.images].filter((img) => !img.hasAttribute("alt")).length,
             scripts: document.scripts.length,
+            // What the page itself asks for: the document, plus every
+            // resource started up to 600 ms after its load event (on the
+            // page's own clock, so a slow test machine does not blur it).
+            early: (() => {
+              const nav = performance.getEntriesByType("navigation")[0];
+              const until = (nav?.loadEventEnd || 0) + 600;
+              return [location.pathname, ...performance.getEntriesByType("resource").filter((e) => e.startTime < until).map((e) => new URL(e.name).pathname)];
+            })(),
           };
         });
-        const requests = gate.requests.slice(from);
+        const requests = facts.early;
         const wrong = [];
         if (route.title && facts.title !== route.title) wrong.push(`title "${facts.title}"`);
         if (facts.lang !== "en") wrong.push(`lang "${facts.lang}"`);
@@ -167,8 +174,11 @@ async function siteRun(browser, label, options) {
         if (!facts.description) wrong.push("no meta description");
         if (facts.imagesWithoutAlt) wrong.push(`${facts.imagesWithoutAlt} img without alt`);
         if (route.static && facts.scripts) wrong.push(`${facts.scripts} script(s) on the static 404`);
-        // PLAN_FINAL §0.2: a portfolio page is three requests, and never the
-        // engine, three.js or the cast before the visitor shows intent.
+        // PLAN_FINAL §0.2: a portfolio page is four requests. The paper chunk
+        // and the world are fetched later, in idle time (1.5 s after load:
+        // Portfolio.tsx, Stage.tsx), so that a press on the "o" is answered
+        // at once; none of that may be in the page's own load.
+        if (requests.some((u) => /engine-|three\.core|paperFeel-/.test(u))) wrong.push(`the page's own load fetched ${requests.filter((u) => /engine-|three\.core|paperFeel-/.test(u)).join(" ")}`);
         if (requests.length > 4) wrong.push(`${requests.length} requests (budget 4: page, JS, CSS, paper grain): ${requests.map((u) => u.replace(BASE, "")).join(" ")}`);
         await shot(page, path.join(OUT, `site-${label}-${route.path.replace(/\W+/g, "_") || "home"}.png`), { fullPage: true });
         if (wrong.length) throw new Error(wrong.join("; "));

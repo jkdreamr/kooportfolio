@@ -34,7 +34,7 @@ export const IDLE_FRAME: PaperFrame = {
 const FOV = 28;
 
 /** Shadow passes per torn half: more is softer, each is one draw. */
-const SHADE_STEPS = 4;
+const SHADE_STEPS = 2;
 
 export class PaperLayer {
   readonly scene = new THREE.Scene();
@@ -261,7 +261,7 @@ export class PaperLayer {
       // it that falls on paper.
       this.material.depthWrite = false;
       for (let k = 1; k <= SHADE_STEPS; k++) {
-        u.uShade.value.set(3.2 * k, 4.4 * k);
+        u.uShade.value.set(5 * k, 7 * k);
         u.uFlap.value = 1;
         u.uAxis.value = f.axisPlus;
         gl.render(this.scene, this.camera);

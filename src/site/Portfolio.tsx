@@ -147,7 +147,10 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
       // Readers of the page hear the new one: focus goes to its heading.
       (el.querySelector("h2") ?? page.querySelector("h1"))?.focus({ preventScroll: true });
     };
-    const settle = () => peephole.pageChanged();
+    const settle = () => {
+      peephole.pageChanged();
+      feel.current?.retake(page);
+    };
     const paper = feel.current;
     if (!paper || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       paper?.forget();
@@ -182,8 +185,9 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     // at its four requests.
     let stop: (() => void) | undefined;
     let gone = false;
-    const firstInput = (e: Event) => {
+    const firstInput = (e?: Event) => {
       for (const type of FIRST_INPUT) window.removeEventListener(type, firstInput, true);
+      window.clearTimeout(idle);
       void import("./paperFeel").then((m) => {
         if (gone) return;
         feel.current = m;
@@ -191,9 +195,13 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
       });
     };
     for (const type of FIRST_INPUT) window.addEventListener(type, firstInput, { capture: true, passive: true });
+    // ...or a moment after the page has settled, so a first touch that
+    // lands on the "o" finds the paper (and its tear) already here.
+    const idle = window.setTimeout(() => firstInput(), 1500);
     return () => {
       gone = true;
       for (const type of FIRST_INPUT) window.removeEventListener(type, firstInput, true);
+      window.clearTimeout(idle);
       window.removeEventListener("popstate", onPop);
       stop?.();
       peephole.detach();
@@ -343,6 +351,7 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
           )}
         </main>
         <footer className="site-footer">
+          <i aria-hidden="true" />
           {home ? <span>{`© ${year} Joshua Koo`}</span> : <a href="/">{`© ${year} Joshua Koo`}</a>}
         </footer>
       </div>

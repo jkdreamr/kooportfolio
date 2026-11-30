@@ -105,6 +105,9 @@ function EngineUnavailable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+/** After the page's load event, before the world is fetched unasked. */
+const IDLE_PRELOAD_MS = 1500;
+
 export function Stage({ play }: { play: boolean }) {
   const [engine, setEngine] = useState<EngineModule | null>(null);
   const [failed, setFailed] = useState(false);
@@ -148,10 +151,25 @@ export function Stage({ play }: { play: boolean }) {
       };
     }
     if (peephole.env?.webgl === false) return;
-    // Portfolio routes: the engine loads on intent only.
+    // Portfolio routes: the engine loads on intent, or by itself in idle
+    // time a moment after the page has loaded (policy.ts), so a press on the
+    // "o" finds the world already warm.
     const stop = peephole.onInterest(load);
+    let timer = 0;
+    const soon = () => {
+      timer = window.setTimeout(() => {
+        if (typeof requestIdleCallback === "function") requestIdleCallback(() => alive && peephole.preload(), { timeout: 2000 });
+        else if (alive) peephole.preload();
+      }, IDLE_PRELOAD_MS);
+    };
+    if (peephole.policy?.preloadAtIdle && attempt === 0) {
+      if (document.readyState === "complete") soon();
+      else window.addEventListener("load", soon, { once: true });
+    }
     return () => {
       alive = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("load", soon);
       stop();
     };
   }, [play, attempt]);

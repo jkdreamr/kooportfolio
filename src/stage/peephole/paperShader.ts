@@ -276,7 +276,7 @@ void main() {
   gl_FragColor = vec4(col * alpha, outA);
   // The shadow the torn halves throw on the world: this paper's shape, in
   // shade (PaperLayer draws a few of these, each further from the light).
-  if (uShade.x != 0.0) gl_FragColor = vec4(0.0, 0.0, 0.0, alpha * 0.075);
+  if (uShade.x != 0.0) gl_FragColor = vec4(0.0, 0.0, 0.0, alpha * 0.12);
   #include <colorspace_fragment>
 }
 `;

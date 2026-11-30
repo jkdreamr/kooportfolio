@@ -30,7 +30,7 @@ function fakeBrowser({ reducedMotion = false } = {}) {
       hidden: false,
       fonts: { ready: new Promise(noop) },
       querySelector: () => null,
-      documentElement: { classList: { add: noop, remove: noop }, style: { getPropertyValue: () => "" }, dataset: {} },
+      documentElement: { classList: { add: noop, remove: noop }, style: { getPropertyValue: () => "", setProperty: noop }, dataset: {} },
     },
     matchMedia: () => ({ matches: reducedMotion }),
     localStorage: { getItem: () => null, setItem: noop },
@@ -170,6 +170,39 @@ describe("one press on the o", () => {
     n.untilTorn();
     expect(n.c.sim.commitDirX).toBeGreaterThan(0.8);
     expect(n.c.sim.commitDirY).toBeGreaterThan(0.2);
+  });
+
+  it("with the paper chunk here, a press before the world is warm tears at once, then enters when it is", async () => {
+    const m = await mount();
+    const calls: { angle: number; done: () => void }[] = [];
+    m.c.setFlatTear((_at, angle, done) => (calls.push({ angle, done }), true));
+    m.fire("pointerdown", { pointerType: "touch" });
+    // Torn on the press itself: no waiting, no pinch, no loading shade.
+    expect(calls).toHaveLength(1);
+    expect(m.button.dataset.loading).toBeUndefined();
+    expect(m.usePeephole.getState().phase).toBe("tearing");
+    expect(m.c.sim.held).toBe(false);
+    // A second press, a click, or the tick's own opener change nothing.
+    m.fire("pointerdown", { pointerType: "touch" });
+    m.fire("click", { detail: 1 });
+    expect(m.untilTorn(1)).toBe(Infinity);
+    expect(calls).toHaveLength(1);
+    // The halves are gone before the world is warm: it waits, then goes in.
+    calls[0].done();
+    expect(m.inner.phase).toBe("rest");
+    m.inner.armedFlag = true;
+    (m.c as unknown as { enterTorn(): void }).enterTorn();
+    expect(m.inner.phase).toBe("game");
+  });
+
+  it("a press that beat the paper chunk is torn as soon as the chunk arrives", async () => {
+    const m = await mount();
+    m.fire("pointerdown", { pointerType: "touch" });
+    expect(m.inner.pending).toBe(true);
+    let torn = 0;
+    m.c.setFlatTear(() => (torn++, true));
+    expect(torn).toBe(1);
+    expect(m.button.dataset.loading).toBeUndefined();
   });
 
   it("reduced motion: a click waits for the world without moving the letter", async () => {

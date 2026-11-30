@@ -25,9 +25,11 @@ export type VisitEnvironment = {
 };
 
 export type VisitPolicy = {
-  /** Fetch the engine chunk at idle without being asked. Off for everyone:
-   * the portfolio pages stay light, and the engine loads on intent (hover,
-   * focus, touch or a press on the "o"). */
+  /** Fetch and warm the world in idle time after the page has loaded, so a
+   * press on the "o" never waits for it (owner, 2026-11-30: the rip must
+   * answer the press). Not on Save-Data or a 2g/3g connection, and not
+   * without WebGL: there the engine loads on intent (hover, focus, touch or
+   * a press on the "o"). */
   preloadAtIdle: boolean;
   /** Physical drag/tear; false → a short dissolve straight to the game. */
   physical: boolean;
@@ -45,7 +47,7 @@ export type VisitPolicy = {
 
 export function visitPolicy(env: VisitEnvironment): VisitPolicy {
   return {
-    preloadAtIdle: false,
+    preloadAtIdle: env.webgl && !env.saveData && !/(^|-)[23]g$/.test(env.effectiveType ?? ""),
     physical: !env.reducedMotion,
     instantCounter: env.returning,
     pullScale: env.returning ? 0.6 : 1,

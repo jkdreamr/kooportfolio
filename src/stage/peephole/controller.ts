@@ -90,7 +90,7 @@ const AUTO_DIR = 0.42;
 /** The sheet shows less travel than the spring's hand: paper resists. */
 const VISUAL = 0.62; // radians: the natural down-right tug
 /** The pluck: how long the letter takes to be pulled to the tearing point. */
-const AUTO_SECONDS = 0.5;
+const AUTO_SECONDS = 0.24;
 /** Tension the letter is held at while a rip waits for the world to load. */
 const PINCH_T = 0.1;
 /** The pinch lifts the letter up and a touch left, clear of its neighbour. */
@@ -255,6 +255,10 @@ export class PeepholeController {
     this.interest.add(fn);
     return () => void this.interest.delete(fn);
   }
+  /** Fetch and warm the world without being asked (Stage: idle, after load). */
+  preload() {
+    this.wantEngine();
+  }
   private wantEngine = () => {
     if (this.loadStartedAt < 0) this.loadStartedAt = now();
     this.stopNearHeading();
@@ -366,6 +370,7 @@ export class PeepholeController {
       this.aimPeek(0);
       if (this.phase === "rest") {
         this.restStage();
+        this.enterTorn();
         // A rip that was waiting on the world goes from the pinch the letter
         // is already held in, as soon as the stage is fully up (tick).
       }
@@ -477,7 +482,7 @@ export class PeepholeController {
     if (k === "Enter" || k === " ") {
       e.preventDefault();
       if (!e.repeat) this.rip();
-    } else if (k === "Escape" && this.pending) {
+    } else if (k === "Escape" && this.pending && !this.flat) {
       // Let go of a rip that is still waiting on the world.
       e.preventDefault();
       this.pending = false;
@@ -529,11 +534,15 @@ export class PeepholeController {
    * counter shades in; arming opens the page from there.
    */
   rip() {
+    performance.mark?.("rip-press");
     this.wantEngine();
     if (this.phase !== "rest" || this.auto || this.pending) return;
     navigator.vibrate?.(6);
     if (this.armedFlag && this.stageUp()) return this.open();
     this.pending = true;
+    // The world is not up: the page tears now all the same (flat, drawn by
+    // the paper chunk), onto the sky, and the world comes in behind it.
+    if (this.startFlat()) return;
     if (!this.armedFlag) this.showLoadingFill();
     if (this.policy?.physical) {
       this.sim.grab(0, 0);
@@ -541,6 +550,50 @@ export class PeepholeController {
       this.sim.setHand(Math.cos(PINCH_DIR) * d, Math.sin(PINCH_DIR) * d);
     }
   }
+
+  /* ---------------------------------------------- the tear without a world */
+
+  /** The paper chunk's own tear (src/site/paperFeel.ts `flatTear`): it cuts
+   * a picture of the page in two along `angle` through `at` and takes the
+   * halves away, then calls `done`. False if it cannot. */
+  private flatTear: ((at: { x: number; y: number }, angle: number, done: () => void) => boolean) | null = null;
+  /** A flat tear is under way, or has finished and waits for the world. */
+  private flat: "tearing" | "torn" | null = null;
+  setFlatTear(fn: PeepholeController["flatTear"]) {
+    this.flatTear = fn;
+    // A press that beat the chunk here is still waiting: tear for it now.
+    if (fn && this.pending && !this.flat && !this.auto && this.phase === "rest" && !(this.armedFlag && this.stageUp())) {
+      this.sim.reseal();
+      this.startFlat();
+    }
+  }
+  private startFlat() {
+    const b = this.button;
+    if (!this.flatTear || !b || !this.policy?.physical || this.flat) return false;
+    const r = b.getBoundingClientRect();
+    if (!this.flatTear({ x: r.left + r.width / 2, y: r.top + r.height * 0.62 }, this.aim, this.flatDone)) return false;
+    this.flat = "tearing";
+    this.hideLoadingFill();
+    this.root?.classList.add("pp-gone");
+    // Under the torn page: the sky, and the world's loading mark (style.css).
+    document.documentElement.classList.add("torn");
+    dispatchCue("tear");
+    usePeephole.setState({ phase: "tearing", announce: "The page tears open." });
+    return true;
+  }
+  private flatDone = () => {
+    this.flat = "torn";
+    this.enterTorn();
+  };
+  /** The page is gone and the world is warm: go in (the world fades up from
+   * the sky by itself: Game.tsx CanvasFade). */
+  private enterTorn() {
+    if (this.flat !== "torn" || !this.armedFlag) return;
+    this.flat = null;
+    document.documentElement.classList.add("boot-done");
+    this.dissolveToGame();
+  }
+
   /** The world is warm: pluck the letter and tear (or, reduced motion, dissolve). */
   private open() {
     this.pending = false;
@@ -714,7 +767,7 @@ export class PeepholeController {
     this.resetSim();
     this.sim.tune.commitT = this.armedFlag ? 1 : Infinity;
     this.sim.tune.flickT = this.armedFlag ? 0.85 : Infinity;
-    document.documentElement.classList.remove("in-game");
+    document.documentElement.classList.remove("in-game", "torn", "boot-done");
     setThemeColor("#ffffff");
     const st = useStage.getState();
     st.setMode("site");
@@ -851,7 +904,7 @@ export class PeepholeController {
     }
     // A waiting rip opens on the first drawn frame with the stage fully up
     // (or at once, if no frames are coming to wait for).
-    if (this.pending && this.armedFlag && this.phase === "rest" && (this.drawing ? this.stageUp() : !this.framesComing())) this.open();
+    if (this.pending && !this.flat && this.armedFlag && this.phase === "rest" && (this.drawing ? this.stageUp() : !this.framesComing())) this.open();
     if (!this.armedFlag) this.loadTick();
     // After a hand-off the tension ceiling lifts over ~0.8 s, never at once.
     else if (Number.isFinite(sim.tune.maxT)) sim.setMaxTension(rampTension(sim.tune.maxT, Math.min(dt, 1 / 12)));
@@ -867,6 +920,7 @@ export class PeepholeController {
     if (p > this.loadShown + 0.002) {
       this.loadShown = p;
       this.button.style.setProperty("--pp-load", p.toFixed(3));
+      if (this.flat) document.documentElement.style.setProperty("--boot-p", `${(p * 100).toFixed(1)}%`);
     }
   }
 
