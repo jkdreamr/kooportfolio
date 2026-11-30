@@ -17,6 +17,8 @@ const PORTRAIT_LAYER = 9;
 const SIZE = 224; // device pixels
 /** Must match the portrait's backdrop in npc-conversation.css. */
 const BACKDROP = new THREE.Color("#f4e6c6");
+/** The portrait key's warm white (the world fill is a cool sky blue). */
+const PORTRAIT_KEY = new THREE.Color("#fff1dc");
 const WAIT_FRAMES = 8; // let the villager turn to face the player first
 
 export function NpcPortraitShot() {
@@ -75,6 +77,22 @@ function shoot(
   camera.far = 2.4;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  // Portrait light: the world fill swings round to a soft key from the lens
+  // side, a touch above (villagers face the player, often away from the
+  // sun), and the sky fill lifts. Uniforms only, so no new programs; both
+  // are restored below.
+  const fill = scene.getObjectByName("world-fill") as THREE.DirectionalLight | undefined;
+  const sky = scene.getObjectByName("world-hemisphere") as THREE.HemisphereLight | undefined;
+  const fillAt = fill?.position.clone(),
+    fillTint = fill?.color.clone(),
+    fillPower = fill?.intensity ?? 0,
+    skyPower = sky?.intensity ?? 0;
+  if (fill) {
+    fill.position.set(Math.sin(turn + 0.45) * 20, 16, Math.cos(turn + 0.45) * 20);
+    fill.intensity = 3.4;
+    fill.color.set(PORTRAIT_KEY);
+  }
+  if (sky) sky.intensity = Math.max(skyPower, 1.5);
   const joined: THREE.Object3D[] = [];
   const join = (object: THREE.Object3D) => {
     if (object.layers.isEnabled(PORTRAIT_LAYER)) return;
@@ -113,6 +131,12 @@ function shoot(
     pixels = null;
   } finally {
     for (const object of joined) object.layers.disable(PORTRAIT_LAYER);
+    if (fill && fillAt && fillTint) {
+      fill.position.copy(fillAt);
+      fill.color.copy(fillTint);
+      fill.intensity = fillPower;
+    }
+    if (sky) sky.intensity = skyPower;
     scene.background = background;
     gl.autoClear = autoClear;
     gl.shadowMap.autoUpdate = shadowAuto;

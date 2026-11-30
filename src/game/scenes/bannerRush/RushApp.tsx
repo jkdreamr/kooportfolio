@@ -685,11 +685,12 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
     <>
       <Stage key={inMatch && match ? `m${match.key}` : `idle-${ground}`} rt={live.rt} view={live.view} ground={ground} onFrame={directorFrame} safeExtra={() => ({ top: 0, bottom: 0 })} side={inMatch && !!match?.local} />
       <Html fullscreen portal={portal} position={[0, 1002, 0]} zIndexRange={[80, 0]} style={{ pointerEvents: "none" }} onOcclude={() => undefined} calculatePosition={(_, __, size) => [size.width / 2, size.height / 2]}>
+        {/* Siblings here share one children array: keys must be unique (a shared key orphans a HUD's DOM). */}
         <div className={`br-root ${hidden ? "hidden" : ""} text-${s.textSize} ${s.highContrast ? "hc" : ""}`} style={{ "--team": team[0], "--rival": team[1] } as React.CSSProperties}>
-          {screen === "match" && match?.local && vsApi.current && <LocalHud key={match.key} rt={match.rt} view={match.view} director={match.director} api={vsApi.current} team={team} />}
+          {screen === "match" && match?.local && vsApi.current && <LocalHud key={`local${match.key}`} rt={match.rt} view={match.view} director={match.director} api={vsApi.current} team={team} />}
           {(screen === "match" || screen === "tutorial") && match && !match.local && (
             <Hud
-              key={match.key}
+              key={`hud${match.key}`}
               rt={match.rt}
               view={match.view}
               director={match.director}
@@ -703,7 +704,7 @@ export default function RushApp({ kit, onExit, hidden }: { kit: RushKit; onExit:
               readBoard={readBoard}
             />
           )}
-          {(screen === "match" || screen === "tutorial") && match && !match.local && <CardInfoSheet key={match.key} />}
+          {(screen === "match" || screen === "tutorial") && match && !match.local && <CardInfoSheet key={`sheet${match.key}`} />}
           {screen === "versus" && match && <Versus match={match} avatarColor={team[0]} />}
           {screen === "lobby" && <Lobby profile={profile} ground={lobbyGround} setGround={setLobbyGround} update={update} onBattle={(o) => start(o)} onLocal={kit.loadVersus ? openLocal : undefined} keyboard={kit.keyboardPlausible?.() ?? true} onTutorial={() => start({ tutorial: true })} onExit={onExit} />}
           {screen === "result" && <Result kit={kit} onReplay={() => start(match?.tutorial ? {} : again(match))} onNew={() => start({})} onLobby={() => useRushHud.setState({ screen: "lobby" })} onExit={onExit} />}

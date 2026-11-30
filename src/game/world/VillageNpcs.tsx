@@ -192,7 +192,10 @@ function CrowdRig({ crowd }: { crowd: NpcEntry[] }) {
       at.set(x, slots.at[i * 3 + 1], z);
       turn.setFromAxisAngle(up, actor.heading);
       base.compose(at, turn, size);
-      const level = camera ? slots.tier[i] : 0;
+      // The villager you talk to always wears their best bake: the dialogue
+      // portrait is snapshotted from this rig, and the distant rig's box
+      // eyes and coarse cap read as a broken face that close.
+      const level = !camera ? 0 : isTalking ? Math.max(slots.tier[i], sculpt?.hero ? 2 : 1) : slots.tier[i];
       const hero = level === 2,
         close = level >= 1;
       if (sculpt) {
