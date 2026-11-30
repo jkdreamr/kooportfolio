@@ -51,7 +51,9 @@ function obstacles(world: WorldId): Box[] {
     // The terminal and its front step are added as drawn (below), not as
     // their walk footprints with a camera height over the whole box.
     if ((source === "shared" && i === 2) || (source === "fittings" && Math.abs(solid[0] - gate[0]) < 0.01 && Math.abs(solid[1] - (gate[1] - 4)) < 0.01)) continue;
-    const top = cameraTopFor(source, solid, i);
+    // Fittings are low (benches, pots, the produce basket, the rail deck: all
+    // under 1 m); their camera height (1.4) would put them through the wing.
+    const top = source === "fittings" ? 1 : cameraTopFor(source, solid, i);
     if (top !== null) out.push([solid[0], solid[1], solid[2], solid[3], top, `${source} ${i}`]);
   }
   return out;
