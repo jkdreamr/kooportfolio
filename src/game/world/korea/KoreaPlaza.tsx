@@ -15,8 +15,11 @@ import { KOREA_PARK_BENCHES, KOREA_PARK_TREES } from "../KoreaWorldEnvironment";
 import { POND } from "../../core/pond";
 import { sculptedMaterial } from "../Surface";
 import { cloudGeometry, cloudLikeMaterial } from "../env/Clouds";
-import { makeParts, type V3 } from "./kit";
+import { makeParts } from "./kit";
 import { LIGHT, SignBuilder, signMaterial, windowLight } from "./signs";
+import { sejongBronze, sejongGeometry, sejongGranite } from "./sejongStatue";
+import { pondStones } from "../pondStones";
+import { bakeRocks, rockMaterialShared } from "../env/Rocks";
 
 /**
  * The square around King Sejong as a lived-in Seoul plaza (own chunk): tree
@@ -602,36 +605,20 @@ function PlazaMotion() {
   );
 }
 
-/* ------------------------------------------------------- the statue */
-function MonumentPart({
-  p,
-  s,
-  c,
-  r,
-  shape = "box",
-}: {
-  p: V3;
-  s: V3;
-  c: string;
-  r?: V3;
-  shape?: "box" | "ball" | "column";
-}) {
-  return (
-    <mesh position={p} scale={s} rotation={r} castShadow receiveShadow>
-      {shape === "box" && <boxGeometry />}
-      {shape === "ball" && <sphereGeometry args={[0.5, 12, 8]} />}
-      {shape === "column" && <cylinderGeometry args={[0.4, 0.5, 1, 12]} />}
-      <meshStandardMaterial color={c} roughness={0.8} />
-    </mesh>
+/** The pavilion pond's garden stones (world/pondStones), less those the
+ * deck along its north bank would stand on. */
+const pondRim = () =>
+  pondStones("korea").filter(
+    ({ x, z, size }) => !(z - size * 0.3 < pondZ - 4.2 && x - size * 0.3 < pondX + 2.6),
   );
-}
 
+/* ------------------------------------------------------- the statue */
 function KingSejong({ onVisit }: { onVisit: (x: number, z: number) => void }) {
   const {
     origin: [x, z],
     approach,
   } = KOREA_LANDMARKS.sejong;
-  const bronze = "#8c683e";
+  const { bronze, stone } = useMemo(sejongGeometry, []);
   return (
     <group
       name="king-sejong-statue"
@@ -641,24 +628,8 @@ function KingSejong({ onVisit }: { onVisit: (x: number, z: number) => void }) {
         onVisit(...approach);
       }}
     >
-      <MonumentPart p={[0, 0.29, 0]} s={[4.1, 0.28, 3.4]} c="#9e9282" />
-      <MonumentPart p={[0, 0.9, 0]} s={[3.35, 1.1, 2.8]} c="#6e6c63" />
-      <MonumentPart p={[0, 1.5, 0]} s={[3.55, 0.22, 3]} c="#a39a87" />
-      <MonumentPart p={[0, 1, 1.41]} s={[1.4, 0.4, 0.04]} c="#b09965" />
-      <MonumentPart p={[0, 2.26, -0.74]} s={[2.5, 1.36, 0.41]} c="#654f37" />
-      <MonumentPart shape="column" p={[0, 2.13, 0.29]} s={[2.5, 1.07, 1.95]} c={bronze} />
-      <MonumentPart shape="column" p={[0, 3.18, -0.18]} s={[1.98, 1.67, 1.45]} c={bronze} />
-      <MonumentPart p={[0, 3.28, 0.54]} s={[0.53, 0.48, 0.08]} c="#b3894c" />
-      <MonumentPart shape="ball" p={[0.89, 2.77, 0.48]} s={[0.94, 1.13, 0.96]} c={bronze} />
-      <MonumentPart p={[0.92, 3.07, 0.86]} s={[0.65, 0.13, 0.58]} r={[0.12, -0.11, 0]} c="#c6a563" />
-      <MonumentPart shape="ball" p={[-0.98, 3.22, 0.34]} s={[0.88, 1.16, 1.03]} c={bronze} />
-      <MonumentPart shape="ball" p={[-1.15, 3.94, 0.68]} s={[0.43, 0.61, 0.46]} c="#ab8250" />
-      <MonumentPart shape="ball" p={[0, 4.23, 0.05]} s={[0.9, 1, 0.84]} c="#ab8250" />
-      <MonumentPart shape="ball" p={[0, 3.89, 0.35]} s={[0.39, 0.72, 0.29]} c="#624d34" />
-      <MonumentPart shape="column" p={[0, 4.79, -0.09]} s={[0.98, 0.82, 0.88]} c="#5d4d38" />
-      {[1, -1].map((side) => (
-        <MonumentPart key={side} p={[side * 0.6, 4.92, -0.1]} s={[0.51, 0.15, 0.33]} r={[0, 0, side * 0.3]} c="#5d4d38" />
-      ))}
+      <mesh geometry={stone} material={sejongGranite} castShadow receiveShadow dispose={null} />
+      <mesh geometry={bronze} material={sejongBronze} castShadow receiveShadow dispose={null} />
     </group>
   );
 }
@@ -666,6 +637,8 @@ function KingSejong({ onVisit }: { onVisit: (x: number, z: number) => void }) {
 export default function KoreaPlaza({ onVisit }: { onVisit: (x: number, z: number) => void }) {
   const material = useMemo(() => signMaterial(), []);
   const active = useWorldActive();
+  const stones = useMemo(() => bakeRocks("korea", pondRim()), []);
+  useEffect(() => () => stones?.dispose(), [stones]);
   // The props answer K while Korea is the live world.
   useEffect(() => (active ? registerInteractables(koreaPropItems()) : undefined), [active]);
   return (
@@ -678,6 +651,7 @@ export default function KoreaPlaza({ onVisit }: { onVisit: (x: number, z: number
       <WorldSceneryParts parts={groundParts} />
       <NaturalTrees trees={KOREA_PUBLIC_TREES} />
       <KingSejong onVisit={onVisit} />
+      {stones && <mesh name="pond-stones" geometry={stones} material={rockMaterialShared} castShadow receiveShadow dispose={null} />}
       <WorldSceneryParts parts={parts} />
       <NaturalTrees trees={trees} />
       <mesh geometry={signGeometry} material={material} dispose={null} />

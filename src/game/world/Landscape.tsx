@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Cylinder, Ball, Bench } from "./Models";
+import { Cylinder, Bench } from "./Models";
 import { HomeCoastArt } from "./HomeCoastArt";
 import { NaturalTrees, type TreePlacement } from "./TreeArt";
 import { KoreaRiverGround } from "./KoreaRiverGround";
@@ -83,19 +83,7 @@ export function Landscape({ world = "stanford" }: { world?: WorldId }) {
         receiveShadow
         dispose={null}
       />
-      {/* Stanford's rim stones are baked with the village fill (world/pondStones). */}
-      {world === "korea" &&
-        Array.from({ length: 20 }, (_, i) => {
-        const a = (i / 20) * Math.PI * 2;
-        return (
-          <Ball
-            key={`pond-${i}`}
-            p={[POND.x + Math.cos(a) * 6.3, 0.32, POND.z + Math.sin(a) * 4.3]}
-            s={[0.5, 0.35, 0.45]}
-            c={i % 2 ? "#8f9276" : "#b4b49a"}
-          />
-        );
-        })}
+      {/* The rim stones are baked from world/pondStones (VillageFill; korea/KoreaPlaza). */}
       {/* Every world's paths are roads (env/Roads.tsx). */}
       {world === "stanford" &&
         stanfordRimGroves.map((trees, i) => (

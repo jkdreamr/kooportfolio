@@ -2,21 +2,24 @@ import { hash01 } from "../core/coast";
 import { POND } from "../core/pond";
 import { terrainHeightAt } from "../core/terrain";
 import { VILLAGE_FILL } from "../core/villageFill";
+import type { WorldId } from "../core/worlds";
 import type { RockPiece } from "./env/placement";
 
 /** Half-extents of the village fill's little pond (its water disc). */
 export const FILL_POND = [1.6, 1.08] as const;
 
 /**
- * Garden stones round each pond of Home and Stanford: uneven sizes, turns
+ * Garden stones round each pond of Home, Stanford and Korea: uneven sizes, turns
  * and gaps, a few anchor boulders, every base sunk in the bank, darker wet
  * ones dipping into the water and pebbles strewn on the lawn side. Baked by
  * the village fill into one mesh on the island granite's material
  * (env/Rocks), so they take its moss, grain and light.
  */
-export function pondStones(world: "home" | "stanford"): RockPiece[] {
+export function pondStones(world: WorldId): RockPiece[] {
   const ponds: number[][] = world === "home" ? [] : [[POND.x, POND.z, POND.radiusX, POND.radiusZ, 1]];
-  for (const [kind, x, z] of VILLAGE_FILL[world]) if (kind === "pond") ponds.push([x, z, ...FILL_POND, 0.42]);
+  // Korea has the one pond (its stones are baked by korea/KoreaPlaza).
+  if (world !== "korea")
+    for (const [kind, x, z] of VILLAGE_FILL[world]) if (kind === "pond") ponds.push([x, z, ...FILL_POND, 0.42]);
   const stones: RockPiece[] = [];
   ponds.forEach(([px, pz, rx, rz, k], p) => {
     const ground = 0.2 + terrainHeightAt(px, pz, world);

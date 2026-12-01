@@ -35,4 +35,16 @@ describe("pond rim stones", () => {
       expect(s.y).toBeLessThan(0.2);
     }
   });
+
+  it("Korea: the pavilion pond takes the same stones, and only that pond", () => {
+    const stones = pondStones("korea");
+    expect(stones.length).toBeGreaterThan(40);
+    expect(new Set(stones.map((s) => s.size.toFixed(2))).size).toBeGreaterThan(15);
+    for (const s of stones) {
+      const rho = Math.hypot((s.x - POND.x) / POND.radiusX, (s.z - POND.z) / POND.radiusZ);
+      expect(rho).toBeGreaterThan(0.9);
+      expect(rho).toBeLessThan(1.5);
+      expect(s.y).toBeLessThan(0.2);
+    }
+  });
 });
