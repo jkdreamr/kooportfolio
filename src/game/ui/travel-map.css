@@ -4,9 +4,8 @@
   height: min(370px, 58dvh);
   min-height: 280px;
   overflow: hidden;
-  border: 1px solid #c9d4cb;
+  border: 1px solid;
   border-radius: 12px;
-  background: #e5efea;
 }
 .island-map-routes {
   position: absolute;
@@ -16,7 +15,6 @@
 }
 .island-map-routes path {
   fill: none;
-  stroke: #91aaa5;
   stroke-width: 1.5;
   stroke-dasharray: 4 6;
 }
@@ -29,7 +27,6 @@
   padding: 4px;
   border: 1px solid transparent;
   border-radius: 10px;
-  color: #243e40;
   background: transparent;
   cursor: pointer;
   touch-action: manipulation;
@@ -66,18 +63,12 @@
 .island-map-stop[aria-current] span {
   border-radius: 10px;
   padding: 2px 8px;
-  background: #335a4b;
-  color: #fffdf5;
-}
-.island-map-stop:not(:disabled):hover {
-  background: #fff8;
-  border-color: #b7c9bd;
 }
 .island-map-stop:not(:disabled):hover svg {
   transform: translateY(-3px);
 }
 .island-map-stop:focus-visible {
-  outline: 2px solid #335a4b;
+  outline: 2px solid var(--glass-focus);
   outline-offset: -2px;
 }
 @media (prefers-reduced-motion: reduce) {

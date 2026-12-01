@@ -477,8 +477,11 @@
   .game-shell.game-shell .daily-chip {
     top: calc(var(--phone-row-top) + 78px);
   }
-  .game-shell.game-shell .first-steps {
+  .game-shell.game-shell :is(.first-steps, .world-look-hint) {
     top: calc(var(--phone-row-top) + 134px);
+  }
+  .game-shell.game-shell:has(.first-steps) .world-look-hint {
+    top: calc(var(--phone-row-top) + 204px);
   }
   .game-shell.game-shell .world-view-toggle {
     right: calc(var(--world-control-right) + var(--phone-chip) + var(--phone-zoom) + 12px);
