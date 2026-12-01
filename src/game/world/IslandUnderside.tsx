@@ -190,7 +190,7 @@ const fallUniforms = {
 // A glassy sheet: clear teal body, sky-bright fresnel edges where the ribbon
 // curls away, a specular thread down each lane, scalloped foam at the lip and
 // the village's warm light caught in the first few metres after dark.
-const fallMaterial = new THREE.ShaderMaterial({
+export const fallMaterial = new THREE.ShaderMaterial({
   uniforms: fallUniforms,
   transparent: true,
   depthWrite: false,

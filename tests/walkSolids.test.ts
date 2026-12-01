@@ -56,6 +56,11 @@ const fillKind = (world: string, solid: number[]): FillKind | undefined =>
 
 /** Solids checked by eye, where the downward raycast cannot see the art. */
 const REVIEWED: { world: string; why: string; match: (row: Row) => boolean }[] = [
+  ...WORLDS.map((world) => ({
+    world,
+    why: "the golf hole's land past the coast (core/golfSites land): a deck whose floor is the sculpted ground (core/walkFloors golfFloor; tests/golfCorner.test.ts walks it), not a wall",
+    match: ({ source, solid }: Row) => source === "golf" && solid[4] === 99,
+  })),
   {
     world: "korea",
     why: "public bike docks (riverside, plaza): the rear halves are thin tyres, stays and mudguards the 0.2 m grid falls between (close-up screenshots)",

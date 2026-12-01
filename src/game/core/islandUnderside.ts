@@ -312,7 +312,7 @@ const SPECS: Record<WorldId, UndersideSpec> = {
         prop: "shed",
       },
       {
-        screen: [-29, -33],
+        screen: [-40, -40],
         topY: -14,
         radius: 4,
         depth: 8,

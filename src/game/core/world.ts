@@ -1,4 +1,4 @@
-import { GOLF_SITES } from "./golfSites";
+import { GOLF_SITES, golfLandSolids } from "./golfSites";
 import { WORLD_BOUNDS } from "../../shared/world-bounds";
 import { exposeQa, qaEnabled } from "../../stage/qa";
 import { terrainHeightAt } from "./terrain";
@@ -590,7 +590,7 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   ],
   ["gardens", world ? villageGardenSolids(world) : []],
   // The golf starter's pavilion (core/golfSites.ts).
-  ["golf", world === "korea" ? [GOLF_SITES.korea.solid] : world === "home" ? [] : [GOLF_SITES.stanford.solid]],
+  ["golf", !world ? [GOLF_SITES.stanford.solid] : [...(world === "home" ? [] : [GOLF_SITES[world].solid]), ...golfLandSolids(world)]],
   // The legacy all-worlds map keeps its original buildings: the Town Hall
   // stands only in Home's own coordinates.
   [

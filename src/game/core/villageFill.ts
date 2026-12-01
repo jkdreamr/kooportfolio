@@ -123,7 +123,7 @@ export const VILLAGE_FILL: Record<"home" | "stanford", readonly FillProp[]> = {
     ["frisbee", 27, 68.5, 0],
     ["truck", 37.5, 70, 0],
     ["lamp", 33, 66, 0],
-    ["palm", 22.5, 71, 0],
+    ["palm", 30.9, 69.9, 0],
     ["oak", 42.5, 66, 0],
     ["sculpture", 38.5, 65.5, 0],
     // The lawn west of the Quad.

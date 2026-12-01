@@ -835,7 +835,7 @@ export function Hub() {
       <NpcCrowd />
       <Suspense fallback={null}>
         <OutdoorLife world={world} />
-        {world !== "home" && <GolfPavilion key={world} world={world} />}
+        <GolfPavilion key={world} world={world} />
         {world !== "korea" && <VillageFill key={world} world={world} />}
       </Suspense>
       <Walker locked={trainRiding || traveling} />

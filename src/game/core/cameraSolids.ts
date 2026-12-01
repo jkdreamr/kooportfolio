@@ -54,8 +54,8 @@ export const CAMERA_HEIGHTS: Record<string, number | null | ((s: Solid, i: numbe
   // pergola, the bikes and the cold frame are low (the lens passes over, so
   // the pergola no longer squeezes the boom); the allotments' trellises are tall.
   homeCommunity: (s) => (Math.max(s[2], s[3]) <= THIN ? 3 : s[2] < 2 && s[3] < 1.5 ? LOW : 3),
-  // The golf pavilion's footprint.
-  golf: 4,
+  // The golf pavilion's footprint (the hole's land is a floor, not a wall).
+  golf: (s) => (s[4] ? null : 4),
   // Barrels, crates, tubs, the rowboat: body height, the lens passes over.
   buildingProps: 1.4,
   // Door slabs, sills, plinths, arcade columns at a building's face.

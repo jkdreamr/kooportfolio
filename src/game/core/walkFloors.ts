@@ -137,8 +137,10 @@ function deckAt(x: number, z: number, world?: WorldId) {
  * deck; NaN where the hill or a deck is a wall; undefined on plain lawn. */
 export function walkFloorAt(x: number, z: number, world?: WorldId): number | undefined {
   const [cx, cz] = hillCentre(world);
-  return hillFloorAt(x - cx, z - cz) ?? stepFloorAt(x, z, world) ?? deckAt(x, z, world);
+  return hillFloorAt(x - cx, z - cz) ?? stepFloorAt(x, z, world) ?? golfFloor.at?.(x, z, world) ?? deckAt(x, z, world);
 }
+/** The golf holes' sculpted ground (world/golfHole.ts, in its lazy chunk). */
+export const golfFloor: { at?: typeof walkFloorAt } = {};
 
 /** Installed with the hill's art (OutdoorLife): the hill, the steps, the
  * decks. Until then core/walkSteps has the steps and decks stay solid. */
