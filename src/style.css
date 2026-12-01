@@ -499,6 +499,13 @@ body {
     gap: 0 20px;
   }
 }
+/* Five links on a phone: three and two, never four and a stray. */
+@media (max-width: 420px) {
+  .social-links {
+    max-width: 280px;
+    margin-inline: auto;
+  }
+}
 /* The footer: where a page's footer goes, under everything, across the
    column, behind a hairline. Small and centred. (At the bottom of the
    window on a short page; after the content on a long one.) */

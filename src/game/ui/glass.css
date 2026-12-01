@@ -305,7 +305,7 @@
   text-shadow: none;
 }
 .game-shell
-  :is(.close-button, .quiet-button, .setting-row, .race-select > button) {
+  :is(.close-button, .quiet-button, .setting-row, .race-select > button, .places-list button) {
   color: var(--glass-ink);
   background-color: var(--glass-well);
   border-color: transparent;
@@ -314,12 +314,6 @@
 .game-shell .close-button {
   border: 0;
   color: var(--glass-muted);
-}
-.game-shell .setting-row {
-  margin-bottom: 6px;
-  padding: 14px 16px;
-  border: 1px solid var(--glass-hairline);
-  border-radius: var(--glass-radius-sm);
 }
 .game-shell .setting-row b {
   color: var(--glass-muted);
@@ -333,6 +327,8 @@
 }
 .game-shell .places-list button {
   padding: 10px 16px;
+  border-color: var(--glass-hairline);
+  border-radius: var(--glass-radius-sm);
 }
 .game-shell .places-list button > :last-child:not(:first-child) {
   color: var(--glass-muted);
@@ -646,10 +642,26 @@
   padding: 14px 16px;
   margin-block: 8px;
   gap: 16px;
+  border: 1px solid var(--glass-hairline);
+  border-radius: var(--glass-radius-sm);
+  font-size: var(--text-sm);
+}
+.game-shell .sound-settings {
+  margin-block: 8px;
+}
+.game-shell .sound-settings .setting-row {
+  margin-block: 0;
 }
 .game-shell .island-map {
   background: linear-gradient(145deg, #304456, #172637);
   border-color: var(--hud-edge);
+}
+.game-shell .island-map-stop {
+  color: var(--glass-ink);
+}
+.game-shell .island-map-stop:not(:disabled):hover {
+  background: var(--glass-well-hover);
+  border-color: var(--glass-hairline);
 }
 .game-shell .island-map-routes path {
   stroke: #a1b5c8;

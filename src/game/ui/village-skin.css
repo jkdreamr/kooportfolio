@@ -250,16 +250,6 @@
   letter-spacing: -0.5px;
   text-shadow: 0 1px 4px #0d233b40;
 }
-.game-shell
-  :is(.close-button, .quiet-button, .setting-row, .race-select > button) {
-  color: var(--glass-ink);
-  background: #233943;
-  border-color: #596e75;
-  box-shadow: var(--hud-shadow);
-}
-.game-shell .setting-row b {
-  color: var(--glass-ink);
-}
 .game-shell .study-links > a {
   color: #f2d18b;
   border-color: #6e7c7b;

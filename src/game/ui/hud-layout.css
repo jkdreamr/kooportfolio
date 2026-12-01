@@ -344,16 +344,16 @@
 }
 .game-shell .setting-slider {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) 36px;
+  grid-template-columns: 88px minmax(0, 1fr) 36px;
   align-items: center;
   gap: 12px;
   min-height: var(--hit-min);
-  padding: 4px 14px;
-  font-size: var(--text-md);
+  padding: 4px 16px;
+  font-size: var(--text-sm);
   color: var(--glass-ink);
   background: var(--glass-well);
   border: 1px solid var(--glass-hairline);
-  border-radius: 14px;
+  border-radius: var(--glass-radius-sm);
 }
 .game-shell .setting-slider[data-muted] {
   opacity: 0.6;
@@ -576,6 +576,7 @@
   overflow-wrap: anywhere;
 }
 .game-shell .josh-link-arrow {
+  grid-column: 3;
   color: var(--glass-muted);
 }
 /* Support is the quietest group: no fill, smaller, never a banner. */
