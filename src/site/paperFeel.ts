@@ -256,6 +256,53 @@ export function flatTear(
   let halves: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
   const reachA = -seam.sMin;
   const reachB = seam.sMax;
+  // Behind the paper: the world's sky, not a blank. The horizon colour for
+  // this hour (--sky, set before first paint) deepening to blue overhead,
+  // with a few soft clouds; painted small, once, and stretched. It fades
+  // out as the real world comes up (drawHalves).
+  const sky = document.createElement("canvas");
+  sky.width = 96;
+  sky.height = 96;
+  const sx = sky.getContext("2d");
+  if (sx) {
+    const low = getComputedStyle(document.documentElement).getPropertyValue("--sky").trim() || "#dce5c7";
+    // The horizon colour as numbers (whatever notation --sky is in).
+    sx.fillStyle = low;
+    sx.fillRect(0, 0, 1, 1);
+    const [r, gr, b] = sx.getImageData(0, 0, 1, 1).data;
+    const toward = (k: number, tr: number, tg: number, tb: number) =>
+      `rgb(${Math.round(r * k + tr * (1 - k))},${Math.round(gr * k + tg * (1 - k))},${Math.round(b * k + tb * (1 - k))})`;
+    const g = sx.createLinearGradient(0, 0, 0, 96);
+    g.addColorStop(0, toward(0.3, 63, 111, 184));
+    g.addColorStop(0.55, toward(0.62, 126, 163, 216));
+    g.addColorStop(1, low);
+    sx.fillStyle = g;
+    sx.fillRect(0, 0, 96, 96);
+    for (const [cx, cy, rx, ry, a] of [
+      [22, 30, 20, 5, 0.5],
+      [64, 20, 26, 6, 0.4],
+      [78, 46, 18, 4, 0.34],
+      [36, 54, 22, 4, 0.28],
+    ]) {
+      const c = sx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+      c.addColorStop(0, `rgba(255,255,255,${a})`);
+      c.addColorStop(1, "rgba(255,255,255,0)");
+      sx.save();
+      sx.translate(0, cy);
+      sx.scale(1, ry / rx);
+      sx.translate(0, -cy);
+      sx.fillStyle = c;
+      sx.fillRect(cx - rx, cy - rx, 2 * rx, 2 * rx);
+      sx.restore();
+    }
+  }
+  const paintSky = (alpha: number) => {
+    if (alpha <= 0) return;
+    ctx.globalAlpha = alpha;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(sky, 0, 0, W, H);
+    ctx.globalAlpha = 1;
+  };
   /** The crack at progress f (0..1): the page whole, a lens cut along the seam. */
   const drawCrack = (f0: number) => {
     const f = 1 - (1 - Math.min(1, f0)) ** 2.4;
@@ -269,18 +316,22 @@ export function flatTear(
     trace(ctx, a, b, wide, true);
     trace(ctx, b, a, (sv) => -wide(sv), false);
     ctx.closePath();
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fill();
-    ctx.globalCompositeOperation = "source-over";
+    // The sky shows in the lens: painted under the page, through the cut.
+    ctx.save();
+    ctx.clip();
+    paintSky(1);
+    ctx.restore();
     ctx.strokeStyle = "rgba(253,252,248,0.9)";
     ctx.lineWidth = 1.6;
     ctx.stroke();
   };
-  /** The halves apart by v (0 = just torn, 1 = off the screen). */
-  const drawHalves = (v: number) => {
+  /** The halves apart by v (0 = just torn, 1 = off the screen), over the
+   * painted sky at `skyA` (it gives way to the world as the halves leave). */
+  const drawHalves = (v: number, skyA = 1) => {
     if (!halves) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    paintSky(skyA);
     const far = 8 + v * (Math.hypot(W, H) * 0.62);
     ctx.shadowColor = `rgba(${INK},0.38)`;
     ctx.shadowBlur = 22 * dpr;
@@ -310,7 +361,7 @@ export function flatTear(
       if (leave >= 1) return view.remove();
       if (crack < 1) return drawCrack(crack);
       const v0 = creep(waited);
-      drawHalves(v0 + (1 - v0) * leave ** 2.1);
+      drawHalves(v0 + (1 - v0) * leave ** 2.1, 1 - leave);
     });
     return true;
   }
@@ -339,7 +390,7 @@ export function flatTear(
     } else {
       const u = (t - left) / LEAVE;
       if (u >= 1) return view.remove();
-      drawHalves(v0 + (1 - v0) * u ** 2.1);
+      drawHalves(v0 + (1 - v0) * u ** 2.1, 1 - u);
     }
     (window as { __ripCosts?: number[] }).__ripCosts?.push(performance.now() - t0);
     requestAnimationFrame(frame);
