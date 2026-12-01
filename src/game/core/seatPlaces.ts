@@ -10,6 +10,7 @@ import {
   campusDistrictScale,
 } from "./campusDistrict";
 import { hillCentre } from "./walkSurfaces";
+import { railForWorld } from "./islandRail";
 import { HILL_PARTS } from "./walkFloors";
 import { canStand, doorsInWorld } from "./world";
 import type { WorldId } from "./worlds";
@@ -136,6 +137,12 @@ function build(world: WorldId): Seat[] {
     KOREA_FILL.benches.forEach(([x, z, turn], i) => parkBench(out, `fill-bench-${i}`, x, 0.2, z, turn));
     picnicTable(out, "market-picnic-w", 31, -6.5);
     picnicTable(out, "market-picnic-e", 43, -6.5);
+  } else {
+    // The rail station's bench on its platform (IslandTrain): three places,
+    // seat top 1.55, back to the sign, facing the platform (+z).
+    const [sx, sz] = railForWorld(world).station;
+    for (const [i, dx] of [-1.2, 0, 1.2].entries())
+      out.push({ id: `station-bench-${i}`, label: "Bench", x: sx - 5 + dx, z: sz - 1.1, top: 1.55, face: 0 });
   }
   return out;
 }

@@ -449,7 +449,16 @@ export function IslandTrain({
           ))}
           <Sign text="ISLAND RAIL" p={[-0.8, 3.3, -1.7]} size={[4.9, 0.8]} />
           <Box p={[-0.8, 3.85, -1.7]} s={[5.9, 0.2, 1.3]} c="#b75a3e" />
-          <Box p={[-0.8, 1.05, -1.2]} s={[3.8, 0.16, 0.65]} c="#76513a" />
+          {/* The bench (core/seatPlaces seats three on it): seat top 0.7
+              above the deck like a park bench, back to the sign. */}
+          <Box p={[-0.8, 1.49, -1.15]} s={[3.8, 0.12, 0.6]} c="#76513a" />
+          <Box p={[-0.8, 1.9, -1.42]} s={[3.8, 0.4, 0.1]} c="#76513a" />
+          {[-2.4, 0.8].map((x) => (
+            <group key={x}>
+              <Box p={[x, 1.14, -1.15]} s={[0.14, 0.58, 0.5]} c="#576454" />
+              <Box p={[x, 1.8, -1.42]} s={[0.12, 0.6, 0.11]} c="#576454" />
+            </group>
+          ))}
         </group>
       </StaticBatch>
       {!hidden && (near || riding) && (
