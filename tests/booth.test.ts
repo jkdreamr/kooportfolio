@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_STRIP_BYTES,
   STRIP_HEIGHT,
@@ -119,7 +119,7 @@ describe("photo wall", () => {
     expect(
       visitors.every(
         ({ visitor_hash }) =>
-          typeof visitor_hash === "string" && visitor_hash.length === 44,
+          typeof visitor_hash === "string" && /^[a-f0-9]{64}$/.test(visitor_hash),
       ),
     ).toBe(true);
     sqlite.exec("UPDATE booth_post_limits SET posted_at = 0");
@@ -200,5 +200,22 @@ describe("photo wall", () => {
     expect((await remove(admin)).status).toBe(200);
     expect((await remove(admin)).status).toBe(404);
     expect(sqlite.prepare("SELECT COUNT(*) AS count FROM reports").get()?.count).toBe(0);
+  });
+
+  it("enforces cooldown and hourly limits across UTC midnight", async () => {
+    vi.useFakeTimers();
+    try {
+      const post = () =>
+        worker.fetch(
+          request("POST", jpeg(), { "CF-Connecting-IP": "192.0.2.99" }),
+          env,
+        );
+      vi.setSystemTime(new Date("2026-12-01T23:59:50Z"));
+      expect((await post()).status).toBe(201);
+      vi.setSystemTime(new Date("2026-12-02T00:00:10Z"));
+      expect((await post()).status).toBe(429);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

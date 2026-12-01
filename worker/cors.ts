@@ -12,9 +12,9 @@ export function isAllowedOrigin(
 ): boolean {
   if (!origin) return true;
   if (origin === new URL(requestUrl).origin) return true;
-  let host: string;
+  let parsed: URL;
   try {
-    host = new URL(origin).hostname;
+    parsed = new URL(origin);
   } catch {
     return false;
   }
@@ -23,7 +23,9 @@ export function isAllowedOrigin(
     .map((entry) => entry.trim())
     .filter(Boolean)
     .some((entry) =>
-      /^https?:\/\//.test(entry) ? origin === entry : host.endsWith(entry),
+      /^https?:\/\//.test(entry)
+        ? origin === entry
+        : parsed.protocol === "https:" && parsed.hostname.endsWith(entry),
     );
 }
 

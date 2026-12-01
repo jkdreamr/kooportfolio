@@ -118,7 +118,15 @@ function Email() {
  * Reduced motion, or the paper chunk not here yet: the page is swapped in
  * place.
  */
-export function Portfolio({ path: first, year }: { path: string; year: number }) {
+export function Portfolio({
+  path: first,
+  year,
+  onNavigate,
+}: {
+  path: string;
+  year: number;
+  onNavigate?: (path: string) => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const letter = useRef<HTMLButtonElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
@@ -141,7 +149,10 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     // From here on nothing "settles in": that is for a page's first paint.
     page.classList.add("turned");
     const swap = () => {
-      flushSync(() => setPath(next));
+      flushSync(() => {
+        setPath(next);
+        onNavigate?.(next);
+      });
       document.title = TITLES[next];
       window.scrollTo(0, y);
       // Readers of the page hear the new one: focus goes to its heading.
@@ -167,7 +178,7 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
     // The new page may sit at a different scroll: the sheet stays on it.
     turning.view.style.top = `${Math.max(0, el.getBoundingClientRect().top)}px`;
     void turning.done.then(settle);
-  }, []);
+  }, [onNavigate]);
 
   useEffect(() => {
     const page = root.current;
