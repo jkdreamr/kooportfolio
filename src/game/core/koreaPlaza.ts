@@ -192,8 +192,10 @@ export const KOREA_PLAZA_PEOPLE: Villager[] = [
     skin: "#d6a882",
     hat: false,
     place: "sejong",
+    // Turns back short of the Line 5 stair: within talking reach of the
+    // "Go down" spot his Talk prompt took the stair's.
     route: [
-      [-9.5, 10.6],
+      [-10.1, 5],
       [-16.4, -8.7],
       [-8, -4.9],
       [-12, -12.6],
