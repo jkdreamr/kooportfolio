@@ -34,7 +34,7 @@ describe("connected house movement", () => {
     expect(x).toBeLessThan(-5.9);
   });
   it("connects all three Kappa rooms with clear doors and entry", () => {
-    expect(moveInterior("kappa", 0, roomFor("kappa").spawnZ, 0, -19)).toEqual([
+    expect(moveInterior("kappa", 0, roomFor("kappa").spawnZ, 0, -17)).toEqual([
       0,
       expect.closeTo(-2.5),
     ]);
@@ -60,7 +60,7 @@ describe("connected house movement", () => {
     expect(roomFor("office")).toMatchObject({
       width: 34,
       depth: 40,
-      spawnZ: 16.5,
+      spawnZ: 14.5,
     });
     expect(roomFor("stadium")).toMatchObject({
       width: 40,

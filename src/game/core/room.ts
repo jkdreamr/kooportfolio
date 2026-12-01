@@ -18,7 +18,9 @@ const HALL = {
   minZ: -18.8,
   maxZ: 18.8,
   doorZ: 18.3,
-  spawnZ: 16.5,
+  // Two units in from the old spot: at 16.5 the room camera's sight line ran
+  // through the exit arch's right post, which hid the arriving avatar.
+  spawnZ: 14.5,
 } as const;
 
 const STADIUM = {
