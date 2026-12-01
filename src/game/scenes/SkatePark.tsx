@@ -13,6 +13,7 @@ import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { setViewZoom, viewZoom, zoomedOffset } from "../engine/camera";
+import { usePresented } from "../engine/presented";
 
 const skateOffset = new THREE.Vector3();
 import { runtime, useGame } from "../core/store";
@@ -227,6 +228,7 @@ export function SkateParkInterior() {
   const walker = useRef<THREE.Group>(null);
   const follow = useRef(new THREE.Vector3(0, 0, 16));
   const cameraTarget = useRef(new THREE.Vector3());
+  const parkFog = useRef({ fog: null as THREE.Fog | null, near: 0, far: 0 });
   const cameraOffset = useMemo(() => new THREE.Vector3(22, 30, 34), []);
   const active = () => {
     const state = useGame.getState();
@@ -303,7 +305,7 @@ export function SkateParkInterior() {
     };
   }, [riding, blocked]);
 
-  useFrame(({ camera, size }, delta) => {
+  useFrame(({ camera, size, scene }, delta) => {
     const dt = Math.min(delta, 0.05),
       g = game.current;
     if (active()) {
@@ -462,7 +464,30 @@ export function SkateParkInterior() {
     camera.position.lerp(cameraTarget.current, 1 - Math.exp(-dt * 5));
     camera.lookAt(follow.current.x, 0.7, follow.current.z);
     setViewZoom(camera, zoom, size.height);
+    // The room fog (65–160 in view depth) is tuned for the hall cameras.
+    // This telephoto sits 90–480 units out, so the fog swallowed the park:
+    // a blank backdrop-coloured slab in Park view, grey haze while riding.
+    // Start the haze behind the park, at whatever distance the camera is.
+    const fog = scene.fog;
+    if (fog instanceof THREE.Fog && usePresented.getState().scene === "skate") {
+      if (parkFog.current.fog !== fog)
+        parkFog.current = { fog, near: fog.near, far: fog.far };
+      const d = camera.position.distanceTo(follow.current);
+      fog.near = d + 50;
+      fog.far = d + 260;
+    }
   });
+  useEffect(
+    () => () => {
+      // Hand the room fog back as it was (a new scene's fog is its own object).
+      const { fog, near, far } = parkFog.current;
+      if (fog) {
+        fog.near = near;
+        fog.far = far;
+      }
+    },
+    [],
+  );
 
   const finishRun = (g: SkateState) => {
     const store = useGame.getState();
