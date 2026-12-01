@@ -626,6 +626,7 @@
 }
 .game-shell .result-score small {
   font-size: var(--text-md);
+  letter-spacing: 0;
   font-weight: 600;
   color: var(--glass-muted);
 }
