@@ -49,7 +49,7 @@ import {
   useMusicLevel,
   useMuted,
 } from "./soundPrefs";
-import { showToast, useToasts, TOAST_MAX } from "./toasts";
+import { showToast, useToasts, TOAST_MAX, toastLeaving } from "./toasts";
 import { attachUiSounds } from "./uiSounds";
 import { closeListen, ListenTabs, openListen, useListen } from "./ListenPanel";
 import { restoreFocus, trapTab } from "./focusTrap";
@@ -229,7 +229,8 @@ const stickyNotice = (text: string) =>
   text.includes("Another tab") ||
   text.includes("storage") ||
   text.includes("saved file");
-/** Toasts, bottom-centre: at most two, 4 s each, paused while hovered. */
+/** Toasts, bottom-centre: at most two, 10 s each, paused while hovered or
+ * focused; they slide and fade up out (a plain fade with reduced motion). */
 function ToastStack() {
   const toasts = useToasts((s) => s.toasts);
   const { dismiss, setPaused, tick } = useToasts.getState();
@@ -241,7 +242,7 @@ function ToastStack() {
       const now = performance.now();
       tick(now - last);
       last = now;
-    }, 200);
+    }, 100);
     return () => window.clearInterval(timer);
   }, [live, tick]);
   useEffect(() => {
@@ -257,7 +258,12 @@ function ToastStack() {
       onBlur={() => setPaused(false)}
     >
       {toasts.slice(-TOAST_MAX).map((toast) => (
-        <div key={toast.id} className="game-toast" role="status">
+        <div
+          key={toast.id}
+          className="game-toast"
+          role="status"
+          data-phase={toastLeaving(toast) ? "exit" : undefined}
+        >
           <span>{toast.text}</span>
           <button
             aria-label="Dismiss notification"

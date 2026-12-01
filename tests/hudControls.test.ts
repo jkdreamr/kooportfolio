@@ -8,7 +8,7 @@ import {
   takeSoundHint,
   toggleMute,
 } from "../src/game/ui/soundPrefs";
-import { pushToast, tickToasts, TOAST_MS, type Toast } from "../src/game/ui/toasts";
+import { pushToast, tickToasts, toastLeaving, TOAST_EXIT_MS, TOAST_MS, type Toast } from "../src/game/ui/toasts";
 
 const key = (k: string, extra: Partial<KeyboardEvent> = {}) =>
   ({ key: k, repeat: false, ctrlKey: false, metaKey: false, altKey: false, target: null, ...extra }) as KeyboardEvent;
@@ -75,13 +75,16 @@ describe("toast queue", () => {
     list = pushToast(list, t(4, "b"));
     expect(list.map((x) => x.id)).toEqual([3, 4]);
   });
-  it("expires after 4 s, pauses on hover, and keeps sticky ones", () => {
+  it("expires after 10 s, pauses on hover, and keeps sticky ones", () => {
     let list = [t(1, "a"), t(2, "warn", true)];
-    list = tickToasts(list, 3000, true);
+    list = tickToasts(list, 9000, true);
     expect(list).toHaveLength(2);
-    list = tickToasts(list, 3000, false);
+    list = tickToasts(list, 9000, false);
     expect(list.map((x) => x.text)).toEqual(["a", "warn"]);
-    list = tickToasts(list, 1001, false);
+    expect(list.some(toastLeaving)).toBe(false);
+    list = tickToasts(list, TOAST_MS - 9000 - TOAST_EXIT_MS, false);
+    expect(list.map(toastLeaving)).toEqual([true, false]);
+    list = tickToasts(list, TOAST_EXIT_MS + 1, false);
     expect(list.map((x) => x.text)).toEqual(["warn"]);
   });
 });

@@ -2,10 +2,15 @@ import { create } from "zustand";
 
 /**
  * Short notices, bottom-centre above the dock. At most two at once (a third
- * pushes the oldest out), each for 4 s unless sticky, and the clock stops
- * while the pointer rests on a toast. Pure queue logic is exported for tests.
+ * pushes the oldest out), each for 10 s unless sticky, and the clock stops
+ * while the pointer rests on (or focus is in) a toast. For the last
+ * TOAST_EXIT_MS a toast plays its slide-and-fade exit, then leaves. Pure
+ * queue logic is exported for tests.
  */
-export const TOAST_MS = 4000;
+export const TOAST_MS = 10000;
+export const TOAST_EXIT_MS = 400;
+/** True once a timed toast is in its exit window. */
+export const toastLeaving = (t: Toast) => !t.sticky && t.left <= TOAST_EXIT_MS;
 export const TOAST_MAX = 2;
 
 export type Toast = {

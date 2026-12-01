@@ -297,6 +297,10 @@
   pointer-events: auto;
   animation: sheet-in 320ms var(--motion-ease, ease) both;
 }
+.game-shell.game-shell .toast-stack .game-toast[data-phase="exit"] {
+  pointer-events: none;
+  animation: toast-out 320ms var(--motion-exit-ease) both;
+}
 .game-shell.game-shell .toast-stack .game-toast button {
   flex: none;
   align-self: center;
