@@ -43,4 +43,4 @@
 .golf-map-dist{display:flex;justify-content:space-around;margin:0}
 .golf-map-dist dd{margin:0;font-weight:700}
 .golf-map-hint{margin:0;text-align:center;opacity:.8}
-@media (max-width:700px){.golf-top{top:calc(78px + env(safe-area-inset-top));left:16px;right:16px}.golf-dist{top:calc(150px + env(safe-area-inset-top));left:16px}.golf-wind small,.golf-chip .golf-kbd{display:none}.golf-tut{bottom:200px}.golf-map{inset:140px 12px 200px}.golf-club{min-width:96px}}
+@media (max-width:700px){.golf-top{top:calc(78px + env(safe-area-inset-top));left:16px;right:16px;gap:6px}.golf-top .golf-chip{padding:6px 9px}.golf-hole{flex:none;white-space:nowrap}.golf-dist{top:calc(150px + env(safe-area-inset-top));left:16px}.golf-wind small,.golf-chip .golf-kbd{display:none}.golf-tut{bottom:200px}.golf-map{inset:140px 12px 200px}.golf-club{min-width:96px}}
