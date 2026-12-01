@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Portfolio } from "./Portfolio";
 import { Stage } from "../stage/Stage";
 import { BUILD_YEAR } from "./buildInfo";
@@ -12,10 +13,11 @@ import { BUILD_YEAR } from "./buildInfo";
  * know: the route and the year come in as props.
  */
 export function App({ path, play }: { path: string; play: boolean }) {
+  const [route, setRoute] = useState(path);
   return (
     <>
-      {!play && <Portfolio path={path} year={BUILD_YEAR} />}
-      <Stage play={play} preloadIdle={!play && path === "/"} />
+      {!play && <Portfolio path={path} year={BUILD_YEAR} onNavigate={setRoute} />}
+      <Stage play={play} preloadIdle={!play && route === "/"} />
     </>
   );
 }
