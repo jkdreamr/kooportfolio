@@ -12,6 +12,7 @@ export type CampusShape =
   | "block"
   | "round"
   | "column"
+  | "disc"
   | "arch"
   | "roof"
   | "dome";
@@ -45,6 +46,7 @@ const shapes: Record<CampusShape, THREE.BufferGeometry> = {
   block: new THREE.BoxGeometry(),
   round: new THREE.IcosahedronGeometry(1, 1),
   column: new THREE.CylinderGeometry(1, 1, 1, 10),
+  disc: new THREE.CylinderGeometry(1, 1, 1, 48),
   arch: new THREE.TorusGeometry(1, 0.15, 5, 12, Math.PI),
   roof: wedge,
   dome: new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2),

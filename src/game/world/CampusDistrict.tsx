@@ -1,5 +1,5 @@
 import { StaticBatch } from "./StaticBatch";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -15,6 +15,12 @@ import { CampusDistrictParts } from "./CampusDistrictParts";
 import { HooverTowerDoor } from "./HooverTowerDoor";
 import { sculptedMaterial } from "./Surface";
 import { chamferBoxSized } from "./chamferBox";
+import { useEnvTier } from "./env/tier";
+
+// The Oval's dressing is a lazy chunk fetched as soon as the engine loads, so
+// it is normally in by the first bake: same batches, no extra rebake.
+let ovalArt: typeof import("./CampusOvalArt") | undefined;
+const ovalReady = import("./CampusOvalArt").then((m) => (ovalArt = m));
 
 type CampusPlaque = {
   text: string;
@@ -230,6 +236,14 @@ const fountainPosition = [
 
 /** Local parcel only: mounting, orientation and world bounds belong to Landscape. */
 export function CampusDistrict() {
+  const tier = useEnvTier();
+  const [oval, setOval] = useState(ovalArt);
+  useEffect(() => void ovalReady.then(setOval), []);
+  const parts = useMemo(
+    () =>
+      oval ? campusDistrictParts.concat(oval.campusOvalParts(tier)) : campusDistrictParts,
+    [oval, tier],
+  );
   return (
     <StaticBatch id="CampusDistrict">
       {/* Spray lives outside the parcel's anisotropic scale (round drops). */}
@@ -238,7 +252,7 @@ export function CampusDistrict() {
         position={[0, 0, campusDistrictOffsetZ]}
         scale={[...campusDistrictScale]}
       >
-        <CampusDistrictParts parts={campusDistrictParts} />
+        <CampusDistrictParts parts={parts} />
         <NaturalTrees trees={campusDistrictTrees} />
         <HooverTowerDoor />
         <CampusIdentifier />

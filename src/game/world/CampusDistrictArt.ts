@@ -349,27 +349,11 @@ for (let i = 0; i < 4; i++)
     ["#8d4732", "#b79852", "#4f7969", "#bd7b46"][i],
   );
 
-// Oval: a real elliptical lawn with an encircling path and open central approach.
-part("column", [0, 0.25, 21], [12.7, 0.14, 9.4], "#cfba8a");
-part("column", [0, 0.36, 21], [10.9, 0.14, 7.7], "#6c9c45");
-for (let i = 0; i < 12; i++) {
-  const a = (i * Math.PI) / 6;
-  part(
-    "round",
-    [Math.cos(a) * 8.9, 0.46, 21 + Math.sin(a) * 5.7],
-    [0.7, 0.1, 0.55],
-    i % 2 ? "#7ca54f" : "#75a249",
-  );
-}
+// Oval: a smooth elliptical lawn inside its path; the dressing (stripes,
+// curb, flower S, lamps) is the lazy CampusOvalArt chunk.
+part("disc", [0, 0.25, 21], [12.7, 0.14, 9.4], "#cfba8a");
+part("disc", [0, 0.36, 21], [10.9, 0.14, 7.7], "#6c9c45");
 for (const [x, z] of campusDistrictPalms) palm(x, z);
-for (const side of [-1, 1]) {
-  bench(side * 15.7, 22, side > 0 ? Math.PI / 2 : -Math.PI / 2);
-  box(side * 5.4, 1.4, 35, 1.2, 2.7, 1.2, "#ccae77");
-  box(side * 5.4, 2.8, 35, 1.5, 0.25, 1.5, "#e5cb98");
-  part("column", [side * 6.8, 2.9, 34.7], [0.07, 5.3, 0.07], "#87724b");
-  box(side * 6.8 + 0.65, 4.7, 34.7, 1.3, 1.6, 0.08, "#96382e");
-  box(side * 6.8 + 0.65, 4.7, 34.76, 0.16, 1, 0.05, "#e2c48d");
-}
 
 // Cafe and study grove: awning, parasols, shared table, bicycle parking.
 hall("cafe", 3.5, true);
@@ -385,10 +369,6 @@ for (let i = 0; i < 7; i++)
   );
 table(-23, 11);
 table(-23, 16);
-box(-21.5, 1.3, 23.5, 4.8, 0.22, 1.6, "#aa8553");
-for (const x of [-23.5, -19.5]) box(x, 0.75, 23.5, 0.28, 1.1, 1.3, "#776445");
-bench(-21.5, 25);
-bench(-21.5, 22, Math.PI);
 for (const [x, z] of [
   [-27, 25],
   [-27, 18],
