@@ -642,6 +642,9 @@ const minDistanceToLoop = (x: number, z: number, loop: readonly P2[]) => {
  * autumn groves round its cove lakes, Stanford's oaks and redwoods out on the
  * golden verge. Trunks keep 2.4 m from the walkable lawn (canopies may hang
  * over it, as the existing forest's do) and well clear of rails and doors.
+ * Korea's rim pines leave the airfield open: they stood on the jet's runway
+ * line (it landed through them, and the chase camera flew through their
+ * crowns, which hung in the frame against the sky).
  */
 export function groveField(world: WorldId): GroveTree[] {
   const trees: GroveTree[] = [];
@@ -662,7 +665,9 @@ export function groveField(world: WorldId): GroveTree[] {
       for (const inset of [1.6, 3.4]) {
         const x = cx - nx * inset + (fhash(cx, cz, inset) - 0.5),
           z = cz - nz * inset + (fhash(cz, cx, inset) - 0.5);
-        if ((z > 20 && z < 46 && x > -14 && x < 64) || inRect(x, z, HAN_MOUTH, 1.8)) continue; // the Han's cut
+        // The Han's cut, and the airfield: the runway lines (x 58 and 62) and the
+        // chase camera beside them.
+        if ((z > 20 && z < 46 && x > -14 && x < 64) || (z > 61 && z < 99 && x > 49 && x < 68) || inRect(x, z, HAN_MOUTH, 1.8)) continue;
         if (terrainHeightAt(x, z, world) !== 0 || !ok(x, z, 1.6)) continue;
         if (LAND.korea(x, z, 0)) continue; // apron only (outside the streets)
         const maple = fhash(x, z, 7) < 0.22;

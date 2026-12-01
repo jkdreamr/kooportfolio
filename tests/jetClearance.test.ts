@@ -7,6 +7,7 @@ import { FLIGHT_OBSTACLES } from "../src/game/core/heroSpots";
 import { doorsInWorld, solidSourcesInWorld } from "../src/game/core/world";
 import { cameraTopFor } from "../src/game/core/cameraSolids";
 import { WORLD_IDS, type WorldId } from "../src/game/core/worlds";
+import { groveField } from "../src/game/world/env/placement";
 
 /**
  * The jet never flies, lands or taxis through a building or a tall prop in
@@ -14,7 +15,10 @@ import { WORLD_IDS, type WorldId } from "../src/game/core/worlds";
  * Parts are boxes in the jet's frame (x left, y up from the fuselage axis,
  * z nose; the ground is 1.2 below), checked against every obstacle with a
  * height: buildings to their roofs, the tall props, every walk solid with
- * its camera height (low furniture counts only under the engines), trees.
+ * its camera height (low furniture counts only under the engines), trees,
+ * and the scenic groves (drawn only, so no walk solid knows them: Korea's rim
+ * pines stood on the runway line, and the owner saw them hang in the frame
+ * as the jet and its chase camera came in through their crowns).
  */
 type Box = [cx: number, cz: number, hx: number, hz: number, top: number, label: string, bottom?: number];
 const PARTS: [x: number, y: number, z: number, hx: number, hy: number, hz: number][] = [
@@ -40,6 +44,7 @@ function obstacles(world: WorldId): Box[] {
   out.push([gx, gz, 4.9, 3.9, 3.7, "terminal"], [gx, gz + 4.1, 4, 0.85, 3.3, "terminal canopy", 3.1]);
   out.push([gx, gz + 3.8, 2.35, 0.2, 4.25, "terminal sign", 3.5], [gx - 3.4, gz, 0.7, 0.3, 5.7, "terminal flag", 3.3]);
   out.push([gx, gz + 5, 2, 1, 0.46, "terminal step"]);
+  for (const t of groveField(world)) out.push([t.p[0], t.p[2], 1.6 * t.size, 1.6 * t.size, 7 * t.size, "grove tree"]);
   const seen: Record<string, number> = {};
   for (const { source, solid } of solidSourcesInWorld(world)) {
     const i = (seen[source] = (seen[source] ?? -1) + 1);
@@ -121,6 +126,17 @@ describe("the jet's journey clears every building and prop", () => {
     }
     // Parked, docked: the stairs clear the fuselage and engines (they meet the door).
     expect(hit(journeyPose("plane", 1, world), [stairs(world, 1)], 0.02)).toBe("");
+  });
+
+  it.each(WORLD_IDS)("%s: no grove tree stands beside the runway lines, where the chase camera flies", (world) => {
+    // North of the stand the jet rolls, climbs out and comes home low, with
+    // the camera up to 11 m off its left wing and under 7 m up.
+    const out = journeyPose("plane", 0, world).x,
+      home = journeyPose("plane", 0.85, world).x,
+      gate = journeyGate("plane", world);
+    for (const t of groveField(world))
+      if (t.p[2] > gate[1] + 4)
+        expect(Math.min(Math.abs(t.p[0] - out), Math.abs(t.p[0] - home)), `tree at ${t.p[0].toFixed(1)},${t.p[2].toFixed(1)}`).toBeGreaterThan(6.5);
   });
 
   it.each(WORLD_IDS)("%s: the jet comes home from the open north, never over the terminal", (world) => {
