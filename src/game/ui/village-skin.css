@@ -512,6 +512,7 @@
     padding: 4px;
   }
   .game-shell .world-toolbar > :is(button, a) {
+    flex: auto;
     min-width: 44px;
     padding: 4px;
   }

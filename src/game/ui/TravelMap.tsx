@@ -79,7 +79,7 @@ export function TravelMap({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <path d="M110 105Q100 220 195 260T300 110Q200 12 110 105" />
+        <path d="M152 72Q200 50 248 72M156 98Q176 170 160 238M244 98Q224 170 240 238" />
       </svg>
       {(["home", "stanford", "korea"] as const).map((destination) => {
         const route = directJourney(world, destination);

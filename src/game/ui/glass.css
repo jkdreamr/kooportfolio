@@ -571,6 +571,10 @@
   :is(.context-action, .side-quest-action) {
   visibility: hidden;
 }
+/* Nor do place labels peek round a panel's edge, half cut off. */
+.game-shell:has(.modal-scrim) .world-labels {
+  display: none;
+}
 /* Keep the world sharp outside the pane so the frost has something to reveal. */
 .game-shell .modal-scrim {
   background: #07111e26;
