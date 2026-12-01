@@ -179,7 +179,7 @@ function PartyMusic() {
   useEffect(() => {
     let live = true;
     const party = import("./partyMusic");
-    // The owner's Spotify playlist, not the synth loop: it starts on entry and
+    // The owner's YouTube playlist, not the synth loop: it starts on entry and
     // plays in the background while you are in the house.
     void party.then((m) => live && m.partyAuto(true));
     return () => {
