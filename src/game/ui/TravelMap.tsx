@@ -79,30 +79,28 @@ export function TravelMap({
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <path d="M152 72Q200 50 248 72M156 98Q176 170 160 238M244 98Q224 170 240 238" />
+        <path d="M152 72q48-22 96 0M156 98q20 72 4 140m84-140q-20 72-4 140" />
       </svg>
       {(["home", "stanford", "korea"] as const).map((destination) => {
         const route = directJourney(world, destination);
+        const ride = route && rideLabel(route.mode, prefersReducedMotion());
         return (
           <button
             key={destination}
             className={`island-map-stop island-map-stop--${destination}`}
             disabled={!route}
             aria-current={!route ? "location" : undefined}
+            // "Fly · 18 s" is read out as "Fly, 18 seconds".
             aria-label={
-              route
-                ? `Travel to ${WORLD_NAMES[destination]}, ${rideLabel(route.mode, prefersReducedMotion()).replace(" · ", ", ").replace(" s", " seconds")}`
+              ride
+                ? `Travel to ${WORLD_NAMES[destination]}, ${ride.replace(" · ", ", ")}econds`
                 : `${WORLD_NAMES[destination]}, you are here`
             }
             onClick={() => onChoose(destination)}
           >
             <Island world={destination} />
             <strong>{WORLD_NAMES[destination]}</strong>
-            <span>
-              {!route
-                ? "You are here"
-                : rideLabel(route.mode, prefersReducedMotion())}
-            </span>
+            <span>{ride || "You are here"}</span>
           </button>
         );
       })}
