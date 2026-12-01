@@ -19,7 +19,7 @@
 /* Mouse and keyboard: bottom-left, clear above the toolbar (which reaches
    the left edge on narrow desktops such as 960×600). */
 .game-shell.game-shell .first-steps {
-  left: max(24px, env(safe-area-inset-left));
+  left: max(var(--hud-gutter, 24px), env(safe-area-inset-left));
   right: auto;
   bottom: calc(116px + env(safe-area-inset-bottom));
   translate: 0 0;
@@ -107,7 +107,7 @@
   position: absolute;
   z-index: 45;
   top: max(92px, calc(env(safe-area-inset-top) + 84px));
-  left: max(24px, env(safe-area-inset-left));
+  left: max(var(--hud-gutter, 24px), env(safe-area-inset-left));
   width: min(360px, calc(100vw - 48px));
   display: flex;
   flex-direction: column;

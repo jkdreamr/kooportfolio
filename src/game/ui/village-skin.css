@@ -525,7 +525,7 @@
 .world-name {
   position: absolute;
   top: max(83px, calc(env(safe-area-inset-top) + 68px));
-  left: max(24px, env(safe-area-inset-left));
+  left: max(var(--hud-gutter, 24px), env(safe-area-inset-left));
   color: #fff;
   font-size: var(--text-xs);
   font-weight: 700;

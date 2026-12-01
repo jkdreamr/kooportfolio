@@ -183,7 +183,7 @@
 .game-shell .daily-chip {
   position: absolute;
   top: max(104px, calc(env(safe-area-inset-top) + 89px));
-  left: max(24px, env(safe-area-inset-left));
+  left: max(var(--hud-gutter, 24px), env(safe-area-inset-left));
   display: inline-flex;
   align-items: center;
   gap: 8px;

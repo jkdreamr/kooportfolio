@@ -4,6 +4,8 @@
 @import "./ui/hud-layout.css";
 
 .game-shell {
+  /* One left edge for the brand, place name, Daily chip and hints. */
+  --hud-gutter: 36px;
   height: 100svh;
   height: 100dvh;
   width: 100%;
@@ -985,11 +987,17 @@ body:has(.game-shell[data-stage-mode="game"]),
   .challenge-heading p {
     max-width: 200px;
   }
+  .game-shell {
+    --hud-gutter: 26px;
+  }
   .game-header {
     padding: 0 26px;
   }
 }
 @media (max-width: 700px) {
+  .game-shell {
+    --hud-gutter: 18px;
+  }
   .game-header {
     height: calc(78px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) 0
