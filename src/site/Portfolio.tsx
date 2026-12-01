@@ -332,6 +332,10 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
         <footer className="site-footer">
           <i aria-hidden="true" />
           {home ? <span>{`© ${year} Joshua Koo`}</span> : <a href="/">{`© ${year} Joshua Koo`}</a>}
+          {" · "}
+          <a href="https://josh-jkdreamrs-projects.vercel.app" target="_blank" rel="noreferrer">
+            Old site
+          </a>
         </footer>
       </div>
     </div>
