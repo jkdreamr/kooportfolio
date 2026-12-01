@@ -1,17 +1,13 @@
 /**
- * The /work page. Two lists, edited here and nowhere else.
+ * The /work page: the experience list, edited here and nowhere else.
  *
  * EXPERIENCE is the owner's LinkedIn history as he supplied it (2026-11-29),
  * newest first, in his wording. One entry per organisation; several roles at
  * the same place sit under it, as on LinkedIn. `kind` and `note` are
  * optional and print on one quiet line under the role.
- *
- * PROJECTS is empty on purpose: the owner fills it in later. Add entries and
- * they appear under the "Projects" heading; `href` is optional.
  */
 export type Role = { title: string; dates: string; kind?: string; note?: string };
 export type Experience = { org: string; roles: readonly Role[] };
-export type Project = { name: string; note?: string; href?: string };
 
 export const EXPERIENCE: readonly Experience[] = [
   {
@@ -52,4 +48,3 @@ export const EXPERIENCE: readonly Experience[] = [
   },
 ];
 
-export const PROJECTS: readonly Project[] = [];

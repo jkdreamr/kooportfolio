@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type Mou
 import { flushSync } from "react-dom";
 import { ABOUT } from "../content/about";
 import { profile } from "../content/profile";
-import { EXPERIENCE, PROJECTS } from "../content/work";
+import { EXPERIENCE } from "../content/work";
 import { peephole, usePeephole } from "../stage/peephole/controller";
 import { normalizePath } from "./route";
 
@@ -290,44 +290,23 @@ export function Portfolio({ path: first, year }: { path: string; year: number })
             </section>
           )}
           {path === "/work" && (
-            <div className="editorial-content work-columns">
-              <section>
-                <h2 tabIndex={-1}>Experience</h2>
-                <ol className="experience">
-                  {EXPERIENCE.map(({ org, roles }) => (
-                    <li key={org}>
-                      <h3>{org}</h3>
-                      {roles.map(({ title, dates, kind, note }) => (
-                        <div className="role" key={title}>
-                          <span>{title}</span>
-                          <time>{dates}</time>
-                          {(kind || note) && <small>{[kind, note].filter(Boolean).join(" · ")}</small>}
-                        </div>
-                      ))}
-                    </li>
-                  ))}
-                </ol>
-              </section>
-              <section>
-                <h2>Projects</h2>
-                {PROJECTS.length > 0 && (
-                  <ul className="projects">
-                    {PROJECTS.map(({ name, note, href }) => (
-                      <li key={name}>
-                        {href ? (
-                          <a href={href} target="_blank" rel="noreferrer">
-                            {name}
-                          </a>
-                        ) : (
-                          <span>{name}</span>
-                        )}
-                        {note && <small>{note}</small>}
-                      </li>
+            <section className="editorial-content work">
+              <h2 tabIndex={-1}>Experience</h2>
+              <ol className="experience">
+                {EXPERIENCE.map(({ org, roles }) => (
+                  <li key={org}>
+                    <h3>{org}</h3>
+                    {roles.map(({ title, dates, kind, note }) => (
+                      <div className="role" key={title}>
+                        <span>{title}</span>
+                        <time>{dates}</time>
+                        {(kind || note) && <small>{[kind, note].filter(Boolean).join(" · ")}</small>}
+                      </div>
                     ))}
-                  </ul>
-                )}
-              </section>
-            </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
           )}
           {path === "/contact" && (
             <section className="editorial-content">

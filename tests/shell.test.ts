@@ -194,17 +194,16 @@ describe("prerendered portfolio", () => {
     // copy button beside the mailto link.
     expect(contact).toMatch(/href="mailto:[^"]+">[^<]+<\/a><button type="button" class="copy"/);
     // /work: the experience list from src/content/work.ts, newest first, and
-    // a Projects column that is only its heading until the owner fills it.
+    // one centred column.
     const work = renderRoute("/work");
-    const { EXPERIENCE, PROJECTS } = await import("../src/content/work");
+    const { EXPERIENCE } = await import("../src/content/work");
     const at = EXPERIENCE.map((e) => work.indexOf(`<h3>${e.org}</h3>`));
     expect(at.every((i) => i > 0)).toBe(true);
     expect([...at].sort((x, y) => x - y)).toEqual(at);
     expect(EXPERIENCE[0].org).toBe("Cognition");
     expect(EXPERIENCE[0].roles.map((r) => r.title)).toEqual(["Chief of Staff, APAC", "GTM Engineer"]);
     for (const e of EXPERIENCE) for (const r of e.roles) expect(r.dates).toMatch(/^[A-Z][a-z]{2} 20\d\d – ([A-Z][a-z]{2} 20\d\d|Present)$/);
-    expect(PROJECTS).toHaveLength(0);
-    expect(work).toMatch(/<h2>Projects<\/h2><\/section>/);
+    expect(work).not.toContain("Projects");
     expect(work).not.toMatch(/@crv\.com|Coinbase/);
     // /about is the owner's own text, lowercase.
     const about = renderRoute("/about");
