@@ -171,7 +171,10 @@ vec2 glyph(vec2 restPx) {
 
 void main() {
   vec2 uv = vec2(vRest.x / uView.x, 1.0 - vRest.y / uView.y);
-  vec3 col = texture2D(uPage, uv).rgb;
+  // A shadow pass (PaperLayer draws four per frame of the tear, full screen)
+  // needs this paper's shape and nothing else: no print, no lighting.
+  bool shadePass = uShade.x != 0.0;
+  vec3 col = shadePass ? vec3(0.0) : texture2D(uPage, uv).rgb;
   float alpha = 1.0;
   float shadow = 0.0;
 
@@ -230,6 +233,13 @@ void main() {
     }
   }
 
+  // The shadow the torn halves throw on the world: this paper's shape, in
+  // shade (PaperLayer draws a few of these, each further from the light).
+  if (shadePass) {
+    gl_FragColor = vec4(0.0, 0.0, 0.0, alpha * 0.12);
+    return;
+  }
+
   // Light the bent sheet: derivative normals plus fine wrinkles along the pull.
   vec3 N = normalize(cross(dFdx(vPos), dFdy(vPos)));
   if (N.z < 0.0) N = -N;
@@ -274,9 +284,6 @@ void main() {
   // Premultiplied: paper over the shadow it casts into the hole.
   float outA = alpha + shadow * (1.0 - alpha);
   gl_FragColor = vec4(col * alpha, outA);
-  // The shadow the torn halves throw on the world: this paper's shape, in
-  // shade (PaperLayer draws a few of these, each further from the light).
-  if (uShade.x != 0.0) gl_FragColor = vec4(0.0, 0.0, 0.0, alpha * 0.12);
   #include <colorspace_fragment>
 }
 `;

@@ -16,8 +16,9 @@
  */
 
 import { rasterizePage } from "../stage/peephole/raster";
-import { peephole } from "../stage/peephole/controller";
-import { buildSeam, seamOffset, type Seam } from "../stage/peephole/tear";
+import { peephole, usePeephole } from "../stage/peephole/controller";
+import type { Seam } from "../stage/peephole/tear";
+import { cutHalf, flatTear as tear, flecks, makeKit, shadeHalf, type TearHooks, type TearKit } from "./paperRip";
 import { peelSheet, readySheet, type Sheet, type SheetRect } from "./paperTurn";
 
 /** The page's grain tile, for the back of a turning sheet. */
@@ -40,6 +41,7 @@ function shoot(root: HTMLElement) {
 export function forget() {
   shot = null;
   ready = null;
+  kit = null;
 }
 /** ...and have it again by the next idle moment (after a page turn). */
 export function retake(root: HTMLElement) {
@@ -90,313 +92,58 @@ export function peel(root: HTMLElement, rect: SheetRect, onFrame?: (ms: number) 
   return peelSheet(sheet, root, { onFrame, scrub });
 }
 
-/**
- * The tear throws off loose fibres: small flecks of paper leave the seam as
- * it opens, drift a little way with a slow turn, and are gone in a second.
- * White on white they barely show; over the world in the gap, and by their
- * own small shadows, they do.
- */
-export function flecks(seam: Seam, rand: () => number = Math.random) {
-  const c = document.createElement("canvas");
-  const dpr = Math.min(2, devicePixelRatio || 1);
-  c.width = Math.round(innerWidth * dpr);
-  c.height = Math.round(innerHeight * dpr);
-  c.setAttribute("aria-hidden", "true");
-  c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none";
-  const x = c.getContext("2d");
-  if (!x) return;
-  const reach = Math.max(-seam.sMin, seam.sMax);
-  const bits = Array.from({ length: 34 }, () => {
-    const s = seam.sMin + (seam.sMax - seam.sMin) * rand();
-    const side = rand() < 0.5 ? -1 : 1;
-    const out = side * (30 + 110 * rand());
-    const along = (rand() - 0.5) * 60;
-    return {
-      at: (Math.abs(s) / reach) * 0.42,
-      x: seam.origin.x + seam.dir.x * s + seam.normal.x * side * 4,
-      y: seam.origin.y + seam.dir.y * s + seam.normal.y * side * 4,
-      vx: seam.normal.x * out + seam.dir.x * along,
-      vy: seam.normal.y * out + seam.dir.y * along - 20,
-      spin: (rand() - 0.5) * 9,
-      a: rand() * 6.28,
-      w: 1.5 + 4.5 * rand() * rand(),
-      h: 0.8 + 1.6 * rand(),
-      life: 0.7 + 0.8 * rand(),
-    };
+/* ------------------------------------------------------------ the tear */
+
+/** The tear through the "o", made ahead of the press (paperRip.ts): the
+ * seam, the sky and both halves, for the page as the window shows it now.
+ * Only while a flat tear can still happen: once the world is armed the page
+ * tears in WebGL and this is let go. */
+let kit: { key: string; tear: TearKit } | null = null;
+/** The rip's natural direction (controller.ts AUTO_DIR): what a press gets. */
+const TEAR_ANGLE = 0.42;
+/** Where the controller will put the seam for the letter in `b`. */
+function tearPoint(b: Element) {
+  const r = b.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height * 0.62, seen: r.bottom > 0 && r.top < innerHeight };
+}
+function prepareTear(root: HTMLElement, still: boolean) {
+  const key = shotKey();
+  if (still || usePeephole.getState().armed || peephole.env?.webgl === false) return;
+  const letter = root.querySelector(".loose-letter");
+  if (!letter || shot?.key !== key) return;
+  if (kit?.key !== key) {
+    const at = tearPoint(letter);
+    if (!at.seen) return;
+    kit = { key, tear: makeKit(shot, at, TEAR_ANGLE, true) };
+  }
+  // One step per idle moment (a half's shadow, then its paper): each is a
+  // few milliseconds of drawing, none of them a long task.
+  const mine = kit;
+  const { halves, drafts } = mine.tear;
+  const side = halves[0] ? (halves[1] ? 0 : -1) : 1;
+  if (!side) return;
+  whenIdle(() => {
+    if (kit !== mine || shot?.key !== mine.key) return;
+    if (drafts[side === 1 ? 0 : 1]) cutHalf(mine.tear, shot, side);
+    else shadeHalf(mine.tear, side);
+    prepareTear(root, still);
   });
-  document.body.appendChild(c);
-  const t0 = performance.now();
-  const frame = (now: number) => {
-    const t = (now - t0) / 1000;
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.clearRect(0, 0, innerWidth, innerHeight);
-    let alive = false;
-    for (const b of bits) {
-      const age = t - b.at;
-      if (age < 0) {
-        alive = true;
-        continue;
-      }
-      if (age > b.life) continue;
-      alive = true;
-      // Air takes the speed off; a fleck falls slowly.
-      const k = (1 - Math.exp(-3.2 * age)) / 3.2;
-      const px = b.x + b.vx * k;
-      const py = b.y + b.vy * k + 55 * age * age;
-      const fade = Math.min(1, (b.life - age) / 0.35);
-      for (const [dx, dy, style] of [
-        [1.5, 2.5, `rgba(${INK},${(0.22 * fade).toFixed(3)})`],
-        [0, 0, `rgba(253,252,248,${fade.toFixed(3)})`],
-      ] as const) {
-        x.save();
-        x.translate(px + dx, py + dy);
-        x.rotate(b.a + b.spin * age);
-        x.fillStyle = style;
-        x.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-        x.restore();
-      }
-    }
-    if (alive) requestAnimationFrame(frame);
-    else c.remove();
-  };
-  requestAnimationFrame(frame);
 }
 
-/** Seconds: the crack runs from the "o" to the edges; then, once the world
- * is there, the halves leave. */
-const CRACK = 0.24;
-const LEAVE = 0.6;
-
 /**
- * The tear when the world is not up yet (controller.ts `startFlat`): it has
- * to answer the press now, so it is done here, flat, from the picture of the
- * page. A crack runs out from the "o" along a ragged seam, opening onto the
- * sky; the two halves ease apart, slowly, for as long as the world takes
- * (nothing else is shown: no loading screen); the moment it is `ready` the
- * controller is told to `enter` and the halves slide off the screen with
- * their shadows, the world coming up in the gap. The first frame is drawn
- * before this returns.
+ * The tear when the world is not up yet (controller.ts `startFlat`): flat,
+ * from the picture of the page, with what was made ahead of the press if it
+ * still fits (same window, same scroll, the letter where it was).
  */
-export function flatTear(
-  root: HTMLElement,
-  at: { x: number; y: number },
-  angle: number,
-  hooks: { ready: () => boolean; enter: () => void },
-) {
+export function flatTear(root: HTMLElement, at: { x: number; y: number }, angle: number, hooks: TearHooks) {
   const pic = shoot(root);
-  const W = innerWidth;
-  const H = innerHeight;
-  const dpr = Math.min(pic.dpr, Math.sqrt(1_800_000 / (W * H)));
-  const make = () => {
-    const c = document.createElement("canvas");
-    c.width = Math.round(W * dpr);
-    c.height = Math.round(H * dpr);
-    return c;
-  };
-  const view = make();
-  const ctx = view.getContext("2d");
-  if (!ctx) return false;
-  view.setAttribute("aria-hidden", "true");
-  // Over the world's loading mark (z 4), which shows through the gap.
-  view.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none";
-  const seam = buildSeam({
-    origin: at,
-    dir: { x: Math.cos(angle), y: Math.sin(angle) },
-    width: W,
-    height: H,
-    rim: 10,
-    seed: (Math.random() * 1e9) | 0,
-    amplitude: Math.max(7, Math.min(16, Math.min(W, H) * 0.016)),
-  });
-  const { origin: o, dir: d, normal: n } = seam;
-  /** The seam from s = a to b, pushed `off` px along its normal. */
-  const trace = (x: CanvasRenderingContext2D, a: number, b: number, off: (s: number) => number, move: boolean) => {
-    const steps = Math.max(2, Math.ceil(Math.abs(b - a) / 5));
-    for (let i = 0; i <= steps; i++) {
-      const sv = a + ((b - a) * i) / steps;
-      const t = seamOffset(seam, sv) + off(sv);
-      const px = o.x + d.x * sv + n.x * t;
-      const py = o.y + d.y * sv + n.y * t;
-      if (i === 0 && move) x.moveTo(px, py);
-      else x.lineTo(px, py);
-    }
-  };
-  /** One half of the page on its own canvas, its torn edge fibrous. */
-  const half = (side: 1 | -1) => {
-    const c = make();
-    const x = c.getContext("2d")!;
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.beginPath();
-    trace(x, seam.sMin, seam.sMax, () => 0, true);
-    const far = 3 * (W + H);
-    // ...and everything on this side of it, out past the window's corners.
-    x.lineTo(o.x + d.x * far, o.y + d.y * far);
-    x.lineTo(o.x + d.x * far + n.x * side * far, o.y + d.y * far + n.y * side * far);
-    x.lineTo(o.x - d.x * far + n.x * side * far, o.y - d.y * far + n.y * side * far);
-    x.lineTo(o.x - d.x * far, o.y - d.y * far);
-    x.closePath();
-    x.save();
-    x.clip();
-    x.drawImage(pic.page, 0, 0, W, H);
-    x.restore();
-    // The torn face: a pale, slightly ragged lip, and the dark behind it.
-    x.lineJoin = "round";
-    x.beginPath();
-    trace(x, seam.sMin, seam.sMax, (sv) => side * (1.2 + 0.9 * Math.sin(sv * 1.7)), true);
-    x.strokeStyle = "rgba(253,252,248,0.95)";
-    x.lineWidth = 2.6;
-    x.stroke();
-    x.beginPath();
-    trace(x, seam.sMin, seam.sMax, () => side * 3.6, true);
-    x.strokeStyle = `rgba(${INK},0.1)`;
-    x.lineWidth = 1.6;
-    x.stroke();
-    return c;
-  };
-  let halves: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
-  const reachA = -seam.sMin;
-  const reachB = seam.sMax;
-  // Behind the paper: the world's sky, not a blank. The horizon colour for
-  // this hour (--sky, set before first paint) deepening to blue overhead,
-  // with a few soft clouds; painted small, once, and stretched. It fades
-  // out as the real world comes up (drawHalves).
-  const sky = document.createElement("canvas");
-  sky.width = 96;
-  sky.height = 96;
-  const sx = sky.getContext("2d");
-  if (sx) {
-    const low = getComputedStyle(document.documentElement).getPropertyValue("--sky").trim() || "#dce5c7";
-    // The horizon colour as numbers (whatever notation --sky is in).
-    sx.fillStyle = low;
-    sx.fillRect(0, 0, 1, 1);
-    const [r, gr, b] = sx.getImageData(0, 0, 1, 1).data;
-    const toward = (k: number, tr: number, tg: number, tb: number) =>
-      `rgb(${Math.round(r * k + tr * (1 - k))},${Math.round(gr * k + tg * (1 - k))},${Math.round(b * k + tb * (1 - k))})`;
-    const g = sx.createLinearGradient(0, 0, 0, 96);
-    g.addColorStop(0, toward(0.3, 63, 111, 184));
-    g.addColorStop(0.55, toward(0.62, 126, 163, 216));
-    g.addColorStop(1, low);
-    sx.fillStyle = g;
-    sx.fillRect(0, 0, 96, 96);
-    for (const [cx, cy, rx, ry, a] of [
-      [22, 30, 20, 5, 0.5],
-      [64, 20, 26, 6, 0.4],
-      [78, 46, 18, 4, 0.34],
-      [36, 54, 22, 4, 0.28],
-    ]) {
-      const c = sx.createRadialGradient(cx, cy, 0, cx, cy, rx);
-      c.addColorStop(0, `rgba(255,255,255,${a})`);
-      c.addColorStop(1, "rgba(255,255,255,0)");
-      sx.save();
-      sx.translate(0, cy);
-      sx.scale(1, ry / rx);
-      sx.translate(0, -cy);
-      sx.fillStyle = c;
-      sx.fillRect(cx - rx, cy - rx, 2 * rx, 2 * rx);
-      sx.restore();
-    }
-  }
-  const paintSky = (alpha: number) => {
-    if (alpha <= 0) return;
-    ctx.globalAlpha = alpha;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(sky, 0, 0, W, H);
-    ctx.globalAlpha = 1;
-  };
-  /** The crack at progress f (0..1): the page whole, a lens cut along the seam. */
-  const drawCrack = (f0: number) => {
-    const f = 1 - (1 - Math.min(1, f0)) ** 2.4;
-    const a = -(seam.rim + (reachA - seam.rim) * f);
-    const b = seam.rim + (reachB - seam.rim) * Math.max(0, f * 1.08 - 0.08);
-    const wide = (sv: number) => (2 + 6 * f) * Math.sqrt(Math.max(0, 1 - Math.abs(sv) / (sv < 0 ? -a : b)));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(pic.page, 0, 0, W, H);
-    ctx.beginPath();
-    trace(ctx, a, b, wide, true);
-    trace(ctx, b, a, (sv) => -wide(sv), false);
-    ctx.closePath();
-    // The sky shows in the lens: painted under the page, through the cut.
-    ctx.save();
-    ctx.clip();
-    paintSky(1);
-    ctx.restore();
-    ctx.strokeStyle = "rgba(253,252,248,0.9)";
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-  };
-  /** The halves apart by v (0 = just torn, 1 = off the screen), over the
-   * painted sky at `skyA` (it gives way to the world as the halves leave). */
-  const drawHalves = (v: number, skyA = 1) => {
-    if (!halves) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    paintSky(skyA);
-    const far = 8 + v * (Math.hypot(W, H) * 0.62);
-    ctx.shadowColor = `rgba(${INK},0.38)`;
-    ctx.shadowBlur = 22 * dpr;
-    ctx.shadowOffsetX = 4 * dpr;
-    ctx.shadowOffsetY = 8 * dpr;
-    for (const side of [1, -1] as const) {
-      ctx.save();
-      ctx.translate(o.x + n.x * side * far, o.y + n.y * side * far);
-      ctx.rotate(side * 0.11 * v);
-      ctx.translate(-o.x, -o.y);
-      ctx.drawImage(halves[side === 1 ? 0 : 1], 0, 0, W, H);
-      ctx.restore();
-    }
-    ctx.shadowColor = "transparent";
-  };
-  /** Waiting for the world: the halves creep apart, never far. */
-  const creep = (seconds: number) => 0.05 * (1 - Math.exp(-seconds / 1.4));
-  drawCrack(0);
-  document.body.appendChild(view);
-  performance.mark?.("rip-first-draw");
-  // QA: `window.__ripScrub` takes over the clock: set(crack 0..1, waited
-  // seconds, leave 0..1) draws one frame; leave ≥ 1 ends it.
-  const scrub = (window as { __ripScrub?: (set: (crack: number, waited: number, leave: number) => void) => void }).__ripScrub;
-  if (scrub) {
-    scrub((crack, waited, leave) => {
-      halves ??= [half(1), half(-1)];
-      if (leave >= 1) return view.remove();
-      if (crack < 1) return drawCrack(crack);
-      const v0 = creep(waited);
-      drawHalves(v0 + (1 - v0) * leave ** 2.1, 1 - leave);
-    });
-    return true;
-  }
-  flecks(seam);
-  let start = 0;
-  let frames = 0;
-  let left = -1;
-  let v0 = 0;
-  const frame = (now: number) => {
-    if (!start) {
-      start = now;
-      performance.mark?.("rip-first-frame");
-    }
-    const t = (now - start) / 1000;
-    // The halves are cut out during the crack, off the first frames.
-    if (!halves && ++frames >= 3) halves = [half(1), half(-1)];
-    const t0 = performance.now();
-    if (t < CRACK || !halves) drawCrack(t / CRACK);
-    else if (left < 0) {
-      v0 = creep(t - CRACK);
-      drawHalves(v0);
-      if (hooks.ready()) {
-        left = t;
-        hooks.enter();
-      }
-    } else {
-      const u = (t - left) / LEAVE;
-      if (u >= 1) return view.remove();
-      drawHalves(v0 + (1 - v0) * u ** 2.1, 1 - u);
-    }
-    (window as { __ripCosts?: number[] }).__ripCosts?.push(performance.now() - t0);
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
-  return true;
+  const made = kit?.key === pic.key && kit.tear.angle === angle && Math.hypot(kit.tear.at.x - at.x, kit.tear.at.y - at.y) < 24 ? kit.tear : null;
+  const whole = !!made?.halves[0] && !!made.halves[1];
+  const torn = tear(made ?? makeKit(pic, at, angle, false), pic, hooks, whole);
+  // The picture is spent (it is the tearing page now), and so is the kit.
+  kit = null;
+  if (torn && whole) shot = null;
+  return torn;
 }
 
 /** Light from the upper left, as on the torn sheet (paperShader.ts). */
@@ -734,14 +481,28 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
   }
   // The picture of the page is kept ready (taken in idle time, and again
   // after a scroll or a resize): a press on the "o" must not wait for it.
+  // So is the tear itself (prepareTear): the press only has to start it.
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let refresh = 0;
   const keep = () => {
     window.clearTimeout(refresh);
-    refresh = window.setTimeout(() => whenIdle(() => shoot(root)), 220);
+    refresh = window.setTimeout(
+      () =>
+        whenIdle(() => {
+          shoot(root);
+          whenIdle(() => prepareTear(root, still));
+        }),
+      220,
+    );
   };
   keep();
   peephole.setFlatTear((at, angle, hooks) => flatTear(root, at, angle, hooks));
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Armed, the page tears in WebGL: the flat tear's canvases are let go
+  // (after the stage has had time to fade up; until then a press is flat).
+  let letGo = 0;
+  const unarm = usePeephole.subscribe((s, prev) => {
+    if (s.armed && !prev.armed) letGo = window.setTimeout(() => (kit = null), 2500);
+  });
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   canvas.setAttribute("data-paper-skip", "");
@@ -866,6 +627,9 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     window.removeEventListener("paper-tear", onTear);
     window.removeEventListener("resize", keep);
     window.clearTimeout(refresh);
+    window.clearTimeout(letGo);
+    unarm();
+    kit = null;
     peephole.setFlatTear(null);
     document.documentElement.removeEventListener("pointerleave", leave);
     cancelAnimationFrame(raf);

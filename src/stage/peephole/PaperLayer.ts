@@ -220,6 +220,7 @@ export class PaperLayer {
   }
 
   private frame: PaperFrame = IDLE_FRAME;
+  private size = new THREE.Vector2();
   update(f: PaperFrame) {
     this.frame = f;
     const u = this.material.uniforms;
@@ -245,7 +246,7 @@ export class PaperLayer {
     if (f.mode === "off" || !this.raster) return;
     const u = this.material.uniforms;
     const prevScissor = gl.getScissorTest();
-    const size = gl.getSize(new THREE.Vector2());
+    const size = gl.getSize(this.size);
     gl.setViewport(0, 0, size.x, size.y);
     if (f.mode === "counter") {
       const b = this.glyphBox;

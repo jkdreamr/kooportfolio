@@ -36,7 +36,6 @@ import {
   curlClearAxis,
   easeOutCubic,
   tearFronts,
-  toSeamFrame,
   type Seam,
 } from "./tear";
 
@@ -643,6 +642,9 @@ export class PeepholeController {
     this.sheetFrames = 0;
     useStage.getState().setMode("peek");
     usePeephole.setState({ phase: "peek" });
+    // The first frame of the pluck is asked for now: at rest the stage only
+    // draws on demand, and its switch to drawing every frame is a render away.
+    this.invalidate?.();
   }
 
   private onCommit() {
@@ -981,18 +983,27 @@ export class PeepholeController {
     return R;
   }
 
+  /** How far each flap reaches from the seam (for the peel's end), worked
+   * out once per seam and window size, not every frame of the tear. */
+  private reach = { seam: null as Seam | null, w: 0, h: 0, plus: 0, minus: 0 };
   private flapReach(side: 1 | -1) {
     const seam = this.seam!;
-    let m = 0;
-    for (const p of [
-      { x: 0, y: 0 },
-      { x: innerWidth, y: 0 },
-      { x: 0, y: innerHeight },
-      { x: innerWidth, y: innerHeight },
-    ]) {
-      m = Math.max(m, side * toSeamFrame(seam, p).t);
+    const r = this.reach;
+    if (r.seam !== seam || r.w !== innerWidth || r.h !== innerHeight) {
+      r.seam = seam;
+      r.w = innerWidth;
+      r.h = innerHeight;
+      r.plus = 0;
+      r.minus = 0;
+      for (let i = 0; i < 4; i++) {
+        const dx = (i & 1 ? r.w : 0) - seam.origin.x;
+        const dy = (i & 2 ? r.h : 0) - seam.origin.y;
+        const t = dx * seam.normal.x + dy * seam.normal.y;
+        r.plus = Math.max(r.plus, t);
+        r.minus = Math.max(r.minus, -t);
+      }
     }
-    return m + 30;
+    return (side === 1 ? r.plus : r.minus) + 30;
   }
 
   private tearTick(dt: number) {
@@ -1010,35 +1021,57 @@ export class PeepholeController {
     }
   }
 
+  /** The one frame handed to the sink, rewritten each tick (the sink reads
+   * it within the tick; nothing is allocated per frame of the rip). */
+  private out: PaperFrameOut = {
+    mode: "off",
+    letterX: 0,
+    letterY: 0,
+    angle: 0,
+    scale: 1,
+    pullX: 0,
+    pullY: 0,
+    tension: 0,
+    relax: 1,
+    holeOpen: 0,
+    gap: 0,
+    fronts: { back: 0, front: 0 },
+    creaseFronts: { back: 0, front: 0 },
+    crease: 0,
+    axisPlus: -1e5,
+    axisMinus: -1e5,
+    curlR: 60,
+  };
   private frameOut(): PaperFrameOut {
     const sim = this.sim;
-    const base: PaperFrameOut = {
-      mode: "off",
-      letterX: sim.x * VISUAL,
-      letterY: sim.y * VISUAL,
-      angle: sim.angle,
-      scale: this.letterScale(),
-      pullX: sim.px * VISUAL,
-      pullY: sim.py * VISUAL,
-      tension: sim.tension,
-      relax: 1,
-      // The counter opens only through the crack: a wobble shows paper,
-      // never a clean window onto the world.
-      holeOpen:
-        this.phase === "rest"
-          ? 0
-          : this.phase === "peek"
-            ? this.counterOpen * smoothstep(0.004, 0.06, sim.crack)
-            : this.counterOpen,
-      gap: 0,
-      fronts: { back: 0, front: 0 },
-      creaseFronts: { back: 0, front: 0 },
-      crease: 0,
-      // No peel before the commit: the fold sits far outside the paper.
-      axisPlus: -1e5,
-      axisMinus: -1e5,
-      curlR: this.curl(),
-    };
+    const base = this.out;
+    base.mode = "off";
+    base.letterX = sim.x * VISUAL;
+    base.letterY = sim.y * VISUAL;
+    base.angle = sim.angle;
+    base.scale = this.letterScale();
+    base.pullX = sim.px * VISUAL;
+    base.pullY = sim.py * VISUAL;
+    base.tension = sim.tension;
+    base.relax = 1;
+    // The counter opens only through the crack: a wobble shows paper,
+    // never a clean window onto the world.
+    base.holeOpen =
+      this.phase === "rest"
+        ? 0
+        : this.phase === "peek"
+          ? this.counterOpen * smoothstep(0.004, 0.06, sim.crack)
+          : this.counterOpen;
+    base.gap = 0;
+    base.fronts.back = 0;
+    base.fronts.front = 0;
+    base.creaseFronts.back = 0;
+    base.creaseFronts.front = 0;
+    base.crease = 0;
+    // No peel before the commit: the fold sits far outside the paper.
+    base.axisPlus = -1e5;
+    base.axisMinus = -1e5;
+    base.curlR = this.curl();
     if (!this.armedFlag || !this.raster) return base;
     if (this.phase === "rest") {
       if (this.returning) return base;
@@ -1051,26 +1084,30 @@ export class PeepholeController {
     if (seam) {
       const crack = crackFronts(seam, sim.crack, sim.L);
       const gap = sim.crack * (1.5 + 5 * sim.crack);
-      base.creaseFronts = crackFronts(seam, sim.crease, sim.L);
+      const crease = crackFronts(seam, sim.crease, sim.L);
+      base.creaseFronts.back = crease.back;
+      base.creaseFronts.front = crease.front;
       base.crease = smoothstep(0, 0.25, sim.crease) * (1 - sim.crack);
       if (this.phase === "rest" || this.phase === "peek") {
-        base.fronts = sim.crack > 0.004 ? crack : { back: 0, front: 0 };
+        if (sim.crack > 0.004) {
+          base.fronts.back = crack.back;
+          base.fronts.front = crack.front;
+        }
         base.gap = gap;
       } else {
         const t = this.tearT;
         base.tension = sim.tension * (1 - smoothstep(0.1, 0.8, t));
         const full = tearFronts(seam, clamp(t / TIMELINE.seam, 0, 1));
-        base.fronts = { back: Math.min(full.back, crack.back), front: Math.max(full.front, crack.front) };
+        base.fronts.back = Math.min(full.back, crack.back);
+        base.fronts.front = Math.max(full.front, crack.front);
         base.gap = gap + 12 * easeOutCubic(clamp(t / 0.55, 0, 1));
         const R = base.curlR;
         const endPlus = curlClearAxis(this.flapReach(1), R) * 1.18;
         const endMinus = curlClearAxis(this.flapReach(-1), R) * 1.18;
         const uPlus = clamp((t - TIMELINE.curlStart) / TIMELINE.curl, 0, 1);
         const uMinus = clamp((t - TIMELINE.curlStart - 0.07) / TIMELINE.curl, 0, 1);
-        // Peel: slow lift, then the sheet rolls away and accelerates off.
-        const ease = (u: number) => (u < 0.35 ? 0.5 * (u / 0.35) ** 2 * 0.35 : 0.175 + (u - 0.35) * (0.825 / 0.65));
-        base.axisPlus = -R * 0.6 + (endPlus + R * 0.6) * ease(uPlus);
-        base.axisMinus = -R * 0.6 + (endMinus + R * 0.6) * ease(uMinus);
+        base.axisPlus = -R * 0.6 + (endPlus + R * 0.6) * peelEase(uPlus);
+        base.axisMinus = -R * 0.6 + (endMinus + R * 0.6) * peelEase(uMinus);
       }
     }
     return base;
@@ -1103,6 +1140,11 @@ export class PeepholeController {
 function whenIdle(cb: () => void, timeout: number) {
   if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(cb, { timeout });
   else setTimeout(cb, 60);
+}
+
+/** Peel: slow lift, then the sheet rolls away and accelerates off. */
+function peelEase(u: number) {
+  return u < 0.35 ? 0.5 * (u / 0.35) ** 2 * 0.35 : 0.175 + (u - 0.35) * (0.825 / 0.65);
 }
 
 function angleDelta(a: number, b: number) {
