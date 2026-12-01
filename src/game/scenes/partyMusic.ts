@@ -208,18 +208,18 @@ export const partyPlaying = () => party !== null;
 /* ---------------------------------------- the house's background player */
 /*
  * On entry the owner's YouTube playlist starts by itself (official IFrame
- * Player API) and keeps playing the whole time you are in the house. A small
- * chip bottom-left shows it; collapsing only shrinks the wrapper (the iframe
- * stays mounted, never display:none) so the music keeps going. If the browser
- * blocks autoplay, the chip shows a "Play party music" button for one tap.
- * Leaving the house removes it. While it is on, the game's music is held down.
+ * Player API) and keeps playing the whole time you are in the house. The
+ * player is mounted off-screen and invisible (never display:none, so it keeps
+ * playing). If the browser blocks autoplay, the first pointer or key press
+ * anywhere starts it. Leaving the house removes it. While it is on, the game's
+ * music is held down.
  */
 type YTPlayer = { playVideo(): void; getPlayerState(): number; destroy(): void };
 type YTApi = { Player: new (el: HTMLElement, o: Record<string, unknown>) => YTPlayer };
 let api: Promise<YTApi> | null = null;
-let dock: HTMLElement | null = null;
+let wrap: HTMLElement | null = null;
 let controller: YTPlayer | null = null;
-let reveal: (() => void) | null = null;
+let unlock: (() => void) | null = null;
 
 const hold = (on: boolean) =>
   window.dispatchEvent(new CustomEvent("stage-audio-hold", { detail: { source: "kappa-party", on } }));
@@ -237,56 +237,62 @@ function youtubeApi() {
   return api;
 }
 
-/** The record cabinet: just shows the background player (no second one). */
+/** Until the first gesture, starts the player on the next pointer or key press. */
+function armGesture(p: YTPlayer) {
+  if (unlock) return;
+  const opts = { capture: true, once: true } as const;
+  const go = () => {
+    unlock?.();
+    try {
+      p.playVideo();
+    } catch {
+      /* Player gone. */
+    }
+  };
+  window.addEventListener("pointerdown", go, opts);
+  window.addEventListener("keydown", go, opts);
+  unlock = () => {
+    unlock = null;
+    window.removeEventListener("pointerdown", go, true);
+    window.removeEventListener("keydown", go, true);
+  };
+}
+
+/** The record cabinet: plays the background player (no second one). */
 export function partyEmbed(cabinet: { on: boolean; dirty: boolean }) {
   if (!cabinet.on) return;
-  reveal?.();
+  try {
+    controller?.playVideo();
+  } catch {
+    /* Player not ready yet. */
+  }
   cabinet.on = false;
   cabinet.dirty = true;
 }
 
 export function partyAuto(on: boolean) {
   if (!on) {
+    unlock?.();
     try {
       controller?.destroy();
     } catch {
       /* Already gone. */
     }
     controller = null;
-    reveal = null;
-    dock?.remove();
-    if (dock) hold(false);
-    dock = null;
+    wrap?.remove();
+    if (wrap) hold(false);
+    wrap = null;
     return;
   }
-  if (dock) return;
-  const mine = (dock = el("aside", { className: "game-modal kappa-party" }, "position:fixed;z-index:55;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));box-sizing:border-box;padding:6px;display:grid;gap:4px;font:600 13px var(--font-ui,system-ui,sans-serif)"));
-  dock.setAttribute("aria-label", "Kappa Sigma party music");
-  // Only events aimed at the widget are its own; WASD elsewhere still walks.
-  for (const type of ["pointerdown", "keydown", "wheel"]) dock.addEventListener(type, (e) => e.stopPropagation());
-  // Collapsed: 1px wrapper, clipped, iframe still mounted and playing.
-  const player = el("div", {}, "overflow:hidden;border-radius:10px;width:1px;height:1px;opacity:0.01");
+  if (wrap) return;
+  const mine = (wrap = el("div", {}, "position:fixed;left:-9999px;top:0;width:200px;height:200px;opacity:0;pointer-events:none"));
+  wrap.setAttribute("aria-hidden", "true");
   const mount = el("div", {});
-  player.append(mount);
-  const row = el("div", {}, "display:flex;gap:6px;align-items:center;justify-content:flex-end");
-  const playBtn = el("button", { type: "button", textContent: "▶ Play party music", hidden: true }, "min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--glass-accent-border,#8ba275);background:var(--glass-accent,#4c6d42);color:var(--glass-accent-ink,#fff8e1);font:inherit;cursor:pointer");
-  const toggle = el("button", { type: "button", textContent: "♪ Party music" }, "min-height:36px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer");
-  let open = false;
-  const show = (v: boolean) => {
-    open = v;
-    player.style.cssText = v
-      ? "overflow:hidden;border-radius:10px;width:min(300px,calc(100vw - 36px));height:170px"
-      : "overflow:hidden;border-radius:10px;width:1px;height:1px;opacity:0.01";
-    toggle.textContent = v ? "Hide player" : "♪ Party music";
-  };
-  toggle.onclick = () => show(!open);
-  reveal = () => show(true);
-  row.append(playBtn, toggle);
-  dock.append(player, row);
-  (document.querySelector(".game-shell") ?? document.body).append(dock);
+  wrap.append(mount);
+  (document.querySelector(".game-shell") ?? document.body).append(wrap);
   hold(true);
   void youtubeApi().then((yt) => {
-    if (dock !== mine) return;
+    if (wrap !== mine) return;
     const p: YTPlayer = new yt.Player(mount, {
       host: "https://www.youtube-nocookie.com",
       width: "100%",
@@ -294,25 +300,21 @@ export function partyAuto(on: boolean) {
       playerVars: { listType: "playlist", list: KAPPA_YOUTUBE_PLAYLIST, autoplay: 1, playsinline: 1, loop: 1 },
       events: {
         onReady: (e: { target: YTPlayer }) => {
-          if (dock !== mine) return;
+          if (wrap !== mine) return;
           e.target.playVideo();
           setTimeout(() => {
             // Playing (1) or buffering (3) means autoplay worked.
-            if (dock !== mine) return;
+            if (wrap !== mine) return;
             const state = p.getPlayerState();
-            if (state !== 1 && state !== 3) playBtn.hidden = false;
+            if (state !== 1 && state !== 3) armGesture(p);
           }, 2000);
         },
         onStateChange: (e: { data: number }) => {
-          if (e.data === 1) playBtn.hidden = true;
+          if (e.data === 1) unlock?.();
         },
       },
     });
     controller = p;
-    playBtn.onclick = () => {
-      p.playVideo();
-      playBtn.hidden = true;
-    };
-    player.querySelector("iframe")?.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+    mount.querySelector("iframe")?.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
   });
 }
