@@ -108,7 +108,7 @@ function EngineUnavailable({ onRetry }: { onRetry: () => void }) {
 /** After the page's load event, before the world is fetched unasked. */
 const IDLE_PRELOAD_MS = 1500;
 
-export function Stage({ play }: { play: boolean }) {
+export function Stage({ play, preloadIdle = !play }: { play: boolean; preloadIdle?: boolean }) {
   const [engine, setEngine] = useState<EngineModule | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -162,7 +162,7 @@ export function Stage({ play }: { play: boolean }) {
         else if (alive) peephole.preload();
       }, IDLE_PRELOAD_MS);
     };
-    if (peephole.policy?.preloadAtIdle && attempt === 0) {
+    if (preloadIdle && peephole.policy?.preloadAtIdle && attempt === 0) {
       if (document.readyState === "complete") soon();
       else window.addEventListener("load", soon, { once: true });
     }
@@ -172,7 +172,7 @@ export function Stage({ play }: { play: boolean }) {
       window.removeEventListener("load", soon);
       stop();
     };
-  }, [play, attempt]);
+  }, [play, preloadIdle, attempt]);
 
   // A lazy chunk inside the engine failed to preload (usually a deploy
   // replaced it). Outside the game, reload once for fresh chunk names;

@@ -71,11 +71,23 @@ describe("worker contract", () => {
     expect(allowed.headers.get("Access-Control-Allow-Headers")).toContain("Authorization");
     const preview = await preflight("https://kooportfolio-git-x-preview.vercel.app", "/api/booth");
     expect(preview.headers.get("Access-Control-Allow-Origin")).toBe("https://kooportfolio-git-x-preview.vercel.app");
+    const httpPreview = await preflight("http://kooportfolio-git-x-preview.vercel.app", "/api/booth");
+    expect(httpPreview.headers.get("Access-Control-Allow-Origin")).toBeNull();
     const other = await preflight("https://elsewhere.example");
     expect(other.headers.get("Access-Control-Allow-Origin")).toBeNull();
     // A write from an origin that is not allowed never lands.
     const post = await worker.fetch(client(writingPostRequest(draft, ids(), API), undefined, "https://elsewhere.example"), env);
     expect(post.status).toBe(403);
+    // POST /api/booth also requires an allowed Origin header.
+    const noOriginBooth = await worker.fetch(
+      new Request(`${API}/api/booth`, {
+        method: "POST",
+        headers: { "Content-Type": "image/jpeg" },
+        body: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]),
+      }),
+      env,
+    );
+    expect(noOriginBooth.status).toBe(403);
   });
 
   it("answers unknown paths with JSON 404, never the old 503 stub", async () => {

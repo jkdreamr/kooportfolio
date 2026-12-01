@@ -19,6 +19,8 @@ export type VisitEnvironment = {
   saveData: boolean;
   /** navigator.connection.effectiveType, if known. */
   effectiveType?: string;
+  /** navigator.connection.downlink (Mbps), if known. */
+  downlink?: number;
   /** Has a game save or has entered before. */
   returning: boolean;
   webgl: boolean;
@@ -46,8 +48,10 @@ export type VisitPolicy = {
 };
 
 export function visitPolicy(env: VisitEnvironment): VisitPolicy {
+  const slowDownlink = typeof env.downlink === "number" && env.downlink > 0 && env.downlink < 2.5;
   return {
-    preloadAtIdle: env.webgl && !env.saveData && !/(^|-)[23]g$/.test(env.effectiveType ?? ""),
+    preloadAtIdle:
+      env.webgl && !env.saveData && !/(^|-)[23]g$/.test(env.effectiveType ?? "") && !slowDownlink,
     physical: !env.reducedMotion,
     instantCounter: env.returning,
     pullScale: env.returning ? 0.6 : 1,
@@ -57,7 +61,7 @@ export function visitPolicy(env: VisitEnvironment): VisitPolicy {
   };
 }
 
-type ConnectionLike = { saveData?: boolean; effectiveType?: string };
+type ConnectionLike = { saveData?: boolean; effectiveType?: string; downlink?: number };
 
 /** API presence only, the same check the game makes. A throwaway probe
  * context cost a second WebGL context (and a lost one) on every load; a real
@@ -86,6 +90,7 @@ export function readEnvironment(): VisitEnvironment {
     reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
     saveData: !!nav.connection?.saveData,
     effectiveType: nav.connection?.effectiveType,
+    downlink: nav.connection?.downlink,
     returning,
     webgl: hasWebGL(),
   };

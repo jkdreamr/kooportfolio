@@ -268,15 +268,18 @@ describe("vercel.json (A4)", () => {
   it("sends the security headers everywhere and keeps the camera for the photo booth", () => {
     for (const path of ["/", "/play", "/assets/x.js"]) {
       expect(header(path, "X-Content-Type-Options")).toBe("nosniff");
+      expect(header(path, "X-Frame-Options")).toBe("SAMEORIGIN");
+      expect(header(path, "Strict-Transport-Security")).toBe("max-age=31536000; includeSubDomains");
       expect(header(path, "Referrer-Policy")).toBe("strict-origin-when-cross-origin");
       expect(header(path, "Permissions-Policy")).toBe("camera=(self), microphone=(), geolocation=()");
     }
   });
   it("blocks nothing the game embeds or calls cross-origin", () => {
     // Music players (SoundCloud, Spotify, YouTube iframes) and the Worker on
-    // *.workers.dev must keep working: no framing, isolation or CSP headers.
+    // *.workers.dev must keep working: no restrictive CSP or isolation headers.
+    // (X-Frame-Options: SAMEORIGIN only prevents others framing this site.)
     const keys = config.headers.flatMap((h) => h.headers ?? []).map((h) => h.key.toLowerCase());
-    for (const banned of ["content-security-policy", "x-frame-options", "cross-origin-embedder-policy", "cross-origin-opener-policy"])
+    for (const banned of ["content-security-policy", "cross-origin-embedder-policy", "cross-origin-opener-policy"])
       expect(keys).not.toContain(banned);
   });
 });

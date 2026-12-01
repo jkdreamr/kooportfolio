@@ -119,7 +119,7 @@ describe("photo wall", () => {
     expect(
       visitors.every(
         ({ visitor_hash }) =>
-          typeof visitor_hash === "string" && visitor_hash.length === 44,
+          typeof visitor_hash === "string" && /^[a-f0-9]{64}$/.test(visitor_hash),
       ),
     ).toBe(true);
     sqlite.exec("UPDATE booth_post_limits SET posted_at = 0");

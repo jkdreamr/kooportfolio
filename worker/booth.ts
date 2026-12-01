@@ -10,7 +10,7 @@ import { POST_COOLDOWN_MS } from "../src/shared/writing";
 import { isAllowedOrigin, type CorsEnv } from "./cors";
 import {
   BodyTooLarge,
-  clientIp,
+  dailyNetwork,
   isAdmin,
   readBytes,
   reply,
@@ -88,11 +88,7 @@ function encode(bytes: Uint8Array) {
 }
 
 async function visitorHash(request: Request) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(`photo-booth:${clientIp(request)}`),
-  );
-  return encode(new Uint8Array(digest));
+  return dailyNetwork(request);
 }
 
 /** Strips with REPORT_HIDE_AT reports or more stay off the wall. */
@@ -133,7 +129,8 @@ export async function boothApi(request: Request, env: BoothEnv) {
         .all<WallStrip>();
       return reply({ strips: results });
     }
-    if (!isAllowedOrigin(request.headers.get("Origin"), request.url, env)) {
+    const origin = request.headers.get("Origin");
+    if (!origin || !isAllowedOrigin(origin, request.url, env)) {
       return reply({ error: "Origin not allowed." }, 403);
     }
     if (request.headers.get("Content-Type")?.toLowerCase() !== "image/jpeg") {

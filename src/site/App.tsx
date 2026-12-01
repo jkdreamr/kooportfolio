@@ -15,7 +15,7 @@ export function App({ path, play }: { path: string; play: boolean }) {
   return (
     <>
       {!play && <Portfolio path={path} year={BUILD_YEAR} />}
-      <Stage play={play} />
+      <Stage play={play} preloadIdle={!play && path === "/"} />
     </>
   );
 }

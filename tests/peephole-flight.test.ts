@@ -68,10 +68,12 @@ describe("visit policy", () => {
     const p = visitPolicy({ ...base, returning: true });
     expect(p).toMatchObject({ pullScale: 0.6, flightSeconds: 2.2, playLabel: "Continue", instantCounter: true });
   });
-  it("respects Save-Data, 2g and reduced motion", () => {
+  it("respects Save-Data, 2g, slow downlink and reduced motion", () => {
     expect(visitPolicy({ ...base, saveData: true }).preloadAtIdle).toBe(false);
     expect(visitPolicy({ ...base, effectiveType: "2g" }).preloadAtIdle).toBe(false);
     expect(visitPolicy({ ...base, effectiveType: "4g" }).preloadAtIdle).toBe(true);
+    expect(visitPolicy({ ...base, effectiveType: "4g", downlink: 1.6 }).preloadAtIdle).toBe(false);
+    expect(visitPolicy({ ...base, effectiveType: "4g", downlink: 5 }).preloadAtIdle).toBe(true);
     expect(visitPolicy({ ...base, effectiveType: "3g" }).preloadAtIdle).toBe(false);
     expect(visitPolicy({ ...base, webgl: false }).preloadAtIdle).toBe(false);
     const r = visitPolicy({ ...base, reducedMotion: true });
