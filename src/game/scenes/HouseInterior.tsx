@@ -174,15 +174,17 @@ function Pennant({ x }: { x: number }) {
 }
 
 /** Furnishings/game only, inside the shared expanded house shell. */
-/** The party loop (scenes/partyMusic, its own chunk) while the house is open. */
+/** The party playlist panel (scenes/partyMusic, its own chunk) while the house is open. */
 function PartyMusic() {
   useEffect(() => {
     let live = true;
     const party = import("./partyMusic");
-    void party.then((m) => live && m.startParty());
+    // The owner's Spotify playlist, not the synth loop: its player opens on
+    // entry (Spotify needs one tap on play; browsers block autoplay).
+    void party.then((m) => live && m.partyEmbed({ on: true, dirty: false }, false));
     return () => {
       live = false;
-      void party.then((m) => m.stopParty());
+      void party.then((m) => m.partyEmbed({ on: false, dirty: false }));
     };
   }, []);
   return null;

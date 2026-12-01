@@ -249,7 +249,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
   Object.assign(document.createElement(tag), props, style ? { style } : {}) as HTMLElementTagNameMap[K];
 
 /** Opens the panel while the cabinet's record is on, closes it when off. */
-export function partyEmbed(cabinet: { on: boolean; dirty: boolean }) {
+export function partyEmbed(cabinet: { on: boolean; dirty: boolean }, focus = true) {
   if (!cabinet.on) {
     closed = null;
     close();
@@ -280,7 +280,7 @@ export function partyEmbed(cabinet: { on: boolean; dirty: boolean }) {
         title: `${title} on Spotify`,
         allow: "encrypted-media; clipboard-write",
         referrerPolicy: "strict-origin-when-cross-origin",
-      }, `width:100%;height:${KAPPA_MUSIC.kind === "track" ? 152 : 352}px;border:0;border-radius:12px;background:#1b2f3a`),
+      }, `width:100%;height:152px;border:0;border-radius:12px;background:#1b2f3a`),
       el("a", { href: links.page, target: "_blank", rel: "noreferrer", textContent: "Open on Spotify ↗" }, "color:inherit;font-size:13px"),
     );
   } else panel.append(el("p", { textContent: "Playlist coming soon." }, "margin:0;font-weight:500"));
@@ -291,5 +291,6 @@ export function partyEmbed(cabinet: { on: boolean; dirty: boolean }) {
   unwatch = useGame.subscribe((state) => {
     if (state.scene !== "kappa") close();
   });
-  shut.focus();
+  // Opened on entry, focus stays with the game so WASD still walks.
+  if (focus) shut.focus();
 }
