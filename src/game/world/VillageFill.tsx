@@ -262,7 +262,27 @@ function draw(b: Builder, [kind, x, z, turn]: FillProp, i: number) {
       b.p(-0.3, 1.2, 1.02, 1.8, 0.05, 0.16, "#d9d2c3");
       b.p(-0.3, 2.42, 1.15, 2, 0.04, 0.55, stanford ? CARDINAL : "#e2b13c", "block", [0.25, 0, 0]);
       b.p(-0.3, 2.5, 0, 1.6, 0.42, 0.08, "#f2f0e6");
-      for (const sx of [-1.4, 1.4]) for (const sz of [-0.95, 0.95]) b.p(sx, 0.32, sz, 0.36, 0.22, 0.36, "#2b2f33", "column", [Math.PI / 2, 0, 0]);
+      for (const sx of [-1.4, 1.4])
+        for (const sz of [-0.95, 0.95]) {
+          b.p(sx, 0.32, sz, 0.36, 0.22, 0.36, "#2b2f33", "column", [Math.PI / 2, 0, 0]);
+          // Hubcaps proud of each tyre.
+          b.p(sx, 0.32, sz * 1.13, 0.17, 0.03, 0.17, "#c8ccd0", "column", [Math.PI / 2, 0, 0]);
+        }
+      // Awning stripes, a hair thicker than the canvas so they show both sides.
+      for (const k of [-0.75, -0.25, 0.25, 0.75]) b.p(-0.3 + k, 2.42, 1.15, 0.22, 0.05, 0.56, "#f2f0e6", "block", [0.25, 0, 0]);
+      // The serving window: espresso machine and its group heads, cups on the counter.
+      b.p(-0.85, 1.36, 1.0, 0.4, 0.27, 0.12, "#a3a8ad");
+      b.p(-0.85, 1.32, 1.07, 0.24, 0.05, 0.04, "#2b2420");
+      for (let k = 0; k < 3; k++) if (b.keep(k, 3)) b.p(-0.1 + k * 0.2, 1.27, 1.05, 0.08, 0.1, 0.08, k === 1 ? "#c9a26a" : "#f2f0e6", "column");
+      // Menu board beside the window, chalk lines on it.
+      b.p(0.98, 1.55, 0.965, 0.5, 0.62, 0.02, "#24332b");
+      for (let k = 0; k < 3; k++) if (b.keep(k, 3)) b.p(0.96 - (k % 2) * 0.04, 1.72 - k * 0.15, 0.98, 0.34 - (k % 2) * 0.08, 0.03, 0.01, "#ece6d8");
+      // A lamp on a bracket over the menu, and headlights on the cab.
+      if (b.keep(0, 2)) {
+        b.p(0.98, 2.14, 1.06, 0.03, 0.03, 0.22, IRON);
+        b.p(0.98, 2.06, 1.17, 0.11, 0.1, 0.11, "#ffd98a", "rock");
+      }
+      for (const sz of [-0.65, 0.65]) b.p(2.08, 0.72, sz, 0.03, 0.14, 0.2, "#f2f0e6");
       break;
     }
     case "chalk":
