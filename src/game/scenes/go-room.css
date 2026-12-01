@@ -52,8 +52,9 @@
   z-index: 2;
   max-width: 1080px;
   margin: 0 auto 16px;
-  padding-block: 4px;
-  background: var(--hud-face, #304650);
+  padding: 4px 4px 4px 14px;
+  border-radius: 9px;
+  background: #1d313b;
 }
 .go-layout {
   display: grid;

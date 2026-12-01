@@ -314,7 +314,7 @@
 }
 
 .lab-beat {
-  --beat-surface: rgb(39 50 65 / 72%);
+  --beat-surface: rgb(39 50 65 / 84%);
   --beat-edge: rgb(255 255 255 / 16%);
   --beat-ink: #f8fafc;
   --beat-muted: #c1cad5;

@@ -1,6 +1,6 @@
 .cinema-viewer {
   position: absolute;
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: max(52px, env(safe-area-inset-bottom));
   left: 50%;
   width: min(540px, calc(100% - 24px));
   transform: translateX(-50%);

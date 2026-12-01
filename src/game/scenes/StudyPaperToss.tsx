@@ -40,27 +40,29 @@ import { useJuice } from "./juice/Juice";
 import { Box, Cylinder } from "../world/Models";
 import "./paper-toss.css";
 
-const DESK = "#414f5b";
-const STEEL = "#748692";
-const TRIM = "#9caab1";
-const LIGHT = "#e1e7e9";
+// The Study's own palette: walnut, plaster, rug green and brass.
+const DESK = "#6f4c32";
+const STEEL = "#b08d4f";
+const TRIM = "#e9dcc0";
+const LIGHT = "#f3ead6";
+const BIN = "#3d5560";
 const ARC_DOTS = 8;
 
 function DeskSet() {
   return (
     <>
-      <Box p={[0, -0.16, -1]} s={[25, 0.3, 24]} c="#39454b" sharp />
-      <Box p={[0, 3.4, -6.2]} s={[24, 7, 0.35]} c="#687780" sharp />
+      <Box p={[0, -0.16, -1]} s={[25, 0.3, 24]} c="#a67c4e" sharp />
+      <Box p={[0, 3.4, -6.2]} s={[24, 7, 0.35]} c="#d8ccb2" sharp />
       <Box p={[0, 0.24, -5.94]} s={[24, 0.45, 0.22]} c={DESK} sharp />
       {[-5.6, 5.6].map((x) => (
         <group key={x} position={[x, 3.55, -5.9]}>
           <Box s={[3.25, 2.7, 0.2]} c={DESK} sharp />
-          <Box p={[0, 0, 0.12]} s={[3.02, 2.47, 0.05]} c="#8faab7" sharp />
+          <Box p={[0, 0, 0.12]} s={[3.02, 2.47, 0.05]} c="#a9cbd8" sharp />
           <Box p={[0, 0, 0.15]} s={[0.08, 2.5, 0.06]} c={DESK} sharp />
           <Box p={[0, 0, 0.15]} s={[3.05, 0.08, 0.06]} c={DESK} sharp />
         </group>
       ))}
-      <Box p={[0, 0.06, -3.42]} s={[6.1, 0.1, 1.9]} c="#526773" sharp />
+      <Box p={[0, 0.06, -3.42]} s={[6.1, 0.1, 1.9]} c="#4f7a63" sharp />
       <Box p={[0, 0.12, -4.17]} s={[5.6, 0.045, 0.035]} c={TRIM} sharp />
       {Array.from({ length: 9 }, (_, i) => (
         <Box
@@ -72,7 +74,7 @@ function DeskSet() {
         />
       ))}
       <Box p={[0, 1.05, 2.22]} s={[6.9, 0.2, 2.18]} c={DESK} />
-      <Box p={[0, 0.8, 3.19]} s={[6.55, 0.35, 0.14]} c="#303e49" />
+      <Box p={[0, 0.8, 3.19]} s={[6.55, 0.35, 0.14]} c="#573a26" />
       {[-2.98, 2.98].flatMap((x) =>
         [1.43, 3.03].map((z) => (
           <Box
@@ -83,7 +85,7 @@ function DeskSet() {
           />
         )),
       )}
-      <Box p={[0, 1.17, 2.25]} s={[2.75, 0.045, 1.56]} c="#2a343b" />
+      <Box p={[0, 1.17, 2.25]} s={[2.75, 0.045, 1.56]} c="#2f4f42" />
       <Box
         p={[2.5, 1.27, 2.29]}
         s={[0.97, 0.16, 0.71]}
@@ -396,12 +398,12 @@ export function StudyPaperToss({ playing }: { playing: boolean }) {
                 args={[level.binRadius, 0.48, BIN_RIM, 24, 1, true]}
               />
               <meshStandardMaterial
-                color={DESK}
+                color={BIN}
                 side={DoubleSide}
                 roughness={0.76}
               />
             </mesh>
-            <Cylinder p={[0, 0.045, 0]} s={[0.49, 0.09, 0.49]} c="#242e38" />
+            <Cylinder p={[0, 0.045, 0]} s={[0.49, 0.09, 0.49]} c="#2a3b44" />
             <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, BIN_RIM, 0]}>
               <torusGeometry args={[level.binRadius, 0.055, 8, 32]} />
               <meshStandardMaterial

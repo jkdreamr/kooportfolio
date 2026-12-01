@@ -6,7 +6,7 @@ export const ROOM = {
   minZ: -11.8,
   maxZ: 11.8,
   doorZ: 11.3,
-  spawnZ: 9.5,
+  spawnZ: 7.5,
 } as const;
 
 // Furnishings and avatars keep their original scale. These are genuinely larger
