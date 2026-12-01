@@ -6,6 +6,7 @@
  * walk solids (installFillSolids) as it mounts.
  */
 import { setLateSolids } from "./world";
+import { pondBoulderSolids, underKoreaDeck } from "../world/pondStones";
 
 export type FillKind =
   | "lamp"
@@ -194,8 +195,11 @@ let installed = false;
 export function installFillSolids() {
   if (installed) return;
   installed = true;
+  // Plus the pond's anchor boulders (world/pondStones), drawn with the fill.
   setLateSolids("home", fillSolids("home"));
   setLateSolids("stanford", fillSolids("stanford"));
+  setLateSolids("stanford", pondBoulderSolids("stanford"), "pondStones");
+  setLateSolids("korea", pondBoulderSolids("korea", (x, z, r) => !underKoreaDeck(x, z, r)), "pondStones");
 }
 
 /** Top of a lawn bench's seat (world y; the slats are drawn 0.66 above the 0.2 lawn). */

@@ -624,7 +624,9 @@ const solidGroupsFor = (world?: WorldId): [string, ReadonlyArray<Solid>][] => [
   ["fittings", fittingSolids(world)],
   // Home's and Stanford's lawn dressing: core/villageFill installs it with
   // its art (a lazy chunk), so nothing is solid before it is drawn.
-  ["villageFill", (world && lateSolids[world]) || []],
+  ["villageFill", (world && lateSolids[world]?.villageFill) || []],
+  // The big pond's anchor boulders (world/pondStones), with the same lazy art.
+  ["pondStones", (world && lateSolids[world]?.pondStones) || []],
 ];
 /** DRAWN_FRONT in each building group's frame and scale. */
 function buildingFrontSolids(world: WorldId): Solid[] {
@@ -649,10 +651,10 @@ function buildingPropSolids(world: "home" | "stanford"): Solid[] {
     }),
   );
 }
-const lateSolids: Partial<Record<WorldId, readonly Solid[]>> = {};
+const lateSolids: Partial<Record<WorldId, Record<string, readonly Solid[]>>> = {};
 /** Adds a world's lazily drawn solids (core/villageFill). */
-export function setLateSolids(world: WorldId, solids: readonly Solid[]) {
-  lateSolids[world] = solids;
+export function setLateSolids(world: WorldId, solids: readonly Solid[], source = "villageFill") {
+  lateSolids[world] = { ...lateSolids[world], [source]: solids };
   regionalObstacles[world] = obstaclesFor(world);
 }
 const obstaclesFor = (world?: WorldId): ReadonlyArray<Solid> =>

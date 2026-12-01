@@ -221,7 +221,8 @@ export function planePose(seconds: number) {
   return {
     visible: progress <= 1,
     x: -72 + progress * 144,
-    y: 15,
+    // High and climbing gently, so it reads as flying over the roofs, not parked on them.
+    y: 22 + progress * 6,
     z: 17 - progress * 24,
     heading: Math.atan2(144, -24),
     // A quiet, smoothly approaching/departing propeller, not a constant engine.

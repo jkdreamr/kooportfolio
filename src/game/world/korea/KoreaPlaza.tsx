@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KOREA_LANDMARKS } from "../../core/koreaLandmarks";
 import { KOREA_FILL, PLAZA } from "../../core/koreaPlaza";
+import { installFillSolids } from "../../core/villageFill";
 import { activeNpcCrowd } from "../../core/npcState";
 import { runtime } from "../../core/store";
 import { useWorldActive } from "../../engine/active";
@@ -18,7 +19,7 @@ import { cloudGeometry, cloudLikeMaterial } from "../env/Clouds";
 import { makeParts } from "./kit";
 import { LIGHT, SignBuilder, signMaterial, windowLight } from "./signs";
 import { sejongBronze, sejongGeometry, sejongGranite } from "./sejongStatue";
-import { pondStones } from "../pondStones";
+import { pondStones, underKoreaDeck } from "../pondStones";
 import { bakeRocks, rockMaterialShared } from "../env/Rocks";
 
 /**
@@ -605,12 +606,13 @@ function PlazaMotion() {
   );
 }
 
+// Its anchor boulders are solid (core/villageFill installs them).
+installFillSolids();
+
 /** The pavilion pond's garden stones (world/pondStones), less those the
  * deck along its north bank would stand on. */
 const pondRim = () =>
-  pondStones("korea").filter(
-    ({ x, z, size }) => !(z - size * 0.3 < pondZ - 4.2 && x - size * 0.3 < pondX + 2.6),
-  );
+  pondStones("korea").filter(({ x, z, size }) => !underKoreaDeck(x, z, size));
 
 /* ------------------------------------------------------- the statue */
 function KingSejong({ onVisit }: { onVisit: (x: number, z: number) => void }) {
