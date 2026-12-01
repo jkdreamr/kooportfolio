@@ -87,8 +87,10 @@ function encode(bytes: Uint8Array) {
   return btoa(value);
 }
 
-async function visitorHash(request: Request) {
-  return dailyNetwork(request);
+async function visitorHashes(request: Request, nowMs: number) {
+  const current = await dailyNetwork(request, nowMs);
+  const windowStart = await dailyNetwork(request, nowMs - BOOTH_POST_WINDOW_SECONDS * 1000);
+  return { current, windowStart };
 }
 
 /** Strips with REPORT_HIDE_AT reports or more stay off the wall. */
@@ -145,23 +147,35 @@ export async function boothApi(request: Request, env: BoothEnv) {
     }
     if (!isStripJpeg(bytes)) return reply({ error: "Invalid strip." }, 400);
     const stripId = crypto.randomUUID();
-    const visitor = await visitorHash(request);
-    const now = Math.floor(Date.now() / 1000);
+    const nowMs = Date.now();
+    const now = Math.floor(nowMs / 1000);
+    const { current: visitor, windowStart: prevVisitor } = await visitorHashes(request, nowMs);
     const since = now - BOOTH_POST_WINDOW_SECONDS;
     // One batch (one transaction): the insert happens only under both
     // limits, its receipt is written with it, and the wall is pruned to the
-    // newest WALL_LIMIT strips.
+    // newest WALL_LIMIT strips. Both current and window-start daily hashes
+    // are checked so limits hold across UTC midnight.
     const [insert] = await db.batch([
       db
         .prepare(
           `INSERT INTO booth_strips (id, jpeg)
            SELECT ?, ? WHERE (SELECT COUNT(*) FROM booth_post_limits
-             WHERE visitor_hash = ? AND posted_at > ?) < ?
+             WHERE visitor_hash IN (?, ?) AND posted_at > ?) < ?
            AND NOT EXISTS (SELECT 1 FROM booth_post_limits
-             WHERE visitor_hash = ? AND posted_at > ?)
+             WHERE visitor_hash IN (?, ?) AND posted_at > ?)
            RETURNING id`,
         )
-        .bind(stripId, encode(bytes), visitor, since, BOOTH_POST_LIMIT, visitor, now - COOLDOWN_SECONDS),
+        .bind(
+          stripId,
+          encode(bytes),
+          visitor,
+          prevVisitor,
+          since,
+          BOOTH_POST_LIMIT,
+          visitor,
+          prevVisitor,
+          now - COOLDOWN_SECONDS,
+        ),
       db
         .prepare(
           "INSERT INTO booth_post_limits (post_id, visitor_hash, posted_at) SELECT id, ?, ? FROM booth_strips WHERE id = ?",
@@ -182,8 +196,8 @@ export async function boothApi(request: Request, env: BoothEnv) {
     ]);
     if (!insert.results.length) {
       const last = await db
-        .prepare("SELECT MAX(posted_at) AS last FROM booth_post_limits WHERE visitor_hash = ?")
-        .bind(visitor)
+        .prepare("SELECT MAX(posted_at) AS last FROM booth_post_limits WHERE visitor_hash IN (?, ?)")
+        .bind(visitor, prevVisitor)
         .first<{ last: number | null }>();
       const cooling = last?.last != null && last.last > now - COOLDOWN_SECONDS;
       return reply({ error: "Too many posts. Try again later." }, 429, {
