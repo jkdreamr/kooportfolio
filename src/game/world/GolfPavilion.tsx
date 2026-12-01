@@ -23,6 +23,9 @@ import { StaticBatch, staticBatchMaterials } from "./StaticBatch";
 import { NaturalTrees } from "./TreeArt";
 import { fallMaterial } from "./IslandUnderside";
 import { useEnvTier } from "./env/tier";
+import { bakeRocks, rockMaterialShared } from "./env/Rocks";
+import type { RockPiece } from "./env/placement";
+import { hash01 } from "../core/coast";
 import { GOLF_SITES } from "../core/golfSites";
 import { walkHeightAt } from "../core/world";
 import { golfFloor } from "../core/walkFloors";
@@ -358,7 +361,53 @@ function Hole({ world }: { world: GolfWorld }) {
   };
   const spill = useMemo(() => spillOf(F), [F]);
   const trees = useMemo(() => F.trees.map(([a, b, species, size], i) => ({ p: onField(F, a, b, -0.05), species, size, variant: i })), [F]);
-  const stoneHex = korea ? "#a9a69c" : home ? "#8f8672" : "#cdb78d";
+  // Boulders where the pond spills and along the rim: the island's own
+  // granite (env/Rocks: its material, one baked mesh), each a larger stone
+  // with one or two smaller ones leaning on it, bases sunk in the turf.
+  const stones = useMemo(
+    () =>
+      cached(`stones-${world}`, () => {
+        const pieces: RockPiece[] = [];
+        const group = (a: number, b: number, s: number, wet: number) => {
+          // Onto the land: a stone past the rim would hang in the air.
+          for (let n = 0; n < 9 && !((fieldAt(F, a, b)?.rho ?? 2) < 0.93); n++) [a, b] = [a * 0.94, b * 0.94];
+          for (let k = 0; k < 3; k++) {
+            const i = pieces.length;
+            const h = (n: number) => hash01(i, n, 131);
+            if (k === 2 && h(0) < 0.45) continue;
+            const r = k ? s * (0.3 + h(1) * 0.22) : s * 0.92,
+              t = h(2) * 6.3,
+              d = k ? s * 0.95 + r * 0.5 : 0;
+            const variant = k ? 2 : ([2, 3, 0, 2] as const)[i % 4];
+            const height = (variant === 2 ? 0.9 : 0.45) * (0.85 + h(3) * 0.3);
+            const ka = a + Math.cos(t) * d,
+              kb = b + Math.sin(t) * d;
+            if (!((fieldAt(F, ka, kb)?.rho ?? 2) < 0.98)) continue;
+            const [x, y, z] = onField(F, ka, kb);
+            pieces.push({ x, y: y - r * height * (variant === 2 ? 0.34 : 0.18), z, size: r, height, angle: h(4) * 6.3, variant, tone: h(5) - wet });
+          }
+        };
+        const [pa, pb] = F.pond!,
+          [da, db] = spill.dir;
+        for (const [side, t, s] of [
+          [-0.95, 0.4, 0.55],
+          [1, 0.3, 0.42],
+          [-0.9, spill.reach * 0.75, 0.38],
+          [0.95, spill.reach * 0.85, 0.5],
+        ])
+          group(pa + da * (t + 0.6) - db * side, pb + db * (t + 0.6) + da * side, s, 1.1);
+        for (const [a, b, s] of [
+          [-F.ra * 0.6, -F.rb * 0.66, 0.6],
+          [F.ra * 0.2, F.rb * 0.86, 0.5],
+          [F.ra * 0.84, -F.rb * 0.3, 0.42],
+          [-F.ra * 0.9, F.rb * 0.1, 0.5],
+          [F.neck!.a + F.neck!.half + 0.2, -F.rb * 0.86, 0.45],
+        ])
+          group(a, b, s, 0);
+        return bakeRocks(world, pieces)!;
+      }),
+    [world, F, spill],
+  );
   const blooms = korea ? ["#f2a7b8", "#f4f1e8", "#e8443a"] : home ? ["#f2a7b8", "#f0c43c", "#b99be0", "#f4f1e8"] : ["#f0c43c", "#f4f1e8", "#e86a52"];
   const fwdYaw = Math.atan2(F.b[0], F.b[1]);
   const cell = fine ? 0.32 : tier === "medium" ? 0.45 : 0.6;
@@ -374,30 +423,13 @@ function Hole({ world }: { world: GolfWorld }) {
       {C && <mesh geometry={cached(`corner-${world}-${cell}`, () => fieldGeometry(world, C, cell * 0.8))} material={smoothGround} onClick={putt} castShadow receiveShadow dispose={null} />}
       <mesh geometry={cached(`rock-${world}-${fine}`, () => rockGeometry(world, fine ? 44 : 28))} material={flatGround} onClick={play} castShadow receiveShadow dispose={null} />
       <mesh geometry={cached(`fall-${world}`, () => fallGeometry(F))} material={fallMaterial} raycast={noRaycast} renderOrder={2} dispose={null} />
+      {stones && <mesh geometry={stones} material={rockMaterialShared} castShadow receiveShadow raycast={noRaycast} dispose={null} />}
       <NaturalTrees trees={trees} />
       <StaticBatch id={`golf-hole-${world}`}>
         {/* The green: cup, a ball on the lip. */}
         <Cylinder p={[pin[0], pin[1] + 0.012, pin[2]]} s={[0.26, 0.012, 0.26]} c="#ffffff" />
         <Cylinder p={[pin[0], pin[1] + 0.016, pin[2]]} s={[0.17, 0.012, 0.17]} c="#161d15" />
         <Ball p={onField(F, F.pin[0] + 0.14, F.pin[1] - 0.3, 0.08)} s={[0.075, 0.075, 0.075]} c="#ffffff" />
-        {/* Boulders where the pond spills, and a few along the rim. */}
-        {[
-          [-0.95, 0.4, 0.55],
-          [1, 0.3, 0.42],
-          [-0.9, spill.reach * 0.75, 0.38],
-          [0.95, spill.reach * 0.85, 0.5],
-        ].map(([side, t, s], i) => (
-          <Ball key={`s${i}`} p={onField(F, F.pond![0] + spill.dir[0] * (t + 0.6) - spill.dir[1] * side, F.pond![1] + spill.dir[1] * (t + 0.6) + spill.dir[0] * side, s * 0.25)} s={[s, s * 0.62, s * 0.8]} c={stoneHex} />
-        ))}
-        {[
-          [-F.ra * 0.6, -F.rb * 0.66, 0.6],
-          [F.ra * 0.2, F.rb * 0.86, 0.5],
-          [F.ra * 0.84, -F.rb * 0.3, 0.42],
-          [-F.ra * 0.9, F.rb * 0.1, 0.5],
-          [n.a + n.half + 0.2, -F.rb * 0.86, 0.45],
-        ].map(([a, b, s], i) => (
-          <Ball key={`r${i}`} p={onField(F, a, b, s * 0.22)} s={[s, s * 0.66, s * 0.85]} c={stoneHex} />
-        ))}
         {/* Flowers in the rough (high tier). */}
         {fine &&
           Array.from({ length: 34 }, (_, i) => {

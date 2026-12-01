@@ -54,29 +54,7 @@ export function Landscape({ world = "stanford" }: { world?: WorldId }) {
   if (world === "home") return <HomeCoast />;
   return (
     <group>
-      {world === "stanford" ? (
-        <StanfordGround />
-      ) : world === "korea" ? (
-        <KoreaRiverGround />
-      ) : (
-        <>
-          <Cylinder
-            p={[0, -2.1, WORLD_ELLIPSE.centerZ]}
-            s={[86.8, 4.2, WORLD_ELLIPSE.radiusZ + 2.3]}
-            c="#655e3e"
-          />
-          <Cylinder
-            p={[0, -0.5, WORLD_ELLIPSE.centerZ]}
-            s={[87, 1, WORLD_ELLIPSE.radiusZ + 2.5]}
-            c="#a49564"
-          />
-          <Cylinder
-            p={[0, -0.01, WORLD_ELLIPSE.centerZ]}
-            s={[86.5, 0.3, WORLD_ELLIPSE.radiusZ + 2]}
-            c="#639343"
-          />
-        </>
-      )}
+      {world === "stanford" ? <StanfordGround /> : <KoreaRiverGround />}
       <Scenery world={world} />
       <MicroDetail world={world} />
       {world === "stanford" && (
@@ -105,7 +83,9 @@ export function Landscape({ world = "stanford" }: { world?: WorldId }) {
         receiveShadow
         dispose={null}
       />
-      {Array.from({ length: 20 }, (_, i) => {
+      {/* Stanford's rim stones are baked with the village fill (world/pondStones). */}
+      {world === "korea" &&
+        Array.from({ length: 20 }, (_, i) => {
         const a = (i / 20) * Math.PI * 2;
         return (
           <Ball
@@ -115,7 +95,7 @@ export function Landscape({ world = "stanford" }: { world?: WorldId }) {
             c={i % 2 ? "#8f9276" : "#b4b49a"}
           />
         );
-      })}
+        })}
       {/* Every world's paths are roads (env/Roads.tsx). */}
       {world === "stanford" &&
         stanfordRimGroves.map((trees, i) => (

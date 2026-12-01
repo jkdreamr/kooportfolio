@@ -19,11 +19,14 @@ import { terrainHeightAt } from "../core/terrain";
 import { installFillSolids, VILLAGE_FILL, type FillProp } from "../core/villageFill";
 import { useWorldActive } from "../engine/active";
 import { PartBatch, partMaterial, shapeGeometries } from "./character/parts";
+import { bakeRocks, rockMaterialShared } from "./env/Rocks";
 import { useEnvTier } from "./env/tier";
+import { FILL_POND, pondStones } from "./pondStones";
 import { NaturalTrees, type TreePlacement } from "./TreeArt";
 import { fillInteractables, fillRoom, fx, lastLine, type FillWorld } from "./villageFillItems";
 import { WorldSceneryParts, type SceneryPart } from "./WorldSceneryParts";
 
+const noRaycast = () => undefined;
 // Solid as soon as it can be drawn (core/world).
 installFillSolids();
 
@@ -81,21 +84,55 @@ class Builder {
 const SHIRTS = ["#d4573f", "#3b6aa0", "#e2b13c", "#5c8f5a", "#ece6d8", "#8a5aa0"];
 const SKIN = ["#e8bf98", "#c99268", "#8d5a3b", "#f0cfae"];
 
-function figure(b: Builder, lx: number, lz: number, i: number, seated: boolean, face = 0) {
+const HAIR = ["#3a2a20", "#1f1b1a", "#7a4f2c", "#c9a25a", "#8c8c8c"];
+const SLACKS = ["#3d4a5c", "#5b4a3a", "#2f3d33", "#6b6f78"];
+
+/**
+ * A lawn regular in the villagers' proportions (about 1.1 tall, a large
+ * head): two legs and shoes, both arms, hair and eyes, standing with one
+ * arm up for the disc or sitting on a seat whose top is `seat` above the
+ * lawn. Static parts in the fill's own batches; `face` turns it about +y.
+ */
+function figure(b: Builder, lx: number, lz: number, i: number, seat: number | null, face = 0, lap = false) {
   const shirt = SHIRTS[i % SHIRTS.length],
-    skin = SKIN[i % SKIN.length];
-  if (seated) {
-    b.p(lx, 0.72, lz - 0.05, 0.36, 0.5, 0.22, shirt);
-    b.p(lx, 0.5, lz + 0.18, 0.32, 0.12, 0.42, "#3d4a5c");
-    b.p(lx, 0.26, lz + 0.4, 0.3, 0.5, 0.12, "#3d4a5c");
-    b.p(lx, 1.1, lz - 0.05, 0.13, 0.14, 0.13, skin, "rock");
-    if (b.keep(i % 2, 2)) b.p(lx + 0.1, 0.72, lz + 0.18, 0.24, 0.02, 0.18, "#2b2f33", "block", [-0.4, 0, 0]);
-    return;
+    skin = SKIN[i % SKIN.length],
+    slacks = SLACKS[i % SLACKS.length];
+  const c = Math.cos(face),
+    s = Math.sin(face);
+  const put = (dx: number, y: number, dz: number, w: number, h: number, d: number, color: string, shape: Shape = "stone", tilt = 0) =>
+    b.p(lx + dx * c + dz * s, y, lz - dx * s + dz * c, w, h, d, color, shape, [0, face, tilt]);
+  // Hips: the seat's top, or standing height.
+  const hip = seat ?? 0.36;
+  for (const side of [-1, 1]) {
+    const x = side * 0.078;
+    if (seat === null) {
+      put(x, 0.21, 0, 0.115, 0.3, 0.125, slacks);
+      put(x, 0.035, 0.025, 0.12, 0.07, 0.2, "#3a2f2a");
+      // The right arm is up for the catch; the left hangs.
+      if (side > 0) {
+        put(0.235, hip + 0.42, 0, 0.085, 0.3, 0.095, shirt, "stone", -0.45);
+        put(0.31, hip + 0.58, 0, 0.05, 0.05, 0.05, skin, "rock");
+      } else {
+        put(-0.2, hip + 0.17, 0, 0.085, 0.3, 0.095, shirt, "stone", -0.1);
+        put(-0.215, hip + 0, 0, 0.048, 0.048, 0.048, skin, "rock");
+      }
+    } else {
+      put(x, hip + 0.055, 0.15, 0.115, 0.11, 0.32, slacks);
+      put(x, hip - 0.1, 0.3, 0.105, 0.3, 0.115, slacks);
+      put(x, hip - 0.27, 0.335, 0.12, 0.07, 0.19, "#3a2f2a");
+      put(side * 0.2, hip + 0.2, 0.02, 0.085, 0.27, 0.095, shirt);
+      put(side * 0.15, hip + 0.125, 0.17, 0.048, 0.048, 0.048, skin, "rock");
+    }
+    if (b.keep(1, 2)) put(side * 0.058, hip + 0.52, 0.136, 0.03, 0.042, 0.03, "#2b2420", "block");
   }
-  b.p(lx, 0.42, lz, 0.26, 0.84, 0.16, "#3d4a5c", "block", [0, face, 0]);
-  b.p(lx, 1.1, lz, 0.36, 0.52, 0.22, shirt, "block", [0, face, 0]);
-  b.p(lx, 1.5, lz, 0.13, 0.14, 0.13, skin, "rock");
-  b.p(lx + 0.24 * Math.cos(face), 1.42, lz - 0.24 * Math.sin(face), 0.09, 0.5, 0.09, shirt, "block", [0, face, 0.5]);
+  put(0, hip + 0.17, seat === null ? 0 : -0.02, 0.3, 0.34, 0.19, shirt);
+  const back = seat === null ? 0 : -0.02;
+  put(0, hip + 0.5, back, 0.152, 0.158, 0.152, skin, "rock");
+  put(0, hip + 0.575, back - 0.022, 0.162, 0.11, 0.165, HAIR[i % HAIR.length], "rock");
+  if (lap && b.keep(i % 2, 2)) {
+    put(0, hip + 0.125, 0.2, 0.26, 0.02, 0.18, "#2b2f33", "block");
+    b.p(lx + 0.31 * s, hip + 0.22, lz + 0.31 * c, 0.26, 0.18, 0.015, "#2b2f33", "block", [0.3, face, 0]);
+  }
 }
 
 function bike(b: Builder, lx: number, lz: number, color: string) {
@@ -119,7 +156,7 @@ function draw(b: Builder, [kind, x, z, turn]: FillProp, i: number) {
       b.p(0, 0.62, 0, 1.7, 0.08, 0.5, stanford ? "#b5a084" : WOOD);
       b.p(0, 0.96, -0.24, 1.7, 0.36, 0.06, stanford ? "#b5a084" : WOOD, "block", [-0.12, 0, 0]);
       for (const s of [-0.75, 0.75]) b.p(s, 0.3, 0, 0.08, 0.6, 0.5, IRON);
-      if (stanford && b.keep(i % 3, 3)) figure(b, -0.42, 0.04, i, true);
+      if (stanford && b.keep(i % 3, 3)) figure(b, -0.42, 0.02, i, 0.66, 0, true);
       break;
     case "bed": {
       b.p(0, 0.2, 0, 2.4, 0.4, 1, "#806b4a", "stone");
@@ -187,12 +224,8 @@ function draw(b: Builder, [kind, x, z, turn]: FillProp, i: number) {
       break;
     }
     case "pond": {
-      b.p(0, 0.02, 0, 1.6, 0.04, 1.08, "#5b9bb5", "column");
-      for (let k = 0; k < 12; k++) {
-        if (!b.keep(k, 12)) continue;
-        const a = (k / 12) * Math.PI * 2;
-        b.p(Math.cos(a) * 1.62, 0.08, Math.sin(a) * 1.1, 0.24, 0.14, 0.2, "#8f8a7d", "rock", [0, a, 0]);
-      }
+      b.p(0, 0.02, 0, FILL_POND[0], 0.04, FILL_POND[1], "#5b9bb5", "column");
+      // Its rim stones: pondStones, one baked mesh (below).
       for (let k = 0; k < 4; k++) if (b.keep(k, 4)) b.p(-0.6 + k * 0.4, 0.06, k % 2 ? 0.3 : -0.25, 0.22, 0.01, 0.22, "#6f9b4e", "column");
       break;
     }
@@ -250,12 +283,12 @@ function draw(b: Builder, [kind, x, z, turn]: FillProp, i: number) {
         b.p(sx, 0.45, 0, 0.4, 0.05, 0.4, IRON);
         b.p(sx + Math.sign(sx) * 0.18, 0.7, 0, 0.04, 0.5, 0.4, IRON);
       }
-      if (b.keep(0, 2)) figure(b, 0.7, 0, i, true);
+      if (b.keep(0, 2)) figure(b, 0.68, 0, i, 0.475, -Math.PI / 2);
       break;
     }
     case "frisbee": {
       const spots: V3[] = [[-2.2, 0, 0.6], [2.2, 0.4, -2.6], [0, -2.4, 0]];
-      spots.forEach(([fx, fz, face], k) => figure(b, fx, fz, i + k, false, face));
+      spots.forEach(([fx, fz, face], k) => figure(b, fx, fz, i + k, null, face));
       b.p(-0.6, 1.9, -0.6, 0.15, 0.02, 0.15, "#f2f0e6", "column", [0.2, 0, 0.1]);
       break;
     }
@@ -353,6 +386,8 @@ export default function VillageFill({ world }: { world: FillWorld }) {
   const tier = useEnvTier();
   const active = useWorldActive();
   const { parts, trees } = useMemo(() => buildFill(world, tier), [world, tier]);
+  const stones = useMemo(() => bakeRocks(world, pondStones(world)), [world]);
+  useEffect(() => () => stones?.dispose(), [stones]);
   useEffect(() => {
     if (!active) return;
     const items = fillInteractables(world);
@@ -383,6 +418,8 @@ export default function VillageFill({ world }: { world: FillWorld }) {
   return (
     <group name="village-fill">
       <WorldSceneryParts parts={parts} />
+      {/* Every pond's rim stones: one static mesh on the granite's material. */}
+      {stones && <mesh name="pond-stones" geometry={stones} material={rockMaterialShared} castShadow receiveShadow raycast={noRaycast} dispose={null} />}
       {/* The light crowns and trunks: the leaf shell still dresses them. */}
       {trees.length > 0 && <NaturalTrees trees={trees} lod="low" />}
       <Effects />
