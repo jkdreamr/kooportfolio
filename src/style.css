@@ -615,11 +615,11 @@ html:not(.play):not([data-stage-mode="game"]) #root {
   inherits: true;
   initial-value: 4%;
 }
-html:is(.play, .torn) {
+html.play {
   transition: --boot-p 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-html:is(.play, .torn) body::before,
-html:is(.play, .torn) body::after {
+html.play body::before,
+html.play body::after {
   position: fixed;
   left: 50%;
   z-index: 4;
@@ -629,7 +629,7 @@ html:is(.play, .torn) body::after {
   visibility: hidden;
   animation: boot-in 200ms linear 400ms forwards;
 }
-html:is(.play, .torn) body::before {
+html.play body::before {
   content: "joshuakoo.xyz" / "";
   top: 46%;
   transform: translate(-50%, -50%);
@@ -640,7 +640,7 @@ html:is(.play, .torn) body::before {
   color: rgb(31 35 33 / 0.7);
   white-space: nowrap;
 }
-html:is(.play, .torn) body::after {
+html.play body::after {
   content: "";
   top: calc(46% + 20px);
   width: 120px;
@@ -653,8 +653,8 @@ html:is(.play, .torn) body::after {
     rgb(31 35 33 / 0.14) var(--boot-p)
   );
 }
-html.boot-done body::before,
-html.boot-done body::after {
+html.play.boot-done body::before,
+html.play.boot-done body::after {
   animation: boot-out 300ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 html.play.boot-skip body::before,

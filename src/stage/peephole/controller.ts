@@ -370,7 +370,6 @@ export class PeepholeController {
       this.aimPeek(0);
       if (this.phase === "rest") {
         this.restStage();
-        this.enterTorn();
         // A rip that was waiting on the world goes from the pinch the letter
         // is already held in, as soon as the stage is fully up (tick).
       }
@@ -554,11 +553,12 @@ export class PeepholeController {
   /* ---------------------------------------------- the tear without a world */
 
   /** The paper chunk's own tear (src/site/paperFeel.ts `flatTear`): it cuts
-   * a picture of the page in two along `angle` through `at` and takes the
-   * halves away, then calls `done`. False if it cannot. */
-  private flatTear: ((at: { x: number; y: number }, angle: number, done: () => void) => boolean) | null = null;
-  /** A flat tear is under way, or has finished and waits for the world. */
-  private flat: "tearing" | "torn" | null = null;
+   * a picture of the page in two along `angle` through `at`. The crack runs
+   * at once; the halves then part slowly over the sky until `ready()`, call
+   * `enter()` (the world comes up in the gap) and leave. False if it cannot. */
+  private flatTear: ((at: { x: number; y: number }, angle: number, hooks: { ready: () => boolean; enter: () => void }) => boolean) | null = null;
+  /** A flat tear is under way (the world not yet entered). */
+  private flat = false;
   setFlatTear(fn: PeepholeController["flatTear"]) {
     this.flatTear = fn;
     // A press that beat the chunk here is still waiting: tear for it now.
@@ -571,27 +571,22 @@ export class PeepholeController {
     const b = this.button;
     if (!this.flatTear || !b || !this.policy?.physical || this.flat) return false;
     const r = b.getBoundingClientRect();
-    if (!this.flatTear({ x: r.left + r.width / 2, y: r.top + r.height * 0.62 }, this.aim, this.flatDone)) return false;
-    this.flat = "tearing";
+    const hooks = {
+      ready: () => this.armedFlag,
+      // The world is warm: go in behind the parting halves (it fades up
+      // from the sky by itself: Game.tsx CanvasFade). No loading screen.
+      enter: () => {
+        this.flat = false;
+        this.dissolveToGame();
+      },
+    };
+    if (!this.flatTear({ x: r.left + r.width / 2, y: r.top + r.height * 0.62 }, this.aim, hooks)) return false;
+    this.flat = true;
     this.hideLoadingFill();
     this.root?.classList.add("pp-gone");
-    // Under the torn page: the sky, and the world's loading mark (style.css).
-    document.documentElement.classList.add("torn");
     dispatchCue("tear");
     usePeephole.setState({ phase: "tearing", announce: "The page tears open." });
     return true;
-  }
-  private flatDone = () => {
-    this.flat = "torn";
-    this.enterTorn();
-  };
-  /** The page is gone and the world is warm: go in (the world fades up from
-   * the sky by itself: Game.tsx CanvasFade). */
-  private enterTorn() {
-    if (this.flat !== "torn" || !this.armedFlag) return;
-    this.flat = null;
-    document.documentElement.classList.add("boot-done");
-    this.dissolveToGame();
   }
 
   /** The world is warm: pluck the letter and tear (or, reduced motion, dissolve). */
@@ -767,7 +762,7 @@ export class PeepholeController {
     this.resetSim();
     this.sim.tune.commitT = this.armedFlag ? 1 : Infinity;
     this.sim.tune.flickT = this.armedFlag ? 0.85 : Infinity;
-    document.documentElement.classList.remove("in-game", "torn", "boot-done");
+    document.documentElement.classList.remove("in-game");
     setThemeColor("#ffffff");
     const st = useStage.getState();
     st.setMode("site");
@@ -920,7 +915,6 @@ export class PeepholeController {
     if (p > this.loadShown + 0.002) {
       this.loadShown = p;
       this.button.style.setProperty("--pp-load", p.toFixed(3));
-      if (this.flat) document.documentElement.style.setProperty("--boot-p", `${(p * 100).toFixed(1)}%`);
     }
   }
 

@@ -172,10 +172,10 @@ describe("one press on the o", () => {
     expect(n.c.sim.commitDirY).toBeGreaterThan(0.2);
   });
 
-  it("with the paper chunk here, a press before the world is warm tears at once, then enters when it is", async () => {
+  it("with the paper chunk here, a press before the world is warm tears at once, and goes in when it is", async () => {
     const m = await mount();
-    const calls: { angle: number; done: () => void }[] = [];
-    m.c.setFlatTear((_at, angle, done) => (calls.push({ angle, done }), true));
+    const calls: { ready: () => boolean; enter: () => void }[] = [];
+    m.c.setFlatTear((_at, _angle, hooks) => (calls.push(hooks), true));
     m.fire("pointerdown", { pointerType: "touch" });
     // Torn on the press itself: no waiting, no pinch, no loading shade.
     expect(calls).toHaveLength(1);
@@ -187,11 +187,11 @@ describe("one press on the o", () => {
     m.fire("click", { detail: 1 });
     expect(m.untilTorn(1)).toBe(Infinity);
     expect(calls).toHaveLength(1);
-    // The halves are gone before the world is warm: it waits, then goes in.
-    calls[0].done();
-    expect(m.inner.phase).toBe("rest");
+    // The tear holds the halves until the world is warm, then is let in.
+    expect(calls[0].ready()).toBe(false);
     m.inner.armedFlag = true;
-    (m.c as unknown as { enterTorn(): void }).enterTorn();
+    expect(calls[0].ready()).toBe(true);
+    calls[0].enter();
     expect(m.inner.phase).toBe("game");
   });
 

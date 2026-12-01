@@ -162,19 +162,27 @@ export function flecks(seam: Seam, rand: () => number = Math.random) {
   requestAnimationFrame(frame);
 }
 
-/** Seconds the flat tear takes, and the part of it the crack spends running
- * from the "o" to the edges before the halves let go. */
-const TEAR = 0.78;
-const CRACK = 0.3;
+/** Seconds: the crack runs from the "o" to the edges; then, once the world
+ * is there, the halves leave. */
+const CRACK = 0.24;
+const LEAVE = 0.6;
 
 /**
  * The tear when the world is not up yet (controller.ts `startFlat`): it has
  * to answer the press now, so it is done here, flat, from the picture of the
  * page. A crack runs out from the "o" along a ragged seam, opening onto the
- * sky; then the two halves let go, slide apart and off the screen with their
- * shadows, fibres flying. The first frame is drawn before this returns.
+ * sky; the two halves ease apart, slowly, for as long as the world takes
+ * (nothing else is shown: no loading screen); the moment it is `ready` the
+ * controller is told to `enter` and the halves slide off the screen with
+ * their shadows, the world coming up in the gap. The first frame is drawn
+ * before this returns.
  */
-export function flatTear(root: HTMLElement, at: { x: number; y: number }, angle: number, done: () => void) {
+export function flatTear(
+  root: HTMLElement,
+  at: { x: number; y: number },
+  angle: number,
+  hooks: { ready: () => boolean; enter: () => void },
+) {
   const pic = shoot(root);
   const W = innerWidth;
   const H = innerHeight;
@@ -248,30 +256,31 @@ export function flatTear(root: HTMLElement, at: { x: number; y: number }, angle:
   let halves: [HTMLCanvasElement, HTMLCanvasElement] | null = null;
   const reachA = -seam.sMin;
   const reachB = seam.sMax;
-  const draw = (u: number) => {
+  /** The crack at progress f (0..1): the page whole, a lens cut along the seam. */
+  const drawCrack = (f0: number) => {
+    const f = 1 - (1 - Math.min(1, f0)) ** 2.4;
+    const a = -(seam.rim + (reachA - seam.rim) * f);
+    const b = seam.rim + (reachB - seam.rim) * Math.max(0, f * 1.08 - 0.08);
+    const wide = (sv: number) => (2 + 6 * f) * Math.sqrt(Math.max(0, 1 - Math.abs(sv) / (sv < 0 ? -a : b)));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    if (u < CRACK || !halves) {
-      // The crack: the page whole, a lens cut out of it along the seam.
-      const f = 1 - (1 - Math.min(1, u / CRACK)) ** 2.4;
-      const a = -(seam.rim + (reachA - seam.rim) * f);
-      const b = seam.rim + (reachB - seam.rim) * Math.max(0, f * 1.08 - 0.08);
-      const wide = (sv: number) => (2 + 6 * f) * Math.sqrt(Math.max(0, 1 - Math.abs(sv) / (sv < 0 ? -a : b)));
-      ctx.drawImage(pic.page, 0, 0, W, H);
-      ctx.beginPath();
-      trace(ctx, a, b, wide, true);
-      trace(ctx, b, a, (sv) => -wide(sv), false);
-      ctx.closePath();
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.fill();
-      ctx.globalCompositeOperation = "source-over";
-      ctx.strokeStyle = "rgba(253,252,248,0.9)";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      return;
-    }
-    // The halves let go: apart along the seam's normal, turning a little.
-    const v = ((u - CRACK) / (1 - CRACK)) ** 2.1;
+    ctx.drawImage(pic.page, 0, 0, W, H);
+    ctx.beginPath();
+    trace(ctx, a, b, wide, true);
+    trace(ctx, b, a, (sv) => -wide(sv), false);
+    ctx.closePath();
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+    ctx.strokeStyle = "rgba(253,252,248,0.9)";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  };
+  /** The halves apart by v (0 = just torn, 1 = off the screen). */
+  const drawHalves = (v: number) => {
+    if (!halves) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
     const far = 8 + v * (Math.hypot(W, H) * 0.62);
     ctx.shadowColor = `rgba(${INK},0.38)`;
     ctx.shadowBlur = 22 * dpr;
@@ -287,38 +296,51 @@ export function flatTear(root: HTMLElement, at: { x: number; y: number }, angle:
     }
     ctx.shadowColor = "transparent";
   };
-  draw(0);
+  /** Waiting for the world: the halves creep apart, never far. */
+  const creep = (seconds: number) => 0.05 * (1 - Math.exp(-seconds / 1.4));
+  drawCrack(0);
   document.body.appendChild(view);
   performance.mark?.("rip-first-draw");
-  // QA: `window.__ripScrub` takes over the clock to capture single frames.
-  const scrub = (window as { __ripScrub?: (set: (u: number) => void) => void }).__ripScrub;
+  // QA: `window.__ripScrub` takes over the clock: set(crack 0..1, waited
+  // seconds, leave 0..1) draws one frame; leave ≥ 1 ends it.
+  const scrub = (window as { __ripScrub?: (set: (crack: number, waited: number, leave: number) => void) => void }).__ripScrub;
   if (scrub) {
-    scrub((u) => {
+    scrub((crack, waited, leave) => {
       halves ??= [half(1), half(-1)];
-      if (u < 1) return draw(u);
-      view.remove();
-      done();
+      if (leave >= 1) return view.remove();
+      if (crack < 1) return drawCrack(crack);
+      const v0 = creep(waited);
+      drawHalves(v0 + (1 - v0) * leave ** 2.1);
     });
     return true;
   }
   flecks(seam);
   let start = 0;
-  let n0 = 0;
+  let frames = 0;
+  let left = -1;
+  let v0 = 0;
   const frame = (now: number) => {
     if (!start) {
       start = now;
       performance.mark?.("rip-first-frame");
     }
-    const u = (now - start) / 1000 / TEAR;
-    // The halves are cut out during the crack, one a frame, off the first.
-    if (!halves && ++n0 >= 3) halves = [half(1), half(-1)];
-    if (u >= 1) {
-      view.remove();
-      done();
-      return;
-    }
+    const t = (now - start) / 1000;
+    // The halves are cut out during the crack, off the first frames.
+    if (!halves && ++frames >= 3) halves = [half(1), half(-1)];
     const t0 = performance.now();
-    draw(u);
+    if (t < CRACK || !halves) drawCrack(t / CRACK);
+    else if (left < 0) {
+      v0 = creep(t - CRACK);
+      drawHalves(v0);
+      if (hooks.ready()) {
+        left = t;
+        hooks.enter();
+      }
+    } else {
+      const u = (t - left) / LEAVE;
+      if (u >= 1) return view.remove();
+      drawHalves(v0 + (1 - v0) * u ** 2.1);
+    }
     (window as { __ripCosts?: number[] }).__ripCosts?.push(performance.now() - t0);
     requestAnimationFrame(frame);
   };
@@ -667,7 +689,7 @@ export function startPaperFeel(root: HTMLElement, first?: Event) {
     refresh = window.setTimeout(() => whenIdle(() => shoot(root)), 220);
   };
   keep();
-  peephole.setFlatTear((at, angle, done) => flatTear(root, at, angle, done));
+  peephole.setFlatTear((at, angle, hooks) => flatTear(root, at, angle, hooks));
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
