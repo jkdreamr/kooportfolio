@@ -179,12 +179,12 @@ function PartyMusic() {
   useEffect(() => {
     let live = true;
     const party = import("./partyMusic");
-    // The owner's Spotify playlist, not the synth loop: its player opens on
-    // entry (Spotify needs one tap on play; browsers block autoplay).
-    void party.then((m) => live && m.partyEmbed({ on: true, dirty: false }, false));
+    // The owner's Spotify playlist, not the synth loop: it starts on entry and
+    // plays in the background while you are in the house.
+    void party.then((m) => live && m.partyAuto(true));
     return () => {
       live = false;
-      void party.then((m) => m.partyEmbed({ on: false, dirty: false }));
+      void party.then((m) => m.partyAuto(false));
     };
   }, []);
   return null;

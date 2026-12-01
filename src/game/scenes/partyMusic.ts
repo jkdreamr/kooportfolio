@@ -256,6 +256,15 @@ export function partyEmbed(cabinet: { on: boolean; dirty: boolean }, focus = tru
     return;
   }
   if (panel) return;
+  if (dock) {
+    // The house's background player is already on: the cabinet just shows it.
+    (dock.firstElementChild as HTMLElement).style.height = "80px";
+    (dock.lastElementChild as HTMLElement).textContent = "Hide player";
+    controller?.play();
+    cabinet.on = false;
+    cabinet.dirty = true;
+    return;
+  }
   closed = cabinet;
   const links = spotifyLinks(KAPPA_MUSIC),
     title = KAPPA_MUSIC.kind === "playlist" ? "Party playlist" : "Party music";
@@ -293,4 +302,66 @@ export function partyEmbed(cabinet: { on: boolean; dirty: boolean }, focus = tru
   });
   // Opened on entry, focus stays with the game so WASD still walks.
   if (focus) shut.focus();
+}
+
+/* ------------------------------------------- the house's background player */
+/*
+ * On entry the playlist starts by itself (Spotify's iFrame API, `play()` right
+ * after the tap or key that opened the door) and keeps playing in the
+ * background the whole time you are in the house. A small chip shows what's
+ * on; hiding it only tucks the player away (it stays in the page, so the
+ * music keeps going). Leaving the house removes it. Browsers that refuse
+ * autoplay leave the chip's play button for one tap; visitors not signed in
+ * to Spotify hear Spotify's previews.
+ */
+type SpotifyController = { play(): void; togglePlay(): void; destroy(): void };
+type SpotifyApi = { createController(el: HTMLElement, o: Record<string, unknown>, cb: (c: SpotifyController) => void): void };
+let api: Promise<SpotifyApi> | null = null;
+let dock: HTMLElement | null = null;
+let controller: SpotifyController | null = null;
+
+function spotifyApi() {
+  api ??= new Promise<SpotifyApi>((resolve) => {
+    const w = window as unknown as { onSpotifyIframeApiReady?: (a: SpotifyApi) => void };
+    w.onSpotifyIframeApiReady = resolve;
+    document.head.append(el("script", { src: "https://open.spotify.com/embed/iframe-api/v1", async: true }));
+  });
+  return api;
+}
+
+export function partyAuto(on: boolean) {
+  if (!on) {
+    controller?.destroy();
+    controller = null;
+    dock?.remove();
+    if (dock) hold(false);
+    dock = null;
+    return;
+  }
+  if (dock || !/^[A-Za-z0-9]{22}$/.test(KAPPA_MUSIC.id)) return;
+  dock = el("aside", { className: "game-modal kappa-party" }, "position:fixed;z-index:55;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));width:min(300px,calc(100vw - 24px));box-sizing:border-box;padding:6px;display:grid;gap:4px;font:600 13px var(--font-ui,system-ui,sans-serif)");
+  dock.setAttribute("aria-label", "Kappa Sigma party music");
+  for (const type of ["pointerdown", "keydown", "wheel"]) dock.addEventListener(type, (e) => e.stopPropagation());
+  const player = el("div", {}, "border-radius:10px;overflow:hidden;height:80px");
+  const mount = el("div", {});
+  player.append(mount);
+  const toggle = el("button", { type: "button", textContent: "Hide player" }, "justify-self:end;min-height:32px;padding:0 10px;border-radius:8px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer");
+  toggle.onclick = () => {
+    const shown = player.style.height === "0px";
+    // Tucked, not removed: the iframe stays in the page so the music plays on.
+    player.style.height = shown ? "80px" : "0px";
+    toggle.textContent = shown ? "Hide player" : "♪ Party music";
+  };
+  dock.append(player, toggle);
+  (document.querySelector(".game-shell") ?? document.body).append(dock);
+  hold(true);
+  const mine = dock;
+  void spotifyApi().then((a) => {
+    if (dock !== mine) return;
+    a.createController(mount, { uri: `spotify:${KAPPA_MUSIC.kind}:${KAPPA_MUSIC.id}`, width: "100%", height: 80 }, (c) => {
+      if (dock !== mine) return c.destroy();
+      controller = c;
+      c.play();
+    });
+  });
 }
