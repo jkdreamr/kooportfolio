@@ -110,10 +110,5 @@ window.__kd.veil = async (v = 0) => {
   if (window.__kd.veilHooked) return;
   const m = await import("/src/game/world/env/atmosphere.ts");
   Object.defineProperty(m.journeyAtmosphere, "veil", { get: () => window.__kd.veilValue, set() {}, configurable: true });
-  // The site's plane veil (fog 8..60) never hides things closer than 60 units; pull it in to the lens as it closes so the
-  // jet (8 units ahead in j1) and the rim (20 units ahead in j2) are fully inside it on the frames either side of the cut.
-  const w = () => window.__kd.veilValue ** 3;
-  Object.defineProperty(m.journeyAtmosphere, "near", { get: () => 8 - 7.8 * w(), set() {}, configurable: true });
-  Object.defineProperty(m.journeyAtmosphere, "far", { get: () => 60 - 58 * w(), set() {}, configurable: true });
   window.__kd.veilHooked = true;
 };
