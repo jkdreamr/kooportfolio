@@ -1,12 +1,10 @@
-// Camera tables (60 fps) for j1 and j2: one unbroken move from the Home runway, into the journey's own fog veil (the world
-// swaps behind it), out over Korea and down onto the Han. Each shot is a straight line plus ONE arc, level horizon, lens along
-// the direction of travel, constant speed; both pass harness/steady.mjs check(). The join between j1 and j2 is a full-veil frame.
-// Assembly (60 fps frame sequences, PNG f000000.png..., rendered with `npm run dev -- --port 5199` running; SwiftShader
-// because llvmpipe stalls on these shots). Tables hold frames + 10, so --to frames+8 gives the 8 handle frames:
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j1.mjs --w 960 --h 540 --fps 60 --to 231   -> film/out/j1_960x540_60
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 60 --to 231   -> film/out/j2_960x540_60
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j3.mjs --w 960 --h 540 --fps 60 --to 120   -> film/out/j3_960x540_60
-// (finals: same commands with --w 3840 --h 2160). No fragment stepping: each shot is one continuous take, frames 0..N-1.
+// Camera tables (60 fps) for the korea-day sequence, 279 delivered frames at 30 fps = j1 84 + j2 98 + j3 97, joined by
+// straight cuts (no flat frames, no covers, no grades). Every table is one straight line (j1: the jet's own single left
+// veer), level horizon, constant speed, and passes harness/steady.mjs check().
+// Render (dev server on :5199; SwiftShader because llvmpipe stalls on Korea), then assemble with film/lib/korea-day-ring.py:
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j1.mjs --w 960 --h 540 --fps 30 --to 84 --out film/out/r_j1
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 30 --to 98 --out film/out/r_j2
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j3.mjs --w 960 --h 540 --fps 30 --to 97 --out film/out/r_j3
 globalThis.window ??= globalThis;
 await import("./korea-day.js");
 import { check } from "../harness/steady.mjs";
@@ -35,14 +33,11 @@ const lineArc = (x0, z0, h0, run, R, turn) => (d) => {
   return { x: ex + Math.sin(h) * over, z: ez + Math.cos(h) * over, h };
 };
 export const P = JSON.parse(process.env.KD_P ?? "{}");
-// j1 (Home): low behind the jet at about the ride's real speed, on the jet's own track a fixed distance behind it (runway
-// line, its ONE left veer, straight on) and a fixed height above it, the lens holding the jet at one fixed place in frame
-// with the ground under it. The fog veil starts closing as the island edge passes (f118) (film-side, see __kd.veil). Wing dome wipe
-// (launch-films device 8): over the last 14 frames the camera closes on the right wing until its upper surface, rising
-// from the bottom edge (fast, then flattening), fills the lens 0.18 above it; j2 begins under it.
-const A = { back: 7, up: 4.2, look: 0.5, p0: 0.045, m1: 46, wipe: 14, tip: 40, wing: [-3, 0.055 + 0.15, -1.26], dip: 56, ...P.A };
-const RING = { intake: [2.25, -0.45, 0.875], dir: [-0.22, 0.2, 1], d0: 0.04, rate: 0.055, aim: [0.4, -0.1, 0.4], aim0: 9999, aimLen: 120, lantern: 109, R: 1.6, ...P.RING };
-const veilIn = (f) => kd.smooth((f - 118) / 72), veilOut = (f) => 1 - kd.smooth((f - 6) / 24); // full veil on the first 3 delivered frames, then the rim comes out of it
+// j1 (Home, day): the real plane journey at 0.8 of its real rate (its veer would otherwise pan faster than 40 deg/s), the jet already airborne on frame 0. The lens looks aft into the
+// right engine's intake (film-only spinning fan inside the real nacelle) from a point pulling straight out ahead of it at
+// a constant rate, level: fan, nacelle, wing, whole jet, with Home's field, trestle and rim falling away behind it as the
+// jet makes its one left veer and climbs into the journey's own haze (veil driven film-side, never complete).
+const A = { p0: 0.155, rate: 0.8, intake: [2.25, -0.45, 0.875], dir: [-0.22, 0.2, 1], d0: 0.2, pull: 0.055, veil0: 76, veilLen: 92, veilMax: 0.8, ...P.A };
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
@@ -50,70 +45,37 @@ const jetLocal = (j, [x, y, z]) => {
   const ch = Math.cos(j.heading), sh = Math.sin(j.heading); [x, z] = [x * ch + z * sh, -x * sh + z * ch];
   return [x, y, z];
 };
-export const j1 = { frames: 223, table: null, p: null };
+export const j1 = { frames: 168, table: null, p: null, intake: A.intake };
 {
-  const LEN = 315.2, inv = (s) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (kd.jetPose(m).s < s) lo = m; else hi = m; } return (lo + hi) / 2; };
-  const s0 = kd.jetPose(A.p0).s, s1 = A.m1 / LEN, j0 = kd.jetPose(0), unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); };
-  j1.p = []; j1.table = [];
-  for (let f = 0; f <= 233; f++) {
-    const s = s0 + ((s1 - s0) * f) / 223, pj = inv(s), j = kd.jetPose(pj), m = s * LEN - A.back, c = m > 0 ? kd.jetPose(inv(m / LEN)) : { x: j0.x, z: j0.z + m };
-    const chase = [c.x, j.y + A.up, c.z], dir0 = unit([j.x - chase[0], j.y + A.look - chase[1], j.z - chase[2]]);
-    // end of the wipe: just above the wing, lens dipped `dip` degrees into its (nose-up) surface on the heading it already has
-    const w = jetLocal(j, A.wing), end = [j.x + w[0], j.y + w[1], j.z + w[2]], hz = Math.hypot(dir0[0], dir0[2]), el = -(A.dip * DEG + j.pitch), dir1 = [(dir0[0] / hz) * Math.cos(el), Math.sin(el), (dir0[2] / hz) * Math.cos(el)];
-    const u = Math.max(0, Math.min(1, (f - (223 - A.wipe)) / A.wipe)), g = 1 - (1 - u) ** 2.5, t = kd.smooth((f - (223 - A.tip)) / A.tip);
-    const pos = chase.map((v, i) => v + (end[i] - v) * g), dir = unit(dir0.map((v, i) => v + (dir1[i] - v) * t));
-    j1.p.push(pj); j1.table.push({ pos, target: pos.map((v, i) => v + dir[i] * 8), fov: 62, roll: 0, near: 0.05, veil: veilIn(f) });
-  }
-  // Ring chain (film/RINGS.md), ONE take, no cut: the lens looks aft into the right engine's intake (film-only black fan,
-  // __kd.fan) from a point pulling straight out ahead of it at a constant rate for the whole shot, level, so the picture
-  // opens on black, holds the spinning fan, then the nacelle, wing and whole jet with the ground rushing away under them,
-  // over the trestle and island edge and into the veil. The aim glides once from the intake to the fuselage.
-  j1.intake = RING.intake; j1.chase = j1.table;
+  const n = Math.hypot(...A.dir);
+  j1.p = Array.from({ length: 168 + 11 }, (_, f) => A.p0 + (A.rate * f) / 60 / 18);
   j1.table = j1.p.map((pj, f) => {
-    const j = kd.jetPose(pj), ch = Math.cos(j.heading), sh = Math.sin(j.heading), n = Math.hypot(...RING.dir), d = RING.d0 + RING.rate * f;
-    const I = jetLocal(j, RING.intake), C = jetLocal(j, RING.aim), u = kd.smooth((f - RING.aim0) / RING.aimLen), l = RING.dir.map((v) => (v / n) * d);
-    const pos = [j.x + I[0] + l[0] * ch + l[2] * sh, j.y + I[1] + l[1], j.z + I[2] - l[0] * sh + l[2] * ch];
-    return { pos, target: I.map((v, i) => [j.x, j.y, j.z][i] + v + (C[i] - v) * u), fov: 62, roll: 0, near: 0.01, veil: veilIn(f) };
+    const j = kd.jetPose(pj), ch = Math.cos(j.heading), sh = Math.sin(j.heading), d = A.d0 + A.pull * f, I = jetLocal(j, A.intake), l = A.dir.map((v) => (v / n) * d);
+    return { pos: [j.x + I[0] + l[0] * ch + l[2] * sh, j.y + I[1] + l[1], j.z + I[2] - l[0] * sh + l[2] * ch], target: [j.x + I[0], j.y + I[1], j.z + I[2]], fov: 62, roll: 0, near: 0.01, veil: A.veilMax * kd.smooth((f - A.veil0) / A.veilLen) };
   });
   j1.lint = check(j1.table, 60, undefined, "j1");
 }
-// j2 (Korea): ONE straight line. Out of the veil just off the rim, over the lip of the Han waterfall, through the lantern
-// gate and the canal, flat along the river past the ferry, through the fountain and under the bridge.
-const B = { v: 26, x0: 106, z0: 43.66, slope: 0.107, p0: 0.86, ...P.B };
-export const j2 = { frames: 223, table: null, p: null };
+// j2 (Korea, day): ONE straight line east along the promenade (z = 12) at head height. Out of the same haze off the west
+// rim, down to the paving, through the arch of Sungnyemun (tunnel 1.8 wide, crown 1.85), then along the promenade past the
+// playground, the plaza and its people, the subway entrance, the store and the pojangmacha, the river on the right.
+const B = { v: 26, x0: -61, z: 12, ...P.B };
+export const j2 = { frames: 196, table: null };
 {
-  const n = Math.hypot(1, B.slope), h = Math.atan2(-1, -B.slope), X = (x) => (B.x0 - x) * n; // distance at which the line reaches x
-  const yk = P.By ?? [[-10, 9.6], [X(84), -0.3], [X(77), -1.25], [X(60), -1.25], [X(40), -1.05], [X(2), -1.05], [X(-6), -0.2], [X(-12), 1.2]];
-  j2.table = table((d) => ({ x: B.x0 - d / n, z: B.z0 - (d / n) * B.slope, h }), height(yk), { frames: 223, v: B.v, fov: 62 });
-  j2.table.forEach((c, f) => { c.veil = veilOut(f); });
-  j2.p = j2.table.map((_, f) => B.p0 + f / 60 / 18); // the jet on its real final approach, at the ride's real rate
-  // Ring chain: the shot ends under the real bridge deck (x 13..7). A film-only dark block under the deck between the piers
-  // (the deck's own shadow, fading in as the lens closes on it) takes the lens for the last 3 delivered frames.
-  j2.cover = { box: [[7, 10.6], [-3, 0.3], [29.7, 36.3]], fade: [198, 212] };
-  j2.table.forEach((c, f) => { c.cover = kd.smooth((f - j2.cover.fade[0]) / (j2.cover.fade[1] - j2.cover.fade[0])); });
+  const yk = P.By ?? [[0, 3.2], [16, 1.05], [28, 1.05], [40, 1.5]];
+  j2.table = table((d) => ({ x: B.x0 + d, z: B.z, h: Math.PI / 2 }), height(yk), { frames: 196, v: B.v, fov: 62 });
+  j2.table.forEach((c, f) => { c.veil = A.veilMax * (1 - kd.smooth((f + 4) / 44)); });
   j2.lint = check(j2.table, 60, undefined, "j2");
 }
-// j3 (Korea), ring chain close: ONE straight line in 3D at constant speed, the lens along it, from above the halls east of
-// the red hall down across its roof and along the palace hall to the street corner at the head of the Bukchon hanok row,
-// where a film-only red paper lantern hangs on the line (reached on frame C.hit) with a film-only figure beside it. The
-// lantern is therefore at frame centre on every frame. The first frames are inside a film-only dark passage (the far
-// side of the bridge deck j2 ends under) that the lens leaves through its open end.
-const C = { v: 27, hit: 109, y0: 13, lantern: [-32, 1.9, -14.5], z0: -20.2, R: 0.85, lead: 3.6, ...P.C };
-export const j3 = { frames: 112, table: null };
+// j3 (Korea, day falling to dusk): ONE straight line east down the Han at water level: out from the fountain at the bridge,
+// past the boats and the ferry, into the stone canal and up toward the real paper lanterns under the gallery of the gate
+// at the river mouth. The hour runs 15.5 -> 18.7 over the shot (the site's own daylight clock). Ends short of the lanterns, still moving.
+const C = { v: 24, x1: 67.6, slope: 0.107, zAt: [69.8, 39.8], hour: [15.5, 18.7], ...P.C };
+export const j3 = { frames: 194, table: null };
 {
-  const L = C.lantern, run = (C.v * C.hit) / 60, hz = Math.sqrt(run * run - (C.y0 - L[1]) ** 2), x0 = L[0] + Math.sqrt(hz * hz - (L[2] - C.z0) ** 2);
-  const dir = [L[0] - x0, L[1] - C.y0, L[2] - C.z0].map((v) => v / run), side = [-dir[2] / Math.hypot(dir[0], dir[2]), 0, dir[0] / Math.hypot(dir[0], dir[2])];
-  j3.table = Array.from({ length: 112 + 11 }, (_, f) => { const pos = [x0, C.y0, C.z0].map((v, i) => v + (dir[i] * C.v * f) / 60); return { pos, target: pos.map((v, i) => v + dir[i] * 8), fov: 62, roll: 0, near: 0.05 }; });
-  j3.lantern = { pos: L, R: C.R, side, ground: 0.17 };
-  j3.passage = { lead: C.lead };
+  const n = Math.hypot(1, C.slope), run = (C.v * 194) / 60, x0 = C.x1 - run / n, X = (x) => (x - x0) * n;
+  const yk = P.Cy ?? [[0, -1.05], [X(50), -1.05], [X(60), -0.9], [X(C.x1) + 2, 2.3]];
+  j3.table = table((d) => ({ x: x0 + d / n, z: C.zAt[1] + (x0 + d / n - C.zAt[0]) * C.slope, h: Math.atan2(1, C.slope) }), height(yk), { frames: 194, v: C.v, fov: 62 });
+  j3.table.forEach((c, f) => { c.hour = C.hour[0] + (C.hour[1] - C.hour[0]) * kd.smooth(f / 194); });
   j3.lint = check(j3.table, 60, undefined, "j3");
 }
-if (process.argv[1]?.endsWith("korea-day-paths.mjs")) {
-  console.log("j3", JSON.stringify(j3.lint));
-  for (const [n, s] of [["j1", j1], ["j2", j2]]) {
-    console.log(n, JSON.stringify(s.lint));
-    for (let f = 0; f <= 223; f += 223 / 12) { const i = Math.round(f), c = s.table[i], j = kd.ridePose(s.p[i]), h = Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]);
-      const dx = j.x - c.pos[0], dz = j.z - c.pos[2], fw = dx * Math.sin(h) + dz * Math.cos(h), rt = -(dx * Math.cos(h) - dz * Math.sin(h));
-      console.log(i, "p", s.p[i].toFixed(3), "cam", c.pos.map((v) => v.toFixed(0)).join(","), "h", (h / DEG).toFixed(0), "jet fwd", fw.toFixed(0), "right", rt.toFixed(0), "dy", (j.y - c.pos[1]).toFixed(1)); }
-  }
-}
+if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
