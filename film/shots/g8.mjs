@@ -1,6 +1,6 @@
 // g8: Golf, the last picture of the sports sequence. The game's own "sensible" bot plays The Foothills until it has a
 // putt that drops; the take is the end of that putt seen from straight above the real hole on the real green, the
-// lens falling toward the cup at a constant rate. It opens with the cup's white ring at 70% of the frame height,
+// lens falling after the ball into the cup until the cup's dark fills the frame (last 2 frames). It opens with the cup's white ring at 70% of the frame height,
 // centred: the same place and size as the basketball rim on the last frame of r45, so the two join by a straight cut.
 // Film-only: the flagstick (it would stand through the lens) and the putting-line dots (gameplay UI) are not drawn.
 import { enterScene } from "./_sports.mjs";
@@ -45,11 +45,12 @@ export default {
   frame: (t, f) => {
     const s = __g8, T = 56 / 60, B = s.B;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
-    // Straight down over the cup, falling at a constant 0.6 m/s; the ball comes up the frame along its own line.
-    const y = s.pin[1] + 0.88 - 0.6 * t, pos = [s.pin[0], y, s.pin[2]], p = -89.9 * (Math.PI / 180);
+    // Straight down over the cup. The lens falls after the ball in one accelerating drop and goes into the hole: the
+    // real cup's dark disc covers the whole frame from 25/30 s, so the last 2 frames are its dark (the join into Ksig).
+    const TD = 25 / 30, y = s.pin[1] + 0.036 + 0.844 * (1 - Math.min(1, t / TD) ** 2.4), pos = [s.pin[0], y, s.pin[2]], p = -89.9 * (Math.PI / 180);
     const D = [s.h[0] * Math.cos(p), Math.sin(p), s.h[2] * Math.cos(p)];
     __fix.look(s.pin, [-s.h[0] * 0.6, 0.35, -s.h[2] * 0.6], 40);
-    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.02 });
+    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.005 });
     if (f % 4 === 0) console.log("[film] g8 " + f + " " + s.q.state().phase + " cam y " + (y - s.pin[1]).toFixed(2) + " ball d " + Math.hypot(B.x - s.pin[0], B.z - s.pin[2]).toFixed(2) + " vis " + B.visible);
   },
 };
