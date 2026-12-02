@@ -22,7 +22,7 @@ export function koreaNight({ id, frames, a, b, ease = "linear", hour = 23, prep,
       await page.evaluate(([a, b, D, ease, hour, warm, tick]) => {
         const k = (window.__kn = { a, b, D, ease, hour, warm, state: {} });
         k.tick = tick ? (0, eval)("(" + (/^(async\s+)?(function|\(|\w+\s*=>)/.test(tick) ? tick : "function " + tick) + ")") : null;
-        k.hide = () => { __qa.scene.traverse((o) => { if ((o.name === "village-player" || o.name === "player-location-arrow") && !o.__hid) { o.__hid = true; Object.defineProperty(o, "visible", { get: () => false, set: () => {}, configurable: true }); } }); };
+        k.hide = () => { __qa.scene.traverse((o) => { if ((o.name === "village-player" || o.name === "player-location-arrow") && !o.__hid) { o.__hid = true; Object.defineProperty(o, "visible", { get: () => o.name === "village-player" && !!k.showAvatar, set: () => {}, configurable: true }); } }); };
         k.cam = (t) => {
           if (!k.a) return null; // the site's own camera (the cruise film)
           let u = t / k.D;
@@ -57,7 +57,8 @@ export function koreaNight({ id, frames, a, b, ease = "linear", hour = 23, prep,
 // --- v3 flights: level horizon, one straight line or one arc, lens along the smoothed heading ------
 // arcTable(way, opts) is steady() from film/harness/steady.mjs with the corner rounding (posSmooth, seconds)
 // and the heading filter (dirSmooth, seconds) set separately, so a path can stay on its line through a real
-// gap (planters, bridge piers, a train door) and still turn slowly. Every table goes through check().
+// gap (planters, bridge piers, a train door) and still turn slowly. `hold: [x, y, z]` keeps the lens on one
+// fixed subject instead of the heading. Every table goes through check().
 import { check } from "../harness/steady.mjs";
 const RATE = 60;
 const vsub = (a, b) => a.map((v, i) => v - b[i]), vlen = (a) => Math.hypot(...a);
@@ -71,7 +72,7 @@ function gauss(arr, sigma) {
     return acc.map((v) => v / s);
   });
 }
-export function arcTable(way, { id, frames, fov = 62, ahead = 8, posSmooth = 0.15, dirSmooth = 0.6, pitch = 0 }) {
+export function arcTable(way, { id, frames, fov = 62, ahead = 8, posSmooth = 0.15, dirSmooth = 0.6, pitch = 0, hold = null }) {
   const N = frames + HANDLE + 2, cum = [0];
   for (let i = 1; i < way.length; i++) cum.push(cum[i - 1] + vlen(vsub(way[i], way[i - 1])));
   const L = cum[cum.length - 1];
@@ -79,7 +80,7 @@ export function arcTable(way, { id, frames, fov = 62, ahead = 8, posSmooth = 0.1
   const pos = gauss(Array.from({ length: N + 1 }, (_, f) => at((L * f) / N)), posSmooth * RATE); // constant speed
   let dir = pos.map((_, f) => { const d = vsub(pos[Math.min(N, f + 1)], pos[Math.max(0, f - 1)]), l = vlen(d) || 1; return d.map((v) => v / l); });
   dir = gauss(dir, dirSmooth * RATE);
-  const table = pos.map((p, f) => { const d = dir[f], l = vlen(d) || 1; return { pos: p, target: [p[0] + (d[0] / l) * ahead, p[1] + (d[1] / l) * ahead + Math.tan(pitch) * ahead, p[2] + (d[2] / l) * ahead], fov, roll: 0, near: 0.1 }; });
+  const table = pos.map((p, f) => { const d = dir[f], l = vlen(d) || 1; return { pos: p, target: hold ?? [p[0] + (d[0] / l) * ahead, p[1] + (d[1] / l) * ahead + Math.tan(pitch) * ahead, p[2] + (d[2] / l) * ahead], fov, roll: 0, near: 0.1 }; });
   table.lint = check(table, RATE, undefined, id);
   table.speed = L / (N / RATE);
   return table;
