@@ -1,0 +1,235 @@
+// Film-only scene corrections (owner: "we can do some edits like that for the video"). Everything here is injected into
+// the page at capture time and adjusts the live three.js scene graph after the app's own animation has run and before
+// the frame is drawn. Nothing under src/ changes and the app imports none of this.
+export function installFix() {
+  const fns = [];
+  let wrapped = null;
+  const hook = () => {
+    const gl = __qa.gl;
+    if (wrapped === gl.render) return;
+    const inner = gl.render;
+    wrapped = gl.render = function (scene, camera) {
+      if (camera === __qa.camera) for (const f of fns) f();
+      return inner.call(this, scene, camera);
+    };
+  };
+  const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  window.__fix = {
+    sm,
+    // Close-up QA camera for the contact checks: look at `subject` from `subject + offset`.
+    look(subject, offset, fov = 45) { __fix.cu = { pos: subject.map((v, i) => v + offset[i]), target: subject, fov }; },
+    // fn runs every frame after the app's useFrame callbacks, just before the draw.
+    pre(fn) { __film.install?.(); hook(); fns.push(fn); },
+    // The games' "juice" slows the simulation at the big moment (ball near the posts, made basket). In a shot that
+    // rides the ball this reads as a stutter, so the shared game clock is kept at 1x.
+    async noSlowMo() {
+      const { gameClock } = await import("/src/game/scenes/juice/juice.ts");
+      __fix.pre(() => gameClock.reset());
+      gameClock.reset();
+    },
+    // Skate: the rider's soles float 0.1 above the deck, and the body pops 0.25 up the instant the board leaves the
+    // ground. Per frame: soles sit on the deck in the ride, the grind and the ollie; in the kickflip the rider lifts
+    // off smoothly just far enough to clear the spinning board and comes back down onto it as the spin completes.
+    skate(rig) {
+      const board = rig.children[0], body = rig.children[1];
+      __fix.pre(() => {
+        const flip = Math.abs(board.rotation.z) / (Math.PI * 2);
+        if (body.position.y > 0.3) body.position.y = 0.4555 + (flip > 0 && flip < 1 ? 0.22 * Math.sin(Math.PI * flip) : 0);
+      });
+    },
+    // Basketball: in the gather the game floats the ball in front of the shooter's face while both hands are raised
+    // above the head, and the ball passes through the defender's head. Film-only, per frame: the players' joints are
+    // solved again from the pose the game just drew (its own skeleton code), and while the ball is held in the gather
+    // it is drawn between the two hands; after the release that offset eases out over 0.25 s into the game's flight.
+    async basketball(court, now) {
+      const { RigBatch } = await import("/src/game/world/character/CharacterRig.tsx");
+      const K = await import("/src/game/world/character/skeleton.ts");
+      const { courtBallMaterial } = await import("/src/game/scenes/CourtDetails.tsx");
+      const V = __qa.camera.position.constructor;
+      const seen = [], write = RigBatch.prototype.write;
+      RigBatch.prototype.write = function (index, pose, base, look) {
+        seen.push({ pose, base: base.clone() });
+        if (seen.length > 8) seen.shift();
+        return write.call(this, index, pose, base, look);
+      };
+      const cands = [];
+      __qa.scene.traverse((o) => { if (o.isMesh && o.material === courtBallMaterial) for (let g = o.parent, i = 0; g && i < 3; g = g.parent, i++) cands.push([g, g.position.clone()]); });
+      __film.run(2, 1000 / 60);
+      const ball = cands.map(([g, p0]) => [g, g.position.distanceTo(p0)]).sort((a, b) => b[1] - a[1])[0];
+      if (!ball || ball[1] < 1e-4) throw new Error("fix.basketball: live ball not found " + cands.length);
+      const joints = K.makeJoints(), a = new V(), b = new V(), off = new V(), grip = new V(0, -0.055, 0);
+      const st = { ball: ball[0], gap: 9, rel: null, hands: 0 };
+      __fix.pre(() => {
+        const g = court(), bl = g.ball, m = st.ball;
+        if (bl.phase === "held") {
+          const h = bl.holder ? g.r : g.p;
+          st.rel = null;
+          if (!(h.gatherAt >= 0)) { off.set(0, 0, 0); return; }
+          const e = seen.filter((x) => Math.hypot(x.base.elements[12] - h.x, x.base.elements[14] - h.z) < 0.05).pop();
+          if (!e) return;
+          K.solveJoints(e.pose, e.base, joints);
+          a.copy(grip).applyMatrix4(joints.handL); b.copy(grip).applyMatrix4(joints.handR);
+          st.hands = a.distanceTo(b);
+          a.add(b).multiplyScalar(0.5);
+          off.copy(a).sub(m.position);
+          m.position.copy(a);
+          st.gap = 0;
+        } else if (off.lengthSq() > 0) {
+          st.rel ??= now();
+          const k = 1 - sm(0, 0.25, now() - st.rel);
+          m.position.addScaledVector(off, k);
+          st.gap = off.length() * k;
+        }
+      });
+      return st;
+    },
+    // Badminton: the game lets a player return a shuttle that is up to 4.7 m above the floor, far over a 2 m figure's
+    // head, and swings the arm in one fixed plane, so racket and shuttle never meet. Film-only, per frame: (1) the
+    // drawn shuttle's height is compressed above 1.6 m (same floor track, same timing, lower arc) so every hit is
+    // within a jump's reach; (2) in the last 0.3 s before the game's hit the hitter jumps and leans toward the shuttle and
+    // the arm turns from its game pose onto it, so the racket head is on the shuttle at the hit and it leaves from the
+    // strings; over the next 0.3 s the offsets ease out into the game's own swing.
+    badminton(shuttle, lastHit, now, scale) {
+      const V = shuttle.position.constructor, Q = shuttle.quaternion.constructor;
+      const players = [];
+      __qa.scene.traverse((o) => {
+        if (!o.isGroup || Math.abs(o.position.y - 0.19) > 1e-3) return;
+        const arm = o.children.find((c) => c.isGroup && Math.abs(c.position.x + 0.5) < 1e-3 && Math.abs(c.position.y - 1.13) < 1e-3);
+        if (arm) players.push({ rig: o, arm, side: Math.abs(o.rotation.y) > 1 ? "player" : "opponent", u: 0, gap: 9, off: new V(), q: new Q(), hd: null });
+      });
+      if (players.length < 2) throw new Error("fix.badminton: players not found " + players.length);
+      const head = new V(0, -0.45, 0.9), reach = head.length(), h0 = head.clone().normalize(), up = new V(0, 1, 0);
+      const sh = new V(), d = new V(), q = new Q(), qi = new Q(), prev = new V(), vel = new V();
+      let has = false, t0 = null, y0 = null;
+      __fix.pre(() => {
+        const sp = shuttle.position, t = now(), dt = t0 == null ? 0 : t - t0, yTrue = sp.y;
+        if (t0 != null && dt <= 0) return; // the same frame drawn twice
+        const vy = dt > 0 ? (yTrue - y0) / dt : 0;
+        t0 = t; y0 = yTrue;
+        if (sp.y > 1.6) sp.y = 1.6 + 1.3 * (1 - Math.exp(-(sp.y - 1.6) / 1.3));
+        if (has && vel.copy(sp).sub(prev).lengthSq() > 1e-6) shuttle.quaternion.setFromUnitVectors(up, vel.normalize().negate());
+        prev.copy(sp); has = true;
+        for (const p of players) {
+          // The game writes x and z every frame; y is ours.
+          p.rig.position.y = 0.19;
+          // Time until the game will let this player hit (its rule: shuttle at most 4.7 high and within 1.65 on the floor).
+          const hd = Math.hypot(sp.x - p.rig.position.x, sp.z - p.rig.position.z), R = 1.65 * scale;
+          const closing = p.hd != null && dt > 0 ? (p.hd - hd) / dt : 0;
+          p.hd = hd;
+          let tth = Infinity;
+          if (lastHit() !== p.side) {
+            const ty = yTrue <= 4.88 ? 0 : vy < 0 ? (yTrue - 4.88) / -vy : Infinity;
+            const th = hd <= R ? 0 : closing > 0 ? (hd - R) / closing : Infinity;
+            tth = Math.max(ty, th);
+          }
+          const target = 1 - sm(0.03, 0.3, tth);
+          const rising = target >= p.u;
+          p.u = rising ? target : Math.max(0, p.u - dt / 0.3);
+          if (p.u <= 0) { p.gap = 9; continue; }
+          p.rig.updateMatrixWorld(true);
+          sh.copy(p.arm.position).applyMatrix4(p.rig.matrixWorld);
+          if (rising) {
+            // Reaching: jump and lean in by what the arm cannot cover, and turn the arm onto the shuttle.
+            d.copy(sp).sub(sh);
+            const dist = d.length();
+            d.normalize();
+            p.off.copy(d).multiplyScalar(Math.max(0, dist - reach)); p.off.y = Math.max(0, p.off.y);
+            sh.addScaledVector(p.off, p.u);
+            d.copy(sp).sub(sh).normalize();
+            qi.copy(p.rig.getWorldQuaternion(qi)).invert();
+            p.q.setFromUnitVectors(h0, d.applyQuaternion(qi));
+          }
+          // After the hit the same offsets ease out, so the follow-through blends into the game's own swing.
+          const e = p.u * p.u * (3 - 2 * p.u);
+          p.rig.position.addScaledVector(p.off, rising ? p.u : e);
+          p.arm.quaternion.slerp(p.q, rising ? Math.min(1, p.u * 1.5) : e);
+          p.rig.updateMatrixWorld(true);
+          p.gap = d.copy(head).applyMatrix4(p.arm.matrixWorld).distanceTo(sp);
+        }
+      });
+      return { players, reach };
+    },
+    // Rowing: the crew meshes have their arms baked straight ahead and the oar handles swing through the rowers'
+    // laps and backs. Per frame: the oarlocks sit a little sternward and higher, the blade is squared and buried while
+    // it travels bow to stern and feathered clear of the water on the way back, and each rower's arms are re-posed
+    // from the shoulders to two grips on the handle.
+    rowing() {
+      const V = __qa.camera.position.constructor, M = __qa.camera.matrixWorld.constructor;
+      const shells = [];
+      __qa.scene.traverse((o) => {
+        if (o.isGroup && o.children.length === 4 && o.children.every((c) => c.userData?.seat !== undefined)) {
+          const root = o.parent;
+          const oars = root.children.find((g) => g.isGroup && g !== o && g.children.length === 4 && g.children.every((c) => c.isGroup && c.children.length === 2 && Math.abs(c.position.y - 0.4) < 1e-3));
+          if (!oars) throw new Error("fix.rowing: oars not found");
+          // Riggers and pins follow the oarlocks 0.35 m sternward.
+          let moved = 0;
+          root.traverse((n) => {
+            const y = n.position.y, ax = Math.abs(n.position.x);
+            if (n.parent !== oars && n !== root && ((Math.abs(ax - 0.59) < 1e-3 && Math.abs(y - 0.34) < 1e-3) || (Math.abs(ax - 0.75) < 1e-3 && Math.abs(y - 0.42) < 1e-3))) { n.position.z += 0.35; n.position.y += Math.abs(y - 0.42) < 1e-3 ? 0.02 : 0; moved++; }
+          });
+          const crew = o.children.map((r) => {
+            const g = r.children[0].geometry, pos = g.getAttribute("position"), nor = g.getAttribute("normal");
+            const nb = (pos.count - 11 * 420) / 10;
+            if (!Number.isInteger(nb) || nb <= 0) throw new Error("fix.rowing: unexpected rower geometry " + pos.count);
+            // Part order in RowingCrew.makeRower: seat, torso ball, torso box, stripe, neck, head, nose, cap, brim, then per
+            // side: eye, shoulder, ARM box, HAND ball, leg, shoe. Balls are 420 vertices, boxes nb.
+            const base = 4 * nb + 5 * 420, side = 3 * 420 + 3 * nb;
+            const arms = [0, 1].map((k) => ({ h: k ? 1 : -1, arm: base + k * side + 2 * 420, hand: base + k * side + 2 * 420 + nb }));
+            return { r, pos, nor, p0: pos.array.slice(), n0: nor.array.slice(), nb, arms };
+          });
+          shells.push({ root, oars: oars.children, crew, moved });
+        }
+      });
+      if (!shells.length) throw new Error("fix.rowing: no shells");
+      const ex = new V(), ey = new V(), ez = new V(), up = new V(0, 1, 0), inv = new M(), g = new V(), s = new V();
+      const seats = [-1.8, -0.6, 0.6, 1.8];
+      __fix.rowLog = () => shells.map((sh) => { const l = sh.log.splice(0).slice(-4); return [l[0][0], l[0][1], Math.min(...l.map((e) => e[2])), Math.max(...l.map((e) => e[2]))]; });
+      __fix.pre(() => {
+        for (const sh of shells) {
+          sh.oars.forEach((oar, i) => {
+            const side = i % 2 ? 1 : -1, blade = oar.children[1];
+            // The hook can run more than once per game frame; only re-read the game's pose when the game has rewritten it.
+            const m = (oar.userData.fix ??= {});
+            if (oar.rotation.y !== m.wy || blade.rotation.x !== m.wx) { m.phi = oar.rotation.y * side; m.drive = blade.rotation.x === 0; }
+            const phi = m.phi, sweep = phi / 1.35 + 0.5, gameDrive = m.drive;
+            // The blade is in the water while it travels bow to stern, which is the game's "recovery" half.
+            const k = 1 - sweep, depth = gameDrive ? 0 : sm(0, 0.14, k) * (1 - sm(0.86, 1, k));
+            oar.position.set(side * 0.75, 0.48, seats[i] + 0.35);
+            oar.rotation.y = phi * 0.75 * side;
+            oar.rotation.z = -side * (0.05 + 0.21 * depth);
+            blade.rotation.x = (Math.PI / 2) * sm(0, 0.5, depth);
+            m.wy = oar.rotation.y; m.wx = blade.rotation.x;
+            oar.updateMatrix();
+            { oar.updateWorldMatrix(true, true); blade.getWorldPosition(g); (sh.log ??= []).push([+k.toFixed(2), +depth.toFixed(2), +g.y.toFixed(2)]); }
+            const c = sh.crew[i], r = c.r;
+            r.updateMatrix(); inv.copy(r.matrix).invert();
+            for (const arm of c.arms) {
+              const d = arm.h === side ? 0.55 : 0.9;
+              g.set(-d * side, 0.02, 0).applyMatrix4(oar.matrix).applyMatrix4(inv); // grip, rower-local
+              s.set(arm.h * 0.24, 0.41, 0.04);
+              ez.copy(g).sub(s); const len = ez.length(); ez.normalize();
+              ex.crossVectors(up, ez).normalize(); ey.crossVectors(ez, ex);
+              const P = c.pos.array, N = c.nor.array, P0 = c.p0, N0 = c.n0;
+              for (let v = arm.arm; v < arm.arm + c.nb; v++) {
+                const o = v * 3, ux = P0[o] - arm.h * 0.23, uy = P0[o + 1] - 0.3, w = (P0[o + 2] + 0.01) / 0.48;
+                P[o] = s.x + ez.x * len * w + ex.x * ux + ey.x * uy; P[o + 1] = s.y + ez.y * len * w + ex.y * ux + ey.y * uy; P[o + 2] = s.z + ez.z * len * w + ex.z * ux + ey.z * uy;
+                const nx = N0[o], ny = N0[o + 1], nz = N0[o + 2];
+                N[o] = ex.x * nx + ey.x * ny + ez.x * nz; N[o + 1] = ex.y * nx + ey.y * ny + ez.y * nz; N[o + 2] = ex.z * nx + ey.z * ny + ez.z * nz;
+              }
+              for (let v = arm.hand; v < arm.hand + 420; v++) {
+                const o = v * 3, ux = P0[o] - arm.h * 0.23, uy = P0[o + 1] - 0.3, uz = P0[o + 2] - 0.45;
+                P[o] = g.x + ex.x * ux + ey.x * uy + ez.x * uz; P[o + 1] = g.y + ex.y * ux + ey.y * uy + ez.y * uz; P[o + 2] = g.z + ex.z * ux + ey.z * uy + ez.z * uz;
+                const nx = N0[o], ny = N0[o + 1], nz = N0[o + 2];
+                N[o] = ex.x * nx + ey.x * ny + ez.x * nz; N[o + 1] = ex.y * nx + ey.y * ny + ez.y * nz; N[o + 2] = ex.z * nx + ey.z * ny + ez.z * nz;
+              }
+            }
+            c.pos.needsUpdate = true; c.nor.needsUpdate = true;
+          });
+        }
+      });
+      // Sanity for the log: the arm ranges must be skin, i.e. the same colour as the hand range.
+      const c0 = shells[0].crew[0], col = c0.r.children[0].geometry.getAttribute("color").array, at = (v) => [col[v * 3], col[v * 3 + 1], col[v * 3 + 2]].map((x) => +x.toFixed(2)).join(",");
+      return { shells: shells.length, moved: shells.map((x) => x.moved), nb: c0.nb, armColour: c0.arms.map((x) => at(x.arm) + "|" + at(x.arm + c0.nb - 1) + "|" + at(x.hand) + "|" + at(x.hand + 419) + " prev " + at(x.arm - 1) + " next " + at(x.hand + 420)) };
+    },
+  };
+}

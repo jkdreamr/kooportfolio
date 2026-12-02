@@ -18,6 +18,7 @@ export default {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
     __film.run(1, 1000 / 60);
     window.__s5 = { q, rig, i: 0 };
+    __fix.skate(rig);
     console.log("[film] s5 ready", !!rig, JSON.stringify(q.state()).slice(0, 200));
   },
   frame: (t, f, fps) => {
@@ -31,6 +32,7 @@ export default {
     // matches his ground speed, closes along the view axis in one ease, and climbs at a constant rate. It does not
     // follow his ollie or kickflip, so he rises and drops within the frame.
     const p = s.rig.position, T = 112 / 60, c = __fx.smooth(t / T);
+    __fix.look([p.x, p.y + 0.45, p.z], [1.5, 0.35, 1.4], 45);
     __fx.set(__fx.axis([p.x, 0.92 + 1.75 * (t / T), p.z], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c * c, 58));
   },
 };

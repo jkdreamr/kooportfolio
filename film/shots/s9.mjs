@@ -1,6 +1,7 @@
 // s9: Home world stadium, the field-goal game. A real 25-yard attempt kicked through the game's QA handle (power and
 // aim locked with the QA "perfect" press). The camera flies the ball's own path just behind it, closes until the ball
-// fills the lens between the uprights, then whips right.
+// fills the lens between the uprights. Film-only edit: the game's slow motion near the posts is switched off (it made
+// the ball, and the camera riding it, stutter).
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s9",
@@ -9,6 +10,7 @@ export default {
   setup: (page) => enterScene(page, { world: "home", scene: "stadium", gameId: "stadium" }),
   pageSetup: async () => {
     const q = __qa.games.stadium, tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+    await __fix.noSlowMo();
     q.act("start", "drive");
     await tick(300); __film.run(30, 1000 / 60); await tick(200);
     let ball = null, trail = null;
@@ -23,7 +25,7 @@ export default {
     while (q.state().phase !== "flight" && n++ < 300) { __film.run(1, 1000 / 60); if (n % 20 === 0) await tick(); }
     // The camera rides inside the game's dotted ball trail; it would sit on the lens.
     if (trail) trail.material.visible = false;
-    __film.run(44, 1000 / 60);
+    __film.run(18, 1000 / 60);
     window.__s9 = { q, ball };
     console.log("[film] s9 ready", n, !!trail, ball.position.toArray().map((v) => +v.toFixed(1)));
   },
@@ -36,6 +38,6 @@ export default {
     // Fixed view axis through the uprights. The camera rides it behind the ball and closes in one ease: through the
     // posts on the ball's tail until the ball covers the lens.
     const D = __fx.norm([1.5, -0.6, -4.9]), e = __fx.smooth(t / T);
-    __fx.set(__fx.axis(__fx.soft("s9p", p, t, 0.03), D, 5.2 - 4.85 * e, 60));
+    __fx.set(__fx.axis(p, D, 5.2 - 4.85 * e, 60));
   },
 };

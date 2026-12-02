@@ -28,6 +28,8 @@ export default {
     window.__s3 = { at: (i) => { const b = R.race.boats[i]; C.toPlan(R.race.course, b.s, b.d, p); return [p.x, -p.y]; } };
     // Follow whichever crew leads, so no boat sits between the lens and the pack.
     __s3.lead = R.race.boats.reduce((m, b, i, all) => (b.s > all[m].s ? i : m), 0);
+    console.log("[film] s3 fix", JSON.stringify(__fix.rowing()));
+    await __fix.noSlowMo();
     console.log("[film] s3 ready", JSON.stringify(R.race.boats.map((b) => [+b.s.toFixed(1), +b.d.toFixed(1)])), n);
   },
   frame: (t, f) => {
@@ -37,6 +39,8 @@ export default {
     // up to the bow, closing until a rower fills the lens.
     const [bx, bz] = __s3.at(__s3.lead), T = 111 / 60, e = __fx.smooth(t / T), D = __fx.norm([-1.6, 0.3, 2.7]);
     const pos = [bx + 5.5 - 6.8 * e, 0.45, bz - 2.7 + 1.5 * e];
+    __fix.look([bx, 0.3, bz], [2.2, 4.6, -5.4], 58);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 52, near: 0.1 });
+    console.log("[film] s3blade " + JSON.stringify(__fix.rowLog()));
   },
 };

@@ -1,3 +1,4 @@
+import { installFix } from "./_fix.mjs";
 // Node-side setup shared by the sports shots (s3 to s9): reach a world and scene in real time, before the clock freezes.
 // Scenes and games mount lazily, so wait for the presented scene and the game's QA handle rather than a fixed time.
 export async function enterScene(page, { world = "stanford", scene, gameId, hour = 17.5 }) {
@@ -11,6 +12,8 @@ export async function enterScene(page, { world = "stanford", scene, gameId, hour
   await page.waitForFunction(([s, id]) => __film.G().scene === s && __qa.usePresented.getState().scene === s && (!id || __qa.games[id]), [scene, gameId ?? null], { timeout: 600000 });
   await page.waitForTimeout(8000);
   await page.evaluate(installFx);
+  await page.evaluate(installFix);
+  await page.evaluate((v) => { window.__cuOn = !!v; }, process.env.FILM_CU ?? "");
 }
 
 // Page-side camera helpers for the v2 sports shots (steady rule: fixed view axis, the camera travels with the action on one line or arc, no roll, no whip).
@@ -70,6 +73,8 @@ export function installFx() {
     },
     // Steady rule: every camera goes through here. No roll; logged so film/qa/sports_check.mjs can run check() on it.
     set(cam) {
+      // Close-up QA pass (FILM_CU=1): same take, the lens parked on the contact point. Not the film's camera.
+      if (window.__cuOn && __fix.cu) cam = { ...__fix.cu, near: 0.05 };
       __film.cam = { ...cam, roll: 0 };
       console.log("[film] cam " + JSON.stringify([cam.pos, cam.target].map((v) => v.map((x) => +x.toFixed(4)))));
     },

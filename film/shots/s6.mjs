@@ -49,12 +49,16 @@ export default {
     __film.run(2, 1000 / 60);
     const shuttle = groups.map(([o, p0]) => [o, o.position.distanceTo(p0)]).sort((a, b) => b[1] - a[1])[0];
     window.__s6 = { V, shuttle: shuttle[0] };
+    __s6.fix = __fix.badminton(shuttle[0], () => V.qa.state().lastHit, () => __s6.t ?? 0, 1.4);
+    await __fix.noSlowMo();
     console.log("[film] s6 ready", S.useVs.getState().phase, n, shuttle[1].toFixed(2), shuttle[0].position.toArray().map((v) => +v.toFixed(1)), JSON.stringify(V.qa.state()).slice(0, 160));
   },
   frame: (t, f) => {
     const S = __s6, T = 111 / 60;
+    S.t = t + 1; // the fix's clock: the frame about to be simulated and drawn
     if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
     const s = S.V.qa.state(), k = s.phase + s.lastHit + s.score, p = S.shuttle.position.toArray();
+    console.log("[film] s6d", f, S.fix.players.map((p) => p.gap.toFixed(2) + "/" + p.u.toFixed(2)).join(" "), s.lastHit);
     if (k !== S.k) { S.k = k; console.log("[film] s6", f, k, p.map((v) => +v.toFixed(1))); }
     // Fly with the shuttle across the net on a fixed view axis, closing on it. When the far player hits it back the
     // camera does not turn round: it coasts on along its own line, down past him.
@@ -65,6 +69,7 @@ export default {
       const tr = __fx.track("s6", pos, S.tl ?? t); S.out ??= { t: tr.t, p: tr.p, v: tr.v };
       pos = __fx.coast(S.out, [S.out.v[0], Math.min(S.out.v[1], -3), S.out.v[2]], t, 0.3);
     } else { __fx.track("s6", pos, t); S.tl = t; }
+    __fix.look(p, [2.8, 0.2, 0.6], 50);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

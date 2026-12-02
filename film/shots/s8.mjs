@@ -25,6 +25,7 @@ export default {
     // line, straight at the lifter until his body covers the lens. One ease in.
     const T = 112 / 60, A = [-16.5, 1.0, -14.2], B = [-5.25, 1.3, -17.1], D = __fx.norm(__fx.sub(B, A));
     const pos = __fx.mix(A, B, Math.pow(t / T, 1.25));
+    __fix.look([-4.3, 1.05, -17.35], [1.3, 0.3, 0.5], 40);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 58, near: 0.05 });
   },
 };

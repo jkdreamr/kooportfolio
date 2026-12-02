@@ -29,13 +29,16 @@ export default {
     }
     await round(seed, (g) => g.t >= tRel - 0.2);
     window.__s4 = { B, hist: [] };
+    __s4.fix = await __fix.basketball(() => B.court, () => __s4.t ?? 0);
+    await __fix.noSlowMo();
     console.log("[film] s4 ready", seed, tRel, B.court.t, B.court.ball.phase);
   },
   frame: (t, f) => {
     const S = __s4, T = 112 / 60;
+    S.t = t;
     if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
     const b = S.B.court.ball, k = b.phase + (b.made ? "+" : "");
-    if (k !== S.k) { S.k = k; console.log("[film] s4", f, k, S.B.court.score.join("-")); if (k === "flight+") S.t0 = t; }
+    if (k !== S.k) { S.k = k; console.log("[film] s4", f, k, S.B.court.score.join("-"), "hands apart", S.fix.hands.toFixed(2)); if (k === "flight+") S.t0 = t; }
     const p = [b.x, b.y, b.z];
     S.hist.push([t, p]);
     // Where the ball was `lag` seconds ago: the camera flies the ball's own path.
@@ -55,6 +58,8 @@ export default {
     if (b.phase !== "flight" && S.t0 != null) { const k = __fx.track("s4", ride, S.tl ?? t); S.out ??= { t: k.t, p: k.p, v: k.v }; }
     else { __fx.track("s4", ride, t); S.tl = t; }
     const pos = S.out ? __fx.coast(S.out, [S.out.v[0] * 0.2, -2.6, S.out.v[2] * 0.2], t, 0.25) : ride;
+    if (b.phase === "held" || !S.rel) S.rel = p;
+    __fix.look(S.rel, [S.back[2] * 2.4, 0.2, -S.back[0] * 2.4], 45);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 62, near: 0.05 });
   },
 };
