@@ -7,7 +7,7 @@ import { enterScene } from "./_sports.mjs";
 import { installRing, DARK } from "./_ring.mjs";
 export default {
   id: "r45",
-  frames: 162,
+  frames: 164,
   preroll: 0,
   setup: async (page) => { await enterScene(page, { scene: "basketball", gameId: "basketball" }); await page.evaluate(installRing); await page.evaluate((d) => { window.__dark = d; }, DARK); },
   pageSetup: async () => {
@@ -26,7 +26,7 @@ export default {
       const g = await round(seed, (g) => g.ball.phase !== "held");
       if (g.ball.phase === "flight" && g.ball.made && g.ball.shooter === 0) { tRel = g.t; break; }
     }
-    await round(seed, (g) => g.t >= tRel - 0.3);
+    await round(seed, (g) => g.t >= tRel - 0.5);
     const fix = await __fix.basketball(() => B.court, () => __r45.t ?? 0);
     const m = fix.ball.position.toArray(), back = __fx.norm([m[0], 0, m[2] + 5]);
     // Film-only: a turf patch and a dark cup on the floor straight under the rim.
@@ -43,7 +43,7 @@ export default {
     console.log("[film] r45 ready seed " + seed + " tRel " + tRel.toFixed(2) + " ball " + JSON.stringify(m.map((v) => +v.toFixed(2))));
   },
   frame: (t, f) => {
-    const S = __r45, RIM = [0, 3.05, -5], TR = 2.27, A = 3.2, VR = 8.48, PR = 85 / 2.27, b = S.fix.ball;
+    const S = __r45, RIM = [0, 3.05, -5], TR = 2.47, A = 4.0, VR = 9.9, PR = 85 / 2.47, b = S.fix.ball;
     S.t = t;
     if (!S.br) { S.br = 0.19; b.traverse((m) => { if (m.geometry?.type === "SphereGeometry") S.br = Math.max(S.br, m.geometry.parameters.radius * m.getWorldScale(new b.position.constructor()).x); }); console.log("[film] r45 ball r " + S.br); }
     if (b.position.y > 3.2) S.up = 1;

@@ -76,7 +76,7 @@ export default {
     // The slide (GTA VI 0:05.0): a fixed view axis across the net; the camera travels with the shuttle and closes on
     // it at a constant rate. When the far player returns it the camera does not turn round or slow: it carries on
     // along its own line at the speed it had.
-    const D = __fx.norm([-3.2, -1.2, -4.6]);
+    const D = __fx.norm([3.2, -1.2, 4.6]); // from the far side, looking back up the court: the shuttle comes at the lens cork first
     if (S.k0 == null) S.k0 = k;
     let pos = __fx.axis(__fx.soft("s6p", p, t, 0.04), D, 3.6 - 1.4 * (t / T), 55).pos;
     if (k !== S.k0) {
@@ -85,8 +85,8 @@ export default {
     } else { __fx.track("s6", pos, t); S.tl = t; }
     if (!S.sr) { S.sr = 0.05; S.shuttle.traverse((m) => { if (m.geometry?.type === "SphereGeometry") S.sr = m.geometry.parameters.radius * m.getWorldScale(new m.position.constructor()).x; }); console.log("[film] s6 cork r " + S.sr); }
     const o = () => ({ p: S.shuttle.position.toArray(), r: S.sr });
-    // Opens on the whole shuttle seen from behind as it leaves the strings (the feather skirt is the ring), ends on its cork head-on.
-    __fx.join(() => ({ p: S.shuttle.position.toArray(), r: S.sr * 2.6 }), o, t, T - 1 / fps);
+    // Opens on the cork head-on as it leaves the strings; ends on the round feather skirt from behind after the return.
+    __fx.join(o, () => ({ p: S.shuttle.position.toArray(), r: S.sr * 2.6 }), t, T - 1 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

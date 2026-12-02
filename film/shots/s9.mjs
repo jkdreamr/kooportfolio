@@ -5,7 +5,7 @@
 import { enterScene } from "./_sports.mjs";
 // The module renders the 2-beat finale only (game flight frames 38..93 at 60 fps). The first two beats of the s9 bar
 // are object-lock fragments from other takes; film/shots/sports_cut.mjs lists the ranges.
-const N = 84;
+const N = 112;
 export default {
   id: "s9",
   frames: N,
@@ -51,7 +51,7 @@ export default {
     console.log("[film] s9 ready", n, !!trail, ball.position.toArray().map((v) => +v.toFixed(1)));
   },
   frame: (t, f, fps) => {
-    const s = __s9, N = 84, T = N / 60;
+    const s = __s9, N = 112, T = N / 60;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     const ph = s.q.state().phase, now = s.ball.position.toArray(), dt = 1 / fps;
     const vel = s.v0.map((v, i) => v + s.acc[i] * t), p = now.map((x, i) => x + vel[i] * dt + 0.5 * s.acc[i] * dt * dt);
