@@ -174,7 +174,7 @@ export const CLOSE_PARTY_ROOM = `
 // cup as the lens sees it from the bottom, and party light. Everything is a pure function of the frame index, so
 // the shot can be rendered in chunks.
 // Runs after CLOSE_PARTY_ROOM in the same page script (uses its THREE and window.__ksig).
-// people: [{ at: [x, z], yaw, style, off, amp }]; cup: [x, rimY, z] of the cup the lens is in; target: rim of the
+// people: [{ at: [x, z], yaw, style, off, amp, tall }]; cup: [x, rimY, z] of the cup the lens is in; target: rim of the
 // table cup the ball is thrown at; release / land: frames of the throw; drop: frame the ball enters the lens's cup;
 // inCup: [from, to] frames spent in the cup; fills: [[fromFrame, [dx, dz]]] direction the colour wash travels;
 // out: [from, to] frames over which the party light gives way to the island's own night light.
@@ -184,11 +184,13 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       npcs = await import("/src/game/core/npcs.ts"), sk = await import("/src/game/world/character/skeleton.ts");
     const cast = rt.castNow(); if (!cast) throw new Error("sculpt cast not loaded");
     const S = 1.25, RF = ${release}, LF = ${land}, DROP = ${drop}, CUP = ${JSON.stringify(cup)}, TGT = ${JSON.stringify(target)}, spec = ${JSON.stringify(people)}, IN_CUP = ${JSON.stringify(inCup)}, FILLS = ${JSON.stringify(fills)}, OUT = ${JSON.stringify(out)};
-    const want = ["student", "classmate", "teammate", "hooper", "runner", "musician", "producer", "skater", "drummer", "rower", "coxswain", "lifter", "researcher", "maker", "regular", "busker", "photographer", "shuttle-player", "rebounder", "record-shopper", "dog-walker", "play-caller", "visitor", "neighbor"];
-    const chars = want.map((id) => npcs.villagers.find((v) => v.id === id)).filter((v) => v && cast.has(v.figure ?? v.id)).map(us.sculptCharFor);
-    // the thrower and the people bent over the cup need empty hands
+    const first = ["student", "classmate", "teammate", "hooper", "runner", "musician", "producer", "skater", "drummer", "rower", "coxswain", "lifter", "researcher", "maker", "regular", "busker", "photographer", "shuttle-player", "rebounder", "record-shopper", "dog-walker", "play-caller", "visitor", "neighbor"];
+    const pool = npcs.villagers.filter((v) => !/grandmother|retiree|school-trip|pigeon|janggi/.test(v.id) && cast.has(v.figure ?? v.id)).sort((a, b) => (first.indexOf(a.id) + 99) % 99 - (first.indexOf(b.id) + 99) % 99);
+    if (pool.length < spec.length) throw new Error("not enough villager figures for the crowd: " + pool.length);
+    const chars = pool.map(us.sculptCharFor);
+    // the thrower, the people bent over the cup and the ones handed a cup need empty hands
     const free = chars.filter((c) => !c.holds?.holdL && !c.holds?.holdR), busy = chars.filter((c) => !free.includes(c));
-    const order = spec.map((c) => ((c.style === "throw" || c.style === "lean") && free.length ? free : busy.length ? busy : free).shift());
+    const order = spec.map((c) => ((c.style === "throw" || c.style === "lean" || c.style === "talk") && free.length ? free : busy.length ? busy : free).shift());
     const batch = new rt.SculptBatch(cast, order, "hero"); batch.mesh.castShadow = false; batch.mesh.name = "film-ksig-crowd"; __qa.scene.add(batch.mesh);
     const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), base = new THREE.Matrix4(), size = new THREE.Vector3(S, S, S), at = new THREE.Vector3();
     const sm = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -204,6 +206,13 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
         p.armR = 1.5 + 0.9 * u; p.elbowR = 1.9 - 1.7 * u; p.spreadR = 0.1; p.armL = 0.4; p.elbowL = 0.9; p.chestYaw = 0.25 - 0.4 * u; p.chestRoll = 0; p.headRoll = 0; p.headPitch = 0;
         h = 0.14 + (0.42 * b * c.amp - 0.14) * won;
         if (won > 0) { p.armL = 0.4 + (2.75 + 0.2 * b - 0.4) * won; p.armR = 2.4 + (2.75 + 0.2 * b - 2.4) * won; p.spreadL = p.spreadR = 0.3 * won; p.elbowL = 0.9 + (0.4 - 0.9) * won; p.chestYaw = -0.15 * (1 - won); }
+      } else if (c.style === "talk") { // standing in a group with a cup: weight shifts, the free hand talks, the head turns to the others
+        const t = Math.sin(Math.PI * ph * 0.5 + c.off * 5); h *= 0.3; p.headPitch = 0.04 * b; p.headYaw = 0.3 * t; p.chestYaw = 0.1 * t; p.chestRoll *= 0.4; p.talk = Math.max(0, Math.sin(ph * 5 + c.off * 9)) * 0.8;
+        p.armR = 0.95 + 0.12 * b; p.elbowR = 1.5; p.spreadR = 0.1; p.armL = 0.35 + 0.3 * Math.max(0, t); p.elbowL = 0.6 + 0.7 * Math.max(0, t); p.spreadL = 0.15;
+      } else if (c.style === "table") { // at the card table: bent a little over it, hands on the felt
+        p.lean = 0.22; p.hipL = p.hipR = 0.22; p.armL = p.armR = 0.75; p.elbowL = p.elbowR = 0.55; p.spreadL = p.spreadR = 0.2; p.headPitch = 0.25 + 0.06 * b; p.chestRoll *= 0.3; p.headRoll *= 0.3; return p;
+      } else if (c.style === "sit") { // on the big sofa: legs out along the cushion, leaning back, nodding, a cup raised
+        p.lean = -0.22; p.hipL = p.hipR = Math.PI / 2 - 0.22; p.kneeL = 0.1; p.kneeR = 0.18; p.armR = 1.15 + 0.2 * b; p.elbowR = 1.3; p.armL = 0.5; p.elbowL = 0.8; p.spreadL = 0.2; p.chestRoll *= 0.5; return p;
       } else if (c.style === "lean") { // bent over the cup, looking down into it, elbows out; legs stay upright under the hips
         const L = (c.lean ?? 0.6) + 0.05 * b; p.lean = L; p.hipL = p.hipR = L; p.headPitch = 0.45 + 0.08 * b; p.chestRoll = p.headRoll = 0; p.chestYaw = 0.08 * sw;
         p.armL = p.armR = 0.2; p.elbowL = p.elbowR = 0.5 + 0.3 * b; p.spreadL = p.spreadR = 0.45; p.talk = 0.6 * b; return p;
@@ -212,7 +221,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       p.hipL = p.hipR = h; p.kneeL = p.kneeR = 2 * h; p.ankleL = p.ankleR = h; p.bob = -(sk.SK.thigh + sk.SK.shin) * (1 - Math.cos(h));
       return p;
     };
-    const baseFor = (c) => { at.set(c.at[0], 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size); };
+    const baseFor = (c) => { const k = S * (c.tall ?? 1); at.set(c.at[0], c.style === "sit" ? 1.3 - 0.69 * k : 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size.set(k, k, k)); };
 
     // the inside of the red cup, as the lens sees it from the bottom: dark deep down, red toward the rim.
     // Drawn on its inner face only, so nothing of it shows from outside. It hangs just off the end of the pong table and
@@ -231,6 +240,10 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
     const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.05, CUP[1] + 0.4, CUP[2] + 0.03];
     const handAt = (i, beat, out) => { const J = sk.solveJoints(poseFor(spec[thrower], i, beat), baseFor(spec[thrower])); return out.set(0, -0.07, 0.05).applyMatrix4(J.handR); };
 
+    // a red cup (the pong table's own cup, smaller) in the right hand of everyone talking or sitting
+    const cupGeo = new THREE.CylinderGeometry(0.13, 0.085, 0.24, 14, 1, true), cupMat = new THREE.MeshStandardMaterial({ color: 0xa94334, roughness: 0.45, side: THREE.DoubleSide });
+    const cups = spec.map((c) => { if (c.style !== "talk" && c.style !== "sit") return null; const m = new THREE.Mesh(cupGeo, cupMat); m.castShadow = false; __qa.scene.add(m); return m; });
+
     // party light. Extra point lights made every material recompile for minutes under software GL, so the party
     // light re-uses the scene's own four lights: the sun becomes an amber key from above, the fill a magenta / blue
     // wash along the camera's travel (it lights the faces turned to the lens), the sky light a dim violet whose
@@ -240,7 +253,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
     const MAG = new THREE.Color(0xff2d95), BLU = new THREE.Color(0x3a6bff), AMB = new THREE.Color(0xff9a3c), wash = new THREE.Color(), dir = new THREE.Vector3();
     const P = (window.__party = { batch, spec, i: 0, beat: 27.9,
       step(i, beat) { P.i = i; P.beat = beat;
-        spec.forEach((c, k) => batch.write(k, poseFor(c, i, beat), baseFor(c)));
+        spec.forEach((c, k) => { const pose = poseFor(c, i, beat), b0 = baseFor(c); batch.write(k, pose, b0); if (cups[k]) cups[k].position.set(0, -0.06, 0.09).applyMatrix4(sk.solveJoints(pose, b0).handR); });
         ball.visible = true;
         if (i <= RF) handAt(i, beat, ball.position);
         else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (TGT[0] - rel.x) * u, rel.y + (TGT[1] - rel.y) * u + 4 * 0.55 * u * (1 - u), rel.z + (TGT[2] - rel.z) * u); }
@@ -250,7 +263,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * (ph - b)), odd = b % 2;
         const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.i >= IN_CUP[0] && P.i < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.i - OUT[0]) / (OUT[1] - OUT[0]));
         let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.i >= from) fd = d;
-        const mixI = (l, o, v) => (l.intensity = o.i + (v - o.i) * w);
+        const NIGHT = 0.3, mixI = (l, o, v) => (l.intensity = o.i * NIGHT + (v - o.i * NIGHT) * w);
         if (hemi) { mixI(hemi, own["world-hemisphere"], 0.16 + 0.1 * env + cupK * (0.75 + 0.5 * env)); hemi.color.copy(own["world-hemisphere"].c).lerp(wash.setHex(0x7a3cff), w);
           if (hemi.groundColor) hemi.groundColor.copy(own["world-hemisphere"].g).lerp(wash.setHex(0x30102a).lerp(odd ? BLU : MAG, 0.75 * cupK).lerp(AMB, 0.35 * cupK), w); }
         if (amb) mixI(amb, own["world-ambient"], 0.03);
