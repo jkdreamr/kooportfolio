@@ -103,9 +103,9 @@ export const j3 = { frames: 194, table: null };
   const L = Math.hypot(C.to[0] - C.from[0], C.to[1] - C.from[1]), ux = (C.to[0] - C.from[0]) / L, uz = (C.to[1] - C.from[1]) / L;
   j3.table = table((d) => ({ x: C.from[0] + ux * d, z: C.from[1] + uz * d, h: Math.atan2(ux, uz) }), () => C.y, { frames: 194, v: C.v, fov: 62 });
   j3.lint = check(j3.table, 60, undefined, "j3");
-  // The join j2 -> j3: one villager stands on the line 0.35 m beyond j2's last frame, back to the lens, and the same
-  // villager stands 0.35 m beyond j3's first frame (same heading, speed and lens height either side).
-  const e = j2.table[250].pos; j2.walker = [e[0] + 0.35, e[2]];
-  j3.walker = [C.from[0] + ux * 0.35, C.from[1] + uz * 0.35]; j3.dir = [ux, uz]; j3.from = C.from;
+  // The join j2 -> j3: one villager stands on the line 0.27 m beyond j2's last frame, back to the lens, and the same
+  // villager stands 0.27 m beyond j3's first frame (same heading, speed and lens height either side).
+  const e = j2.table[250].pos; j2.walker = [e[0] + 0.27, e[2]];
+  j3.walker = [C.from[0] + ux * 0.27, C.from[1] + uz * 0.27]; j3.dir = [ux, uz]; j3.from = C.from;
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));

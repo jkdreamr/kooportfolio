@@ -40,7 +40,7 @@ export default {
       const rp = __kd.ridePose(0.6); let jet = null, best = 1e9; for (const c of root.children) { const d = Math.hypot(c.position.x - rp.x, c.position.y - rp.y, c.position.z - rp.z); if (c.isGroup && d < best) { best = d; jet = c; } }
       if (best > 5) throw new Error("j2: jet not found, nearest group " + best.toFixed(1) + " from the ride pose; children " + root.children.map((c) => c.type + c.position.toArray().map((v) => v.toFixed(0)).join("/")).join(" "));
       // Its materials are shared with the world, so it gets its own copies (otherwise the paper wave flattens it too).
-      jet.traverse((o) => { o.userData.noPop = true; o.frustumCulled = false; if (o.isMesh && o.material && !Array.isArray(o.material)) o.material = o.material.clone(); });
+      jet.traverse((o) => { o.userData.noPop = true; o.frustumCulled = false; if (o.isMesh && o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); if (o.material.color) o.material.color.multiply(new T.Color(0.95, 0.98, 1.15)); } }); // the tint matches the wing colour of j1's last frame (join brightness)
       jet.matrixAutoUpdate = false; jet.updateMatrix = () => {}; // the site calls updateMatrix() on it every frame
       const q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3(1, 1, 1);
       window.__kdJet = (j) => { e.set(j.rot[0], j.rot[1], j.rot[2], "YXZ"); q.setFromEuler(e); p.set(j.pos[0], j.pos[1], j.pos[2]); jet.matrix.compose(p, q, s); jet.matrixWorldNeedsUpdate = true; };
