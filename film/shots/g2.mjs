@@ -1,23 +1,24 @@
-// g2 (112 f, 4 beats) RING CHAIN PROOF: out through the keyhole of the Home kitchen door. Frame 0 is the keyhole's
+// g2 (390 f, 14 beats) RING CHAIN: out through the keyhole of the Home kitchen door. Frame 0 is the keyhole's
 // flat black filling the lens (g1's stone). One straight pull back, square-on to the door, the keyhole circle at the
-// frame centre, the view width growing at one constant rate (0.016 m to 185 m). In the first frames the keyhole shows
+// frame centre, the view width growing at one constant rate (0.012 m to 185 m). In the first frames the keyhole shows
 // the lit Go room at the far end of its bore, shrinking in the middle of the black; then plate, knob, door, house,
 // and the bearing swings one way to r5's last pose (Home island centred, about half the frame).
 // Film-only: the keyhole plate (_fixes.mjs), its flat black, and the bore's far end: a keyhole-shaped cut-out of a
 // still of the real Go room, set 0.9 m behind the door face and drawn over it.
 import { readFileSync } from "node:fs";
 import { enter, hideAvatarNear, linted } from "./_reveal.mjs";
-const N = 112, K0 = [-10.4255, 1.56, -7.738], C = [0, -14, -16], W0 = 0.0158, W1 = 185, AZ = 0.58, EL = 0.7297;
-const lerp = (a, b, u) => a + (b - a) * u, cl = (x) => Math.max(0, Math.min(1, x));
+const N = 390, K0 = [-10.4255, 1.586, -7.7245], D = [-11, 1.35, -7.65], HS = [-11, 2.8, -7.7], C = [0, -14, -16], W0 = 0.0123, W1 = 185, AZ = 0.58;
+const mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
 const TABLE = linted("g2", Array.from({ length: N + 11 }, (_, f) => {
-  const w = W0 * Math.pow(W1 / W0, f / (N - 1));
-  const q = cl(Math.log(w / 0.6) / Math.log(W1 / 0.6)), e = q * q * (3 - 2 * q); // 0 until the plate and knob are in frame
-  const az = AZ * e, el = EL * e, tg = K0.map((v, i) => lerp(v, C[i], e * e));
+  const w = W0 * Math.pow(W1 / W0, f / (N - 1)), n = Math.log(w / 0.02) / Math.log(1.5), nEnd = Math.log(W1 / 0.02) / Math.log(1.5);
+  const sm = (a, b) => { const x = Math.max(0, Math.min(1, (n - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const kw = 1 - sm(8, 12), tg = mix(mix(mix(K0, D, sm(8, 12)), HS, sm(12, 14.5)), C, sm(15, nEnd));
+  const az = AZ * sm(5, 11.5), el = 0.12 * sm(5, 9) + 0.61 * sm(9, nEnd);   // square-on to the door until the plate and knob are in frame
   const dir = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
   let d = w / 1.121, fov = 35;
   if (d < 0.3) { fov = (Math.atan((w / 0.6) * (9 / 16)) * 360) / Math.PI; d = 0.3; }
-  return { pos: tg.map((v, i) => v + dir[i] * d), target: tg, fov, roll: 0, hour: 7 + 11.9 * e };
-}), { yawRate: 60, pitchRate: 60 });
+  return { pos: tg.map((v, i) => v + dir[i] * d), target: tg, fov, roll: 0, hour: 7 + 11.9 * Math.min(1, f / (N - 1)), kw };
+}));
 const IMG = "data:image/png;base64," + readFileSync(new URL("../out/stills/goroom.png", import.meta.url)).toString("base64");
 const home = enter("home", null, TABLE, 7);
 export default {
@@ -28,7 +29,7 @@ export default {
   },
   pageSetup: hideAvatarNear,
   frame: function (t) {
-    const f = Math.round(t * 60), c = window.__table[f];
+    const f = Math.round(t * 60), c = window.__table[f], K0 = [-10.4255, 1.586, -7.7245];
     if (!window.__bore) {
       const [knob, , , , hole, slot] = window.__knobFix, V = __qa.camera.position.constructor, v = new V();
       const black = hole.material.clone();
@@ -41,7 +42,7 @@ export default {
       tex.flipY = true; tex.colorSpace = "srgb"; tex.generateMipmaps = true; tex.matrixAutoUpdate = true; tex.updateMatrix(); tex.needsUpdate = true;
       const lit = knob.material.clone(); lit.color.set("#000000"); lit.emissive.set("#ffffff"); lit.emissiveMap = tex; lit.metalness = 0; lit.roughness = 1;
       lit.depthTest = false; lit.depthWrite = false; lit.fog = false; lit.toneMapped = false;
-      const H = 0.07, W = (H * 16) / 9, cy = hole.position.y - 0.012;
+      const H = 0.05, W = (H * 16) / 9, cy = hole.position.y - 0.013;
       window.__bore = [hole, slot].map((o) => {
         const m = new o.constructor(o.geometry.clone(), lit); m.position.copy(o.position); m.rotation.copy(o.rotation); m.position.z -= 0.9; m.renderOrder = 50;
         __qa.scene.add(m); m.updateMatrixWorld(true);
@@ -53,6 +54,7 @@ export default {
     }
     window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (f - 3) / 6));
     __film.hour(c.hour);
-    __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };
+    const h = window.__knobFix[4].position, o = [(h.x - K0[0]) * c.kw, (h.y - K0[1]) * c.kw, (h.z - K0[2]) * c.kw]; // the keyhole as built
+    __film.cam = { pos: c.pos.map((v, i) => v + o[i]), target: c.target.map((v, i) => v + o[i]), fov: c.fov, roll: 0 };
   },
 };
