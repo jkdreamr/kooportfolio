@@ -1,0 +1,39 @@
+// s3: Rowing. The Grand Prix pack charges the lens down the back straight, oars driving, the leader closest.
+// The race is the game's own Grand Prix, the player's boat steered by the game's "line" bot.
+import { enterScene } from "./_sports.mjs";
+export default {
+  id: "s3",
+  frames: 111,
+  preroll: 0,
+  setup: (page) => enterScene(page, { scene: "rowing", gameId: "rowing" }),
+  pageSetup: async () => {
+    const R = await import("/src/game/scenes/Rowing.tsx"), C = await import("/src/game/core/rowCourse.ts");
+    const q = __qa.games.rowing, realNow = Date.now;
+    Date.now = () => 20261201; // fixed race seed
+    q.act("start", { mode: "gp", cup: "novice" });
+    Date.now = realNow;
+    const tick = () => new Promise((r) => setTimeout(r, 30));
+    await tick();
+    q.act("auto", "line");
+    q.act("speed", 8);
+    for (let i = 0; i < 8; i++) { __film.run(5); await tick(); }
+    q.act("speed", 1);
+    let n = 0;
+    while (R.race.boats[0].s < 203 && n++ < 3000) __film.run(1, 1000 / 60);
+    // The bobbing "next buoy" arrow is a 3D game marker (UI): shrink it away.
+    __qa.scene.traverse((o) => { if (o.type === "Group" && o.children.length === 3 && o.children.every((c) => c.material?.color?.getHexString?.() === "ffd97a") && o.position.y > 2 && o.position.y < 3.2) o.scale.setScalar(0); });
+    const p = { x: 0, y: 0 };
+    window.__s3 = { at: (i) => { const b = R.race.boats[i]; C.toPlan(R.race.course, b.s, b.d, p); return [p.x, -p.y]; } };
+    // Follow whichever crew leads, so no boat sits between the lens and the pack.
+    __s3.lead = R.race.boats.reduce((m, b, i, all) => (b.s > all[m].s ? i : m), 0);
+    console.log("[film] s3 ready", JSON.stringify(R.race.boats.map((b) => [+b.s.toFixed(1), +b.d.toFixed(1)])), n);
+  },
+  frame: (t, f) => {
+    if (!__s3.warm) { __s3.warm = 1; __film.run(1, 0.01); }
+    // Back straight runs toward -x at z = -107. The camera skims the water ahead of the pack and gives ground
+    // more slowly than the boats advance, so the crews grow in frame.
+    const [bx, bz] = __s3.at(__s3.lead), T = 111 / 60, u = Math.min(1.1, t / T), e = u * u * (3 - 2 * u);
+    const lead = 12 - 4 * (0.4 * u + 0.6 * e);
+    __film.cam = { pos: [bx - lead, 1.35 - 0.3 * e, bz + 4.2 - 0.8 * e], target: [bx + 3 - 2 * e, 0.8, bz - 0.6], fov: 32, near: 0.2 };
+  },
+};
