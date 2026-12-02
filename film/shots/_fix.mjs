@@ -42,6 +42,7 @@ export function installFix() {
         // uppermost: the turning deck's edge (hw * |sin|), and the trucks when it is upside down.
         const th = board.rotation.z, H = 0.2;
         board.position.x = H * Math.sin(th); board.position.y = H * (1 - Math.cos(th));
+        body.rotation.z = 0; // the game leans him 7 degrees the instant he is on a rail: a pop
         if (body.position.y > 0.3) body.position.y = 0.4555 + hw * Math.abs(Math.sin(th)) + 0.06 * (1 - Math.cos(th));
       });
     },
