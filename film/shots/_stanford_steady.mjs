@@ -24,28 +24,22 @@ const NF = DIST.length - 1, ease = (u) => { const x = Math.min(NF, u * NF), i = 
 const flight = steady(WAY, { frames: NF, fov: 70, smooth: 0.38, handles: 0, ease }).slice(LEAD, LEAD + S1 + S2 + H + 1);
 if (flight.length < S1 + S2 + H + 1) throw new Error("s1+s2 path too short for 335 frames + handles: " + flight.length);
 const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
-// s10a: straight at the tower's real door. s10b: one straight line across the vault, above the bench and the floor coins to the chest's gold.
-export const DOOR_FRAMES = 44;
-const s10a = steady([[4.82, 1.2, 47.7], [4.82, 1.2, 54.45]], { frames: DOOR_FRAMES, fov: 70, smooth: 0, handles: 2 }); // ends with the dark doorway filling most of the frame; the vault half starts in the dark passage 5 frames from its mouth
-// starts at z 12.0, inside the doorway: from the passage (z 15.2) the door jambs crossed both frame edges as striped wedges
-const s10b = steady([[0, 1.62, 12.0], [0, 2.6, -0.6]], { frames: 122 - DOOR_FRAMES, fov: 70, smooth: 0, pitch: 0.3, handles: H });
-// s11: one straight run west along the frontage street, over the villagers, then ONE arc down (9.5 m radius, to 35 deg)
-// and a straight dive into the film-only fountain basin at [19.8, 21.7]: the lens is under the water surface (y 0.42) by
-// 60 fps frame 102, so 30 fps frames 51-55 are flat water colour (a 5-frame fill). Constant 15.1 m/s throughout.
-const S11_V = 28 / 111, DIVE = (35 * Math.PI) / 180, RD = 9.5, SURF = [19.8, 0.42, 21.7];
-const lineX = (2.6 - RD * (1 - Math.cos(DIVE)) - SURF[1]) / Math.tan(DIVE), arcX0 = SURF[0] + lineX + RD * Math.sin(DIVE); // where the arc starts
-const W11 = [[arcX0 + (101 * S11_V - RD * DIVE - lineX / Math.cos(DIVE)), 2.6, 21.7]];
-for (let i = 0; i <= 16; i++) { const a = (i / 16) * DIVE; W11.push([arcX0 - RD * Math.sin(a), 2.6 - RD * (1 - Math.cos(a)), 21.7]); }
-W11.push([SURF[0] - 6 * Math.cos(DIVE), SURF[1] - 6 * Math.sin(DIVE), 21.7]);
-const L11 = W11.slice(1).reduce((n, p, i) => n + Math.hypot(...p.map((v, k) => v - W11[i][k])), 0);
-const s11 = steady(W11, { frames: Math.round(L11 / S11_V), fov: 70, smooth: 0.06, pitch: 0, handles: 0 }).slice(0, 111 + H + 1);
+// quad (108f): one straight level line due south from the Oval's north end, over the red S and THE OVAL sign, between
+// the entry lamps, under the Main Quad's entry arch, over the Quad fountain, at Memorial Church's front. 15.6 m/s.
+const quad = steady([[20, 2.0, 26], [20, 2.6, 54]], { frames: 108, fov: 70, smooth: 0, handles: 2 });
+// run (178f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
+// past the basketball court toward the pond beside the boathouse. Constant 17.3 m/s (38 deg/s in the arc); the shot ends
+// in the air, still moving, about 6 m short of the water.
+const RR = 26, RA = (60 * Math.PI) / 180, W11 = [[22, 3.0, 21.7]];
+for (let i = 0; i <= 24; i++) { const a = (i / 24) * RA; W11.push([-2 - RR * Math.sin(a), 3.0, 21.7 + RR * (1 - Math.cos(a))]); }
+const RUN = 178, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 });
 const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
-export const tables = { s12: flight, s1, s2, s10a, s10b, s11 };
+export const tables = { s12: flight, s1, s2, quad, s11 };
 const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
 if (process.env.DBG) console.log(dbg(flight).filter((_, i) => i % 10 == 0).map((v, i) => i * 10 + ":" + v.map((x) => x.toFixed(0))).join(" "));
 export const metrics = {
   s1: check(s1, 60, { pitchRate: S1_PITCH }, "s1"), s2: check(s2, 60, {}, "s2"),
-  s10a: check(s10a, 60, {}, "s10a"), s10b: check(s10b, 60, {}, "s10b"), s11: check(s11, 60, { pitchRate: S1_PITCH }, "s11"),
+  quad: check(quad, 60, {}, "quad"), s11: check(s11, 60, {}, "s11"),
 };
 const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; })`;
 // Frame function for render.mjs: the table is baked into page source; t is seconds, tables are 60 fps.
