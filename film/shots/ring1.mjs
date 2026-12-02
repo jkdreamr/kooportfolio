@@ -30,7 +30,7 @@ const M = Math.round(3 * BAR), SEAL = Math.round(0.75 * BAR), TOTAL = 558;
 export const ringOut = mk("ring1x", {
   frames: TOTAL, seed: [0.614, 0.522], petals: 7, depth: 4,
   z: (f) => D0 * (1 - Math.pow(1 - Math.min(1, f / M), 1.6)), // fastest leaving the hole (no ease-in after a ring), settling onto the locked page
-  open: (f) => 1 - Math.pow(Math.max(0, Math.min(1, (f - M + 20) / SEAL)), 1.5), // the petals fold in as the page settles
+  open: (f) => 1 - Math.pow(Math.max(0, Math.min(1, (f - 150) / (M - 150))), 1.5), // the petals fold in as the page settles
   plate: (f) => f,
 });
 export default ringIn;
