@@ -1,4 +1,4 @@
-// s5: Skate park. One line: ollie onto the long rail, 50-50 grind its full length, kickflip off the end.
+// s5: Skate park, chased at rail height. One line: ollie onto the long rail, 50-50 grind its full length, kickflip off the end.
 // Free skate started through the game's QA handle; the skater is placed at the run-up with QA "set", then driven with
 // the game's own inputs (held Shift = grind, QA jump and trick).
 import { enterScene } from "./_sports.mjs";
@@ -27,9 +27,9 @@ export default {
     if (fr >= 70 && !s.flipped) { s.flipped = 1; s.q.act("trick", "kickflip"); }
     const m = s.q.state().message;
     if (m !== s.m) { s.m = m; console.log("[film] s5", f, m); }
-    const p = s.rig.position, u = Math.min(1.1, t / (112 / 60)), e = u * u * (3 - 2 * u);
-    // The camera runs the same way at a little over half his speed: he comes on, draws level, and flies past.
-    const z = 0.5 - 19 * (0.5 * u + 0.5 * e);
-    __film.cam = { pos: [-7.2 + 5.6 - 1.4 * e, 1.9 - 0.5 * e, z], target: [p.x, p.y + 0.7, p.z], fov: 40, near: 0.1 };
+    // Chase beside the board at rail height, looking across the line so he travels left to right; close until his
+    // body covers the lens on the kickflip.
+    const p = s.rig.position, T = 112 / 60, e = __fx.smooth(t / T), c = __fx.smooth((t - (T - 0.45)) / 0.45);
+    __film.cam = { pos: [p.x + 2.3 - 0.4 * e - 1.55 * c, 0.55 + 0.25 * e + 0.5 * c, p.z + 1.6 - 2.0 * e + 0.4 * c], target: [p.x, p.y + 0.75, p.z - 0.5 + 0.5 * c], fov: 58, near: 0.05 };
   },
 };

@@ -1,4 +1,4 @@
-// s8: Gym. One barbell squat in the power rack, the player's own avatar on the equipment through the gym QA handle
+// s8: Gym, crossed at speed to a body wipe. One barbell squat in the power rack, the player's own avatar on the equipment through the gym QA handle
 // (start the station, one rep per press). The squat rep is 1.9 s, one bar. The blue location arrow is hidden.
 import { enterScene } from "./_sports.mjs";
 export default {
@@ -21,7 +21,10 @@ export default {
     const s = (window.__s8 ??= {});
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     if (t >= 4 / 60 && !s.rep) { s.rep = 1; __qa.gym.rep(); }
-    const u = Math.min(1.1, t / (112 / 60)), e = u * u * (3 - 2 * u), m = 0.5 * u + 0.5 * e;
-    __film.cam = { pos: [-3.0 - 0.5 * m, 0.4 + 0.15 * m, -13.4 - 0.9 * m], target: [-4.6, 1.05, -17.4], fov: 30, near: 0.1 };
+    // Cross the floor at speed along the north row of stations (left to right), swinging in until the lifter's body
+    // covers the lens.
+    const T = 112 / 60, u = t / T, e = Math.pow(u, 1.25), c = __fx.smooth((u - 0.55) / 0.45);
+    const pos = [-16.5 + 11.8 * e, 1.0 + 0.2 * c, -14.2 - 2.7 * c];
+    __film.cam = { pos, target: __fx.mix([pos[0] + 4, 1.0, -17.6], [-4.6, 1.2, -17.4], __fx.smooth(u / 0.6)), fov: 58, near: 0.05 };
   },
 };

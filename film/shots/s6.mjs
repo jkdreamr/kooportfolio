@@ -1,5 +1,5 @@
-// s6: Badminton. A real rally between the game's two bots (local versus match, QA "auto2"): the shuttle drops out of the
-// lights, the near player hits it back over the net. The floor aim rings (landing and reach cues, gameplay UI) are hidden.
+// s6: Badminton. A real rally between the game's two bots (local versus match, QA "auto2"): the camera flies beside
+// the shuttle across the net, then whips right. The floor aim rings (landing and reach cues, gameplay UI) are hidden.
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s6",
@@ -38,15 +38,27 @@ export default {
       if (s.lastHit !== last) { last = s.lastHit; hits++; }
       if (n % 40 === 0) await tick(20);
     }
+    // Run on to just before the near player's next hit: the shot travels with that return.
+    last = V.qa.state().lastHit; n = 0;
+    const tape = [];
+    while (V.qa.state().lastHit === last && n++ < 600) { __film.run(1, 1000 / 60); tape.push(1); if (n % 20 === 0) await tick(20); }
+    console.log("[film] s6 gap", n, last);
+    // Find the shuttle: the single-child group that moves fastest.
+    const groups = [];
+    __qa.scene.traverse((o) => { if (o.isGroup && o.children.length === 1) groups.push([o, o.position.clone()]); });
+    __film.run(2, 1000 / 60);
+    const shuttle = groups.map(([o, p0]) => [o, o.position.distanceTo(p0)]).sort((a, b) => b[1] - a[1])[0];
     __film.run(22, 1000 / 60);
-    window.__s6 = { V };
-    console.log("[film] s6 ready", S.useVs.getState().phase, n, JSON.stringify(V.qa.state()));
+    window.__s6 = { V, shuttle: shuttle[0] };
+    console.log("[film] s6 ready", S.useVs.getState().phase, n, shuttle[1].toFixed(2), shuttle[0].position.toArray().map((v) => +v.toFixed(1)), JSON.stringify(V.qa.state()).slice(0, 160));
   },
   frame: (t, f) => {
-    if (!__s6.warm) { __s6.warm = 1; __film.run(1, 0.01); }
-    const s = __s6.V.qa.state(), k = s.phase + s.lastHit + s.score;
-    if (k !== __s6.k) { __s6.k = k; console.log("[film] s6", f, k); }
-    const u = Math.min(1.1, t / (111 / 60)), e = u * u * (3 - 2 * u), m = 0.5 * u + 0.5 * e;
-    __film.cam = { pos: [7.6 - 1.4 * m, 0.7 + 0.25 * m, 9.6 - 1.4 * m], target: [-0.8, 2.3, -3], fov: 40, near: 0.1 };
+    const S = __s6, T = 111 / 60;
+    if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
+    const s = S.V.qa.state(), k = s.phase + s.lastHit + s.score, p = S.shuttle.position.toArray();
+    if (k !== S.k) { S.k = k; console.log("[film] s6", f, k, p.map((v) => +v.toFixed(1))); }
+    // Fly beside the shuttle, a little behind and above, across the net with it; it travels left to right.
+    const at = __fx.path("s6", t, p), a = at(t - 0.05), e = __fx.smooth(t / T);
+    __film.cam = __fx.whip({ pos: [a[0] + 2.4 - 0.9 * e, a[1] + 0.3, a[2] + 1.6 - 0.6 * e], target: [p[0] - 0.8, p[1] - 0.9, p[2] - 3], fov: 55, near: 0.05 }, t, T, 0.25, 130);
   },
 };

@@ -20,17 +20,25 @@ export default {
     trail.parent.children.forEach((o) => { if (o.isInstancedMesh && o !== trail) o.visible = false; });
     // The bot skips the opening flyover itself, addresses the ball and swings. QA state follows React, so yield every
     // frame or the downswing is missed.
-    q.act("auto", "sensible");
-    let n = 0;
-    while (q.state().meter.phase !== "up" && n++ < 600) { __film.run(1, 1000 / 60); await tick(8); }
-    while (q.state().meter.phase === "up" && n++ < 1200) { __film.run(1, 1000 / 60); await tick(25); }
-    if (q.state().meter.phase !== "down") throw new Error("s7: missed the downswing: " + q.state().meter.phase);
-    __film.run(24, 1000 / 60);
+    const G = (await import("/src/game/scenes/golf/store.ts")).useGolf, mp = () => G.getState().meter.phase;
+    let n = 0, tries = 0;
+    for (; tries < 5; tries++) {
+      if (tries) { q.act("start", { course: "stanford", mode: "practice", hole: 0 }); await tick(300); __film.run(60, 1000 / 60); await tick(300); }
+      q.act("auto", "sensible");
+      n = 0;
+      while (mp() !== "up" && n++ < 900) { __film.run(1, 1000 / 60); await tick(16); }
+      while (mp() === "up" && n++ < 1800) { __film.run(1, 1000 / 60); await tick(16); }
+      // Under load the bot's first press can land late and the meter runs out; that swing is not the one to film.
+      if (mp() === "down") break;
+      console.log("[film] s7 retry", mp());
+    }
+    if (mp() !== "down") throw new Error("s7: missed the downswing: " + mp());
+    __film.run(38, 1000 / 60);
     // The game sizes the ball and its trail by distance from its own camera so they never vanish; measure from ours.
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
     window.__s7 = { q, ball, B };
-    console.log("[film] s7 ready", n, !!ball, JSON.stringify(q.state().meter), q.state().club);
+    console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
   frame: (t, f) => {
     const s = __s7, T = 112 / 60, B = s.B;
@@ -40,11 +48,11 @@ export default {
     s.tee ??= p;
     const at = __fx.path("s7", t, p);
     // On the turf behind the teed ball for the strike, then up the ball's own arc just behind it.
-    const low = { pos: __fx.add(s.tee, [0.35, 0.22, 1.5]), target: __fx.add(s.tee, [-0.3, 0.9, -6]) };
+    const low = { pos: __fx.add(s.tee, [0.7, 0.45, 2.7]), target: __fx.add(s.tee, [-0.5, 1.1, -6]) };
     let cam = low;
     if (s.t0 != null) {
-      const k = __fx.smooth((t - s.t0) / 0.3), d = __fx.dir("s7", p, t, [0, 0.4, -1]);
-      const ride = { pos: __fx.add(at(t - 0.05), [0, 0.3, 0]), target: __fx.add(p, __fx.mul(d, 12)) };
+      const k = __fx.smooth((t - s.t0) / 0.3), d = __fx.dir("s7", p, t, [0, 0.4, -1], 0.15);
+      const ride = { pos: __fx.add(__fx.sub(p, __fx.mul(d, 1.0)), [0, 0.3, 0]), target: __fx.add(p, __fx.mul(d, 12)) };
       cam = { pos: __fx.mix(low.pos, ride.pos, k), target: __fx.mix(low.target, ride.target, k) };
     }
     __film.cam = __fx.whip({ ...cam, fov: 55, near: 0.05 }, t, T, 0.3);
