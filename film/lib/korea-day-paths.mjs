@@ -63,21 +63,24 @@ export const j1 = { frames: 112, table: null, p: null };
 // j2 (Korea, day, 9 beats): ONE straight line east along the promenade (z = 12), lens level and never turning. It opens
 // under the jet's wing, off the west rim: the wing's trailing edge lifts across the frame (the real ride's jet, flown over
 // the lens film-side) and Korea is behind it, lying flat as white paper against the sky. SEOUL stands up in 6 m paper
-// letters across the path from the bar line (frame 0), one letter per sixteenth. Pop-up moment: the standing world spreads
+// letters across the path, one letter per sixteenth, the last on the bar line (frame 0), so the whole word is standing
+// when the wing clears. Pop-up moment: the standing world spreads
 // from Sungnyemun in beat steps (the gate behind the letters on beat 1, the ground under the letters on beat 2), then
 // floods the whole district on the next bar line as the camera goes through the arch (tunnel 1.8 wide, crown 1.85).
 // The camera flies through the O-U gap at 3 m and sinks to 1.1 m for the arch without tilting.
-const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-49, -42.5], title: -48, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, 170, 260],
+const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-49, -42.5], title: -48, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [20, 32, 50, 80, 120, 180, 260]],
   jet: { off: [0.7, -0.6, 0], v: 8, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
-export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: 0 }, centre: B.gate };
+export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: -35 }, centre: B.gate };
 {
   const N = 252, y = (x) => B.y[0] + (B.y[1] - B.y[0]) * kd.smooth((x - B.sink[0]) / (B.sink[1] - B.sink[0]));
   j2.table = []; j2.radii = []; j2.jet = [];
   for (let f = 0; f <= N + 10; f++) {
     const x = B.x0 + (B.v * f) / 60, pos = [x, y(x), B.z];
     j2.table.push({ pos, target: [x + 8, pos[1], B.z], fov: 62, roll: 0, near: 0.05 });
-    let r = 0; for (const [at, to] of B.steps) r += (to - r) * kd.smooth((f - at) / 10);
-    j2.radii.push(+(r + (B.flood[2] - r) * kd.smooth((f - B.flood[0]) / (B.flood[1] - B.flood[0])) ** 2).toFixed(3));
+    // Ink is a STEP: the radius jumps in one frame on a beat (steps) and then on every sixteenth (flood); never eased.
+    let r = 0; for (const [at, to] of B.steps) if (f >= at) r = to;
+    if (f >= B.flood[0]) r = B.flood[1][Math.min(B.flood[1].length - 1, Math.floor((f - B.flood[0]) / (27.905 / 4)))];
+    j2.radii.push(r);
     // the jet (centre of its vehicle group): its right wing just over the lens on frame 0, then away ahead and up at `vel` relative to the camera
     // The jet climbs steeply across the lens, belly toward the camera: the wing's underside fills the frame on frame 0
     // and its trailing edge travels up the frame as the jet climbs away along its own nose.

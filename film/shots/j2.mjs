@@ -34,9 +34,8 @@ export default {
       __qa.journey.seek = 0.6; __film.run(2, 1000 / 60);
       const rp = __kd.ridePose(0.6); let jet = null, best = 1e9; for (const c of root.children) { const d = Math.hypot(c.position.x - rp.x, c.position.y - rp.y, c.position.z - rp.z); if (c.isGroup && d < best) { best = d; jet = c; } }
       if (best > 5) throw new Error("j2: jet not found, nearest group " + best.toFixed(1) + " from the ride pose; children " + root.children.map((c) => c.type + c.position.toArray().map((v) => v.toFixed(0)).join("/")).join(" "));
-      jet.traverse((o) => { o.userData.noPop = true; o.frustumCulled = false; });
-      // Film-side grade: the jet's underside is in its own shadow (the sun is ahead of it), so its materials are darkened.
-      jet.traverse((o) => { if (o.isMesh && o.material?.color) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.14); } });
+      // Its materials are shared with the world, so it gets its own copies (otherwise the paper wave flattens it too).
+      jet.traverse((o) => { o.userData.noPop = true; o.frustumCulled = false; if (o.isMesh && o.material && !Array.isArray(o.material)) o.material = o.material.clone(); });
       jet.matrixAutoUpdate = false; jet.updateMatrix = () => {}; // the site calls updateMatrix() on it every frame
       const q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3(1, 1, 1);
       window.__kdJet = (j) => { e.set(j.rot[0], j.rot[1], j.rot[2], "YXZ"); q.setFromEuler(e); p.set(j.pos[0], j.pos[1], j.pos[2]); jet.matrix.compose(p, q, s); jet.matrixWorldNeedsUpdate = true; };
@@ -55,12 +54,12 @@ export default {
     }
     const hold = () => { __qa.journey.seek = 0.6; };
     for (const k of [80, 130, 190, 250, 0]) { __film.cam = __kdT.t[k]; __kdJet(__kdT.jet[k]); __popup.set({ centre: __kdT.centre, radius: 400 }); __letters.pop("seoul", 9); for (let i = 0; i < 3; i++) { hold(); __film.run(1, 1000 / 60); } } // draw the line once so nothing compiles mid-shot
-    __popup.set({ centre: __kdT.centre, radius: 0, soft: 4 }); __letters.pop("seoul", -1); hold(); __film.run(2, 1000 / 60);
+    __popup.set({ centre: __kdT.centre, radius: 0, soft: 0.5 }); __letters.pop("seoul", -1); hold(); __film.run(2, 1000 / 60);
   },
   frame: function (t) {
     const i = Math.round(t * 60);
     __qa.journey.seek = 0.6;
-    __popup.set({ centre: __kdT.centre, radius: __kdT.r[Math.min(i, __kdT.r.length - 1)], soft: 4 });
+    __popup.set({ centre: __kdT.centre, radius: __kdT.r[Math.min(i, __kdT.r.length - 1)], soft: 0.5 });
     __letters.pop("seoul", (i - __kdT.title.from) / (27.905 / 4));
     __kdJet(__kdT.jet[Math.min(i, __kdT.jet.length - 1)]);
     __kd.hide("player-location-arrow", "village-player");
