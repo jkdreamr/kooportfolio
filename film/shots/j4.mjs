@@ -5,14 +5,14 @@
 import { koreaFlight } from "./_korea_night.mjs";
 import { ringTable } from "./_rings.mjs";
 
-const FRAMES = 98, SPEED = 8.2, A = [-6, 1.16, -8.75], B = [-24.5, 1.16, -8.0];
+const FRAMES = 112, SPEED = 8.2, A = [-6, 1.16, -8.75], B = [-24.5, 1.16, -8.0];
 const L = Math.hypot(B[0] - A[0], B[2] - A[2]), d = [(B[0] - A[0]) / L, (B[2] - A[2]) / L]; // d points back up the line (west)
 const at = (m) => [A[0] + d[0] * m, A[1], A[2] + d[1] * m];
 // HEAD: the avatar's head centre above its origin and its radius (measured on stills). The figure grows 3x as it
 // closes (film-only) so the head covers the lens corners; it ends 3 cm off the lens. The rig's pose is animated in
 // its shader: `lean` is how far the running pose carries the head forward and down (model units, off stills).
 const HEAD = { y: Number(process.env.J4_HEAD_Y ?? 0.98), r: Number(process.env.J4_HEAD_R ?? 0.2), grow: 3, up: 1.157, lean: [0.07, 0.03] };
-const SIGN = { cross: [78, 92], head: HEAD, camY: A[1] };
+const SIGN = { cross: [92, 106], head: HEAD, camY: A[1] };
 const START = 3 + (SPEED * FRAMES) / 60;
 const table = ringTable("j4", at(START), at(3), at(-300), { frames: FRAMES + 1, fov: 68 });
 table.forEach((c, f) => { if (f >= SIGN.cross[0]) c.near = 0.02; });
