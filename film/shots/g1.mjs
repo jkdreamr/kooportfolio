@@ -7,9 +7,11 @@ import { enter, linted } from "./_reveal.mjs";
 const B = [-1.5, 1.66, -3], P = 112, N = 84 + P + 24, // 24 more play inside the keyhole
    WIDE = +(process.env.FILM_WIDE || 1); // P frames of pre-roll play on the Beat Lab board (through the run-up on the Cognition monitor too)
 const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
+// over the last beat the lens also closes in (ease-in only), so the black stone covers the whole frame by f P+82
+const zoom = (f) => { const u = Math.max(0, Math.min(1, (f - P - 50) / 33)); return (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360) * Math.pow(0.31, u * u)) * 180) / Math.PI; };
 const TABLE = linted("g1", Array.from({ length: N + 11 }, (_, f) => {
   const y = B[1] + (f < P ? 6 * Math.pow(1.5, 1 - f / P) : 6 * Math.pow(0.1, (f - P) / 83));
-  return { pos: [B[0], y, B[2]], target: [B[0], y - 8, B[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: FOV, roll: 0 };
+  return { pos: [B[0], y, B[2]], target: [B[0], y - 8, B[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: zoom(f), roll: 0 };
 }));
 const room = enter("home", "go", TABLE);
 export default {

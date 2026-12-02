@@ -4,7 +4,7 @@
   c2 28  the Writing shot carries on, on a Cognition monitor; one arc out and across to the next monitor, the Beat Lab run-up on it
   b3 28  that monitor's picture is now the frame: Beat Lab, push into the display board; the Go room is on it
   g1 42  the board's picture is now the frame: plumb drop on the Go board
-  e1 223 the Go drop carries on inside the keyhole; out to three islands; dusk, paper sky and the fold in single-frame steps (popup.mjs)
+  e1 223 from the stone's black: the lit Go room behind the keyhole, receding; out to three islands; dusk, paper sky and the fold in single-frame steps (popup.mjs)
 Film-only work done here, on the flat picture: the screens' contents (axis-aligned insets placed from the camera tables),
 the hairline captions (site text only), and Stanford/Korea laid over the Home pass."""
 import glob, json, math, os, subprocess, numpy as np
@@ -75,6 +75,7 @@ def e1_frame(k):
         im = comp * ink + np.minimum(im, A) * (1 - ink) if ink < 1 else comp
     return im
 
+ROOM = Image.open(f"{OUT}/stills/goroom.png").convert("RGB")
 CS = T["c2_screen"]; CS2 = T["c2_screen2"]; BS = T["b3_screen"]
 def screen(sid, k):
     """a shot's frame k as the picture on a 2.39 x 0.99 m monitor: the shot itself full height, its 3x-wide pass at the sides"""
@@ -104,12 +105,21 @@ for k in range(28):
 cuts.append(i)  # the board's picture becomes the frame: the Go drop carries on
 for k in range(56, 98):
     put(caption(img("g1", k), fade(k, 63, 91), (585, 235), (640, 150), "Go", "Josh plays Go.", True))
-cuts.append(i)  # the frame becomes the keyhole: the Go drop carries on inside it for 11 frames, then the hole is dark
+cuts.append(i)  # the black stone covers the lens; that black is the inside of the keyhole, the lit Go room behind it for 9 frames
 for k in range(223):
     im = e1_frame(k)
-    if k < 11:
+    if k < 11:  # the room behind the keyhole, receding down the dark bore faster than the hole itself shrinks
         hole = np.abs(arr(img("e1_key", k)) - arr(img("e1", k))).max(axis=2) > 40
-        im = np.where(hole[..., None], arr(img("g1", 98 + k)), im)
+        w = 900 * 0.62 ** k
+        if hole.any() and w >= 10:
+            ys, xs = np.nonzero(hole); cx, cy = xs.mean(), ys.mean(); h = w * 9 / 16
+            r = arr(ROOM.resize((max(1, round(w)), max(1, round(h))), Image.LANCZOS))
+            x0, y0 = round(cx - r.shape[1] / 2), round(cy - r.shape[0] / 2)
+            yy, xx = np.mgrid[0:H, 0:W]; rad = np.hypot((xx - cx) / (w / 2), (yy - cy) / (h / 2))
+            a = np.clip((1 - rad) / 0.45, 0, 1); a = a * a * (3 - 2 * a) * hole  # lit middle falling off into the dark of the bore
+            lay = np.zeros((H, W, 3)); ya, yb, xa, xb = max(0, y0), min(H, y0 + r.shape[0]), max(0, x0), min(W, x0 + r.shape[1])
+            lay[ya:yb, xa:xb] = r[ya - y0:yb - y0, xa - x0:xb - x0]
+            im = im * (1 - a[..., None]) + lay * a[..., None]
     put(im)
 assert i == 391, i
 print("cuts at", cuts)
