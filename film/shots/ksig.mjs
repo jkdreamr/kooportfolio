@@ -3,8 +3,8 @@
 //              into a cup (one straight line, constant speed).
 //  B  f56-112  inside the cup looking straight up: the ball drops in past the lens, three faces lean over the
 //              mouth, the lens rises out between them (one straight line, constant speed).
-//  C  f112-446 one straight head-height line at constant speed through the dancing crowd: from the TV corner, over
-//              the card table, through the Common Room doorway, across the front lounge and out through the house's
+//  C  f112-446 one straight head-height line at constant speed through the dancing crowd: from the bar, between
+//              the sofa and the card table, over the half wall, across the front lounge and out through the house's
 //              real exit arch into the night sky over the island.
 // Film-only (lib/ksig.mjs): ceiling and walls on the cut-away sides, the island shown outside the arch, the crowd
 // (the engine's own villager models), the ball, the inside of the cup, the party light.
@@ -15,7 +15,7 @@ const CUT1 = Math.round(2 * BEAT), CUT2 = Math.round(4 * BEAT); // 56, 112
 const TGT = [6, 1.86, 4.5]; // rim of the front cup on the table
 const CUP = [6, 1.0, 2.7]; // rim of the cup the lens is in (see lib/ksig.mjs)
 const A0 = [6.76, 3.2, 10.15], A1 = [6.0, 1.94, 4.5]; // behind the throwing hand -> the mouth of the table cup
-const C0 = [-2.5, EYE, -17], C1 = [0.48, EYE, 26.3]; // TV corner -> 7 past the exit arch (0, 19.3)
+const C0 = [-8.4, EYE, -17], C1 = [1.62, EYE, 26.3]; // by the bar -> 7 past the exit arch (0, 19.3); the line runs between the sofa and the card table
 const lerp = (a, b, u) => a.map((v, k) => v + (b[k] - v) * u), unit = (a, b) => { const v = b.map((x, k) => x - a[k]), n = Math.hypot(...v); return v.map((x) => x / n); };
 const dA = unit(A0, A1), dC = unit(C0, C1), table = [], rig = [];
 for (let f = 0; f < frames + 8; f++) {
@@ -34,23 +34,24 @@ const toCup = (x, z) => Math.atan2(CUP[0] - x, CUP[2] - z);
 // the run, some dancing, some talking with cups, two at the card table, two on the sofas. Nobody stands on the line.
 let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const people = [];
-const add = (at, yaw, style, o = {}) => people.push({ at: at.map((v) => +v.toFixed(3)), yaw: +yaw.toFixed(3), style, off: o.off ?? Math.round(rnd() * 4) / 4, amp: o.amp ?? 0.8 + 0.25 * rnd(), tall: +(o.tall ?? 0.92 + 0.16 * rnd()).toFixed(3), lean: o.lean });
+const add = (at, yaw, style, o = {}) => people.push({ at: at.map((v) => +v.toFixed(3)), yaw: +yaw.toFixed(3), style, off: o.off ?? Math.round(rnd() * 4) / 4, amp: o.amp ?? 0.8 + 0.25 * rnd(), tall: +(o.tall ?? 0.92 + 0.16 * rnd()).toFixed(3), lean: o.lean, seat: o.seat });
 // a group round (cx, cz): members on a ring of radius rad starting at angle a0, each facing the middle
 const group = (cx, cz, rad, a0, styles) => styles.forEach((style, k) => { const a = a0 + (k * 2 * Math.PI) / styles.length + (rnd() - 0.5) * 0.3, x = cx + rad * Math.sin(a), z = cz + rad * Math.cos(a); add([x, z], Math.atan2(cx - x, cz - z) + (rnd() - 0.5) * 0.4, style); });
 // at the pong table: three bent over the cup, the thrower and a friend at the far end, one watching from each side
 for (const [x, z, off] of [[4.96, 2.1, 0], [6.21, 1.52, 0.5], [7.18, 2.49, 0.25]]) add([x, z], toCup(x, z), "lean", { off, amp: 1, tall: 1, lean: 0.55 });
 add([6.5, 9.6], Math.PI, "throw", { off: 0, amp: 0.7, tall: 1 }); add([5.1, 9.8], Math.PI - 0.3, "up", { off: 0 }); add([8.3, 6.4], -1.9, "pump", { off: 0.5 }); add([3.6, 6.3], 1.5, "talk");
 // common room
-group(1.5, -12.2, 0.8, 0.4, ["talk", "talk", "groove"]); // by the TV console, right of the run
-group(-5.4, -9.6, 1.0, 1.1, ["up", "pump", "groove"]); // dancing, left
-group(-0.5, -7.2, 0.62, 0, ["talk", "talk"]); // a pair close on the right
+group(-4.6, -12.6, 0.8, 0.4, ["talk", "talk", "groove"]); // by the bean bags, right of the run
+group(-9.3, -9.6, 1.0, 1.1, ["up", "pump", "groove"]); // dancing, left
+group(-4.7, -7.0, 0.62, 0, ["talk", "talk"]); // a pair close on the right
 add([3.51, -5.2], -Math.PI / 2, "sit", { tall: 1 }); add([2.2, -6.6], 0.9, "talk"); // sofa on the right: one sitting, one standing by
 add([-3.4, -3.2], Math.PI / 2, "table", { tall: 1 }); add([1.0, -3.1], -Math.PI / 2, "table", { tall: 1 }); // across the card table from each other
 add([-7.93, -3.0], Math.PI / 2, "sit", { tall: 1 }); // sofa on the left
 // front lounge
-group(-4.3, 5.2, 0.85, 0.7, ["pump", "up", "groove"]); // dancing, left
-group(0.6, 7.7, 0.6, 0, ["talk", "talk"]); // a pair close on the right
-group(-2.6, 10.8, 0.75, 2.0, ["groove", "talk", "up"]); // close on the left
+group(-0.8, 5.0, 0.85, 0.7, ["pump", "up", "groove"]); // dancing, right
+add([-5.52, 6.25], 0, "sit", { tall: 1, seat: 1.2 }); // on the lounge sofa, left
+group(-1.1, 8.0, 0.6, 0, ["talk", "talk"]); // a pair close on the right
+group(-4.4, 10.6, 0.75, 2.0, ["groove", "talk", "up"]); // left
 group(1.2, 14.3, 0.6, 0.3, ["talk", "groove"]); // right, near the door
 group(-2.6, 15.4, 0.6, 1.2, ["talk", "talk"]); // left, near the door
 for (const c of people) { const t = ((c.at[0] - C0[0]) * dC[0] + (c.at[1] - C0[2]) * dC[2]), px = C0[0] + dC[0] * t, pz = C0[2] + dC[2] * t, dist = Math.hypot(c.at[0] - px, c.at[1] - pz); if (dist < 0.85 && c.at[1] > -17.5) throw new Error(`ksig: ${c.style} at ${c.at} is ${dist.toFixed(2)} from the run`); }
@@ -78,6 +79,7 @@ export default {
       m.useDiscoveries.setState({ found });
     });
   },
-  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + party, hidden: ["player-location-arrow", "village-player"] }),
+  // village-weather, ambient-wildlife: the island's drifting weather motes and birds would cross the room
+  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + party, hidden: ["player-location-arrow", "village-player", "village-weather", "ambient-wildlife"] }),
   frame: frameFn(cam, live),
 };

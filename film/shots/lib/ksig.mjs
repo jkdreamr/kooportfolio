@@ -156,7 +156,7 @@ export const CLOSE_PARTY_ROOM = `
     const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, emissive: c, emissiveIntensity: 0.015 });
     const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = false; b.receiveShadow = false; root.add(b); };
     const wall = mat(0xd9ccb0), Z = 19.5;
-    const lid = mat(0xb9a98a); lid.emissiveIntensity = 0.05; box(-19.4, 18, H, H + 0.3, -21.4, Z, lid); // ceiling
+    const lid = mat(0xb9a98a); lid.emissiveIntensity = 0.1; box(-19.4, 18, H, H + 0.3, -21.4, Z, lid); // ceiling
     box(17.45, 17.8, -0.5, H, -21.4, Z, wall); // right side
     box(-19.4, -1.875, -0.5, H, Z - 0.2, Z, wall); box(1.875, 18, -0.5, H, Z - 0.2, Z, wall); box(-1.875, 1.875, 3.39, H, Z - 0.2, Z, wall); // front, open at the exit arch
     box(-19.4, -19.05, -0.5, H, -21.4, Z, wall); // behind the left wall, shows only above it
@@ -221,7 +221,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       p.hipL = p.hipR = h; p.kneeL = p.kneeR = 2 * h; p.ankleL = p.ankleR = h; p.bob = -(sk.SK.thigh + sk.SK.shin) * (1 - Math.cos(h));
       return p;
     };
-    const baseFor = (c) => { const k = S * (c.tall ?? 1); at.set(c.at[0], c.style === "sit" ? 1.3 - 0.69 * k : 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size.set(k, k, k)); };
+    const baseFor = (c) => { const k = S * (c.tall ?? 1); at.set(c.at[0], c.style === "sit" ? (c.seat ?? 1.3) - 0.69 * k : 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size.set(k, k, k)); };
 
     // the inside of the red cup, as the lens sees it from the bottom: dark deep down, red toward the rim.
     // Drawn on its inner face only, so nothing of it shows from outside. It hangs just off the end of the pong table and
