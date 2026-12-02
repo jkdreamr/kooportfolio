@@ -2,7 +2,7 @@
 // and in through a door as it opens. [Giga Berlin 43-45]
 import { koreaFlight } from "./_korea_night.mjs";
 
-const PHASE0 = Number(process.env.J5_PHASE ?? 1.6); // set 0.75 s (the warm-up) before frame 0. train's phase at frame 0: it stops and the doors start at 5.0, open at 5.8
+const PHASE0 = Number(process.env.J5_PHASE ?? 2.45); // train's phase at frame 0: it stops and the doors start at 5.0, open at 5.8
 export default koreaFlight({
   id: "j5",
   frames: 223,
