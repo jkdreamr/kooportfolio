@@ -10,12 +10,14 @@ const D0 = 4.5 / TAN / 1.25; // the page fills the frame at 4.5 / TAN; 1.25 clos
 const cam = (z) => ({ pos: [0, 0, z], target: [0, 0, z - 10], fov: FOV, roll: 0 });
 // the tear spreads into the letter as the lens nears it, so the letter's black stroke never fills the frame
 const grow = (z) => 1 + 2.4 * Math.pow(Math.max(0, Math.min(1, 1 - z / (0.5 * D0))), 2);
-const mk = (id, o) => { const table = Array.from({ length: o.frames + 1 }, (_, f) => cam(o.z(f))); o.grow = (f) => grow(o.z(f)); check(table, 60, {}, id); return { id, kind: "prop", prop: "ring1", fov: FOV, table, ...o }; };
+const mk = (id, o) => { const table = Array.from({ length: o.frames + 1 }, (_, f) => cam(o.z(f))); o.grow = (f) => grow(o.z(f)) + (o.rip ? o.rip(f) : 0); check(table, 60, {}, id); return { id, kind: "prop", prop: "ring1", fov: FOV, table, ...o }; };
 // Lengths are film/RINGS.md's: open = bars 0-4 (446 frames at 60 fps = 223 at 30), close = bars 51-56 (558 = 279).
 const BAR = 1.860352 * 60, N = 446, PASS = N - 6; // the lens crosses the page 3 delivered frames before the out point
 const zin = (f) => { const u = Math.min(1.02, f / PASS); return D0 * (1 - (0.3 * u + 0.7 * u * u)); }; // already moving on frame 0, only ever gains
 export const ringIn = mk("ring1", {
   frames: N, seed: [0.52, 0.522], petals: 7, depth: 0, z: zin,
+  // on beat 1 the tear jumps out of the counter into the letter's stroke, with the same spring as the petals
+  rip: (f) => { const t = f - BEAT; return t < 0 ? 0 : 0.7 * (1 - Math.exp(-t / 9) * Math.cos(t * 0.3)); },
   // cracked from frame 0, it bursts toward the lens on beat 1 and springs (one overshoot), then keeps folding back to the pass
   open: (f) => {
     const t = f - BEAT, crack = 0.16 * Math.pow(Math.min(1, (f + 1) / 6), 0.7) + 0.06 * Math.min(1, f / BEAT);
@@ -31,7 +33,7 @@ export const ringIn = mk("ring1", {
   // home's h0 plate already has the island at half the frame, far bigger than the o. So the plate is drawn small at
   // first, the island sized to sit whole in the o, and grows with the hole to its true size as the hole fills the frame;
   // it is also slid to hold the island (above centre on h1's heading) in the o. Both are off before the paper leaves.
-  zoom: (f) => { const z = zin(f), q = (0.075 * grow(z) * D0) / Math.max(z, 1e-3); return Math.min(1, q / Math.pow(1 + Math.pow(q, 4), 0.25) * 1.0001 + Math.max(0, f - 380) / 40); },
+  zoom: (f) => { const z = zin(f), q = (0.075 * ringIn.grow(f) * D0) / Math.max(z, 1e-3); return Math.min(1, q / Math.pow(1 + Math.pow(q, 4), 0.25) * 1.0001 + Math.max(0, f - 380) / 40); },
   shift: (f) => { const s = ringIn.zoom(f), u = Math.max(0, Math.min(1, (s - 0.45) / 0.5)), cy = 0.32 + 0.04 * Math.max(0, Math.min(1, (f - 150) / 296)); return [0, (cy - 0.5) * (1 - u * u * (3 - 2 * u))]; },
   plate: (f) => f,
 });
