@@ -35,21 +35,21 @@ def inset(base, src, cam, c, w, h):
     base.paste(lay, (0, 0), m); return base
 
 FONT = "/usr/share/fonts/truetype/liberation/LiberationSerif-%s.ttf"
-f_t, f_b = ImageFont.truetype(FONT % "Regular", 15), ImageFont.truetype(FONT % "Italic", 15)
-def caption(im, a, anchor, at, title, text):
+f_t, f_b = ImageFont.truetype(FONT % "Regular", 21), ImageFont.truetype(FONT % "Italic", 19)
+def caption(im, a, anchor, at, title, text, dark=False):
     """hairline callout: a dot on the object, a 1-px line to a rule, small serif text; a = 0..1 opacity"""
     if a <= 0: return im
-    lay = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(lay); ink = (244, 241, 234, 255)
+    lay = Image.new("RGBA", (W * 2, H * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(lay); ink = (35, 28, 20, 255) if dark else (244, 241, 234, 255); sh = (244, 241, 234, 120) if dark else (20, 16, 12, 170)
     ax, ay = anchor; tx, ty = at; S = 2
     tw = max(d.textlength(title, font=f_t), d.textlength(text, font=f_b)) if text else d.textlength(title, font=f_t)
-    for off, col in (((1, 1), (20, 16, 12, 150)), ((0, 0), ink)):
+    for off, col in (((1, 1), sh), ((0, 0), ink)):
         o = lambda x, y: ((x + off[0]) * S, (y + off[1]) * S)
-        d.line([o(ax, ay), o(tx, ty + 9), o(tx + tw / S * 1.0 + 0, ty + 9)], fill=col, width=S)
+        d.line([o(ax, ay), o(tx, ty + 12), o(tx + tw, ty + 12)], fill=col, width=S)
         d.ellipse([*o(ax - 2, ay - 2), *o(ax + 2, ay + 2)], fill=col)
     lay = lay.resize((W, H), Image.LANCZOS); d = ImageDraw.Draw(lay)
-    for off, col in (((1, 1), (20, 16, 12, 170)), ((0, 0), ink)):
-        d.text((tx + off[0], ty - 10 + off[1]), title, font=f_t, fill=col)
-        if text: d.text((tx + off[0], ty + 13 + off[1]), text, font=f_b, fill=col)
+    for off, col in (((1, 1), sh), ((0, 0), ink)):
+        d.text((tx + off[0], ty - 13 + off[1]), title, font=f_t, fill=col)
+        if text: d.text((tx + off[0], ty + 16 + off[1]), text, font=f_b, fill=col)
     lay.putalpha(lay.getchannel("A").point(lambda v: int(v * a)))
     out = im.convert("RGBA"); out.alpha_composite(lay); return out.convert("RGB")
 fade = lambda k, a, b, n=4: min(ss((k - a) / n), ss((b - k) / n))
@@ -83,24 +83,24 @@ def put(im):
 cuts.append(i)
 for k in range(70):
     cam = T["t1"][2 * k]; S = cam["target"]
-    put(caption(img("t1", k), fade(k, 38, 67), project(cam, [S[0] + 0.75, S[1] + 0.1, S[2]]), (640, 96), "Essay folder", "Josh loves to write: poetry, songwriting and essays."))
+    put(caption(img("t1", k), fade(k, 38, 67), project(cam, [S[0] + 0.75, S[1] + 0.1, S[2]]), (470, 40), "Essay folder", "Josh loves to write: poetry, songwriting and essays.", True))
 cuts.append(i)
 for k in range(28):
     cam = T["c2"][2 * k]; wide = img("t1_w", 70 + k); sharp = img("t1", 70 + k)
     cw = 540 * CS["w"] / CS["h"]; scr = wide.crop((480 - cw / 6, 270 - 90, 480 + cw / 6, 270 + 90)).resize((round(cw), 540), Image.BICUBIC)
     scr.paste(sharp, ((scr.width - 960) // 2, 0))
     im = inset(img("c2", k), scr, cam, CS["c"], CS["w"], CS["h"])
-    nb = img("b3", k); ch = 960 * CS["h"] / CS["w"]
+    nb = img("b3", k // 2); ch = 960 * CS["h"] / CS["w"]
     im = inset(im, nb.crop((0, 270 - ch / 2, 960, 270 + ch / 2)), cam, [-4.15, 2.38, 10.88], CS["w"], CS["h"])
-    put(caption(im, fade(k, 7, 26), project(cam, [CS["c"][0] + 0.9, CS["c"][1] + 0.62, CS["c"][2]]), (560, 70), "Chief of Staff, APAC", "Cognition makes Devin, the AI software engineer."))
+    put(caption(im, fade(k, 7, 26), project(cam, [CS["c"][0] + 0.9, CS["c"][1] + 0.62, CS["c"][2]]), (500, 40), "Chief of Staff, APAC", "Cognition makes Devin, the AI software engineer."))
 cuts.append(i)
 for k in range(28):
     cam = T["b3"][2 * k]
     im = inset(img("b3", k), img("g1", k), cam, BS["c"], BS["w"], BS["h"])
-    put(caption(im, fade(k, 1, 12, 3), project(cam, [1.1, 1.25, -2.0]), (500, 110), "Fairytale", "Josh debuted with the digital single “Fairytale” under Korean hip hop label Dejavu Group."))
+    put(caption(im, fade(k, 1, 12, 3), project(cam, [1.1, 1.25, -2.0]), (150, 60), "Fairytale", "Josh debuted with the digital single “Fairytale” under Korean hip hop label Dejavu Group.", True))
 cuts.append(i)
 for k in range(28, 70):
-    put(caption(img("g1", k), fade(k, 34, 62), (560, 215), (610, 150), "Go", "Josh plays Go."))
+    put(caption(img("g1", k), fade(k, 34, 62), (585, 235), (640, 150), "Go", "Josh plays Go.", True))
 cuts.append(i)
 for k in range(223): put(e1_frame(k))
 assert i == 391, i
