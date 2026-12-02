@@ -11,7 +11,7 @@ export default {
   frames: 223,
   async setup(page) {
     await enter(page);
-    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p });
+    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p, intake: j1.intake });
     await page.waitForFunction(() => window.__qa.journey?.phase === "ride", null, { timeout: 600000 });
     // Hold the ride at the start of the shot while assets settle in real time.
     await page.evaluate(() => { window.__kdHold = setInterval(() => { if (__qa.journey?.phase === "ride") __qa.journey.seek = __kdT.p[0]; }, 100); });
@@ -23,6 +23,8 @@ export default {
     Object.defineProperty(__qa.daylightClock, "hour", { get: () => 18.6, set() {}, configurable: true });
     __kd.hide("player-location-arrow");
     await __kd.veil(0);
+    await __kd.fan(__kdT.intake);
+    __kd.fanAt(__kdT.p[0], 0);
     __film.cam = __kdT.t[0];
     for (let i = 0; i < 6; i++) { __qa.journey.seek = __kdT.p[0]; __film.run(1, 1000 / 60); }
   },
@@ -31,6 +33,7 @@ export default {
     __qa.journey.seek = __kdT.p[i] - 1 / 30 / 18; // fixed lead, the same at every render fps, so the jet sits where the 30 fps preview had it
     __kd.veilValue = __kdT.t[i].veil;
     __kd.hide("player-location-arrow");
+    __kd.fanAt(__kdT.p[i], i * 0.83);
     __film.cam = __kdT.t[i];
   },
 };

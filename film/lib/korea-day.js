@@ -112,3 +112,46 @@ window.__kd.veil = async (v = 0) => {
   Object.defineProperty(m.journeyAtmosphere, "veil", { get: () => window.__kd.veilValue, set() {}, configurable: true });
   window.__kd.veilHooked = true;
 };
+
+// ---- Ring chain (film/RINGS.md): film-only props, built from the app's own three.js instance. Nothing under src/ changes.
+window.__kd.three = async () => {
+  if (window.__kd.THREE) return window.__kd.THREE;
+  const src = await (await fetch("/src/game/world/Models.tsx")).text(), m = src.match(/["']([^"']*\/deps\/three\.js[^"']*)["']/);
+  return (window.__kd.THREE = await import(m ? m[1] : "/node_modules/.vite/deps/three.js"));
+};
+const kdFlat = (T, color, extra = {}) => new T.MeshBasicMaterial({ color, fog: false, toneMapped: false, ...extra });
+// Black fan face in the jet's right intake: a black disc just ahead of the site's own intake face, dark blades and a hub
+// with a pale spiral mark that spin. __kd.fan(p, spin) places it on the jet at ride progress p.
+window.__kd.fan = async (local) => {
+  const T = await window.__kd.three(), g = new T.Group(), spin = new T.Group();
+  const disc = new T.Mesh(new T.CircleGeometry(0.335, 48), kdFlat(T, "#000000"));
+  g.add(disc);
+  for (let i = 0; i < 14; i++) {
+    const b = new T.Mesh(new T.BoxGeometry(0.035, 0.27, 0.004), kdFlat(T, "#1b2228"));
+    b.position.set(Math.sin((i / 14) * 6.2832) * 0.165, Math.cos((i / 14) * 6.2832) * 0.165, 0.006); b.rotation.z = -(i / 14) * 6.2832 + 0.35; spin.add(b);
+  }
+  const hub = new T.Mesh(new T.ConeGeometry(0.075, 0.09, 20), kdFlat(T, "#2b343b")); hub.rotation.x = Math.PI / 2; hub.position.z = 0.045; spin.add(hub);
+  const mark = new T.Mesh(new T.BoxGeometry(0.012, 0.05, 0.004), kdFlat(T, "#d6d4c5")); mark.position.set(0.03, 0.012, 0.062); mark.rotation.z = 0.6; spin.add(mark);
+  g.add(spin); g.name = "kd-fan"; window.__qa.scene.add(g);
+  window.__kd.fanAt = (p, a) => {
+    const j = window.__kd.jetPose(p); let [x, y, z] = local;
+    const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
+    const cp = Math.cos(j.pitch), sp = Math.sin(j.pitch); [y, z] = [y * cp - z * sp, y * sp + z * cp];
+    const ch = Math.cos(j.heading), sh = Math.sin(j.heading); [x, z] = [x * ch + z * sh, -x * sh + z * ch];
+    g.position.set(j.x + x, j.y + y, j.z + z); g.rotation.set(j.pitch, j.heading, j.roll, "YXZ"); spin.rotation.z = a;
+  };
+};
+// Red paper lantern (film-only prop) hung at `pos`: glowing paper body (#FF7A1A at the waist, red toward the caps), ribs,
+// dark caps, cord and tassel. Unlit and fog-free so the glow is the same colour from outside and inside.
+window.__kd.lantern = async (pos, R = 1.1) => {
+  const T = await window.__kd.three(), g = new T.Group(), geo = new T.SphereGeometry(R, 40, 28), P = geo.attributes.position, col = [];
+  const glow = new T.Color("#FF7A1A"), red = new T.Color("#C4221A"), c = new T.Color();
+  for (let i = 0; i < P.count; i++) { const k = Math.min(1, Math.max(0, (Math.abs(P.getY(i)) / R - 0.72) / 0.26)); c.copy(glow).lerp(red, k * k * (3 - 2 * k)); col.push(c.r, c.g, c.b); }
+  geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  const body = new T.Mesh(geo, kdFlat(T, "#ffffff", { vertexColors: true, side: T.DoubleSide })); body.scale.y = 0.9; g.add(body);
+  for (const a of [-0.55, -0.28, 0, 0.28, 0.55]) { const r = new T.Mesh(new T.TorusGeometry(R * Math.cos(a) * 1.004, 0.012, 6, 48), kdFlat(T, "#E0560F")); r.rotation.x = Math.PI / 2; r.position.y = R * 0.9 * Math.sin(a); g.add(r); }
+  for (const s of [-1, 1]) { const cap = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.14, 24), kdFlat(T, "#1c1410")); cap.position.y = s * R * 0.9; g.add(cap); }
+  const cord = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 2.4, 6), kdFlat(T, "#1c1410")); cord.position.y = R * 0.9 + 1.2; g.add(cord);
+  const tassel = new T.Mesh(new T.CylinderGeometry(0.05, 0.02, 0.7, 8), kdFlat(T, "#C4221A")); tassel.position.y = -R * 0.9 - 0.4; g.add(tassel);
+  g.position.set(...pos); g.name = "kd-lantern"; window.__qa.scene.add(g);
+};

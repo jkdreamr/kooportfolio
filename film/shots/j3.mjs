@@ -7,7 +7,7 @@ import { j3 } from "../lib/korea-day-paths.mjs";
 export default {
   id: "j3",
   frames: 112,
-  async setup(page) { await enterKorea(page); await page.evaluate((T) => { window.__kdT = T; }, { t: j3.table }); },
-  pageSetup: async function () { await __kd.dusk(__kdT.t[0]); },
+  async setup(page) { await enterKorea(page); await page.evaluate((T) => { window.__kdT = T; }, { t: j3.table, lantern: j3.lantern }); },
+  pageSetup: async function () { await __kd.dusk(__kdT.t[0]); await __kd.lantern(__kdT.lantern.pos, __kdT.lantern.R); __film.run(2, 1000 / 60); },
   frame: function (t) { __film.cam = __kdT.t[Math.round(t * 60)]; },
 };
