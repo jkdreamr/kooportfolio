@@ -7,7 +7,7 @@
 import { enter, hideAvatarNear, knobStep, linted, tableFrame } from "./_reveal.mjs";
 const beat = 335 / 12;
 // the beat on which each snap lands (snap i ends on step i)
-const at = [0.5, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3.25, 3.75, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.6, 9.2, 9.8, 10.4, 11, 11.6];
+const at = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3.25, 3.75, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.7, 9.4, 10.1, 10.8, 11.5];
 const TABLE = linted("r5", Array.from({ length: 346 }, (_, F) => {
   let n = 0;
   for (const a of at) { const x = Math.max(0, Math.min(1, (F - (a * beat - 3)) / 3)); n += x * x * (3 - 2 * x); }

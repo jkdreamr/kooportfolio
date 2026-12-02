@@ -6,7 +6,9 @@ import { enter, flight } from "./_reveal.mjs";
 // bowl, the lens looking along the travel tilted a little further down, until the stones fill it (the cut to r4b).
 const W = [2.2, 0.98, -4.5]; // the middle stone in the white bowl
 const END = [2.165, 1.0, -4.485], OVER = [-1.5, 2.2, -3], back = 2.2; // starts `back` board-to-bowl lengths before the board
-const TABLE = flight("r4a", 72, [OVER.map((v, i) => v - (END[i] - v) * back), END], { fov: 40, pitch: 6 });
+// [Evil Genius 2 0:08.5-0:11.5: zoom +11 %/s, ends fast, ends with an object filling the frame]: it enters at half
+// its mean speed and accelerates all the way into the bowl.
+const TABLE = flight("r4a", 72, [OVER.map((v, i) => v - (END[i] - v) * back), END], { fov: 40, pitch: 6, ease: (u) => 0.5 * u + 0.5 * u * u * u });
 const room = enter("home", "go", TABLE);
 export default {
   id: "r4a",

@@ -54,9 +54,19 @@ export function tableFrame(t) {
   if (c.hour != null) __film.hour(c.hour);
 }
 // A flight on the shared rig: `way` is a straight line (2 points) or one arc (3), the lens looks along the travel
-// tilted `pitch` degrees further down, speed is constant.
-export function flight(id, frames, way, { fov = 50, pitch = 0, smooth = way.length > 2 ? 0.35 : 0, ahead = 8 } = {}) {
-  return linted(id, steady(way, { frames, fov, smooth, pitch: (pitch * Math.PI) / 180, ahead }));
+// tilted `pitch` degrees further down. Speed is constant, or follows `ease` (progress 0..1 -> 0..1).
+export function flight(id, frames, way, { fov = 50, pitch = 0, smooth = way.length > 2 ? 0.35 : 0, ahead = 8, ease = null } = {}) {
+  return linted(id, steady(way, { frames, fov, smooth, pitch: (pitch * Math.PI) / 180, ahead, ease }));
+}
+// A straight constant-speed move from `a` to `b` with the lens on one fixed heading that need not be the direction
+// of travel (a push with a constant diagonal, or a lateral track). `yaw` is degrees from -z towards +x, `pitch` is
+// degrees below the horizon, either a number or [start, end] for one steady tilt.
+export function track(id, frames, a, b, { yaw, pitch = 0, fov = 50 }) {
+  const rad = Math.PI / 180, table = Array.from({ length: frames + 11 }, (_, f) => {
+    const u = f / frames, pos = a.map((v, i) => v + (b[i] - v) * u), p = (Array.isArray(pitch) ? pitch[0] + (pitch[1] - pitch[0]) * u : pitch) * rad;
+    return { pos, target: [pos[0] + Math.sin(yaw * rad) * 8, pos[1] - Math.tan(p) * 8, pos[2] - Math.cos(yaw * rad) * 8], fov, roll: 0 };
+  });
+  return linted(id, table);
 }
 export function linted(id, table, limits = {}) {
   const m = check(table, 60, limits, id);

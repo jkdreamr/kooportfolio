@@ -45,7 +45,7 @@ window.__roomShell = (bakedName) => {
   const ceil = window.__shell[3].material; ceil.emissive.copy(ceil.color); ceil.emissiveIntensity = 0.45;
   return window.__shell.length;
 };
-window.__padGlow = () => {
+window.__padGlow = (beats) => {
   const q = __qa.games.music, s = q.state();
   if (!window.__pads) {
     const pads = []; __qa.scene.traverse((o) => { if (o.isMesh && o.geometry.type === "CircleGeometry" && Math.abs(o.geometry.parameters.radius - 0.59) < 1e-3) pads.push(o); });
@@ -58,7 +58,7 @@ window.__padGlow = () => {
       disc.material = disc.material.clone(); disc.material.transparent = true; disc.material.depthWrite = false; disc.material.color.lerp(disc.material.color.clone().setRGB(1, 1, 1), 0.8);
       const pool = new disc.constructor(disc.geometry, disc.material.clone()); pool.rotation.copy(disc.rotation); pool.material.color.copy(tint); pool.material.color.lerp(pool.material.color.clone().setRGB(1, 1, 1), 0.25); pool.scale.setScalar(3.2); pool.position.y = 0.012; pool.renderOrder = 1; disc.parent.add(pool);
       return { disc, pool, cap, ring, tint };
-    });
+    }).sort((a, b) => a.disc.parent.position.x - b.disc.parent.position.x); // pad n is lit during beat n of the bar
     // Contact fix: at the bottom of its bounce the site's ball stops short of the pad (centre 1.35 over a cap whose
     // raised top is at 0.85). Lower the ball inside its own group so its underside meets the cap on each landing.
     const stage = window.__pads[0].disc.parent.parent, V = __qa.camera.position.constructor;
@@ -68,10 +68,11 @@ window.__padGlow = () => {
     const r = ball[0].geometry.boundingSphere.radius * new V().setFromMatrixScale(ball[0].matrixWorld).y;
     window.__ballDrop = 1.35 - r - (0.4 + 0.33 + 0.1 * 1.22); ball[0].position.y -= window.__ballDrop;
   }
-  const playing = s.phase === "playing" && s.time >= s.grid.countIn, x = playing ? ((s.time - s.grid.countIn) / s.grid.beatS) % 1 : 1;
+  // \`beats\` is the film time of the frame about to be drawn, in beats from the first landing: pad n is hit on beat n.
+  const x = beats % 1, lit = Math.floor(beats + 1e-6) % 4;
   const glow = Math.max(0, 1 - x * 1.5) ** 1.5; // full on the landing, gone two thirds of a beat later
   for (const p of window.__pads) {
-    const k = p.disc.visible ? glow : 0; // the site marks the lit pad by showing its disc
+    const k = window.__pads.indexOf(p) === lit ? glow : 0;
     p.disc.position.y = 0.475; p.disc.material.opacity = k;
     p.pool.visible = k > 0.01; p.pool.material.opacity = 0.75 * k;
     for (const m of p.cap) { m.material.emissive.copy(p.tint).lerp(m.material.emissive.clone().setRGB(1, 1, 1), 0.1); m.material.emissiveIntensity = 1.3 * k; }
