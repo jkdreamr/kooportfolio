@@ -13,8 +13,8 @@ export default {
     const p = __qa.peephole, P = __paper;
     P.discs(false);
     if (t >= P.o2.press - 1e-6 && !P.ripped) { P.ripped = true; p.rip(); }
-    P.flight(t);
+    P.wc = P.flight(t);
     return p.phase === "rest" || p.phase === "peek" ? 1 : P.o2.slow;
   },
-  meta: () => ({ koo: __paper.project([[__paper.R.koo[0], __paper.R.koo[1]], [__paper.R.koo[2], __paper.R.koo[1]], [__paper.R.koo[2], __paper.R.koo[3]], [__paper.R.koo[0], __paper.R.koo[3]]]), phase: __qa.peephole.phase }),
+  meta: () => ({ cam: { pos: __paper.wc.pos, dir: __paper.wc.dir }, koo: __paper.project([[__paper.R.koo[0], __paper.R.koo[1]], [__paper.R.koo[2], __paper.R.koo[1]], [__paper.R.koo[2], __paper.R.koo[3]], [__paper.R.koo[0], __paper.R.koo[3]]]), phase: __qa.peephole.phase }),
 };

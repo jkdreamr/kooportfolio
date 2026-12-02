@@ -19,18 +19,18 @@ export const lib = () => {
   // o2's flight (t = seconds into o2): from o1's last framing the camera swings out hard to the
   // left and up, so the page tilts back and the sky floods in, and keeps coming at the word on an
   // arc that goes through the page plane at THRU.
-  P.THRU = 3.6;
+  P.THRU = 4.19;
   P.flight = (t) => {
-    const v = P.o1view(8 * BEAT), D = P.dist(), ox = v.cx - 640, oy = 360 - v.cy;
-    const A = [ox, oy, (D * v.w) / 1280], B = [ox - 2700, oy + 650, A[2] + 900], C = [ox - 1100, oy + 420, 1300], W = [P.GAP[0] - 640, 360 - P.GAP[1], -40];
-    const x = t / P.THRU, a = 0.3, s = Math.min(1, a * (1 - Math.exp(-x / 0.06)) + (1 - a) * Math.min(1, x) ** 1.8), r = 1 - s;
-    // Past the end of the curve carry straight on.
-    const pos = [0, 1, 2].map((i) => r * r * r * A[i] + 3 * r * r * s * B[i] + 3 * r * s * s * C[i] + s * s * s * W[i] + Math.max(0, x - 1) * 4 * (W[i] - C[i]));
-    const l = P.smooth(x / 0.5), look = [ox + (W[0] - ox) * l, oy + (W[1] - oy) * l, 0];
-    if (pos[2] < 260) { const m = P.smooth((260 - pos[2]) / 200); look[0] += (pos[0] + (W[0] - C[0]) - look[0]) * m; look[1] += (pos[1] + (W[1] - C[1]) - look[1]) * m; look[2] = (pos[2] - C[2]) * m; }
-    // Out point: turn up and right into the torn upper lip so the paper wipes the lens.
-    const w = P.smooth((t - (P.THRU - 0.45)) / 0.6);
-    look[0] += 260 * w; look[1] += 330 * w; look[2] += 120 * w;
+    const v = P.o1view(8 * BEAT), D = P.dist(), ox = v.cx - 640, oy = 360 - v.cy, A2 = (D * v.w) / 1280, T1 = 1.9;
+    const W = [P.GAP[0] - 640, 360 - P.GAP[1], -40];
+    // Until the tear opens: orbit hard to the left of the word (the page swings back, its edge and the sky come in on
+    // the right) while closing on it all the time, so the word never drops below a quarter of the frame.
+    const polar = (t) => { const q = 1 - Math.exp(-t / 0.1), th = 0.95 * q, ph = 0.17 * q, r = A2 * (1 - 0.55 * Math.min(1, t / T1) ** 1.3); return [ox - r * Math.sin(th) * Math.cos(ph), oy + r * Math.sin(ph), r * Math.cos(th) * Math.cos(ph)]; };
+    // Then straight at the gap, accelerating, through it at THRU and on.
+    const P1 = polar(T1), s = Math.max(0, (t - T1) / (P.THRU - T1)), e = s < 1 ? s ** 2.4 : 1 + 2.4 * (s - 1);
+    const pos = t <= T1 ? polar(t) : P1.map((p, i) => p + (W[i] - p) * e);
+    const l = P.smooth((t - 0.6) / 1.6), look = [ox + (W[0] - ox) * l, oy + (W[1] - oy) * l, 0];
+    if (pos[2] < 260) { const m = P.smooth((260 - pos[2]) / 200); look[0] += (pos[0] + (W[0] - P1[0]) - look[0]) * m; look[1] += (pos[1] + (W[1] - P1[1]) - look[1]) * m; look[2] = (pos[2] - P1[2]) * m; }
     P.use({ pos, look, near: 1 });
     return P.worldCam([-6, 60, -18], 30, 0.02, 35);
   };

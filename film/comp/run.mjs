@@ -27,6 +27,8 @@ const metaOf = (d) => (d && fs.existsSync(path.join(d, "meta.json")) ? JSON.pars
 const onB = o.on === "b";
 if (onB) { [o.a, o.b] = [o.b, o.a]; o.bhold = true; }
 const A = list(o.a), B = list(o.b), mA = metaOf(o.a), mB = metaOf(o.b);
+// --x dirA,dirB: extra plates, walked with A from --xfrom (clamped to their last frame); passes read them as this.X[k].img.
+const XD = o.x ? o.x.split(",") : [], X = XD.map(list), xfrom = +(o.xfrom ?? 0);
 if (onB && o.bfrom == null) o.bfrom = B.length - 1;
 const p0 = +(o.p0 ?? 0), p1 = +(o.p1 ?? 1);
 const from = +(o.from ?? 0), to = +(o.to ?? A.length), fps = +(o.fps ?? 30), bfrom = +(o.bfrom ?? 0);
@@ -38,7 +40,7 @@ page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 await page.route("http://comp.local/**", (r) => {
   const u = new URL(r.request().url()), p = u.pathname;
   if (p === "/") return r.fulfill({ contentType: "text/html", body: "<canvas id=c></canvas>" });
-  const file = p.startsWith("/a/") ? path.join(o.a, p.slice(3)) : p.startsWith("/b/") ? path.join(o.b, p.slice(3)) : path.join(here, p);
+  const file = p.startsWith("/x/") ? path.join(XD[+p.split("/")[2]], p.split("/")[3]) : p.startsWith("/a/") ? path.join(o.a, p.slice(3)) : p.startsWith("/b/") ? path.join(o.b, p.slice(3)) : path.join(here, p);
   r.fulfill({ contentType: "image/png", body: fs.readFileSync(file) });
 });
 await page.goto("http://comp.local/");
@@ -50,19 +52,20 @@ for (let i = 0; i < A.length; i++) {
   const dst = path.join(o.out, A[i]);
   if (i < from || i >= to) { fs.copyFileSync(path.join(o.a, A[i]), dst); continue; }
   const bi = B.length ? Math.min(B.length - 1, o.bhold ? bfrom : bfrom + i - from) : -1;
-  const b64 = await page.evaluate(async ([name, a, b, ma, mb, i, n, p, fps, opt, bi, bn, swap]) => {
+  const xs = X.map((l, k) => `/x/${k}/${l[Math.min(l.length - 1, xfrom + i - from)]}`);
+  const b64 = await page.evaluate(async ([name, a, b, ma, mb, i, n, p, fps, opt, bi, bn, swap, xs]) => {
     const load = async (u) => (u ? createImageBitmap(await (await fetch(u)).blob()) : null);
-    const [ia, ib] = await Promise.all([load(a), load(b)]);
+    const [ia, ib, ...ix] = await Promise.all([load(a), load(b), ...xs.map(load)]);
     const c = document.getElementById("c");
     if (c.width !== ia.width) { c.width = ia.width; c.height = ia.height; }
     const ctx = c.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = "none";
     ctx.drawImage(ia, 0, 0);
     const fa = { img: ia, meta: ma, i, n }, fb = { img: ib, meta: mb, i: bi, n: bn };
-    __comp.pass[name].transition.call({ ctx, w: c.width, h: c.height, t: i / fps, fps, opt }, swap ? fb : fa, swap ? fa : fb, p);
-    ia.close(); ib?.close();
+    __comp.pass[name].transition.call({ ctx, w: c.width, h: c.height, t: i / fps, fps, opt, X: ix.map((img) => ({ img })) }, swap ? fb : fa, swap ? fa : fb, p);
+    ia.close(); ib?.close(); ix.forEach((x) => x.close());
     return c.toDataURL("image/png").slice(22);
-  }, [name, "/a/" + A[i], bi >= 0 ? "/b/" + B[bi] : null, mA[i] ?? null, mB[bi] ?? null, i - from, to - from, p0 + (p1 - p0) * (to - from > 1 ? (i - from) / (to - from - 1) : 0), fps, o.opt ? JSON.parse(o.opt) : {}, bi, B.length, onB]);
+  }, [name, "/a/" + A[i], bi >= 0 ? "/b/" + B[bi] : null, mA[i] ?? null, mB[bi] ?? null, i - from, to - from, p0 + (p1 - p0) * (to - from > 1 ? (i - from) / (to - from - 1) : 0), fps, o.opt ? JSON.parse(o.opt) : {}, bi, B.length, onB, xs]);
   fs.writeFileSync(dst, Buffer.from(b64, "base64"));
 }
 await browser.close();

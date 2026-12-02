@@ -38,3 +38,25 @@
     ctx.restore();
   };
 })();
+// c1/c2 shared layout and panel.
+(() => {
+  const C = window.__comp;
+  C.BEAT = 223 / 8 / 60;
+  // The three world tiles on the page (px rects [x, y, w, h]), under the word.
+  C.tiles = (w, h) => { const tw = w * 0.292, th = (tw * 9) / 16, g = w * 0.021, x0 = (w - 3 * tw - 2 * g) / 2, y = h * 0.545; return [0, 1, 2].map((i) => [x0 + i * (tw + g), y, tw, th]); };
+  C.mixRect = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  C.quadOf = ([x, y, w, h]) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+  // A plain mono panel that types `lines` (k: 0..1 over all characters), caret a function of t.
+  C.panel = (ctx, x, y, lines, k, t, u, dark) => {
+    const fs = 15 * u, lh = fs * 1.5, pad = 12 * u, total = lines.reduce((s, l) => s + l.length, 0), n = Math.floor(C.sat(k) * total);
+    ctx.save(); ctx.font = `${fs}px "DejaVu Sans Mono", "Liberation Mono", monospace`; ctx.textBaseline = "top";
+    const wmax = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    ctx.fillStyle = dark ? "rgba(12,14,20,0.82)" : "#fff"; ctx.fillRect(x, y, wmax + pad * 2 + fs, lines.length * lh + pad * 2 - fs * 0.3);
+    ctx.lineWidth = 1.5 * u; ctx.strokeStyle = C.BLUE; ctx.strokeRect(x, y, wmax + pad * 2 + fs, lines.length * lh + pad * 2 - fs * 0.3);
+    ctx.fillStyle = dark ? "#f2f4f8" : "#1c1f2a";
+    let left = n, cx = x + pad, cy = y + pad;
+    lines.forEach((l, i) => { const s = l.slice(0, Math.max(0, left)); if (left > 0 || i === 0) { ctx.fillText(s, x + pad, y + pad + i * lh); cx = x + pad + ctx.measureText(s).width; cy = y + pad + i * lh; } left -= l.length; });
+    if (Math.floor(t / (C.BEAT / 2)) % 2 === 0 || k < 1) ctx.fillRect(cx + 1.5 * u, cy - u, fs * 0.55, fs * 1.1);
+    ctx.restore();
+  };
+})();
