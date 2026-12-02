@@ -36,8 +36,12 @@ export default {
     const at = __fx.path("s9", t, p), u = __fx.smooth(t / (T - 0.25));
     // Start 5 m back and left of the line so the ball travels left to right; end on its tail.
     const back = 4.5 * (1 - u) + 0.42, a = at(t - 0.06);
-    let pos = s.crossed && t - s.crossed > 0.1 ? (s.hold ??= __film.cam.pos) : [a[0] - 1.5 * (1 - u), a[1] + 0.12 + 0.6 * (1 - u), a[2] + back];
-    if (s.hold) s.hold = pos = __fx.add(pos, [0, 0, -0.25]);
-    __film.cam = __fx.whip({ pos, target: s.hold ? [0.5, pos[1], -40] : __fx.mix([0, 4.5, -23.3], p, 0.5 + 0.5 * u), fov: 60, near: 0.05 }, t, T, 0.3);
+    const ride = [a[0] - 1.5 * (1 - u), a[1] + 0.12 + 0.6 * (1 - u), a[2] + back];
+    // Past the posts, let the ball go and coast on at the scoreboard.
+    if (s.crossed && t - s.crossed > 0.1) { const k = __fx.track("s9", ride, s.tl ?? t); s.hold ??= { t: k.t, p: k.p, v: k.v }; }
+    else { __fx.track("s9", ride, t); s.tl = t; }
+    const pos = s.hold ? __fx.coast(s.hold, [0, 0, -7.5], t) : ride;
+    const target = __fx.soft("s9", s.hold ? [0.5, pos[1], -40] : __fx.mix([0, 4.5, -23.3], p, 0.5 + 0.5 * u), t, 0.05);
+    __film.cam = __fx.whip({ pos, target, fov: 60, near: 0.05 }, t, T, 0.3);
   },
 };

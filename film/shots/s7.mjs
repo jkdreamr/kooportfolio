@@ -37,7 +37,7 @@ export default {
     // The game sizes the ball and its trail by distance from its own camera so they never vanish; measure from ours.
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
-    window.__s7 = { q, ball, B };
+    window.__s7 = { q, ball, B, trail };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
   frame: (t, f) => {
@@ -45,6 +45,8 @@ export default {
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     const ph = s.q.state().phase, p = [B.x, B.y, B.z];
     if (ph !== s.ph) { s.ph = ph; if (ph === "flight") s.t0 = t; console.log("[film] s7", f, ph, p.map((v) => +v.toFixed(1))); }
+    // The camera flies inside the game's tracer; its newest dot would sit on the lens.
+    s.trail.material.visible = false;
     s.tee ??= p;
     const at = __fx.path("s7", t, p);
     // On the turf behind the teed ball for the strike, then up the ball's own arc just behind it.
@@ -52,9 +54,10 @@ export default {
     let cam = low;
     if (s.t0 != null) {
       const k = __fx.smooth((t - s.t0) / 0.3), d = __fx.dir("s7", p, t, [0, 0.4, -1], 0.15);
-      const ride = { pos: __fx.add(__fx.sub(p, __fx.mul(d, 1.0)), [0, 0.3, 0]), target: __fx.add(p, __fx.mul(d, 12)) };
+      const ride = { pos: __fx.add(__fx.sub(p, __fx.mul(d, 0.45)), [0, 0.1, 0]), target: __fx.add(p, __fx.mul(d, 12)) };
       cam = { pos: __fx.mix(low.pos, ride.pos, k), target: __fx.mix(low.target, ride.target, k) };
     }
+    cam = { pos: cam.pos, target: __fx.soft("s7", cam.target, t, 0.05) };
     __film.cam = __fx.whip({ ...cam, fov: 55, near: 0.05 }, t, T, 0.3);
   },
 };

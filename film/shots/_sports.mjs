@@ -43,6 +43,31 @@ export function installFx() {
         return __fx.mix(a[1], c[1], Math.max(0, Math.min(1, (tt - a[0]) / (c[0] - a[0] || 1))));
       };
     },
+    // Critically damped follow of a vec3 (no steps in value or velocity): takes the snap out of aim changes.
+    soft(key, v, t, tau = 0.06) {
+      const s = (st[key + ":s"] ??= { x: v, d: [0, 0, 0], t });
+      const dt = t - s.t; s.t = t;
+      if (dt <= 0) return s.x;
+      // First step: take the subject's own speed, so the follow does not start from rest.
+      if (!s.go) { s.go = 1; s.d = mul(sub(v, s.x), 1 / dt); s.x = v; return v; }
+      const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n, w = 1 / tau;
+      for (let i = 0; i < n; i++) {
+        s.d = add(s.d, mul(sub(mul(sub(v, s.x), w * w), mul(s.d, 2 * w)), h));
+        s.x = add(s.x, mul(s.d, h));
+      }
+      return s.x;
+    },
+    // Remember where a camera was and how fast it moved, so a later free flight can leave from it without a kink.
+    track(key, pos, t) {
+      const s = (st[key + ":v"] ??= { p: pos, t: t - 1, v: [0, 0, 0] });
+      if (t > s.t) { s.v = mul(sub(pos, s.p), 1 / (t - s.t)); s.p = pos; s.t = t; }
+      return s;
+    },
+    // Free flight from {p, v, t}: velocity eases from v to v1 over tau, position stays continuous.
+    coast(from, v1, t, tau = 0.15) {
+      const dt = t - from.t;
+      return add(add(from.p, mul(v1, dt)), mul(sub(from.v, v1), tau * (1 - Math.exp(-dt / tau))));
+    },
     // Whip pan toward screen right over the last w seconds before T (and on through the handle frames).
     whip(cam, t, T, w = 0.2, deg = 150) {
       const k = (t - (T - w)) / w;

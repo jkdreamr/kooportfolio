@@ -62,11 +62,11 @@ export default {
     if (S.k0 == null) S.k0 = k;
     let pos = [a[0] + 2.4 - 0.9 * e, a[1] + 0.3, a[2] + 1.6 - 0.6 * e], target = [p[0] - 0.8, p[1] - 0.9, p[2] - 3];
     if (k !== S.k0) {
-      S.out ??= { t, pos: S.pos, v: __fx.mul(__fx.sub(S.pos, S.prev), 1 / (t - S.tp)), tgt: S.tgt };
-      const dt = t - S.out.t, m = __fx.smooth(dt / 0.35), them = [s.p2[0] * 1.4, 1.3, (s.p2[1] - 2) * 1.4];
-      pos = __fx.add(S.out.pos, [S.out.v[0] * dt, -2.2 * dt - 3 * dt * dt, S.out.v[2] * dt]);
-      target = __fx.mix(S.out.tgt, them, m);
-    } else { S.prev = S.pos ?? pos; S.tp = S.tc ?? t - 1 / 30; S.pos = pos; S.tc = t; S.tgt = target; }
+      const tr = __fx.track("s6", pos, S.tl ?? t); S.out ??= { t: tr.t, p: tr.p, v: tr.v };
+      pos = __fx.coast(S.out, [S.out.v[0], -5, S.out.v[2]], t, 0.3);
+      target = [s.p2[0] * 1.4, 1.3, (s.p2[1] - 2) * 1.4];
+    } else { __fx.track("s6", pos, t); S.tl = t; }
+    target = __fx.soft("s6", target, t, 0.12);
     __film.cam = __fx.whip({ pos, target, fov: 55, near: 0.05 }, t, T, 0.2, 130);
   },
 };

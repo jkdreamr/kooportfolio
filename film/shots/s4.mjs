@@ -50,12 +50,12 @@ export default {
     S.back ??= __fx.norm([p[0] - hoop[0], 0, p[2] - hoop[2]]);
     const u = S.t0 == null ? 0 : __fx.smooth((t - S.t0) / (b.T || 1)), off = 2.1 * (1 - u);
     const side = [-S.back[2], 0, S.back[0]];
-    // Once through the net, stop following the ball and keep falling on the same line.
-    if (b.phase !== "flight" && S.t0 != null) { S.out ??= { t, p: at(t - 0.09), v: [-S.back[0] * 1.2, -2.6, -S.back[2] * 1.2] }; }
-    const pos = S.out
-      ? __fx.add(S.out.p, __fx.mul(S.out.v, t - S.out.t + 0.09))
-      : __fx.add(__fx.add(at(t - 0.09), __fx.mul(S.back, off)), __fx.add(__fx.mul(side, -0.5 * (1 - u)), [0, 0.35 * (1 - u), 0]));
-    const tgt = S.out ? __fx.add(pos, [-S.back[0], -1.2, -S.back[2]]) : __fx.mix(hoop, p, 0.5 + 0.5 * u);
+    // Once through the net, stop following the ball and coast on down the same line.
+    const ride = __fx.soft("s4p", __fx.add(__fx.add(at(t - 0.09), __fx.mul(S.back, off)), __fx.add(__fx.mul(side, -0.5 * (1 - u)), [0, 0.35 * (1 - u), 0])), t, 0.035);
+    if (b.phase !== "flight" && S.t0 != null) { const k = __fx.track("s4", ride, S.tl ?? t); S.out ??= { t: k.t, p: k.p, v: k.v }; }
+    else { __fx.track("s4", ride, t); S.tl = t; }
+    const pos = S.out ? __fx.coast(S.out, [-S.back[0] * 1.2, -2.6, -S.back[2] * 1.2], t) : ride;
+    const tgt = __fx.soft("s4", S.out ? __fx.add(pos, [-S.back[0], -1.2, -S.back[2]]) : __fx.mix(hoop, p, 0.5 + 0.5 * u), t, 0.05);
     __film.cam = __fx.whip({ pos, target: tgt, fov: 62, near: 0.05 }, t, T, 0.3);
   },
 };
