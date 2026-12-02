@@ -10,7 +10,7 @@ import { koreaFlight } from "./_korea_night.mjs";
 export const WORDS = ["WELCOME", "TO", "SEOUL"];
 const A = [-6, 1.1, -8.75], B = [-24.5, 1.1, -8.0];
 const L = Math.hypot(B[0] - A[0], B[2] - A[2]), d = [(B[0] - A[0]) / L, (B[2] - A[2]) / L];
-const SIGN = { x: A[0] + d[0] * 19.2, z: A[2] + d[1] * 19.2, y: 2.45, rot: Math.atan2(-d[0], -d[1]), words: WORDS, drop: [84, 91], cross: [95, 108] };
+const SIGN = { x: A[0] + d[0] * 19.2, z: A[2] + d[1] * 19.2, y: 2.45, rot: Math.atan2(-d[0], -d[1]), words: WORDS, drop: [84, 91], cross: [96, 110] };
 
 export default koreaFlight({
   id: "j4",
@@ -53,7 +53,7 @@ export default koreaFlight({
     const u = (F - C.cross[0]) / (C.cross[1] - C.cross[0]);
     k.showAvatar = u >= 0;
     if (u >= 0) {
-      const c = k.cam(t).pos, e = Math.min(1, u), lat = -1.5 * (1 - e) + Math.max(0, u - 1) * 0.08, ahead = 1.0 - 0.72 * e, r = [-C.d[1], C.d[0]];
+      const c = k.cam(t).pos, e = Math.min(1, u), lat = -1.5 * (1 - e) + Math.max(0, u - 1) * 0.08, ahead = 1.0 - 0.6 * e, r = [-C.d[1], C.d[0]];
       k.state.walk = [c[0] + C.d[0] * ahead + r[0] * lat, c[2] + C.d[1] * ahead + r[1] * lat, Math.atan2(r[0], r[1])];
     } else k.state.walk = null;
   `),
