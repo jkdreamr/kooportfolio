@@ -3,4 +3,4 @@
 import { homeShot } from "./_home.mjs";
 import { flightFrames } from "./_flight.mjs";
 import { fly, H1 } from "./_take.mjs";
-export default homeShot({ id: "h1", frames: H1, hours: [5.6, 5.9], warm: 20, extraFrame: flightFrames(fly, 0, H1, 0) });
+export default homeShot({ id: "h1", frames: H1, hours: [5.6, 5.9], warm: 20, extraFrame: flightFrames(fly, 0, H1, 8) });
