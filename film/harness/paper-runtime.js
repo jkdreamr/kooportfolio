@@ -54,22 +54,31 @@
     if (!r.letter) throw new Error("no letter field");
     p.raster = r; p.glyph = r.letter; p.sink.setRaster(r);
     // The site stores the letter's distance field in 8 bits (0.19 CSS px per level) from a
-    // 256 px binary mask: fine at 1x, stair steps at macro scale. Rebuild the same field
-    // from the same mask in floats, smooth out the mask's texel steps, upload as float.
-    const L = r.letter, n = L.size, tex = p.sink.glyph;
+    // 256 px binary mask: fine at 1x, stair steps at macro scale. Build the same field the
+    // same way (same glyph, font, box; raster.ts letterField) at 1024 px, in floats.
+    const L = r.letter, n = 1024, tex = p.sink.glyph;
     if (!window.__qa.gl.getContext().getExtension("OES_texture_float_linear")) throw new Error("no float linear");
-    const { signedField } = await import("/src/stage/peephole/raster.ts");
+    const { signedField, floodCounter } = await import("/src/stage/peephole/raster.ts");
+    const cs = getComputedStyle(p.button), font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const pad = Math.ceil(parseFloat(cs.fontSize) * 0.12), ctx = Object.assign(document.createElement("canvas"), { width: n, height: n }).getContext("2d");
+    ctx.font = font;
+    const m = ctx.measureText("Hg"), asc = m.fontBoundingBoxAscent, k = (L.box.height - pad * 2) / (asc + m.fontBoundingBoxDescent || 1);
+    ctx.setTransform(n / L.box.width, 0, 0, n / L.box.height, 0, 0);
+    ctx.font = font; ctx.fillStyle = "#000"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(p.button.textContent.trim()[0], pad, pad + asc * k);
+    const px = ctx.getImageData(0, 0, n, n).data, ink = new Uint8Array(n * n);
+    let mx = 0, my = 0, cnt = 0;
+    for (let i = 0; i < n * n; i++) if ((ink[i] = px[i * 4 + 3] >= 128 ? 1 : 0)) { mx += i % n; my += (i / n) | 0; cnt++; }
+    const counter = floodCounter(ink, n, n, Math.round(mx / cnt), Math.round(my / cnt));
     const texelPx = (L.box.width + L.box.height) / 2 / n, out = new Float32Array(n * n * 4);
-    for (let ch = 0; ch < 2; ch++) {
-      const mask = new Uint8Array(n * n);
-      for (let i = 0; i < n * n; i++) mask[i] = L.data[i * 4 + ch] < 128 ? 1 : 0;
-      let f = signedField(mask, n, n);
-      for (let pass = 0; pass < 8; pass++) {
+    [ink, counter].forEach((mask, ch) => {
+      const f = signedField(mask, n, n);
+      for (let pass = 0; pass < 4; pass++) {
         const src = f.slice(), o = pass % 2 ? n : 1;
         for (let i = n; i < n * n - n; i++) f[i] = (src[i - o] + 2 * src[i] + src[i + o]) / 4;
       }
       for (let i = 0; i < n * n; i++) out[i * 4 + ch] = (Math.max(-1, Math.min(1, (f[i] * texelPx) / L.spread)) * 127 + 128) / 255;
-    }
+    });
     for (let i = 0; i < n * n; i++) out[i * 4 + 3] = 1;
     tex.image = { data: out, width: n, height: n };
     tex.type = 1015; // THREE.FloatType
