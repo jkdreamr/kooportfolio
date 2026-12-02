@@ -12,5 +12,5 @@ Rules
 2. Interiors are entered in motion through the real door from the street. No room portraits.
 3. Physical wipes only (paper, a body, a door frame, a carriage). No dissolves.
 4. Cuts on the bar, half bar or beat. Leave every shot moving; match direction and speed over cuts.
-5. Real engine only. Film-layer devices (selection box, page tilt, line collapse, departure-board flaps, paper tears, typed panel) are compositing passes over real frames, kept under `film/comp/`, owned by the paper session.
-6. No UI, markers, URLs. Text only on the page, on world surfaces and in the selection panel (real content from the repo only).
+5. Real engine only. Film-layer devices (line collapse, departure-board flaps, paper tears; the selection box and typed panel were cut by the owner) are compositing passes over real frames, kept under `film/comp/`, owned by the paper session.
+6. No UI, markers, URLs. Text only on the page, and on world surfaces.
