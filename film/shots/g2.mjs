@@ -43,7 +43,7 @@ export default {
       const lit = knob.material.clone(); lit.color.set("#000000"); lit.emissive.set("#ffffff"); lit.emissiveMap = tex; lit.metalness = 0; lit.roughness = 1;
       lit.depthTest = false; lit.depthWrite = false; lit.fog = false; lit.toneMapped = false;
       const H = 0.05, W = (H * 16) / 9, cy = hole.position.y - 0.013;
-      window.__bore = [hole, slot].map((o) => {
+      window.__bore = [hole].map((o) => {
         const m = new o.constructor(o.geometry.clone(), lit); m.position.copy(o.position); m.rotation.copy(o.rotation); m.position.z -= 0.9; m.renderOrder = 50;
         __qa.scene.add(m); m.updateMatrixWorld(true);
         const p = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
@@ -52,7 +52,7 @@ export default {
       });
       window.__boreMat = lit;
     }
-    window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (f - 3) / 6));
+    window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (f - 3) / 6, (76 - f) / 30)); // room seen through the keyhole, gone by f76
     __film.hour(c.hour);
     const h = window.__knobFix[4].position, o = [(h.x - K0[0]) * c.kw, (h.y - K0[1]) * c.kw, (h.z - K0[2]) * c.kw]; // the keyhole as built
     __film.cam = { pos: c.pos.map((v, i) => v + o[i]), target: c.target.map((v, i) => v + o[i]), fov: c.fov, roll: 0 };

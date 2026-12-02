@@ -5,7 +5,7 @@
 import { enter, linted } from "./_reveal.mjs";
 const K = [0.84, 2.1, -3.94], el = (50 * Math.PI) / 180, DIR = [0, Math.sin(el), Math.cos(el)], N = 56;
 const TABLE = linted("k1", Array.from({ length: N + 11 }, (_, f) => {
-  const u = Math.min(1, f / (N - 3)), d = 0.03 + 3.4 * (1 - u * u);
+  const u = Math.min(1, f / (N - 5)), d = 0.015 + 3.4 * (1 - u * u);
   return { pos: K.map((v, i) => v + DIR[i] * d), target: K, fov: 50, roll: 0 };
 }));
 export default {
