@@ -1,18 +1,13 @@
 // r4, first 72 of 112 f: part 4. Go room (Home): low over the real 9x9 board with a game in progress (played through the
 // game's own board buttons in two-player "Local" mode); two more stones land on beats 2 and 3 inside the shot.
 // The Go room and the island are separate scenes in the app, so r4 is two renders joined at frame 72 (see r4b, _r4.sh).
-import { enter, fly } from "./_reveal.mjs";
+import { enter, flight } from "./_reveal.mjs";
+// One straight line, left to right and down: over the board (centre [-1.5, 1.45, -3]) and on into the white stone
+// bowl, the lens looking along the travel tilted a little further down, until the stones fill it (the cut to r4b).
 const W = [2.2, 0.98, -4.5]; // the middle stone in the white bowl
-const PATH = fly(72, [
-  { p: [-10.5, 3.0, 0.8], look: [-4, 0, -3], roll: 0, pitch: 30 },
-  { p: [-6.6, 2.8, -0.2], look: [-1.5, 0, -3], roll: 3, pitch: 30 },
-  { p: [-3.4, 2.7, -1.0], look: [-1.2, 0, -3], roll: 2, pitch: 32 },
-  { p: [-0.4, 2.6, -1.9], look: W, roll: -2 },
-  { p: [0.9, 1.79, -3.2], look: W, roll: -1 },
-  { p: [1.94, 1.142, -4.24], look: W, roll: 0 },
-  { p: [2.148, 1.012, -4.448], look: W, roll: 0 },
-], { fov: 36, tail: { p: [2.169, 0.999, -4.469], look: W } });
-const room = enter("home", "go", PATH.keys[0]);
+const END = [2.165, 1.0, -4.485], OVER = [-1.5, 2.2, -3], back = 2.2; // starts `back` board-to-bowl lengths before the board
+const TABLE = flight("r4a", 72, [OVER.map((v, i) => v - (END[i] - v) * back), END], { fov: 40, pitch: 6 });
+const room = enter("home", "go", TABLE);
 export default {
   id: "r4a",
   frames: 72,
@@ -46,7 +41,8 @@ export default {
     window.__r4 = 0;
   },
   frame: function (t) {
-    __noVoid();
+    const c = window.__table[Math.round(t * 60)];
+    __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };
     const moves = [[7, 4], [7, 3], [5, 4]], beat = 27.9 / 60, i = window.__r4;
     // Clicked one 60 fps frame ahead of the beat: React commits the stone before the next frame is drawn.
     if (i < moves.length && t >= (i + 1) * beat - 1.5 / 60) {
@@ -54,5 +50,4 @@ export default {
       [...document.querySelectorAll("button")].filter((b) => b.getAttribute("role") === "gridcell")[moves[i][1] * 9 + moves[i][0]].click();
     }
   },
-  path: PATH,
 };

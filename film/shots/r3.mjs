@@ -1,17 +1,10 @@
 // r3 (111 f): part 3. Beat Lab (Home), the real game running (Cloud Trap, 128 BPM = 28.125 frames a beat, the cut wants
-// 27.9): low across the four pads while they light and rise in turn, one per beat from frame 0.
-import { enter, fly } from "./_reveal.mjs";
-// The ball sits over pad n (x = -3.3, -1.1, 1.1, 3.3 at z = -2) during beat n and lands on each beat, so the lens
-// reaches each pad as the ball does and ends on the fourth. It rides above the top of the bounce (2.75) so the ball
-// stays in frame against the floor.
-const PATH = fly(111, [
-  { p: [-9, 4.6, 2.8], look: [-3.3, 1.5, -2], roll: 0 },
-  { p: [-5.6, 4.4, 1.9], look: [-2.6, 1.5, -2], roll: 3 },
-  { p: [-2.6, 4.3, 1.4], look: [-0.6, 1.5, -2], roll: 2 },
-  { p: [0, 4.3, 1.2], look: [1.7, 1.5, -2], roll: -2 },
-  { p: [2.3, 4.3, 1.2], look: [3.3, 1.5, -2], roll: -3 },
-], { fov: 36 });
-const room = enter("home", "music", PATH.keys[0]);
+// 27.9). The ball sits over pad n (x = -3.3, -1.1, 1.1, 3.3 at z = -2) during beat n and lands on each beat. One
+// straight line at eye level, left to right beside the pad row, the lens looking along the travel; it ends beside the
+// fourth pad, where the ball lands on the last beat. The pads glow on each landing (film-only fix, see _fixes.mjs).
+import { enter, flight } from "./_reveal.mjs";
+const TABLE = flight("r3", 111, [[-11, 2.0, 0.6], [0.5, 1.8, -0.9]], { fov: 50, pitch: 8 });
+const room = enter("home", "music", TABLE);
 export default {
   id: "r3",
   frames: 111,
@@ -47,10 +40,11 @@ export default {
     if (q.state().phase !== "playing") throw new Error("Beat Lab did not start");
   },
   // The player's flow pad, tapped on each beat through the QA handle.
-  frame: function () {
+  frame: function (t) {
     const q = __qa.games.music, s = q.state(), n = Math.floor((s.time - s.grid.countIn) / s.grid.beatS + 1e-6);
     if (n !== window.__r3beat) { window.__r3beat = n; q.act("tap"); }
-    __noVoid();
+    __padGlow();
+    const c = window.__table[Math.round(t * 60)];
+    __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };
   },
-  path: PATH,
 };
