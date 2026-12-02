@@ -1,5 +1,13 @@
 // Injected before any page script: a virtual clock so the world only advances when the film steps it.
 (() => {
+  // Seeded Math.random (mulberry32) so procedural choices repeat between runs.
+  let seed = 0x4b6f6f;
+  Math.random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let r = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
   const realNow = performance.now.bind(performance);
   const realRaf = window.requestAnimationFrame.bind(window);
   const film = (window.__film = { t: 0, virtual: false, rafs: new Map(), id: 1, realNow, epoch: Date.now() });
