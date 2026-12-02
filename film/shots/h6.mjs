@@ -1,21 +1,18 @@
-// h6: chase the real train from behind and above its last carriage as it runs along the rim into the bright
-// sea haze of the journey (progress 0.23 -> 0.485, held there inside the haze, always before the world swap at 0.50); ends on plain haze.
+// h6: from the roofs, swing out and down beside the real train as it runs for the bright journey haze; the camera drops
+// back along the cars and the last carriage body wipes the lens on the final beat, leaving plain haze.
+// Real journey, progress 0.2195 -> 0.485 (always before the world swap at 0.50).
 import { homeShot } from "./_home.mjs";
-const frames = 223;
+import { trainCam } from "./_rail.mjs";
+const frames = 223, P0 = 0.2195;
+const keys = [
+  { t: 0, rel: -9.5, lat: 0, y: 4.35, fov: 64 },
+  { t: 1.2, rel: -2, lat: -2.7, y: 2.5, ty: 2.2, tlat: -0.6, fov: 64, roll: 6 },
+  { t: 2.85, rel: -7.5, lat: -2.2, y: 2.2, ty: 2.1, tlat: -0.6, fov: 64, roll: 0 },
+  { t: 3.3, rel: -14.5, lat: -1.3, y: 1.9, ty: 2.0, tlat: -0.9, fov: 66 },
+  { t: 3.9, rel: -21, lat: -1.3, y: 1.9, ty: 2.0, tlat: -0.9, fov: 66 },
+];
 export default homeShot({
-  id: "h6", frames, hours: [7.7, 8.0],
-  extraSetup: "await home.ride(0.23)",
-  extraFrame: `
-    const u = home.smooth(Math.min(1, t / ${frames / 60}));
-    home.seek(0.23 + t / 14);
-    const c = home.cars(), E = c[0], L = c[c.length - 1];
-    let dx = E[0] - L[0], dz = E[2] - L[2];
-    const l = Math.hypot(dx, dz); dx /= l; dz /= l;
-    const side = 4.6 - 2 * u, up = 3.8 + 1.8 * u, back = 6 + 4 * u;
-    window.__film.cam = {
-      pos: [L[0] - dx * back + dz * side, L[1] + up, L[2] - dz * back - dx * side],
-      target: [E[0] + dx * 2, E[1] + 0.8, E[2] + dz * 2],
-      fov: 46,
-    };
-  `,
+  id: "h6", frames, hours: [7.7, 8.0], near: 0.1,
+  extraSetup: `await home.ride(${P0})`,
+  extraFrame: `home.seek(${P0} + t / 14); ` + trainCam(P0, keys, frames),
 });

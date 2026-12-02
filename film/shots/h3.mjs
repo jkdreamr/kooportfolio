@@ -1,12 +1,11 @@
-// h3: street-height glide along the garden lane: cottages with lit windows, villagers, the cat.
-import { homeShot, secs } from "./_home.mjs";
-const frames = 223, T = secs(frames);
+// h3: ONE TAKE part 2. Out of the canopy, bank onto the main street, head height past lamps and doors to the theater door.
+import { homeShot } from "./_home.mjs";
+import { flightFrames } from "./_flight.mjs";
+import { TAKE } from "./_take.mjs";
+const frames = 223;
 export default homeShot({
-  id: "h3", frames, hours: [6.3, 6.7],
-  // The cat keeps to the (hidden) avatar: park the avatar up the street so the cat stays in mid-ground, not in the lens.
-  extraSetup: "window.__film.teleport(-18.5, -5.6); home.warm(10)",
-  path: { rest: false, keys: [
-    { t: 0, pos: [-30, 1.0, -2.6], target: [-12, 1.8, -8.5], fov: 42 },
-    { t: T, pos: [-24.2, 1.15, -2.6], target: [-6.5, 2.0, -8.3], fov: 42 },
-  ] },
+  id: "h3", frames, hours: [6.3, 6.7], near: 0.12, warm: 20,
+  // The cat keeps to the hidden avatar: park the avatar on the street; then run on so world time follows h2.
+  extraSetup: "window.__film.teleport(-9, -16.6); home.warm(3.717)",
+  extraFrame: flightFrames(TAKE, 223, frames),
 });
