@@ -25,7 +25,7 @@ Files: `kootrack/dsp.py` (filters, saturation, reverb IRs, compressor, limiter),
 |---|---|
 | Master MP3 320k | https://app.devin.ai/attachments/132787c4-9fe4-4168-8366-814f576dff6a/koo_lane_a_master.mp3 |
 | Master WAV 48 kHz 24-bit | https://app.devin.ai/attachments/8bd6b6e1-44ef-4158-8b2f-410c6612cb4d/koo_lane_a_master.wav |
-| beatmap.json | https://app.devin.ai/attachments/e55242e6-af56-499f-ba94-2a53d9f8ff5b/beatmap.json |
+| beatmap.json | https://app.devin.ai/attachments/d85df6ae-6b1b-45ad-afa6-7e7dd51b9fc0/beatmap.json |
 | Stem drums | https://app.devin.ai/attachments/ea069902-793d-4609-b3e9-11971b1b3493/koo_lane_a_stem_drums.wav |
 | Stem bass | https://app.devin.ai/attachments/6179d50f-452a-4dbb-89e1-02aef400ee59/koo_lane_a_stem_bass.wav |
 | Stem harmony | https://app.devin.ai/attachments/6dc16c22-8e62-4706-989e-3b930adcb3e4/koo_lane_a_stem_harmony.wav |
