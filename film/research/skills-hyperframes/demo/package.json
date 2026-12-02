@@ -1,0 +1,23 @@
+{
+  "name": "koo-hyperframes-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "hyperframes check",
+    "render": "hyperframes render --quality looks -o out/demo-1080.mp4",
+    "render:4k": "hyperframes render --resolution 4k --quality looks -o out/demo-4k.mp4",
+    "render:alpha": "hyperframes render --variables '{\"alpha\":true}' --format mov -o out/demo-alpha.mov",
+    "vendor": "node -e \"const fs=require('fs');fs.mkdirSync('vendor',{recursive:true});for(const f of ['three/build/three.module.min.js','three/build/three.core.min.js','gsap/dist/gsap.min.js'])fs.copyFileSync('node_modules/'+f,'vendor/'+f.split('/').pop())\"",
+    "postinstall": "npm run vendor",
+    "lint": "hyperframes lint",
+    "render:alpha-webm": "hyperframes render --variables '{\"alpha\":true}' --format webm -o out/demo-alpha.webm",
+    "render:alpha-png": "hyperframes render --variables '{\"alpha\":true}' --format png-sequence -o out/demo-alpha-png"
+  },
+  "devDependencies": {
+    "hyperframes": "0.10.6"
+  },
+  "dependencies": {
+    "three": "0.181.0",
+    "gsap": "3.15.0"
+  }
+}
