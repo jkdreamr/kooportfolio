@@ -12,6 +12,7 @@ export default {
   preroll: 0,
   setup: (page) => enterScene(page, { world: "home", scene: "stadium", gameId: "stadium" }),
   pageSetup: async () => {
+    const COVER = "#5a3a14"; // emissive; see film/shots/_stanford_fix.mjs on film/s-stanford
     const q = __qa.games.stadium, tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
     await __fix.noSlowMo();
     q.act("start", "drive");
@@ -43,7 +44,9 @@ export default {
     inner.getWorldScale(ws); ax.multiply(ws);
     const radius = (D) => { inner.getWorldQuaternion(q4).invert(); d.set(-D[0], -D[1], -D[2]).applyQuaternion(q4); return 1 / Math.hypot(d.x / ax.x, d.y / ax.y, d.z / ax.z); };
     console.log("[film] s9 ball semi-axes", ax.toArray().map((x) => +x.toFixed(3)));
-    window.__s9 = { q, ball, radius, acc, v0 };
+    const skin = [];
+    inner.traverse((o) => { if (!o.isMesh) return; const flat = o.material.clone(); flat.map = null; flat.vertexColors = false; flat.color.set("#000000"); flat.emissive.set(COVER); flat.emissiveIntensity = 1; flat.envMapIntensity = 0; flat.fog = false; flat.side = 2; skin.push({ mesh: o, lit: o.material, flat }); });
+    window.__s9 = { q, ball, radius, acc, v0, skin };
     console.log("[film] s9 v0", JSON.stringify([v0, acc].map((a) => a.map((x) => +x.toFixed(2)))));
     console.log("[film] s9 ready", n, !!trail, ball.position.toArray().map((v) => +v.toFixed(1)));
   },
@@ -54,12 +57,15 @@ export default {
     const vel = s.v0.map((v, i) => v + s.acc[i] * t), p = now.map((x, i) => x + vel[i] * dt + 0.5 * s.acc[i] * dt * dt);
     if (ph !== s.ph) { s.ph = ph; console.log("[film] s9", f, ph); }
     if (!s.crossed && p[2] < -23.3) { s.crossed = t; console.log("[film] s9", f, "crossed", p.map((v) => +v.toFixed(1))); }
-    // One fixed, level-headed view axis straight through the uprights. The camera rides it behind the ball, so its
-    // path is the ball's own arc, and closes at a falling rate until it sits just off the leather: the ball covers the
-    // lens for the last frames (the wipe into s10).
-    const D = __fx.norm([0, -0.2, -1]), u = Math.min(1, t / T), r = s.radius(D);
-    const dist = r + 0.02 + 4.2 * (1 - u) ** 1.5;
+    // One fixed, level view axis straight through the uprights (s10 opens level, straight ahead). The camera rides it
+    // behind the ball, so its path is the ball's own arc, and closes on the ball at a constant CLOSE m/s with no ease:
+    // ball 5.24 m/s + 3.96 = 9.2 m/s along the lens, the speed s10 opens at. It ends just off the leather, which covers
+    // the lens for the last 2/30 s; on those frames the ball is drawn flat in the cover colour s10 opens on.
+    const D = [0, 0, -1], CLOSE = 3.96, u = Math.min(1, t / T), r = s.radius(D);
+    const dist = r + 0.03 + CLOSE * (T - 2 / 30 - t); // last 1/30 s: the lens is inside the ball
+    const cover = t > T - 2 / 30 - 1e-6;
+    for (const m of s.skin) m.mesh.material = cover ? m.flat : m.lit;
     if (u > 0.9 || f === 0) console.log("[film] s9 exit " + JSON.stringify({ f, dist: +dist.toFixed(3), r: +r.toFixed(3), vel: vel.map((v) => +v.toFixed(2)) }));
-    __fx.set({ ...__fx.axis(p, D, dist, 34), near: 0.01 });
+    __fx.set({ ...__fx.axis(p, D, dist, 28), near: 0.005 });
   },
 };
