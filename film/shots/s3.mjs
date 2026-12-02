@@ -16,10 +16,12 @@ export default {
     await tick();
     q.act("auto", "line");
     q.act("speed", 8);
-    for (let i = 0; i < 8; i++) { __film.run(5); await tick(); }
+    // The race start follows React state: keep yielding until the crews are actually off the line.
+    for (let i = 0; i < 400 && (i < 8 || R.race.boats[0].s < 2); i++) { __film.run(5); await tick(); }
     q.act("speed", 1);
     let n = 0;
     while (R.race.boats[0].s < 203 && n++ < 3000) __film.run(1, 1000 / 60);
+    if (R.race.boats[0].s < 203) throw new Error("s3: race did not reach the back straight");
     // The bobbing "next buoy" arrow is a 3D game marker (UI): shrink it away.
     __qa.scene.traverse((o) => { if (o.type === "Group" && o.children.length === 3 && o.children.every((c) => c.material?.color?.getHexString?.() === "ffd97a") && o.position.y > 2 && o.position.y < 3.2) o.scale.setScalar(0); });
     const p = { x: 0, y: 0 };
