@@ -30,7 +30,8 @@ export default {
   },
   frame: function (t, f, fps) {
     const i = Math.round(t * 60);
-    __qa.journey.seek = __kdT.p[i] - 1 / fps / 18;
+    // Hold the ride just short of its end: the site's disembark step throws at some 60 fps time steps (boarding curve read past its end).
+    __qa.journey.seek = Math.min(0.999, __kdT.p[i]) - 1 / 30 / 18;
     __kd.veilValue = __kdT.t[i].veil;
     __kd.hide("player-location-arrow");
     __film.cam = __kdT.t[i];

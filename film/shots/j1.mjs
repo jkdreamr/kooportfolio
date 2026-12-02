@@ -28,7 +28,7 @@ export default {
   },
   frame: function (t, f, fps) {
     const i = Math.round(t * 60);
-    __qa.journey.seek = __kdT.p[i] - 1 / fps / 18; // the ride advances one frame (dt / 18 s) after the seek
+    __qa.journey.seek = __kdT.p[i] - 1 / 30 / 18; // fixed lead, the same at every render fps, so the jet sits where the 30 fps preview had it
     __kd.veilValue = __kdT.t[i].veil;
     __kd.hide("player-location-arrow");
     __film.cam = __kdT.t[i];
