@@ -8,7 +8,7 @@
 import { steady, check } from "../harness/steady.mjs";
 import { homeShot } from "./_home.mjs";
 import { flightFrames } from "./_flight.mjs";
-import { FAR } from "./_open.mjs";
+import { FAR, OFFS } from "./_open.mjs";
 import { POPUP, waveRadius, aheadRadius, popFrames } from "../harness/popup.mjs";
 import { LETTERS, letterFrames } from "../harness/letters.mjs";
 export const BEAT = 27.905, BAR = 4 * BEAT, NA = 670, NB = 446, FOV = 50, V1 = 12.6, TD = 10.5;
@@ -23,8 +23,10 @@ export const TA_TAB = steady(W2, { frames: M, fov: FOV, ahead: 10, smooth: 0.5, 
 export const LINT_A = check(TA_TAB, 60, { pitchRate: 60 }, "pa");
 export const HOME_C = [-6, -18], RIM = 78, WAVE_A = waveRadius(NA + 12, Math.round(2 * BAR), Math.round(3 * BAR), RIM);
 const K = +(process.env.TK || 1), fr = (n) => (K > 1 ? Math.floor(n / K) : n), tab = (T) => flightFrames((f) => T[Math.min(T.length - 1, f * K)], 0, fr(T === TA_TAB ? NA : NB), K > 1 ? 0 : 10), kk = (code) => (K > 1 ? code.replace("Math.round(t * 60)", "Math.round(t * 60) * " + K).replace("(t * 60 - ", "(t * 60 * " + K + " - ") : code);
-const SETUP_A = `${FAR}; ${POPUP}; { const far = window.__far, c = (g) => { const b = g.userData.box, p = g.position; return [[(b[0] + b[2]) / 2 + p.x, (b[1] + b[3]) / 2 + p.z], Math.max(b[2] - b[0], b[3] - b[1]) / 2]; }; window.__popA = [c(far.stanford), c(far.korea)]; }`;
-const ARGS_A = `{ centres: [${JSON.stringify(HOME_C)}, window.__popA[0][0], window.__popA[1][0]], radii: [R, R * window.__popA[0][1] / 52, R * window.__popA[1][1] / 52], soft: 9, ink: (() => { const x = Math.min(1, R / ${RIM}); return x * x * (3 - 2 * x); })() }`;
+// Stanford and Korea share one outline: centre (0, 22), radii about 85 (src/shared/world-bounds.ts); Home is about 42.
+export const FAR_C = [OFFS.stanford, OFFS.korea].map((o) => [o[0], o[2] + 22]), FAR_K = 96 / RIM;
+const SETUP_A = `${FAR}; ${POPUP}`;
+const ARGS_A = `{ centres: ${JSON.stringify([HOME_C, ...FAR_C])}, radii: [R, R * ${FAR_K}, R * ${FAR_K}], soft: 9, ink: (() => { const x = Math.min(1, R / ${RIM}); return x * x * (3 - 2 * x); })() }`;
 export const pa = homeShot({ id: "pa", frames: fr(NA), preroll: 100000, hours: [5.6, 6.2], warm: 20, near: 0.3, extraSetup: SETUP_A, extraFrame: tab(TA_TAB) + kk(popFrames(WAVE_A, ARGS_A)) });
 
 export const VB = 8.2, POP_C = [225, -16.9], TITLE = { id: "home", text: "HOME", at: [-33.5, 0, -16.9], heading: Math.PI / 2, height: 4.4, gap: 3.6, gapAfter: 1 };
