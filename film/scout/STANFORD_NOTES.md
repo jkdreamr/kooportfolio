@@ -15,3 +15,7 @@
 - Campus is about half human scale: eye level ~1.1 m, villagers' heads ~1.75 m, Oval lamp heads 2.4 m, Hoover Tower 15 m. World = (20 - 0.66*designX, 50 - (0.65*designZ + 4)).
 - Flyable gaps: Quad side arcades along x=12.0 / x=27.85 (z 39..58, 0.66 m wide); alley between arts building and west wing x=8.5 (z 42..47). Entry piers at (16.4|23.6, 23.25) and the STANFORD sign at (20, 24.5) block the Oval's north entry.
 - Vault room has walls on the left and back only; front and right are open to the backdrop.
+- v7 line for s1+s2: plumb drop at (5.41, 54.58), one pull-out, then a straight line on heading 37 deg east of north, 12 deg down, over the west-wing roofs (ridge 4.46 m) and the red S. Measured: tower alley walls at x 7.6 and 9.3 (z 42.6..47.4); Oval lamps (1.87 m) at (12.34|27.66, 29.07|35.63) and (17.71|22.29, 26.01|38.69); entry piers (16.44|23.56, 23.25). Probes: film/scout/probe_geo.mjs, probe_map.mjs.
+- s2 into a Quad arcade toward Memorial Church needs a U-turn: lint() gives yaw 122 deg/s (east arcade) and 210 deg/s (west arcade) at film speed, limit 40. Not used. film/scout/try_arcade.mjs.
+- Vault: the avatar stands at (0, 0, 7.5) on the s10 line; pageSetup hides it. The crate at about (-2.3, 9.4) is removed film-only in vaultFix.
+- 60 fps finals for assembly (not rendered yet): `FILM_GL=swiftshader film/shots/render_stanford.sh 3840 2160 60` -> film/out/s1_3840x2160_60 (231 frames = 223 + 8 handles), s2 (120), s10 (120), s11 (119).

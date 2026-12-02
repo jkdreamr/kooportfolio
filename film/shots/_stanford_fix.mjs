@@ -24,6 +24,7 @@ const kit = `
 // bars, handle and lock are re-parented to a hinge and swung outward, and the opening behind them is dark with a
 // small gold light in it (the vault's doorway, seen from far down the passage).
 export const GLOW = "#d9b676";
+const DOOR = 44; // = DOOR_FRAMES in _stanford_steady.mjs: first 60 fps frame of the vault half
 // Incoming half of the s9 -> s10 wipe: s9 ends with the football (site colour #713b25) covering the lens. s10 opens on a
 // flat panel of that leather, 20% darker, 0.2 m ahead of the lens for 60 fps frames 0-3, which then lifts over the lens
 // and is gone by frame 8 (the scene grade pulls the panel toward red, hence the yellower hex), while the camera is already at cruise speed toward the tower door.
@@ -47,7 +48,12 @@ export const doorFix = `(() => { let st = null; return (f) => {
 // s10 vault half: the secret room is built with two walls and no ceiling (the site's camera never looks the other way).
 // Adds the right and front walls, a beamed ceiling and the dark passage the camera arrives through, and hides the
 // "EXIT" plate over the doorway (it would read backwards as an entrance).
-export const vaultFix = `(() => { let done = false; return () => { if (done) return; done = true; ${kit}
+// Join: the island half ends 0.14 m from the gold square in the dark doorway. The vault half opens behind a black
+// mask 0.2 m in front of the lens with a square hole the size that square had reached, and the hole grows by 1.45x
+// per 60 fps frame until it clears the frame (7 frames), so the square widens into the vault instead of jumping.
+// Also removes the crate 2.3 m left of the line just inside the doorway (it left frame as a dark wedge in the
+// bottom-left corner for two preview frames).
+export const vaultFix = `(() => { let iris = null; return (f) => { if (iris) return iris(f); ${kit}
   const R = new seed.parent.constructor(); R.name = "film-vault-shell"; S.add(R);
   const wall = mat("#d8c4a1"), back = mat("#e6d4b3"), trim = mat("#967347"), beam = mat("#785a39"), ceil = mat("#b89a6c"), dark = mat("#000000");
   box(R, [10.8, 2.9, 0], [0.4, 5.8, 27], wall); box(R, [10.5, 0.35, 0], [0.4, 0.45, 26], trim);          // right wall + skirting
@@ -62,4 +68,18 @@ export const vaultFix = `(() => { let done = false; return () => { if (done) ret
   const V = __qa.camera.position.constructor, c = new V();
   S.traverse((o) => { if (!o.isMesh || !o.geometry || o.name === "film-fix") return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox();
     g.boundingBox.clone().applyMatrix4(o.matrixWorld).getCenter(c); if (Math.abs(c.x) < 0.2 && Math.abs(c.y - 3.55) < 0.1 && Math.abs(c.z - 12.43) < 0.15) o.visible = false; });
+  const inBox = (p) => p.x > -3.4 && p.x < -1.55 && p.z > 8.3 && p.z < 10.5 && p.y > -0.2 && p.y < 1.9, rm = { inst: 0, mesh: 0, verts: 0 }, v = new V(), M = S.matrixWorld.constructor, m = new M(), w = new M();
+  S.traverse((o) => { if (!o.isMesh || !o.geometry || o.isSkinnedMesh || o.name === "film-fix" || /character/.test(o.parent?.name || "")) return; const g = o.geometry, p = g.attributes.position; if (!p) return; if (!g.boundingBox) g.computeBoundingBox();
+    if (o.isInstancedMesh) { let hit = 0; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); w.multiplyMatrices(o.matrixWorld, m); g.boundingBox.clone().applyMatrix4(w).getCenter(c);
+        if (inBox(c) && c.y > 0.12) { m.makeScale(0, 0, 0); o.setMatrixAt(i, m); hit++; } } if (hit) { o.instanceMatrix.needsUpdate = true; rm.inst += hit; } return; }
+    const bb = g.boundingBox.clone().applyMatrix4(o.matrixWorld); bb.getCenter(c); if (inBox(c) && c.y > 0.12 && bb.max.x - bb.min.x < 2) { o.visible = false; rm.mesh++; return; }
+    if (bb.max.x < -3.4 || bb.min.x > -1.55 || bb.max.z < 8.3 || bb.min.z > 10.5) return;
+    let n = 0; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (inBox(v) && v.y > 0.12) { v.y = -40; o.worldToLocal(v); p.setXYZ(i, v.x, v.y, v.z); n++; } } if (n) { p.needsUpdate = true; rm.verts += n; } });
+  console.log("[film] vault crate removed", JSON.stringify(rm));
+  const I = new seed.parent.constructor(); S.add(I); const blk = mat("#000000"), P = [0, 1, 2, 3].map(() => box(I, [0, 0, 0], [1, 1, 0.004], blk));
+  iris = (f) => { const cam = __film.cam, k = f - ${DOOR}, a = 0.028 * Math.pow(1.45, k), oy = 0.048 / Math.pow(1.45, k); I.visible = !!cam && k < 7; if (!I.visible) return;
+    I.position.set(...cam.pos); I.lookAt(...cam.target);
+    P[0].position.set(0, oy + a + 1, 0.2); P[0].scale.set(4, 2, 1); P[1].position.set(0, oy - a - 1, 0.2); P[1].scale.set(4, 2, 1);
+    P[2].position.set(a + 1, oy, 0.2); P[2].scale.set(2, 2 * a + 0.002, 1); P[3].position.set(-a - 1, oy, 0.2); P[3].scale.set(2, 2 * a + 0.002, 1); I.updateMatrixWorld(true); };
+  iris(f);
 }; })()`;
