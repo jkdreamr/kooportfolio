@@ -23,11 +23,13 @@ fs.mkdirSync(out, { recursive: true });
 const { browser, page } = await openPaper({ url: opt.url, cssW: CSS_W, cssH: CSS_H, dsf, tier: opt.tier, log: console.log });
 await page.waitForTimeout(3000);
 await page.evaluate(() => { __film.install(); __film.freeze(); });
-await page.evaluate((r) => __paper.arm(r), dsf);
+await page.evaluate(([r, real]) => __paper.arm(r, real), [dsf, !!shot.real]);
 const rdpr = Math.max(2, Math.min(opt.maxdpr ?? 12, Math.ceil(opt.w / (shot.minView ?? CSS_W))));
 console.log("raster", JSON.stringify(await page.evaluate((d) => __paper.sharpen(d), rdpr)), "dpr", rdpr);
-await page.evaluate(([v, hour, cam]) => { __paper.use(v); if (hour != null) __film.hour(hour); __film.cam = cam; }, [shot.view0, shot.hour ?? null, shot.cam]);
-if (!shot.cam) throw new Error("paper shots need a world camera (cam)");
+// shot.real: the site's own framing, world camera and scissor are left alone (the film shows what a visitor gets)
+if (!shot.real) await page.evaluate(([v, hour, cam]) => { __paper.use(v); if (hour != null) __film.hour(hour); __film.cam = cam; }, [shot.view0, shot.hour ?? null, shot.cam]);
+else if (shot.hour != null) await page.evaluate((h) => __film.hour(h), shot.hour);
+if (!shot.cam && !shot.real) throw new Error("paper shots need a world camera (cam)");
 if (shot.lib) await page.evaluate(`(${shot.lib.toString()})()`);
 if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()}); window.__film.shotMeta = ${shot.meta ? `(${shot.meta.toString()})` : "null"}`);

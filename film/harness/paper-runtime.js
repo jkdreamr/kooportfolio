@@ -159,7 +159,7 @@
   // no random "tell" stir in the middle of a take.
   // The canvas is pinned to `ratio` device px per CSS px (the engine otherwise adapts its
   // resolution to frame time, which under the virtual clock would resize mid-take).
-  paper.arm = (ratio) => {
+  paper.arm = (ratio, real) => {
     const p = P(), st = window.__qa.useStage, gl = window.__qa.gl;
     const setRatio = gl.setPixelRatio.bind(gl);
     gl.setPixelRatio = () => setRatio(ratio);
@@ -184,6 +184,7 @@
       return draw.call(gl, scene, camera);
     };
     clearTimeout(p.tellTimer);
+    if (real) return; // the site's own scissor and visibility
     st.setState({ setWorldScissor: () => {}, worldScissor: null });
     st.getState().setWorldVisible(true);
   };
