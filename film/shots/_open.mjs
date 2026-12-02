@@ -10,7 +10,7 @@
 import { steady, check } from "../harness/steady.mjs";
 export const PLATE = 446, A = 340, N = PLATE + A, FOV = 50, V1 = 12.6, TD = 9.5;
 export const WAY = [[188, 247, 244], [26, 9, 22], [20.3, 4.6, 8], [19.2, 3.7, 0.5], [18.6, 2.6, -10], [18.6, 2.3, -44]];
-export const OFFS = { stanford: [-200, 0, -40], korea: [-70, 0, -250] };
+export const OFFS = { stanford: [-170, 0, -70], korea: [-60, 0, -200] };
 const len = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
 // Path length used: up to z = -27 on the lane at table frame N; the last waypoint only keeps the line straight beyond it.
 const L = WAY.slice(0, -1).reduce((s, p, i) => s + len(p, WAY[i + 1]), 0), LN = L - 17, T = N / 60;
