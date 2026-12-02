@@ -1,0 +1,13 @@
+# stanford sequence working notes
+- Harness gotcha: on this box a world switch AFTER `__film.freeze()` hangs the GPU process (llvmpipe, 100% CPU, >20 min) when the stanford world mounts. Do the switch in real time before freezing (render.mjs `setup(page)`; for stills use `film/scout/sstill.mjs`, plan.setup). Then wait for `__qa.gl.info.render.calls > 260`.
+- Never `pkill -f` with a pattern that also appears in the same shell command line.
+- Hide avatar + blue arrow: `__qa.scene.getObjectByName('village-player').visible=false` every frame.
+- Sun/moon discs are screen-fixed (sky shader), so keep camera rotation small.
+- Layout (world x,z): Oval S ~[20,32], Main Quad ~[20,45], Memorial Church ~[20,61], Hoover Tower ~[4.8,56], north buildings z<22. Approach campus from north (low z) looking +z.
+- Good stills: west rim [-110,6,50]->[5,10,56] fov28 (train on viaduct, tower); SW falls [-70,-12,130]->[5,10,55] fov45; oval push [20,12,14]->[20,5,50] fov40; night oval/NW [48,20,68]->[18,8,24] fov34 (lit windows, halos).
+- Low camera at [20,<5,>34] clips something (dark band): stay y>=6, z<=31.
+- Lamp halos switch on when night>0.26 (MicroDetail).
+- llvmpipe stalls forever at random frames inside the frame grab in this world; render with `FILM_GL=swiftshader`.
+- First grabbed frame after the freeze is blank white: `pageSetup` in `film/shots/_stanford.mjs` spends it.
+- Underside cloud puffs sit at the SW/W corners around y -10..-25; near plane is ~17, so close foreground gets cut.
+- Vault room is at the origin, chest at [0,0,-3].
