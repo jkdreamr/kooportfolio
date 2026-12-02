@@ -65,12 +65,12 @@ export const j1 = { frames: 168, table: null, p: null };
 // j2 (Korea, day): ONE straight line east along the promenade (z = 12). It starts off the west rim with the island lying
 // flat as white paper (pop-up moment): the standing world's edge jumps ahead of the camera on every beat, so the rim, the
 // trees and Sungnyemun stand up and take ink as we reach them. SEOUL in paper letters stands up across the path on the
-// bar line (table frame `bar`), one letter per sixteenth; the camera flies through the gap after the E, through the arch
+// bar line (the last letter lands on table frame `bar`), one letter per sixteenth; the camera flies through the gap after the E, through the arch
 // of Sungnyemun (tunnel 1.8 wide, crown 1.85), and out into the plaza, where the rest of the district stands up in one wave.
-const B = { v: 26, x0: -95, z: 12, lead: 16, bar: 55, title: -46.5, flood: [128, 176], ...P.B };
-export const j2 = { frames: 196, table: null, radii: null, title: { x: B.title, z: B.z, from: B.bar }, centre: [B.x0, B.z] };
+const B = { v: 26, x0: -80, z: 12, lead: 26, bar: 55, title: -46.5, flood: [128, 176], ...P.B };
+export const j2 = { frames: 196, table: null, radii: null, title: { x: B.title, z: B.z, from: B.bar - 28 }, centre: [B.x0, B.z] };
 {
-  const yk = P.By ?? [[0, 5.5], [34, 2.4], [50, 1.05], [64, 1.05], [80, 1.5]];
+  const yk = P.By ?? [[0, 6], [24, 5.2], [40, 1.1], [50, 1.05], [66, 1.5]] // over the rim trees, then down to the path;
   j2.table = table((d) => ({ x: B.x0 + d, z: B.z, h: Math.PI / 2 }), height(yk), { frames: 196, v: B.v, fov: 62 });
   // beats fall 0.6 table frames after the first frame of j2 (film frame 84 = beat 6.02)
   const ahead = aheadRadius(j2.table, j2.centre, { lead: B.lead, phase: -0.6 }), flood = waveRadius(j2.table.length - 1, B.flood[0], B.flood[1], 260);
