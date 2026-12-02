@@ -1,18 +1,14 @@
-// k2 (treatment v2; reference: "Right Up Our Alley" 7.0-25.0, low over the tables, through thresholds):
-// one fast first-person pass. In through the front arch, right through the PONG ROOM doorway, across the pong
-// table and its cups, over the half wall, across the card table, then a banked right turn down the common room
-// toward the house banner, still moving at the out point (the split-flap pass is composited over the last half bar).
-// A key per kick, so every kick is a turn. The room's own props move on the beat.
-import { flyTable, frameFn, setupFn, stanfordNight } from "./lib/ksig.mjs";
+// k2 (reference: "Right Up Our Alley" 7.0-25.0, low over the tables). One level pass at constant speed: a straight
+// run from the back of the pong room across the pong table and its cups, over the half wall and across the card
+// table, then one gentle arc to the right down the common room toward the house banner, still moving at the out
+// point (the split-flap pass is composited over the last half bar). The room's own props move on the beat.
+import { frameFn, setupFn, stanfordNight, steadyTable } from "./lib/ksig.mjs";
 const frames = 223;
-const cam = flyTable({
-  frames,
-  keys: [
-    [0, 1.7, 20.6], [0.4, 1.6, 12.6], [3.0, 1.75, 7.0], [6.4, 2.3, 3.2], [5.2, 2.6, -1.4],
-    [0.6, 2.5, -4.4], [-3.2, 2.05, -8.8], [-1.8, 2.0, -12.6], [0.1, 2.3, -15.2], [0.35, 2.35, -17.0],
-  ],
-  bank: 0.38,
-});
+const cam = steadyTable("k2", [
+  [10.2, 2.4, 11.4], [6, 2.3, 6], [2.4, 2.6, 1.4], [-1.2, 2.45, -3.2], [-2.6, 2.35, -6.5],
+  [-3.0, 2.3, -9.6], [-2.5, 2.3, -12.6], [-1.4, 2.3, -15.3],
+], { frames, smooth: 0.3 });
+export const lint = cam.lint;
 const beats = `
   const K = (window.__ksig ??= { beat: -1, half: -1 });
   const life = __qa.roomLife, lamps = (on) => { for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== on) life.use(p.id); };
