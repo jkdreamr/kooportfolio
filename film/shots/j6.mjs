@@ -3,7 +3,7 @@
 // district, accelerating (one ease) past the east side of N Seoul Tower's deck. The lens holds the moon for the
 // whole shot. The Han line is straight in plan (33 degrees north of west, the steepest that threads the span).
 // Pop-up book (film/POPUP.md): the river and bridge are the standing world; the district beyond the north bank lies
-// flat and white until the wave steps across it on beats 5, 6 and 7 of the shot, SEOUL stands up in paper letters on
+// flat and white until the wave steps across it on beats 5, 6 and 7 of the shot, SEOUL stands up in paper letters, complete on
 // the bar line (beat 8), N Seoul Tower rises on beat 9, and the wave runs out on beat 10. Transition #11 (out): the
 // shot ends inside the moon's disc, the whole frame the moon's white.
 // [Cities: Skylines Parklife 0:22; launch-films device 14, OP-XY 36.30-46.97]
@@ -39,7 +39,7 @@ table.endSpeed = J6_SPEED + acc * (T - t1);
 const BEAT = 27.905, B0 = 6, beat = (n) => B0 + BEAT * n, EASE = 10;
 export const POP = { centre: [20.4, 39.8], ground: Number(process.env.J6_GROUND ?? 0), soft: 0.4,
   steps: [[0, 50], [beat(5), 60], [beat(6), 70], [beat(7), 80], [beat(9), 100], [beat(10), 400]], off: beat(10) + EASE,
-  title: { id: "seoul", text: "SEOUL", at: [Number(process.env.J6_TX ?? -30.3), Number(process.env.J6_TY ?? 0), Number(process.env.J6_TZ ?? -26)], heading: Math.atan2(-ray[0], -ray[2]), height: Number(process.env.J6_TH ?? 14) }, from: beat(8) };
+  title: { id: "seoul", text: "SEOUL", at: [Number(process.env.J6_TX ?? -30.3), Number(process.env.J6_TY ?? 0), Number(process.env.J6_TZ ?? -26)], heading: Math.atan2(-ray[0], -ray[2]), height: Number(process.env.J6_TH ?? 14) }, from: beat(7) };
 const easeOut = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 const radii = Array.from({ length: N + 1 }, (_, f) => { let r = POP.steps[0][1];
   for (let i = 1; i < POP.steps.length; i++) r += (POP.steps[i][1] - POP.steps[i - 1][1]) * (f < POP.steps[i][0] ? 0 : easeOut((f - POP.steps[i][0]) / EASE)); return +r.toFixed(3); });
