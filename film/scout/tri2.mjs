@@ -1,0 +1,4 @@
+import { LIB } from "../shots/_home.mjs";
+const dump = `(() => { const S = __qa.scene; const d = (o, n) => { let m = 0, im = 0, sk = 0, pts = 0; o.traverse((c) => { if (c.isInstancedMesh) im++; else if (c.isSkinnedMesh) sk++; else if (c.isMesh) m++; else if (c.isPoints || c.isSprite || c.isLine) pts++; }); return (o.name || o.type) + ":" + o.type + " m" + m + " im" + im + " sk" + sk + " p" + pts + (n > 0 && o.children.length < 30 && o.children.length ? " [" + o.children.map((c) => d(c, n - 1)).join(" | ") + "]" : ""); }; return "far " + __qa.camera.far + " fog " + JSON.stringify(S.fog && { n: S.fog.near, f: S.fog.far, d: S.fog.density }) + " :: " + S.children.map((c) => d(c, 1)).join("\\n"); })()`;
+export default [{ eval: LIB }, { eval: "__qa.game.setState({ panel: 'none' }); 1" }, { wait: 1000, run: 5 }, { eval: dump },
+  { eval: "__film.world('stanford'); 1" }, { wait: 6000, run: 30 }, { eval: dump }];
