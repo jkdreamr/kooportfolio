@@ -1,13 +1,13 @@
 #!/bin/bash
 # Assemble film/out/v3/korea-night.mp4 for the ring chain (film/RINGS.md): 391 frames, 960x540, 30 fps.
 # Expects the 960x540 30 fps frames of each shot under film/out/ (render.mjs --w 960 --h 540 --fps 30):
-#   rings/ring_lantern 16, prev4/j4 56, prev4/j5 112, rings/ring_tunnel 28, $J6 (default prev4/j6) 112, rings/ring_moon 67.
+#   rings/ring_lantern 16, prev4/j4 56, prev4/j5 112, rings/ring_tunnel 28, $J6 (default prev4/j6m) 112, rings/ring_moon 67.
 # Grade: the lantern and moon props render a little off their hex (engine output transform), so their pixels are
 # set to the exact join colours; the first 2 frames are flat #FF7A1A and the last 2 flat #F4F1EA.
 cd "$(dirname "$0")/../out" || exit 1
 rm -rf v3/seq; mkdir -p v3/seq; n=0
 add(){ for i in $(seq 0 $(($2-1))); do cp $1/$(printf f%06d.png $i) v3/seq/$(printf s%04d.png $n) || exit 1; n=$((n+1)); done; }
-add rings/ring_lantern 16; add prev4/j4 56; add prev4/j5 112; add rings/ring_tunnel 28; add ${J6:-prev4/j6} 112; add rings/ring_moon 67
+add rings/ring_lantern 16; add prev4/j4 56; add prev4/j5 112; add rings/ring_tunnel 28; add ${J6:-prev4/j6m} 112; add rings/ring_moon 67
 [ $n = 391 ] || { echo "frame count $n"; exit 1; }
 python3 - <<'PY'
 import numpy as np
