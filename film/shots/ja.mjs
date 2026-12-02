@@ -1,4 +1,4 @@
-// Opening v4 (owner: no paper look). 558 frames at 30 fps, ONE shot, one table (the pa camera of _pop.mjs), full colour
+// Opening v4 (owner: no paper look). 558 frames at 30 fps, ONE shot, one table (_dive.mjs), full colour
 // from frame 0: the three islands at dawn, the site's passenger jet overtakes the lens as the page rip clears (film frame
 // ~223), leads the dive to Home, then climbs away over the airport as the camera lands behind the reader villager,
 // follows him 4 s, passes him and runs north up the east lane.
@@ -8,7 +8,7 @@ import { flightFrames } from "./_flight.mjs";
 import { FAR } from "./_open.mjs";
 import { JET } from "../harness/jet.mjs";
 import { LETTERS, letterFrames } from "../harness/letters.mjs";
-import { TA_TAB, NA, NB, EXTRA, TITLE, BAR, BEAT } from "./_pop.mjs";
+import { TA_TAB, NA, NB, EXTRA, TITLE, BAR, BEAT } from "./_dive.mjs";
 const N = NA + NB, sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x)), K = +(process.env.TK || 1), fr = (n) => (K > 1 ? Math.floor(n / K) : n);
 // Jet offset from the lens in the camera's frame (ahead, right, up), table frames (60 fps).
 export const IN = [400, 470], OUT = [585, 720];

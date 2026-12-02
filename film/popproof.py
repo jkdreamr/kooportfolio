@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pop-up proof: film bars 0-10 = 558 frames at 30 fps, ONE shot (film/shots/pa.mjs), one render run. No cuts, blends
+"""Home opening: film bars 0-10 = 558 frames at 30 fps, ONE shot (film/shots/ja.mjs), one render run. No cuts, blends
 or retime. Also writes h0.mp4 = the first 223 frames (plate under the page rip). Usage: popproof.py [frame dir]."""
 import glob, os, subprocess, shutil, sys
-R = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if len(sys.argv) > 1 else R + "/out/v7/pa"; O = R + "/out/v3"; S = R + "/out/v7/seq"
+R = os.path.dirname(os.path.abspath(__file__)); V = sys.argv[1] if len(sys.argv) > 1 else R + "/out/v7/j3"; O = R + "/out/v3"; S = R + "/out/v7/seq"
 a = sorted(glob.glob(V + "/*.png"))
 assert len(a) == 558, len(a)
 shutil.rmtree(S, ignore_errors=True); os.makedirs(S); os.makedirs(O, exist_ok=True)
