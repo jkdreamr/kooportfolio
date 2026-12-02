@@ -22,3 +22,13 @@ Rules
 - The lens looks along the smoothed direction of travel or holds one subject.
 - Constant speed or one ease. Speed reads from being low and close, not from turning.
 - Every camera table passes `check()` in `film/harness/steady.mjs`; every preview is measured with `film/qa/sway.py`.
+
+## Ring chain (owner, after the device previews: "not being creative enough")
+
+The film never cuts; it goes through the "o". The first "o" of Koo tears open and the camera flies through it. After that every round thing in the world is the next doorway: the camera flies straight at a ring, the ring's dark or bright interior fills the lens for 2 to 5 frames, and the next place is already moving behind it at the same speed and heading.
+
+- A ring is a real object in the engine (tunnel mouth, wheel, rim, golf hole, cup, engine intake, moon, tower ring, Go stone, keyhole). Film-only props are allowed where the world lacks one.
+- Approach: straight line aimed at the ring centre, ring centre held at the frame centre, constant speed or ease-in only. Passes `check()`.
+- The ring fills the frame on a beat. Exit the next shot from a ring of the same screen size where possible (rim to hole to cup).
+- Existing street, sport and room footage is what lies between rings.
+- The film ends by pulling back out of the second "o".
