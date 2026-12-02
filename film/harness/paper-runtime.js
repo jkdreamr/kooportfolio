@@ -12,6 +12,8 @@
     const p = P(), cam = p.sink?.camera, r = p.raster;
     if (!cam || !r) return;
     const v = paper.view ?? { cx: r.width / 2, cy: r.height / 2, w: r.width };
+    // paper.fov: a long lens far from the sheet, so paper that lifts toward the lens does not grow or slide in frame
+    if (paper.fov) cam.fov = paper.fov;
     const dist = r.height / 2 / Math.tan((cam.fov * Math.PI) / 360);
     const z = (dist * v.w) / r.width;
     if (v.pos) {
@@ -173,6 +175,8 @@
         return;
       }
       if (sheet && paper.lock) { paper.applyView(); camera.updateMatrixWorld(); }
+      // paper.still: the pinch does not drag, turn or swell the letter and the sheet round it: the word stays as printed
+      if (sheet && paper.still) { const u = P().sink.material.uniforms; u.uPull.value.set(0, 0); u.uLetter.value.set(0, 0); u.uScale.value = 1; u.uAngle.value = 0; }
       if (paper.hideDiscs && camera === window.__qa.camera) {
         if (!paper.sky) window.__qa.scene.traverse((o) => { if (!paper.sky && o.material?.uniforms?.sunShown) paper.sky = o; });
         if (paper.sky) paper.sky.material.uniforms.sunShown.value = 0;
