@@ -1,8 +1,8 @@
-// j1 (223 f): the real Home -> Korea jet journey, first half of ONE unbroken move that j2 finishes. The camera starts on the
-// runway line behind the centred jet, already rolling; the jet lifts, the trestle and island edge pass under, and the camera
-// follows it out on one left arc while the jet climbs away into the journey's own fog veil. The last frames are full veil,
-// which is where the site swaps the world; j2 opens inside the same veil. Level horizon, lens along travel, constant speed.
-// Camera table: film/lib/korea-day-paths.mjs (passes steady.mjs check()).
+// j1 (223 f): the real Home -> Korea jet journey at about its real speed, first half of ONE unbroken move that j2 finishes.
+// The camera flies the jet's own track just behind and above it, already rolling on frame 0, the lens holding the jet at one
+// fixed place in frame: lift-off, the trestle and the island edge pass under, round the jet's one left veer. The journey's
+// fog veil closes over the last half bar (driven film-side: the site only veils later in the ride); j2 opens in the same veil.
+// Level horizon. Camera table: film/lib/korea-day-paths.mjs (passes steady.mjs check()).
 import { enter } from "../lib/korea-day.mjs";
 import { j1 } from "../lib/korea-day-paths.mjs";
 export default {
@@ -21,12 +21,14 @@ export default {
     // Hold Korea's dusk for the whole move so the light does not change through the veil.
     Object.defineProperty(__qa.daylightClock, "hour", { get: () => 18.6, set() {}, configurable: true });
     __kd.hide("player-location-arrow");
+    await __kd.veil(0);
     __film.cam = __kdT.t[0];
     for (let i = 0; i < 6; i++) { __qa.journey.seek = __kdT.p[0]; __film.run(1, 1000 / 60); }
   },
   frame: function (t, f, fps) {
     const i = Math.round(t * 60);
-    __qa.journey.seek = __kdT.p[Math.max(0, i - Math.round(60 / fps))]; // the ride advances one frame after the seek
+    __qa.journey.seek = __kdT.p[i] - 1 / fps / 18; // the ride advances one frame (dt / 18 s) after the seek
+    __kd.veilValue = __kdT.t[i].veil;
     __kd.hide("player-location-arrow");
     __film.cam = __kdT.t[i];
   },

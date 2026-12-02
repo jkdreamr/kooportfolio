@@ -1,6 +1,6 @@
-// j3 (112 f): roof-skimming run on ONE straight line, heading west like the end of j2: over the red hall, the palace roofs
-// and down along the Bukchon hanok ridges with the eaves passing under the lens, out over the island rim into the trees.
-// Level horizon, constant 29 units/s. Camera table: film/lib/korea-day-paths.mjs (passes steady.mjs check()).
+// j3 (112 f): roof-skimming run on ONE straight line, heading west like j2: off the dark hall, over the red hall and the
+// palace roofs with the eaves passing under the lens, then down onto the first Bukchon hanok ridge until it fills the lens.
+// Level horizon, constant 27 units/s. Camera table: film/lib/korea-day-paths.mjs (passes steady.mjs check()).
 // Render with FILM_GL=swiftshader: llvmpipe stalls for minutes on single frames in Korea at dusk.
 import { enterKorea } from "../lib/korea-day.mjs";
 import { j3 } from "../lib/korea-day-paths.mjs";
