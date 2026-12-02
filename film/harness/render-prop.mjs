@@ -1,6 +1,6 @@
 // Offline renderer for film-only props (film/props/<prop>.html on the dev server): one PNG per frame, deterministic.
 // Usage: node film/harness/render-prop.mjs film/shots/ring1.mjs [--export ringOut] --page still.png --plates dir
-//          [--pfrom 0] [--w 960 --h 540 --fps 30] [--out dir]
+//          [--pfrom 0] [--w 960 --h 540 --fps 30] [--out dir] [--from 0 --to n --step 1]
 // The shot gives a 60 fps camera table (checked by steady.check when the module loads), open(f) and plate(f).
 // Plate frames are numbered at the output fps; a plate index outside the directory holds its first or last frame.
 import fs from "node:fs";
@@ -23,9 +23,9 @@ await page.goto(`${opt.url}/film/props/${shot.prop}.html`);
 await page.waitForFunction("window.__ring");
 console.log("ring", JSON.stringify(await page.evaluate((o) => __ring.init(o), { w: opt.w, h: opt.h, page: "/__media/page", seed: shot.seed, petals: shot.petals, depth: shot.depth, fov: shot.fov })));
 const total = Math.round((shot.frames * opt.fps) / 60);
-for (let i = 0; i < total; i++) {
+for (let i = opt.from ?? 0; i < Math.min(total, opt.to ?? total); i += opt.step ?? 1) {
   const f = Math.round((i * 60) / opt.fps), p = plates[Math.max(0, Math.min(plates.length - 1, opt.pfrom + Math.round((shot.plate(f) * opt.fps) / 60)))];
-  const b64 = await page.evaluate((a) => __ring.frame(a), { cam: shot.table[f], open: shot.open(f), grow: shot.grow(f), shift: shot.shift ? shot.shift(f) : [0, 0], plate: `/__media/plate/${p}` });
+  const b64 = await page.evaluate((a) => __ring.frame(a), { cam: shot.table[f], open: shot.open(f), grow: shot.grow(f), shift: shot.shift ? shot.shift(f) : [0, 0], scraps: shot.scraps ? shot.scraps(f) : [], zoom: shot.zoom ? shot.zoom(f) : 0, plate: `/__media/plate/${p}` });
   fs.writeFileSync(path.join(out, `f${String(i).padStart(6, "0")}.png`), Buffer.from(b64, "base64"));
 }
 await browser.close();

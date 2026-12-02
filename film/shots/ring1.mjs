@@ -16,14 +16,23 @@ const BAR = 1.860352 * 60, N = 446, PASS = N - 6; // the lens crosses the page 3
 const zin = (f) => { const u = Math.min(1.02, f / PASS); return D0 * (1 - (0.3 * u + 0.7 * u * u)); }; // already moving on frame 0, only ever gains
 export const ringIn = mk("ring1", {
   frames: N, seed: [0.52, 0.522], petals: 7, depth: 0, z: zin,
-  open: (f) => Math.min(1, 0.4 * Math.pow(Math.min(1, (f + 1) / 16), 0.6) + 0.6 * Math.min(1, f / (PASS - 60))),
-  // the island sits above centre on h1's heading (measured on the plate); slide the plate to hold it in the o, easing the slide out
-  // as the hole comes to fill the frame so the last frames are the plain plate
-  shift: (f) => {
-    const K = [[0, 0.428], [120, 0.41], [240, 0.382], [360, 0.328], [446, 0.33]], j = Math.max(1, K.findIndex((k) => k[0] >= f)), [a, b] = [K[j - 1], K[j]];
-    const cy = a[1] + ((b[1] - a[1]) * (f - a[0])) / (b[0] - a[0]), u = Math.max(0, Math.min(1, (f - 300) / 130)), w = 1 - u * u * (3 - 2 * u);
-    return [0, (cy - 0.5) * w];
+  // cracked from frame 0, it bursts toward the lens on beat 1 and springs (one overshoot), then keeps folding back to the pass
+  open: (f) => {
+    const t = f - BEAT, crack = 0.16 * Math.pow(Math.min(1, (f + 1) / 6), 0.7) + 0.06 * Math.min(1, f / BEAT);
+    const burst = t < 0 ? 0 : 0.33 * (1 - Math.exp(-t / 9) * Math.cos(t * 0.3)), rest = t < 0 ? 0 : 0.45 * Math.pow(Math.min(1, t / (PASS - 60 - BEAT)), 1.3);
+    return crack + burst + rest;
   },
+  // three scraps torn out by the burst fly at the lens and off past the frame edges, tumbling
+  scraps: (f) => [[1.5, -0.5, 30, 0], [-1.9, 0.8, 38, 3], [0.7, 1.2, 46, 7]].map(([ex, ey, T, d], i) => {
+    const u = (f - BEAT - d) / T; if (u < 0 || u > 1.15) return null;
+    const ze = zin(BEAT + d + T) + 0.4, e = 1 - Math.pow(1 - Math.min(1, u), 1.6) + Math.max(0, u - 1);
+    return { pos: [ex * e * (ze / D0) * 1.6, ey * e * (ze / D0) * 1.6 + 0.5 * Math.sin(Math.PI * Math.min(1, u)), 0.05 + ze * e], rot: [u * (7 + i * 2), u * (5 - i * 3) + i, u * 4 + i * 2], s: 0.16 + 0.04 * i };
+  }),
+  // home's h0 plate already has the island at half the frame, far bigger than the o. So the plate is drawn small at
+  // first, the island sized to sit whole in the o, and grows with the hole to its true size as the hole fills the frame;
+  // it is also slid to hold the island (above centre on h1's heading) in the o. Both are off before the paper leaves.
+  zoom: (f) => { const z = zin(f), q = (0.075 * grow(z) * D0) / Math.max(z, 1e-3); return Math.min(1, q / Math.pow(1 + Math.pow(q, 4), 0.25) * 1.0001 + Math.max(0, f - 380) / 40); },
+  shift: (f) => { const s = ringIn.zoom(f), u = Math.max(0, Math.min(1, (s - 0.45) / 0.5)), cy = 0.32 + 0.04 * Math.max(0, Math.min(1, (f - 150) / 296)); return [0, (cy - 0.5) * (1 - u * u * (3 - 2 * u))]; },
   plate: (f) => f,
 });
 const M = Math.round(3 * BAR), SEAL = Math.round(0.75 * BAR), TOTAL = 558;

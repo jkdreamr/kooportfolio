@@ -5,6 +5,8 @@
 // __ring.frame({ cam: { pos, target, fov }, open, plate }) -> PNG data URL.
 //   grow: the hole and its petals scaled about the counter's centre (the tear spreading into the letter), 1 = the counter.
 //   shift: the plate slid by this much of the frame (to hold its subject in the hole while the hole is small).
+//   zoom: (depth 0 only) the plate drawn at this scale about its shifted centre, 1 = as rendered.
+//   scraps: [{ pos, rot: [x, y, z] rad, s }] loose bits of paper, placed as given.
 //   seed: a point inside the letter's counter (0..1 of the page).   open: 0 sealed .. 1 petals folded right back.
 //   depth: 0 = the plate is the world at infinity (fills the lens); > 0 = the plate hangs that far behind the page.
 import * as THREE from "three";
@@ -36,28 +38,41 @@ R.init = async (o) => {
   const uvOf = "vec2 uvOf(vec2 p){ return vec2(p.x / 16.0 + C.x, C.y - p.y / 16.0 * (16.0 / 9.0)); }";
   // the page graded to the film's paper colour (film/RINGS.md: #F4F1EA), its grain flattened so a join frame is exact
   const inkL = ink / 255, grade = `vec3 grade(vec3 t){ return mix(vec3(${(inkL).toFixed(4)}) , vec3(244.0, 241.0, 234.0) / 255.0, clamp((t.r - ${inkL.toFixed(4)}) / (0.9 - ${inkL.toFixed(4)}), 0.0, 1.0)); }`;
-  const U = (R.U = { page: { value: tex }, mask: { value: mask }, C: { value: new THREE.Vector2(cx / mw, cy / mh) }, open: { value: 0 }, grow: { value: 1 }, rad: { value: (Math.max(x1 - x0, y1 - y0) * k) / 2 } });
+  // paper: grain that sticks to the sheet (three sizes, each fading out below a pixel so it never shimmers), long fibres,
+  // and a soft vignette in the lens
+  const paper = `uniform vec2 res;
+    float h1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y); }
+    float oct(vec2 p, float cell, float px){ return (vn(p / cell) - 0.5) * clamp(cell / px - 0.6, 0.0, 1.0); }
+    float grain(vec2 p, float px){ return 0.05 * oct(p, 0.035, px) + 0.04 * oct(p * vec2(1.0, 4.0) + 7.3, 0.05, px) + 0.04 * oct(p + 3.1, 0.012, px) + 0.03 * oct(p * vec2(5.0, 1.0) + 1.7, 0.02, px) + 0.015 * oct(p + 9.0, 0.4, px); }
+    float vig(){ vec2 q = gl_FragCoord.xy / res - 0.5; return 1.0 - 0.2 * smoothstep(0.3, 0.75, length(q * vec2(1.0, 0.8))); }`;
+  const U = (R.U = { res: { value: new THREE.Vector2(o.w, o.h) },  page: { value: tex }, mask: { value: mask }, C: { value: new THREE.Vector2(cx / mw, cy / mh) }, open: { value: 0 }, grow: { value: 1 }, rad: { value: (Math.max(x1 - x0, y1 - y0) * k) / 2 } });
   // the page: three times the frame each way (white paper beyond the still), a hole where the counter was, and the
   // petals' shadow round the hole
   const page = new THREE.Mesh(new THREE.PlaneGeometry(PW * 3, PH * 3), new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: "varying vec2 P; void main(){ P = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform sampler2D page, mask; uniform vec2 C; uniform float open, rad, grow; varying vec2 P; ${uvOf} ${grade}
+    extensions: { derivatives: true },
+    fragmentShader: `uniform sampler2D page, mask; uniform vec2 C; uniform float open, rad, grow; varying vec2 P; ${uvOf} ${grade} ${paper}
       void main(){ vec2 uv = uvOf(P); bool in01 = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0;
         vec2 um = C + (uv - C) / grow; // the tear spreads: the hole is the counter's own shape, grown
-        if (open > 0.0 && texture2D(mask, um).r > 0.5) discard;
+        float px = fwidth(P.x), rag = 0.0035 * (vn(P * 55.0) - 0.5) + 0.0025 * (vn(P * 190.0) - 0.5); // a torn rim, not a cut one
+        float mk = texture2D(mask, um + rag * vec2(1.0, 1.78)).r;
+        if (open > 0.0 && mk > 0.5) discard;
         vec3 c = grade(in01 ? texture2D(page, uv).rgb : vec3(1.0));
+        c *= 1.0 + grain(P, px);
+        if (open > 0.0) c = mix(c, vec3(0.97, 0.96, 0.93), smoothstep(0.5 - 0.3 / grow, 0.5, mk) * 0.85); // the torn rim shows the white core of the sheet
         float r = length((P - vec2(0.0, -0.06 * rad * grow)) / vec2(0.75, 1.0)) / (rad * grow);
-        c *= 1.0 - 0.3 * min(1.0, open * 1.6) * smoothstep(1.9, 1.0, r);
-        gl_FragColor = vec4(c, 1.0); }`,
+        c *= 1.0 - min(1.0, open * 2.5) * (0.22 * smoothstep(2.3, 1.0, r) + 0.2 * smoothstep(1.35, 1.0, r)); // soft shadow of the lifted paper, darkest where it touches
+        gl_FragColor = vec4(c * vig(), 1.0); }`,
   }));
   scene.add(page);
   // the plate: the world behind the page
   U.plate = { value: null };
   const far = (R.far = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { plate: U.plate, full: { value: o.depth ? 0 : 1 }, k: { value: 1 }, shift: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
+    uniforms: { plate: U.plate, full: { value: o.depth ? 0 : 1 }, k: { value: 1 }, fe: { value: 0 }, shift: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
     vertexShader: "uniform float full; varying vec2 v; void main(){ v = uv; gl_Position = full > 0.5 ? vec4(position.xy, 0.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform sampler2D plate; uniform float k; uniform vec2 shift; varying vec2 v; void main(){ vec2 u = clamp((vec2(v.x, 1.0 - v.y) - 0.5) * k + 0.5 + shift, 0.001, 0.999); gl_FragColor = vec4(texture2D(plate, u).rgb, 1.0); }" /* beyond the plate: its edge pixels, so the hole never shows nothing */,
+    fragmentShader: "uniform sampler2D plate; uniform float k, fe; uniform vec2 shift; varying vec2 v; void main(){ vec2 q = (vec2(v.x, 1.0 - v.y) - 0.5) * k + 0.5 + shift, u = clamp(q, 0.001, 0.999); if (q.y < 0.0 || q.y > 1.0) u.x = 0.004; vec3 c = texture2D(plate, u).rgb; if (fe > 0.0) c = mix(texture2D(plate, vec2(0.004, u.y)).rgb, c, smoothstep(0.0, fe, q.y) * smoothstep(0.0, fe, 1.0 - q.y)); gl_FragColor = vec4(c, 1.0); }" /* beyond the plate: its edge pixels (above and below it, its corner's sky), so the hole never shows nothing */,
   })));
   far.renderOrder = -1; far.frustumCulled = false;
   if (o.depth) { const hh = o.depth * Math.tan((o.fov * Math.PI) / 360); far.scale.set(hh * (o.w / o.h) * 3, hh * 3, 1); far.material.uniforms.k = { value: 3 }; far.position.z = -o.depth; }
@@ -82,36 +97,55 @@ R.init = async (o) => {
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: U, side: THREE.DoubleSide, extensions: { derivatives: true },
       vertexShader: "uniform float grow; attribute vec2 flatP; attribute float edge; varying vec2 F; varying float E; varying vec3 W; void main(){ F = flatP; E = edge; W = position * grow; gl_Position = projectionMatrix * modelViewMatrix * vec4(W, 1.0); }",
-      fragmentShader: `uniform sampler2D page; uniform vec2 C; uniform float open, grow; varying vec2 F; varying float E; varying vec3 W; ${uvOf} ${grade}
-        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      fragmentShader: `uniform sampler2D page; uniform vec2 C; uniform float open, grow; varying vec2 F; varying float E; varying vec3 W; ${uvOf} ${grade} ${paper}
+        float h(vec2 p){ return h1(p); }
         void main(){ // torn sides: fibres of paper left along each tear
-          float fib = 0.012 + 0.03 * h(floor(F * 260.0)) + 0.02 * h(floor(F * 70.0));
+          float rr = length(F), hair = step(0.72, h(vec2(floor(rr * 420.0), 3.0))); // single fibres reach out past the ragged edge
+          float fib = mix(0.02 + 0.05 * vn(F * 60.0) + 0.03 * vn(F * 240.0), 0.004, hair * step(0.3, vn(F * 25.0)));
           if (open > 0.0 && E < fib) discard;
           vec3 n = normalize(cross(dFdx(W), dFdy(W))); float l = abs(dot(n, normalize(vec3(-0.35, 0.5, 0.8))));
           // the face carries what was printed there (the letter's ink, once the tear has spread into it); the back is bare paper
-          vec3 c = gl_FrontFacing ? grade(texture2D(page, uvOf(F * grow)).rgb) : grade(vec3(1.0)) * vec3(0.95, 0.94, 0.92);
-          c *= mix(1.0, 0.62 + 0.38 * l, min(1.0, open * 4.0));
-          if (open > 0.0 && E < fib + 0.02) c = mix(c, vec3(1.0), 0.4);
-          gl_FragColor = vec4(c, 1.0); }`,
+          float px = fwidth(F.x) * grow;
+          vec3 c = gl_FrontFacing ? grade(texture2D(page, uvOf(F * grow)).rgb) * (1.0 + grain(F * grow, px))
+            : grade(vec3(1.0)) * vec3(0.87, 0.85, 0.81) * (1.0 + 2.2 * grain(F * grow * 1.7 + 4.0, px) + 0.1 * (vn(F * grow * vec2(9.0, 160.0)) - 0.5) * clamp(0.02 / px - 0.6, 0.0, 1.0)); // the back: darker, raw, fibrous
+          c *= mix(1.0, 0.5 + 0.5 * l, min(1.0, open * 4.0));
+          if (open > 0.0 && E < fib + 0.03) c = mix(c, vec3(0.98, 0.97, 0.95), 0.6 * (1.0 - smoothstep(fib, fib + 0.03, E)));
+          gl_FragColor = vec4(c * vig(), 1.0); }`,
     }));
     mesh.frustumCulled = false; scene.add(mesh);
-    R.petals.push({ mesh, rays, NT, NS, max: (150 + 40 * rnd(i + 11)) * (Math.PI / 180), lag: 0.75 + 0.5 * rnd(i + 23) });
+    R.petals.push({ mesh, rays, NT, NS, max: (120 + 40 * rnd(i + 11)) * (Math.PI / 180), lag: 0.75 + 0.5 * rnd(i + 23), curl: 1.2 + 1.4 * rnd(i + 31), cup: 0.25 * (rnd(i + 41) - 0.3) });
+  }
+  // loose scraps torn out with the burst: small ragged bits of the same paper
+  R.scraps = [];
+  for (let i = 0; i < 3; i++) {
+    const g = new THREE.CircleGeometry(1, 7), q = g.attributes.position;
+    for (let j = 1; j < q.count; j++) { const r = 0.55 + 0.6 * rnd(i * 13 + j); q.setXYZ(j, q.getX(j) * r, q.getY(j) * r * 0.7, 0.12 * (rnd(i * 7 + j * 3) - 0.5)); }
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: U, side: THREE.DoubleSide, extensions: { derivatives: true },
+      vertexShader: "varying vec3 W; varying vec2 F; void main(){ F = position.xy; W = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(W, 1.0); }",
+      fragmentShader: `varying vec3 W; varying vec2 F; ${grade} ${paper}
+        void main(){ vec3 n = normalize(cross(dFdx(W), dFdy(W))); float l = abs(dot(n, normalize(vec3(-0.35, 0.5, 0.8))));
+          vec3 c = grade(vec3(1.0)) * (gl_FrontFacing ? vec3(1.0) : vec3(0.87, 0.85, 0.81)) * (0.5 + 0.5 * l) * (1.0 + 0.2 * (vn(F * 9.0) - 0.5));
+          gl_FragColor = vec4(c * vig(), 1.0); }`,
+    }));
+    mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); R.scraps.push(mesh);
   }
   R.plateTex = new THREE.Texture(); R.plateTex.colorSpace = THREE.NoColorSpace; R.plateTex.flipY = false; R.plateTex.minFilter = THREE.LinearFilter; R.plateTex.generateMipmaps = false; U.plate.value = R.plateTex;
   return R.info;
 };
 // one petal bent to "open": it folds about a straight hinge (the chord across its wedge at the letter's inner edge),
-// turning up sharply there and curling on to its tip; the paper between the chord and the letter stays on the page
+// a fold at the hinge, then a curl that tightens to the tip, cupped a little across; the paper between the chord and the letter stays on the page
 const bend = (p, open) => {
-  const A = p.mesh.geometry.attributes.position, a = A.array, F = p.mesh.geometry.attributes.flatP.array, { NT, NS } = p, o = Math.min(1, Math.pow(open, p.lag)), total = p.max * o;
+  const A = p.mesh.geometry.attributes.position, a = A.array, F = p.mesh.geometry.attributes.flatP.array, { NT, NS } = p, o = Math.min(1.25, Math.pow(Math.max(0, open), p.lag)), total = p.max * o;
   if (p.H == null) { const am = (p.rays[0].a + p.rays[NT].a) / 2; p.m = [Math.cos(am), Math.sin(am)]; p.H = Math.min(...p.rays.map((r) => r.r * Math.cos(r.a - am))) * 0.97; }
   const [mx, my] = p.m, H = p.H, L = H * 1.15, K = 24, tab = [[0, 0]]; // tab[i]: where a point i/K of L down the petal ends up (along the hinge normal, off the page)
-  for (let i = 0, u = 0, z = 0; i < K * 2; i++) { const f = (i + 0.5) / K, phi = total * ((1 - Math.exp(-f / 0.2)) / (1 - Math.exp(-1 / 0.2))) + 0.9 * o * f; u += (Math.cos(phi) * L) / K; z += (Math.sin(phi) * L) / K; tab.push([u, z]); }
+  for (let i = 0, u = 0, z = 0; i < K * 2; i++) { const f = (i + 0.5) / K, phi = total * (0.4 * ((1 - Math.exp(-f / 0.15)) / (1 - Math.exp(-1 / 0.15))) + 0.6 * f) + p.curl * o * f * f; u += (Math.cos(phi) * L) / K; z += (Math.sin(phi) * L) / K; tab.push([u, z]); }
   for (let q = 0; q < F.length / 2; q++) {
     const x = F[q * 2], y = F[q * 2 + 1], d = H - (x * mx + y * my);
     if (d <= 0) { a[q * 3] = x; a[q * 3 + 1] = y; a[q * 3 + 2] = 0.0005; continue; }
     const g = Math.min(K * 2 - 1e-6, (d / L) * K), i = Math.floor(g), w = g - i, u = tab[i][0] + (tab[i + 1][0] - tab[i][0]) * w, z = tab[i][1] + (tab[i + 1][1] - tab[i][1]) * w;
-    a[q * 3] = x + mx * (d - u); a[q * 3 + 1] = y + my * (d - u); a[q * 3 + 2] = z + 0.0005;
+    const sd = (-x * my + y * mx) / H; // across the petal: it cups a little as it lifts
+    a[q * 3] = x + mx * (d - u); a[q * 3 + 1] = y + my * (d - u); a[q * 3 + 2] = z + 0.0005 + p.cup * o * H * sd * sd * Math.min(1, d / L);
   }
   A.needsUpdate = true;
 };
@@ -119,7 +153,8 @@ R.frame = async (f) => {
   const { cam, gl, scene } = R;
   if (f.plate && f.plate !== R.plateSrc) { R.plateTex.image = await img(f.plate); R.plateTex.needsUpdate = true; R.plateSrc = f.plate; }
   cam.fov = f.cam.fov; cam.position.fromArray(f.cam.pos); cam.up.set(0, 1, 0); cam.lookAt(...f.cam.target); cam.updateProjectionMatrix();
-  R.far.material.uniforms.shift.value.set(...(f.shift ?? [0, 0])); R.U.open.value = f.open; R.U.grow.value = f.grow ?? 1; for (const p of R.petals) bend(p, f.open);
+  R.far.material.uniforms.shift.value.set(...(f.shift ?? [0, 0])); if (f.zoom) { R.far.material.uniforms.k.value = 1 / f.zoom; R.far.material.uniforms.fe.value = 0.3 * (1 - f.zoom); } // drawn small, the plate's top and bottom melt into its sky R.U.open.value = f.open; R.U.grow.value = f.grow ?? 1; for (const p of R.petals) bend(p, f.open);
+  R.scraps.forEach((m, i) => { const c = f.scraps?.[i]; m.visible = !!c; if (c) { m.position.fromArray(c.pos); m.rotation.set(...c.rot); m.scale.setScalar(c.s); } });
   gl.render(scene, cam);
   return gl.domElement.toDataURL("image/png").slice(22);
 };
