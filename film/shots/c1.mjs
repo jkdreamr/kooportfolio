@@ -1,8 +1,8 @@
 // c1 (84 f, 3 beats) RING CHAIN: Cognition office (Korea), lens straight down, level slide at constant speed (4.6 m/s)
-// along one line from the round rug under the globe (r 2.2, at [-8.6, 0.1, -4.6], matching p1's pad) to the round rug
-// and cafe table (r 1.7, at [-8.6, 0.1, -11], matching g1's Go bowl). The film-only ceiling is hidden (the lens is above it).
+// along one line from the round rug under the globe (r 1.1, at [-8.6, 0.1, -4.6], matching p1's pad) to the round rug
+// and cafe table (r 0.85, at [-8.6, 0.1, -11], matching g1's Go bowl). The film-only ceiling is hidden (the lens is above it).
 import { enter, linted } from "./_reveal.mjs";
-const A = [-8.6, 8.5, -4.6], B = [-8.6, 8.5, -11], N = 84;
+const A = [-8.6, 5, -4.6], B = [-8.6, 5, -11], N = 84;
 const TABLE = linted("c1", Array.from({ length: N + 11 }, (_, f) => {
   const u = f / (N - 1), p = A.map((v, i) => v + (B[i] - v) * u);
   return { pos: p, target: [p[0], p[1] - 8, p[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: 50, roll: 0 };

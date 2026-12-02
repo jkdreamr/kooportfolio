@@ -4,7 +4,7 @@
 // The game on the board is real (played through the game's buttons); the centre stone and the hand are film-only props:
 // the stone reuses a real stone's geometry with a flat black output so black is black.
 import { enter, linted } from "./_reveal.mjs";
-const B = [-1.5, 1.66, -3], N = 84, Y1 = B[1] + 0.08, BOWL = [-5.2, 4.67, -1.7];
+const B = [-1.5, 1.66, -3], N = 84, Y1 = B[1] + 0.08, BOWL = [-5.2, 3.6, -1.7];
 // One arc, lens fixed straight down: frame 0 is over the black-stone bowl (its rim, r 0.745, matching c1's rug), the
 // lens slides to the board's centre point by f47 while it starts to fall, then drops plumb onto the stone.
 const TABLE = linted("g1", Array.from({ length: N + 11 }, (_, f) => {

@@ -6,11 +6,11 @@
 // through the game's own QA seek to keep every landing on the film's beat.
 import { enter, linted } from "./_reveal.mjs";
 // p1 RING CHAIN: lens straight down over the first pad (r 0.95, top at [-3.3, 0.85, -2]); frame 0 is the ball landing on it with
-// the pad the size k2's speaker ring ended at (80% of the frame height); rises at constant speed to 3.63 m, where the pad
+// the pad the size k2's speaker ring ended at (80% of the frame height); starts 3.9 m up and rises at constant speed to 4.6 m, where the pad
 // matches the round rug that opens c1.
 const PAD = [-3.3, 0.85, -2], N1 = 56;
 const TABLE = linted("p1", Array.from({ length: N1 + 11 }, (_, f) => {
-  const y = PAD[1] + 2.55 + (3.63 - 2.55) * (f / (N1 - 1));
+  const y = PAD[1] + 3.9 + (4.6 - 3.9) * (f / (N1 - 1));
   return { pos: [PAD[0], y, PAD[2]], target: [PAD[0], y - 8, PAD[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: 50, roll: 0 };
 }));
 const room = enter("home", "music", TABLE);

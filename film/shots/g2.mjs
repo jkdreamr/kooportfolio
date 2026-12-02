@@ -55,6 +55,7 @@ export default {
       window.__boreMat = lit;
     }
     window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (f - 3) / 2, (24 - f) / 4)); // room seen through the keyhole on preview frames 2-11 only
+    for (const m of window.__bore) m.visible = window.__boreMat.emissiveIntensity > 0;
     __film.hour(c.hour);
     const h = window.__knobFix[4].position, o = [(h.x - K0[0]) * c.kw, (h.y - K0[1]) * c.kw, (h.z - K0[2]) * c.kw]; // the keyhole as built
     __film.cam = { pos: c.pos.map((v, i) => v + o[i]), target: c.target.map((v, i) => v + o[i]), fov: c.fov, roll: 0 };
