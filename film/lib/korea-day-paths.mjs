@@ -1,6 +1,12 @@
 // Camera tables (60 fps) for j1 and j2: one unbroken move from the Home runway, into the journey's own fog veil (the world
 // swaps behind it), out over Korea and down onto the Han. Each shot is a straight line plus ONE arc, level horizon, lens along
 // the direction of travel, constant speed; both pass harness/steady.mjs check(). The join between j1 and j2 is a full-veil frame.
+// Assembly (60 fps frame sequences, PNG f000000.png..., rendered with `npm run dev -- --port 5199` running; SwiftShader
+// because llvmpipe stalls on these shots). Tables hold frames + 10, so --to frames+8 gives the 8 handle frames:
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j1.mjs --w 960 --h 540 --fps 60 --to 231   -> film/out/j1_960x540_60
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 60 --to 231   -> film/out/j2_960x540_60
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j3.mjs --w 960 --h 540 --fps 60 --to 120   -> film/out/j3_960x540_60
+// (finals: same commands with --w 3840 --h 2160). No fragment stepping: each shot is one continuous take, frames 0..N-1.
 globalThis.window ??= globalThis;
 await import("./korea-day.js");
 import { check } from "../harness/steady.mjs";
@@ -31,11 +37,11 @@ const lineArc = (x0, z0, h0, run, R, turn) => (d) => {
 export const P = JSON.parse(process.env.KD_P ?? "{}");
 // j1 (Home): low behind the jet at about the ride's real speed, on the jet's own track a fixed distance behind it (runway
 // line, its ONE left veer, straight on) and a fixed height above it, the lens holding the jet at one fixed place in frame
-// with the ground under it. The fog veil closes over the last half bar (film-side, see __kd.veil). Wing dome wipe
+// with the ground under it. The fog veil starts closing as the island edge passes (f118) (film-side, see __kd.veil). Wing dome wipe
 // (launch-films device 8): over the last 14 frames the camera closes on the right wing until its upper surface, rising
 // from the bottom edge (fast, then flattening), fills the lens 0.18 above it; j2 begins under it.
 const A = { back: 7, up: 4.2, look: 0.5, p0: 0.045, m1: 46, wipe: 14, tip: 40, wing: [-3, 0.055 + 0.15, -1.26], dip: 56, ...P.A };
-const veilIn = (f) => kd.smooth((f - 167) / 50), veilOut = (f) => 1 - kd.smooth((f - 2) / 24);
+const veilIn = (f) => kd.smooth((f - 118) / 72), veilOut = (f) => 1 - kd.smooth((f - 2) / 24);
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
