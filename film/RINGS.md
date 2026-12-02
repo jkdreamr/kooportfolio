@@ -17,3 +17,12 @@ BAR = 1.860352 s. Delivery per session: ONE file `film/out/v3/<session>.mp4`, 96
 | paper (close) | 51-56 | 279 | reveal's last frame | island sits inside the second "o"; petals fold back; page locked | "Koo." on `#F4F1EA`, hold |
 
 Rules: level horizon, straight line or one arc, never a heading reversal, `check()` on every table, `sway.py` on the file, play the MP4 before delivering. Film-only props and fixes are allowed and expected. Something alive (person, vehicle, ball, water) in every second of footage. If an existing approved shot fits between rings, reuse it rather than re-inventing it.
+
+## Owner review of the v3 cut: ring chain cancelled as a rule
+
+- Opening and ending use the site's real landing-page rip (src/stage/peephole), not a film-only tear.
+- No invented circles, discs, hoops, arches or flat-colour hold frames. Real round objects only where natural (rim, golf hole, pong cup, jet intake, moon).
+- Open on all three islands, one smooth descent into Home. One train shot.
+- Sequences start and end on real picture in forward motion and join by a straight cut on the beat. Same frame counts.
+- Each sequence shows around its place. Scene-change score above 0.25 inside a shot is a defect.
+- Sound effects are real recordings mixed to be audible; the synthetic whoosh layer measured under 1 dB over the music.
