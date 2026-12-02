@@ -1,13 +1,9 @@
 // j5: straight down the platform stair as the Line 5 train runs in beside it and brakes, then one right arc in
 // through a door as it opens. [Giga Berlin 43-45]
 import { koreaFlight } from "./_korea_night.mjs";
-import { KIT } from "./_rings.mjs";
 
-export const MOUTH = [6.7, 0.9, -23.42];           // tunnel mouth centre
-export const WINDOW = [6.7, 1.45], WINDOW_R = 0.8; // the film-only round end window of the car (x, y)
-const END_WALL = -13.5;                            // world z of that end wall when the train is docked
 const STOP = Number(process.env.J5_STOP ?? 2.45);   // seconds into the shot at which the train stops and the doors start
-export default koreaFlight({
+const shot = koreaFlight({
   id: "j5",
   frames: 200,
   points: [[3.3, 4.75, 3.2], [3.3, 1.55, -5.2], [3.3, 1.5, -10.05], [7.0, 1.4, -12.6]],
@@ -19,8 +15,10 @@ export default koreaFlight({
   },
   tick: dress(STOP),
 });
+shot.preroll = 1000; // a resumed render replays the whole shot
+export default shot;
 
-// Shared with ring_tunnel. Film-only (allowed by the owner for the video), added at capture time:
+// Film-only (allowed by the owner for the video), added at capture time:
 // - Set dressing: the station is a cut-away diorama with no ceiling, so the lens saw the void above the platform
 //   and inside the car. A platform ceiling with light strips, a higher concourse ceiling with the bulkhead
 //   between them, a wall behind the track, and a roof on the train (it rides with the train).
@@ -40,18 +38,7 @@ export function dress(stop) { return new Function("t", "f", "fps", "k", `const s
     const slab = mat("#cfcac0", 0.55), dark = mat("#3a3a3c", 0.25), lamp = mat("#fff6e0", 1.6);
     const box = (parent, m, x0, x1, y0, y1, z0, z1) => { const o = new Mesh(new Box(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.name = "film-set"; o.frustumCulled = false; parent.add(o); return o; };
     const root = st.children[0];
-    // One car: the baked train is clipped behind the boarding car (its end wall included) and that car gets an
-    // end wall with a round window, which the tunnel join flies out of. T is the docked train's world offset.
-    tr.geometry.computeBoundingBox(); const b = tr.geometry.boundingBox, T = [5.14 - b.min.x, -1.13 - b.min.y, -23.2 - b.min.z], cut = ${END_WALL} - T[2];
-    const plane = { normal: new S.position.constructor(0, 0, 1), constant: ${-END_WALL} };
-    tr.material = tr.material.clone(); tr.material.clippingPlanes = [plane]; tr.material.needsUpdate = true; __qa.gl.localClippingEnabled = true;
-    tr.onBeforeRender = () => { plane.constant = ${-END_WALL} - (tr.matrixWorld.elements[14] - T[2]); };
-    ${KIT}
-    const wallEnd = kit.add(tr, kit.plate(5.15, 8.25, 0, 3.13, ${WINDOW[0]}, ${WINDOW[1]}, ${WINDOW_R}), mat("#cfcac0", 0.55), "film-set"); wallEnd.position.set(-T[0], -T[1], cut - 0.02);
-    const rim = kit.add(tr, kit.torus(${WINDOW_R}, 0.05), kit.glow("#8a5cb8"), "film-set"); rim.position.set(${WINDOW[0]} - T[0], ${WINDOW[1]} - T[1], cut - 0.02);
-    const black = mat("#000000", 0); black.roughness = 1; black.metalness = 0; black.envMapIntensity = 0;
-    box(root, black, 5.15, 8.25, -1.4, 3.05, ${MOUTH[2]} + 0.04, ${MOUTH[2]} + 0.06).renderOrder = 10;   // the tunnel mouth's black
-    st.traverse((o) => { const m = o.material; if (m && o.name !== "film-set" && (m.blending === 2 || m.depthTest === false) && o.getWorldPosition(new S.position.constructor()).z < -20) o.visible = false; }); // its headlight glow
+    tr.geometry.computeBoundingBox(); const b = tr.geometry.boundingBox;
     box(root, slab, -8.8, 8.8, 4.3, 4.5, -26.2, -4.25);          // platform ceiling, above the wall tops
     box(root, slab, -8.8, 8.8, 4.5, 6.6, -4.45, -4.25);          // bulkhead up to the concourse ceiling
     box(root, slab, -8.8, 8.8, 6.6, 6.8, -4.45, 12);             // concourse ceiling
@@ -59,6 +46,6 @@ export function dress(stop) { return new Function("t", "f", "fps", "k", `const s
     box(root, dark, -8.8, 8.9, -1.4, 4.3, -26.4, -26.2);         // end wall
     for (const x of [-2.6, 2.6]) for (let z = -24; z < -5; z += 3.2) box(root, lamp, x - 0.12, x + 0.12, 4.26, 4.3, z, z + 2.2);
     for (let z = -24; z < -5; z += 3.2) box(root, lamp, 5.3, 5.5, 4.26, 4.3, z, z + 2.2);
-    box(tr, slab, b.min.x, b.max.x, b.max.y, b.max.y + 0.08, cut, b.max.z);
-    for (let z = cut + 1; z < b.max.z - 1; z += 2.4) box(tr, lamp, (b.min.x + b.max.x) / 2 - 0.1, (b.min.x + b.max.x) / 2 + 0.1, b.max.y - 0.03, b.max.y, z, z + 1.4);
+    box(tr, slab, b.min.x, b.max.x, b.max.y, b.max.y + 0.08, b.min.z, b.max.z);
+    for (let z = b.min.z + 1; z < b.max.z - 1; z += 2.4) box(tr, lamp, (b.min.x + b.max.x) / 2 - 0.1, (b.min.x + b.max.x) / 2 + 0.1, b.max.y - 0.03, b.max.y, z, z + 1.4);
   `); }
