@@ -1,13 +1,13 @@
-// Rings 4 and 5 (proof v2), one continuous take, 4 beats. Real 1v1 play: the made three is released under us and we
-// follow the ball in. ONE arc: the rim centre is held at the frame centre while the lens tips down at a constant
-// 38 deg/s and the camera closes on the rim with one ease-in; it passes the rim on beat 3 looking straight down, and
+// Sports OUT ring (film/RINGS.md), one continuous take. Real 1v1 play: from behind and above the shooter the made
+// three is released and we follow the ball in. ONE arc: the rim centre is held at the frame centre while the lens
+// tips down at a constant 37 deg/s and the camera closes on the rim with one ease-in; it passes the rim looking straight down, and
 // the same fall carries on through the net into a film-only golf cup (turf patch on the floor directly under the
 // hoop), whose dark fills the lens for the last 2 frames. Yaw never changes; no roll.
 import { enterScene } from "./_sports.mjs";
 import { installRing, DARK } from "./_ring.mjs";
 export default {
   id: "r45",
-  frames: 112,
+  frames: 162,
   preroll: 0,
   setup: async (page) => { await enterScene(page, { scene: "basketball", gameId: "basketball" }); await page.evaluate(installRing); await page.evaluate((d) => { window.__dark = d; }, DARK); },
   pageSetup: async () => {
@@ -35,19 +35,22 @@ export default {
     flat(new T.CircleGeometry(1.15, 64), "#4f8f2e", 0.02); flat(new T.RingGeometry(0.75, 0.78, 64), "#6aa83a", 0.024);
     flat(new T.RingGeometry(0.3, 0.335, 48), "#e8e4d6", 0.028); flat(new T.CircleGeometry(0.3, 48), __dark, 0.03);
     g.position.set(0, 0.12, -5); __qa.scene.add(g);
-    window.__r45 = { B, fix, back, t: 0 };
+    // The players are moved off the court as we reach the rim (in frame()): the rebounder otherwise walks across the cup.
+    const { RigBatch } = await import("/src/game/world/character/CharacterRig.tsx"), rigs = new Set(), write = RigBatch.prototype.write;
+    RigBatch.prototype.write = function (...a) { rigs.add(this); return write.apply(this, a); };
+    window.__r45 = { B, fix, back, t: 0, rigs };
     await __fix.noSlowMo?.();
     console.log("[film] r45 ready seed " + seed + " tRel " + tRel.toFixed(2) + " ball " + JSON.stringify(m.map((v) => +v.toFixed(2))));
   },
   frame: (t, f) => {
-    const S = __r45, RIM = [0, 3.05, -5], TR = 1.4, A = 3.2, VR = 6.86, b = S.fix.ball;
+    const S = __r45, RIM = [0, 3.05, -5], TR = 2.27, A = 3.2, VR = 8.48, PR = 85 / 2.27, b = S.fix.ball;
     S.t = t;
     if (b.position.y > 3.2) S.up = 1;
-    if (S.up && b.position.y < 2.3) S.gone = 1; // the ball has dropped into the hole ahead of us
+    if (S.up && b.position.y < 0.45) S.gone = 1; // the ball has dropped into the hole ahead of us
     let pos, pitch;
     if (t < TR) {
       const u = TR - t, d = VR * u - 0.5 * A * u * u; // distance still to go to the rim: one ease-in
-      pitch = -(90 - 38 * u) * (Math.PI / 180);
+      pitch = -(90 - PR * u) * (Math.PI / 180);
       const D = [-S.back[0] * Math.cos(pitch), Math.sin(pitch), -S.back[2] * Math.cos(pitch)];
       pos = __fx.sub(RIM, __fx.mul(D, d));
     } else {
@@ -55,11 +58,11 @@ export default {
       pos = [RIM[0], Math.max(0.19, RIM[1] - (VR * u + 0.5 * A * u * u)), RIM[2]];
     }
     // The ball drops into the hole ahead of us: it is gone once we are on it.
-    if (Math.hypot(pos[0] - b.position.x, pos[1] - b.position.y, pos[2] - b.position.z) < 1.0 && t > 1) S.gone = 1;
     b.visible = !S.gone;
+    if (t > TR - 0.3) { const g = S.B.court; g.p.x = 13; g.r.x = -13; }
     const p = Math.max(pitch, -89.9 * (Math.PI / 180));
     const D = [-S.back[0] * Math.cos(p), Math.sin(p), -S.back[2] * Math.cos(p)];
-    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 50, near: 0.02 });
+    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.02 });
     if (f % 6 === 0) console.log("[film] r45 " + f + " " + JSON.stringify(pos.map((v) => +v.toFixed(2))) + " pitch " + ((pitch * 180) / Math.PI).toFixed(1) + " ball " + JSON.stringify(b.position.toArray().map((v) => +v.toFixed(2))) + " " + S.B.court.ball.phase);
   },
 };

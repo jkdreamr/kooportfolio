@@ -15,3 +15,4 @@ echo frames $n
 ffmpeg -y -loglevel error -framerate 30 -i v3/fr/f%06d.png -an -c:v libx264 -crf 12 -pix_fmt yuv420p -r 30 v3/sports.mp4
 ffprobe -v error -select_streams v -show_entries stream=width,height,r_frame_rate,nb_frames,pix_fmt -of csv=p=0 v3/sports.mp4
 for f in 0 1 389 390; do echo -n "$f $(ffmpeg -loglevel error -i v3/sports.mp4 -vf "select=eq(n\,$f),scale=1:1:flags=area" -frames:v 1 -f rawvideo -pix_fmt rgb24 - | xxd -p) "; done; echo
+# SEGS used: seg s5_960x540_30 0 56; seg s6_960x540_30 0 56; seg s8_960x540_30 0 56; seg s9_960x540_30 0 28; seg s7_960x540_30 0 56; seg takes/r45 0 79
