@@ -13,6 +13,6 @@ def place(fb, sb0, sb1, fin=X, fout=X, pre=0):
 place(0,5,9,fin=int(0.4*sr))
 place(4,21,33)          # crossfades into the tail of the previous part
 place(16,33,45)
-place(32,81,106,fout=int(0.5*sr))
+place(32,81,106,fin=96,fout=int(0.5*sr))
 sf.write('music_bed.wav',out,sr)
 print('len',len(out)/sr,'film end',56*BAR)
