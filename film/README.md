@@ -8,3 +8,10 @@ Rules for every session working here
 - Research goes in `film/research/<label>/` on branch `film/r-<label>` (branched from `film/premiere`).
 - No paid services, no new subscriptions, no credentials in files.
 - Nothing in the film may show a URL, QR code, browser chrome, "coming soon" or a call to action. On-screen text is "Koo" at the start and end, plus text that already exists inside the world.
+
+## Harness (`film/harness/`)
+- `clock.js`: virtual clock injected before the app. After `__film.freeze()`, `performance.now`, `Date.now` and `requestAnimationFrame` only advance when the film steps them, so every frame is exactly 1/fps of world time however long it takes to draw.
+- `runtime.js`: hides all DOM except WebGL canvases, and overrides the main camera at render time from `__film.cam`.
+- `camera.mjs`: spline camera paths (centripetal Catmull-Rom, arc-length timed, monotone easing).
+- `render.mjs`: `node film/harness/render.mjs film/shots/<shot>.mjs --w 3840 --h 2160 --fps 60 [--from --to]` against `npm run dev -- --port 5199`. PNG frames land in `film/out/` (ignored). Resumable; forces `?tier=high`.
+- Measured on the 8-core GPU-less VM (SwiftShader, high tier, hub view): about 2 s/frame at 1920x1080, about 6 s/frame at 3840x2160. Preview at `--w 960 --h 540 --fps 30`.

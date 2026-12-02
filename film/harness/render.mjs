@@ -1,0 +1,49 @@
+// Deterministic offline renderer for the real world.
+//   node film/harness/render.mjs <shot.mjs> [--w 1920 --h 1080 --fps 60 --from 0 --to N --out dir --url http://localhost:5199]
+// A shot module exports: { id, duration (s), setup?(page) (Node side, before freezing time),
+//   pageSetup? (function serialised into the page), frame: function (t, f, fps) serialised into the page; it sets
+//   window.__film.cam and any world state }, or `path` (keys for camera.mjs) instead of frame.
+// Frames are PNGs named f000000.png; finished frames are skipped, so a render can resume.
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import { cameraPath } from "./camera.mjs";
+const here = path.dirname(fileURLToPath(import.meta.url));
+const argv = process.argv.slice(2), opt = { w: 1920, h: 1080, fps: 60, url: "http://localhost:5199", settle: 6 };
+const shotFile = argv.shift();
+for (let i = 0; i < argv.length; i += 2) opt[argv[i].replace(/^--/, "")] = isNaN(+argv[i + 1]) ? argv[i + 1] : +argv[i + 1];
+const shot = (await import(pathToFileURL(path.resolve(shotFile)))).default;
+const total = Math.round(shot.duration * opt.fps), from = opt.from ?? 0, to = opt.to ?? total;
+const out = path.resolve(opt.out ?? `film/out/${shot.id}_${opt.w}x${opt.h}_${opt.fps}`);
+fs.mkdirSync(out, { recursive: true });
+const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
+const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
+const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
+page.on("pageerror", (e) => console.log("[pageerror]", e.message));
+await page.addInitScript({ path: path.join(here, "clock.js") });
+await page.addInitScript({ path: path.join(here, "runtime.js") });
+await page.goto(opt.url + (shot.route ?? "/play") + `?tier=${opt.tier ?? "high"}`, { waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => window.__qa?.gl && window.__qa?.scene && window.__qa?.game, null, { timeout: 900000 });
+if (shot.setup) await shot.setup(page, opt);
+await page.waitForFunction(() => window.__qa.gl.domElement.closest("div[style*=opacity]") ? getComputedStyle(window.__qa.gl.domElement.parentElement.parentElement).opacity === "1" || [...document.querySelectorAll("div")].some((d) => d.contains(window.__qa.gl.domElement) && d.style.opacity === "1.000") : true, null, { timeout: 300000 });
+await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up finish in real time
+await page.evaluate(() => { __film.hideUi(); __film.install(); __film.freeze(); });
+if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
+if (shot.frame) await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()})`);
+console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), shadows: __qa.gl.shadowMap.enabled }))));
+const camAt = shot.path ? cameraPath(shot.path) : null;
+const dt = 1000 / opt.fps, pre = shot.preroll ?? 30;
+// Pre-roll: run the world up to the first requested frame so resumed renders match a straight-through render.
+const start = Math.max(0, from - pre);
+const t0 = Date.now();
+for (let f = start; f < to; f++) {
+  const t = f / opt.fps, file = path.join(out, `f${String(f).padStart(6, "0")}.png`);
+  const cam = camAt ? camAt(t) : null;
+  await page.evaluate(([t, f, fps, dt, cam]) => { if (cam) __film.cam = cam; if (__film.shotFrame) __film.shotFrame(t, f, fps); __film.frame(t, f, dt); }, [t, f, opt.fps, dt, cam]);
+  if (f < from || (fs.existsSync(file) && !opt.force)) continue;
+  await page.screenshot({ path: file, type: "png" });
+  if ((f - from) % 30 === 0) console.log(`${shot.id} f${f}/${to} ${(((Date.now() - t0) / 1000) / (f - start + 1)).toFixed(2)} s/frame`);
+}
+await browser.close();
+console.log("done", out);
