@@ -13,12 +13,12 @@ export default {
   pageSetup: async function () {
     __film.hour(23);
     while (!__film.rafs.size) await new Promise((r) => setTimeout(r, 50));
-    const V = __qa.camera.position.constructor, v = new V(); let cone = null;
-    __qa.scene.traverse((o) => { if (o.isMesh && o.geometry.type === "CylinderGeometry" && v.setFromMatrixPosition(o.matrixWorld).distanceTo(new V(-7.7, 1.4, -6.88)) < 0.05) cone = o; });
-    if (!cone) throw new Error("k2: speaker cone not found");
-    const black = cone.material.clone();
+    const V = __qa.camera.position.constructor, v = new V(), near = [];
+    __qa.scene.traverse((o) => { if (o.isMesh && o.material.color && o.material.color.getHexString() !== "7d8b9a" && Math.hypot(v.setFromMatrixPosition(o.matrixWorld).x + 7.7, v.y - 1.4) < 0.1 && Math.abs(v.z + 6.8) < 0.4 && o.geometry.type !== "BoxGeometry") near.push(o); });
+    if (near.length < 1) throw new Error("k2: speaker cone not found");
+    const black = near[0].material.clone();
     black.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n#include <dithering_fragment>"); };
-    black.customProgramCacheKey = () => "film-flat-black"; cone.material = black;
+    black.customProgramCacheKey = () => "film-flat-black"; for (const o of near) o.material = black;
     __film.hooks.push(() => {
       __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
       if (__film.cam) { __film.cam.near = 0.05; __film.cam.far = 4000; }

@@ -4,9 +4,9 @@
 // The game on the board is real (played through the game's buttons); the centre stone and the hand are film-only props:
 // the stone reuses a real stone's geometry with a flat black output so black is black.
 import { enter, linted } from "./_reveal.mjs";
-const B = [-1.5, 1.66, -3], N = 84, Y1 = B[1] + 0.2, H = 7.2;
+const B = [-1.5, 1.66, -3], N = 84, Y1 = B[1] + 0.08, H = 7.3;
 const TABLE = linted("g1", Array.from({ length: N + 11 }, (_, f) => {
-  const u = Math.min(1, f / (N - 2)), y = Y1 + H * (1 - u * u);
+  const u = Math.min(1, f / (N - 5)), y = Y1 + H * (1 - u * u);
   return { pos: [B[0], y, B[2]], target: [B[0], y - 8, B[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: 50, roll: 0 };
 }));
 const room = enter("home", "go", TABLE);
@@ -63,7 +63,7 @@ export default {
     window.__hand = hand; window.__stone = stone;
     __film.hooks.push(() => {
       __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
-      if (__film.cam) { __film.cam.near = 0.02; __film.cam.far = 4000; }
+      if (__film.cam) { __film.cam.near = 0.01; __film.cam.far = 4000; }
     });
     if (window.__cam0) __film.cam = window.__cam0;
     __film.run(40);
