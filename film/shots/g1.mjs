@@ -4,18 +4,26 @@
 // beat 2 (f56), then leaves. The game on the board is real (played through the game's buttons); the centre stone and
 // the hand are film-only props.
 import { enter, linted } from "./_reveal.mjs";
-const B = [-1.5, 1.66, -3], P = 112, N = 84 + P + 24, // 24 more play inside the keyhole
+const OUT = !!process.env.FILM_OUT, B = [-1.5, 1.66, -3], P = 140, N = OUT ? 96 : 84 + P, // 24 more play inside the keyhole
    WIDE = +(process.env.FILM_WIDE || 1); // P frames of pre-roll play on the Beat Lab board (through the run-up on the Cognition monitor too)
 const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 // over the last beat the lens also closes in (ease-in only), so the black stone covers the whole frame by f P+82
 const zoom = (f) => { const u = Math.max(0, Math.min(1, (f - P - 50) / 33)); return (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360) * Math.pow(0.31, u * u)) * 180) / Math.PI; };
-const TABLE = linted("g1", Array.from({ length: N + 11 }, (_, f) => {
-  const y = B[1] + (f < P ? 6 * Math.pow(1.5, 1 - f / P) : 6 * Math.pow(0.1, (f - P) / 83));
+// pre-roll: a slow sink that speeds up over its last 36 frames to the drop's own rate, so nothing changes speed at f P
+const R1 = Math.log(10) / 83, R0 = 0.0015, RL = 36, pre = (f) => { const q = P - f; return q <= RL ? R1 * q - ((R1 - R0) * q * q) / (2 * RL) : R1 * RL - ((R1 - R0) * RL) / 2 + R0 * (q - RL); };
+// FILM_OUT: the same room seen back along the keyhole pull-back's own lens direction (e1.mjs: 33 deg round, 42 deg down),
+// drawing back off the centre stone from where it covers the lens: the view behind the keyhole, rendered, for _v5.py
+const AZ = 0.58, EL = 0.73, dirO = [Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL)], ST = [-1.5, 1.54, -3];
+const TABLE = linted(OUT ? "g1o" : "g1", Array.from({ length: N + 11 }, (_, f) => {
+  if (OUT) { const w = 0.3 * Math.exp(3.3 * (1 - Math.exp(-f / 25))); let d = w / 1.121, fov = 35;
+    if (d < 1.2) { fov = (Math.atan((w / 2.4) * (9 / 16)) * 360) / Math.PI; d = 1.2; }
+    return { pos: ST.map((v, i) => v + dirO[i] * d), target: ST, fov, roll: 0 }; }
+  const y = B[1] + (f < P ? 6 * Math.exp(pre(f)) : 6 * Math.pow(0.1, (f - P) / 83));
   return { pos: [B[0], y, B[2]], target: [B[0], y - 8, B[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: zoom(f), roll: 0 };
 }));
 const room = enter("home", "go", TABLE);
 export default {
-  id: WIDE > 1 ? "g1_w" : "g1",
+  id: OUT ? "g1o" : WIDE > 1 ? "g1_w" : "g1",
   frames: N,
   setup: async (page) => {
     await room(page);
@@ -73,13 +81,14 @@ export default {
     __film.run(40);
   },
   frame: function (t) {
-    const f0 = Math.round(t * 60), c = window.__table[f0], f = Math.max(0, f0 - 112);
+    const f0 = Math.round(t * 60), c = window.__table[f0], f = Math.max(0, f0 - 140);
+    if (c.quat == null) { window.__hand.visible = false; window.__stone.position.set(-1.5, 1.54, -3); for (const o of window.__shell) o.visible = false; __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 }; return; }
     __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
     const L = 56, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
     // the hand slides in from the bottom edge over the whole first beat and a half, easing to rest on the point, and
     // draws back the same way, starting from rest: it never crosses the frame edge fast
     const u = Math.min(1, f / L), a = (1 - u) * (1 - u), o = Math.max(0, Math.min(1, (f - L) / 28)), out = o * o;
-    const sx = -1.5, sy = 1.54 + 0.9 * a, sz = -3 + 3 * a + 2 * Math.max(0, 1 - f0 / 112); // further off during the pre-roll, when the lens is higher
+    const sx = -1.5, sy = 1.54 + 0.9 * a, sz = -3 + 3 * a + 2 * Math.max(0, 1 - f0 / 140); // further off during the pre-roll, when the lens is higher
     window.__stone.position.set(sx, f < L ? sy : 1.54, f < L ? sz : -3);
     window.__hand.position.set(sx, (f < L ? sy : 1.54) + 0.3 * out, (f < L ? sz : -3) + 2.5 * out);
   },

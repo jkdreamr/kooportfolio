@@ -4,14 +4,14 @@
 // the board (see _v5.py). Game set-up, beat lock and the pad-glow fix are r3a's.
 import { enter, linted } from "./_reveal.mjs";
 export const SCREEN = { c: [0, 2.31, -6.13], w: 1.4222, h: 0.8 }; // 16:9 area of the board's dark panel (0.8 m high)
-const P = 56, N = 56 + P, D1 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), Z0 = 2.2, WIDE = +(process.env.FILM_WIDE || 1); // P frames of run-up play on a Cognition monitor
+const X = 28, P = 56 + X, N = 56 + P, D1 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), Z0 = 2.2, WIDE = +(process.env.FILM_WIDE || 1); // P frames of run-up play on a Cognition monitor
 const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 // the push carries on at the run-up's speed and eases down onto the board, so the board grows at a steady rate (about
 // 4 % a frame at the end, close to the Go drop's own rate) instead of bursting to full frame in the last two frames
 const push = (u) => { const a = Z0, b = SCREEN.c[2] + D1, m0 = b - a, m1 = -0.04 * D1 * 54, u2 = u * u, u3 = u2 * u;
   return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b + (u3 - u2) * m1; };
 export const TABLE = linted("b3", Array.from({ length: N + 11 }, (_, f) => {
-  const z = f < P ? Z0 + 2.2 * (1 - Math.pow(f / P, 3.52)) : push((f - P) / 54);
+  const z = f < X ? Z0 + 2.2 + 0.2 * Math.pow(1 - f / X, 2) : f < P ? Z0 + 2.2 * (1 - Math.pow((f - X) / 56, 3.52)) : push((f - P) / 54); // X frames of slow drift first: one more beat on the monitor
   return { pos: [0, SCREEN.c[1], z], target: [0, SCREEN.c[1], z - 8], fov: FOV, roll: 0 };
 }));
 const room = enter("home", "music", TABLE);
@@ -46,7 +46,8 @@ export default {
     __film.run(40);
   },
   // The player's flow pad, tapped on each beat through the QA handle.
-  frame: function (t, f, fps) {
+  frame: function (t0, f, fps) {
+    const t = t0 - 28 / 60 + 335 / 12 / 60; // one beat of run-up added in front
     const q = __qa.games.music, film = 335 / 12 / 60; // seconds per film beat
     if (!window.__r3go) { window.__r3go = true; q.act("start"); if (q.state().phase !== "playing") throw new Error("Beat Lab did not start"); }
     // The world steps 1 / fps after this and is then drawn, so put the take clock one step before this frame's beat time.
@@ -55,7 +56,7 @@ export default {
     const n = Math.floor(t / film + 1e-6);
     if (n !== window.__r3beat) { window.__r3beat = n; q.act("tap"); }
     __padGlow(t / film);
-    const c = window.__table[Math.round(t * 60)];
+    const c = window.__table[Math.round(t0 * 60)];
     __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };
   },
 };

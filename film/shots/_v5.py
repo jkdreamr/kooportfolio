@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Reveal v5: film/out/v3/reveal.mp4 (391 f, 960x540, 30 fps) from the 30-fps preview frames. POPUP.md #11 IN, #12, #13.
-  t1 56  typed sheet fills the frame, letters hammer on, pull back to the typewriter
-  c2 42  the Writing shot carries on, on a Cognition monitor; one arc out and across to the next monitor, the Beat Lab run-up on it
+  c2 98  opens on the moon's cream filling the frame; straight back: it is the picture on a Cognition monitor, and it is
+         the typewriter sheet: letters hammer on, the picture pulls back to the typewriter; then one arc across to the
+         next monitor, the Beat Lab run-up on it
   b3 28  that monitor's picture is now the frame: Beat Lab, push into the display board; the Go room is on it
-  g1 42  the board's picture is now the frame: plumb drop on the Go board
-  e1 223 from the stone's black: the lit Go room behind the keyhole, receding; out to three islands; dusk spreads outward from Home and the paper closes in from the frame edges as travelling waves, then the fold (popup.mjs)
+  g1 42  the board's picture is now the frame: plumb drop on the Go board, the stone covers the lens
+  e1 223 the lens draws back off the stone (g1o, the Go room rendered along the pull-back's own direction) seen through
+         the keyhole of the Home door; out to three islands, at dusk throughout (the hour changes while the stone
+         covers the lens); the paper closes in from the frame edges, then the fold (popup.mjs), still folding on the last frame
 Film-only work done here, on the flat picture: the screens' contents (axis-aligned insets placed from the camera tables),
-the hairline captions (site text only), and Stanford/Korea laid over the Home pass."""
+the hairline captions (site text only), Stanford/Korea laid over the Home pass, the Go room cut into the keyhole."""
 import glob, json, math, os, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy import ndimage
@@ -76,36 +79,34 @@ def e1_frame(k, var=""):
         im = comp * ink + np.minimum(im, A) * (1 - ink) if ink < 1 else comp
     return im
 
-ROOM = Image.open(f"{OUT}/stills/goroom.png").convert("RGB")
 CS = T["c2_screen"]; CS2 = T["c2_screen2"]; BS = T["b3_screen"]
-def screen(sid, k):
-    """a shot's frame k as the picture on a 2.39 x 0.99 m monitor: the shot itself full height, its 3x-wide pass at the sides"""
-    cw = 540 * CS["w"] / CS["h"]
-    scr = img(sid + "_w", k).crop((480 - cw / 6, 270 - 90, 480 + cw / 6, 270 + 90)).resize((round(cw), 540), Image.BICUBIC)
-    sharp = img(sid, k)
-    if sid == "b3": sharp = inset(sharp, img("g1", k), T["b3"][2 * k], BS["c"], BS["w"], BS["h"])  # the Go room is already on the Beat Lab board
-    scr.paste(sharp, ((scr.width - 960) // 2, 0)); return scr
 i = 0; cuts = []
 def put(im):
     global i
     (im if isinstance(im, Image.Image) else Image.fromarray(np.clip(im, 0, 255).round().astype(np.uint8))).save(f"{tmp}/{i:06d}.png"); i += 1
+def b3pic(k): return inset(img("b3", k), img("g1", k), T["b3"][2 * k], BS["c"], BS["w"], BS["h"])  # the Go room is on the Beat Lab board throughout
+def screen(sid, k):
+    """a shot's frame k as the picture on a 2.39 x 0.99 m monitor: the shot itself full height, its 3x-wide pass at the sides"""
+    cw = 540 * CS["w"] / CS["h"]
+    scr = img(sid + "_w", k).crop((480 - cw / 6, 270 - 90, 480 + cw / 6, 270 + 90)).resize((round(cw), 540), Image.BICUBIC)
+    scr.paste(b3pic(k) if sid == "b3" else img(sid, k), ((scr.width - 960) // 2, 0)); return scr
+def on_screen(cam, sc, x, y):
+    """where pixel (x, y) of a shot's frame lands when that frame is the picture on monitor sc"""
+    x0, y0 = project(cam, [sc["c"][0] - sc["w"] / 2, sc["c"][1] + sc["h"] / 2, sc["c"][2]]); x1, y1 = project(cam, [sc["c"][0] + sc["w"] / 2, sc["c"][1] - sc["h"] / 2, sc["c"][2]])
+    cw = 540 * sc["w"] / sc["h"]; return x0 + (x + (cw - 960) / 2) / cw * (x1 - x0), y0 + y / 540 * (y1 - y0)
 # Captions only where there is time to read them: a short one, at least a second, never across a join.
-for k in range(56):
-    cam = T["t1"][2 * k]; S = cam["target"]
-    put(caption(img("t1", k), fade(k, 22, 54), project(cam, [S[0] + 0.75, S[1] + 0.1, S[2]]), (470, 40), "Essay folder", "", True))
-cuts.append(i)  # the frame becomes a monitor: the Writing shot carries on, on the screen
-for k in range(42):
-    cam = T["c2"][2 * k]
-    im = inset(img("c2", k), screen("t1", 56 + k), cam, CS["c"], CS["w"], CS["h"])
-    put(inset(im, screen("b3", max(0, k - 14)), cam, CS2["c"], CS["w"], CS["h"]))
+for k in range(98):
+    cam = T["c2"][2 * k]; tc = T["t1"][2 * k]; S = tc["target"]
+    im = inset(img("c2", k), screen("t1", k), cam, CS["c"], CS["w"], CS["h"])
+    im = inset(im, screen("b3", max(0, k - 56)), cam, CS2["c"], CS["w"], CS["h"])
+    ax, ay = on_screen(cam, CS, *project(tc, [S[0] + 0.75, S[1] + 0.1, S[2]]))
+    put(caption(im, fade(k, 24, 58), (ax, ay), (ax + 40, ay - 60), "Essay folder", "", True))
 cuts.append(i)  # the second monitor's picture becomes the frame: the Beat Lab run-up carries on
-for k in range(28):
-    put(inset(img("b3", 28 + k), img("g1", 28 + k), T["b3"][56 + 2 * k], BS["c"], BS["w"], BS["h"]))
+for k in range(42, 70): put(b3pic(k))
 cuts.append(i)  # the board's picture becomes the frame: the Go drop carries on
-for k in range(56, 98):
-    put(caption(img("g1", k), fade(k, 58, 92), (585, 235), (640, 150), "Go", "Josh plays Go.", True))
-cuts.append(i)  # the black stone covers the lens; that black is the inside of the keyhole, the lit Go room behind it for 9 frames
-STONE = arr(img("g1", 97))[270, 480]  # the stone's black as it covers the lens
+for k in range(70, 112):
+    put(caption(img("g1", k), fade(k, 72, 106), (585, 235), (640, 150), "Go", "Josh plays Go.", True))
+cuts.append(i)  # the black stone covers the lens; the lens draws back off it, and that view is behind the keyhole of the Home door
 yy, xx = np.mgrid[0:H, 0:W]
 def e1_cam(k):
     u = 2 * k / 445; w = 0.012 * (560 / 0.012) ** (0.25 * u + 0.75 * (1 - (1 - u) ** 3)); K0, C = np.array([-10.4255, 1.586, -7.7245]), np.array([0, -14, -16.0])
@@ -117,35 +118,25 @@ def reach(k, pts):
     """distance of every pixel from the nearest of the islands, in ground metres (the lens looks down 42 degrees)"""
     cam = e1_cam(k); m = 2 * np.linalg.norm(cam["pos"] - cam["target"]) * math.tan(math.radians(17.5)) / H
     return np.min([np.hypot(xx - x, (yy - y) / math.sin(0.73)) * m for x, y in (project(cam, p) for p in pts)], axis=0)
+NKEY = len(glob.glob(f"{OUT}/e1_key_960x540_30/*.png"))
 for k in range(223):
     im = e1_frame(k)
-    if 182 <= k < 190:    # dusk spreads outward from Home, a ring further each frame; what it has passed is in dusk
-        far = reach(k, ISLES[:1]); im = np.where((far < far.max() * (k - 181) / 8)[..., None], im, e1_frame(k, "L"))
-    elif 190 <= k < 203:  # the paper closes in from the frame edges to the islands' shores; then the fold carries on inwards (e1.mjs)
+    if 190 <= k < 203:  # the paper closes in from the frame edges to the islands' shores; then the fold carries on inwards (e1.mjs)
         far = reach(k, ISLES); edge = 75 + (far.max() - 75) * (1 - (k - 189) / 13)
-        im = np.where((far > edge)[..., None], im if k >= 196 else e1_frame(k, "E"), e1_frame(k, "L"))
-    if k < 19:  # the lens draws back off the stone: the stone shrinks onto its point, the lit room around it recedes down the keyhole's dark bore
-        hole = np.abs(arr(img("e1_key", k)) - arr(img("e1", k))).max(axis=2) > 40
-        w = 2600 * 0.74 ** k; h = w * 9 / 16; q = 0.66 ** k
-        if hole.any():
-            ys, xs = np.nonzero(hole); cx, cy = xs.mean(), ys.mean()
-            x0, y0 = cx - w / 2, cy - h / 2; sc = ROOM.width / w
-            lay = arr(ROOM.transform((W, H), Image.AFFINE, (sc, 0, -x0 * sc, 0, sc, -y0 * sc), Image.BICUBIC))
-            rad = np.hypot((xx - cx) / (w / 2), (yy - cy) / (h / 2))
-            a = np.clip((1 - rad) / 0.45, 0, 1); a = a * a * (3 - 2 * a) * hole  # lit middle falling off into the dark of the bore
-            bx, by = cx, cy  # the centre point of the board in the room picture
-            sx, sy, R = bx + (480 - bx) * q, by + (270 - by) * q, max(760 * q, 0.017 * w)
-            st = np.clip(R - np.hypot(xx - sx, (yy - sy) / (0.4 + 0.6 * q)) + 0.5, 0, 1)
-            lay = lay * (1 - st[..., None]) + STONE * st[..., None]
-            im = im * (1 - a[..., None]) + lay * a[..., None]
+        im = np.where((far > edge)[..., None], im if k >= 196 else e1_frame(k, "E"), e1_frame(k, "L") if k >= 196 else im)
+    if k < min(NKEY, 44):  # behind the keyhole: the Go room, rendered along this same lens direction, drawing back off the stone
+        hole = (np.abs(arr(img("e1_key", k)) - arr(img("e1", k))).max(axis=2) > 40).astype(np.uint8) * 255
+        a = np.asarray(Image.fromarray(hole).filter(ImageFilter.GaussianBlur(0.7))).astype(float)[..., None] / 255
+        im = im * (1 - a) + arr(img("g1o", k + 2)) * a
     put(im)
 assert i == 391, i
 print("cuts at", cuts)
 subprocess.check_call(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", f"{tmp}/%06d.png", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-an", f"{OUT}/v3/reveal.mp4"])
-# the joins: 3 frames either side of each, one row per join
-strip = Image.new("RGB", (6 * 320 + 5 * 4, len(cuts) * 180 + (len(cuts) - 1) * 4), (255, 255, 255))
-for r, c in enumerate(cuts):
-    for j in range(6):
-        t = Image.open(f"{tmp}/{c - 3 + j:06d}.png").resize((320, 180), Image.LANCZOS)
-        ImageDraw.Draw(t).text((6, 4), str(c - 3 + j), fill=(255, 60, 60)); strip.paste(t, (j * 324, r * 184))
+# the joins: every frame from 6 before to 6 after each, one row per join (first row: the opening, frames 0-12)
+rows = [6] + cuts
+strip = Image.new("RGB", (13 * 240 + 12 * 3, len(rows) * 135 + (len(rows) - 1) * 4), (255, 255, 255))
+for r, c in enumerate(rows):
+    for j in range(13):
+        t = Image.open(f"{tmp}/{c - 6 + j:06d}.png").resize((240, 135), Image.LANCZOS)
+        ImageDraw.Draw(t).text((5, 3), str(c - 6 + j), fill=(255, 60, 60)); strip.paste(t, (j * 243, r * 139))
 strip.save(f"{OUT}/v3/reveal_joins.png")

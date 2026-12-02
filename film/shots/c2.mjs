@@ -3,11 +3,16 @@
 // that one fills the frame, at rest again. The assembly lays the Writing shot on the first
 // screen and the Beat Lab run-up on the second (see _v5.py).
 import { enter, hideAvatar, linted, tableFrame } from "./_reveal.mjs";
+// the picture area is the monitor less a 5 cm bezel all round (PIC in _tables.mjs)
 export const SCREEN = { c: [-0.05, 2.38, 10.88], w: 2.39, h: 0.99 }, SCREEN2 = { c: [-4.15, 2.38, 10.88], w: 2.39, h: 0.99 };
-const N = 84, D0 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const N = 196, BEZEL = 0.05, D0 = (SCREEN.h - 2 * BEZEL) / 2 / Math.tan((50 * Math.PI) / 360), ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// Frame 0: the first monitor's picture (the moon's cream, which is the typewriter sheet) fills the frame. Straight back,
+// already moving: the bezel is in on all four sides within 6 preview frames, then a slow drift while the sheet is typed
+// on the screen; from f96 one arc across to the second monitor, ending (f194) at rest where it fills the frame.
 export const TABLE = linted("c2", Array.from({ length: N + 11 }, (_, f) => {
-  const s = Math.min(1, f / 82), g = 1.2 * 16 * s * s * (1 - s) * (1 - s); // at rest on each screen, so the picture on it carries the move across the join
-  const p = [SCREEN.c[0] + (SCREEN2.c[0] - SCREEN.c[0]) * ss(s), SCREEN.c[1], SCREEN.c[2] + D0 * Math.exp(g)];
+  const s = ss((Math.min(f, 194) - 96) / 98), pull = 0.56 * (1 - Math.exp(-f / 5.6)) + 0.1 * Math.min(1, f / 194);
+  const g = pull * (1 - ss(s)) + 0.75 * 16 * s * s * (1 - s) * (1 - s);
+  const p = [SCREEN.c[0] + (SCREEN2.c[0] - SCREEN.c[0]) * s, SCREEN.c[1], SCREEN.c[2] + D0 * Math.exp(g)];
   return { pos: p, target: [p[0], p[1], p[2] - 8], fov: 50, roll: 0 };
 }));
 export default { id: "c2", frames: N, setup: enter("korea", "cognition", TABLE), pageSetup: hideAvatar, frame: tableFrame };
