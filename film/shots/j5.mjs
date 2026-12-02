@@ -1,16 +1,20 @@
-// j5: Line 5, Plaza station. The train runs in behind the platform screen doors, stops, and the doors open.
-// subway.ts: 5 s approach, 0.8 s doors. The cycle is set to phase 1.85 s before the warm-up (0.75 s), so frame 0
-// is at 2.6 s: the train stops 2.4 s into the shot and the doors are fully open at 3.2 s of 3.72 s.
-import { koreaNight } from "./_korea_night.mjs";
-export default koreaNight({
+// j5: down the platform stair as the Line 5 train pulls in beside it, along the screen doors,
+// and in through a door as it opens. [Giga Berlin 43-45]
+import { koreaFlight } from "./_korea_night.mjs";
+
+const PHASE0 = Number(process.env.J5_PHASE ?? 1.6); // set 0.75 s (the warm-up) before frame 0. train's phase at frame 0: it stops and the doors start at 5.0, open at 5.8
+export default koreaFlight({
   id: "j5",
   frames: 223,
-  a: { pos: [1.6, 1.5, -8.6], target: [5.6, 1.2, -11.6], fov: 50 },
-  b: { pos: [2.6, 1.45, -9.6], target: [5.8, 1.2, -11.5], fov: 50 },
+  points: [
+    { p: [3.3, 4.75, 3.2], t: 0 }, { p: [3.3, 3.1, -1.6], t: 0.75 }, { p: [3.5, 1.65, -5.2], t: 1.4 }, { p: [4.1, 1.5, -8.6], t: 2.3 },
+    { p: [4.45, 1.45, -10.6], t: 3.0 }, { p: [5.2, 1.42, -11.3], t: 3.4 }, { p: [6.5, 1.4, -11.45], t: 3.72 }, { p: [7.1, 1.4, -11.5] },
+  ],
+  flight: { ahead: 2.2, fov: 70, bank: 0.05 },
   async prep(page) {
     await page.evaluate(() => __film.go("subway"));
     await page.waitForFunction(() => window.__qa?.subway && __qa.scene.getObjectByName("subway-station"), null, { timeout: 600000 });
     await page.waitForTimeout(12000);
   },
-  tick: function (t, f) { if (f === -1) { __qa.subway.goto(-4, -6); __qa.subway.phase(1.85); } },
+  tick: new Function("t", "f", `if (f === -1) { __qa.subway.goto(-6, 13); __qa.subway.phase(${PHASE0}); }`),
 });

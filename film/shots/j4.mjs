@@ -1,10 +1,14 @@
-// j4: King Sejong plaza at night. Lamps lit, the pigeons by the statue burst up as the camera pushes in.
-// The flock lifts when the walker comes within 3 units (KoreaPlaza.tsx); the (hidden) avatar is moved there at 0.2 s.
-import { koreaNight } from "./_korea_night.mjs";
-export default koreaNight({
+// j4: slam into neon night. Head-height run west across the Sejong plaza: threads the two granite
+// planters, the statue flock bursts on the right, banks left round the statue's front, out past a lamp.
+// [Zelda 2:47]
+import { koreaFlight } from "./_korea_night.mjs";
+
+export default koreaFlight({
   id: "j4",
   frames: 112,
-  a: { pos: [-15.2, 0.7, 3.4], target: [-17.2, 3.2, -3.5], fov: 50 },
-  b: { pos: [-15.9, 0.9, 2.2], target: [-17.2, 3.5, -3.5], fov: 50 },
-  tick: function (t) { if (t >= 0.1) __film.teleport(-12.5, -8.6); },
+  points: [[-5.9, 1.6, -4.6], [-9.3, 1.55, -4.65], [-12.4, 1.5, -5.8], [-15.9, 1.5, -1.6], [-18.6, 1.6, 1.7], [-22.4, 1.6, 1.2], [-25.6, 1.7, -1.6]],
+  flight: { ahead: 5, fov: 68, maxRoll: 0.2, pitch: 0.05 },
+  // The real flock lifts when the walker comes within 3 m. The hidden avatar is put on its far side, out of
+  // reach of the "Scatter" prop so no prompt opens (prompts stalled the software GPU).
+  tick: function (t, f, fps, k) { if (t >= 0 && !k.state.sent) { k.state.sent = true; __film.teleport(-13.6, -9.2); } },
 });
