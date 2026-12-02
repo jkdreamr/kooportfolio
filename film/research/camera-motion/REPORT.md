@@ -92,7 +92,7 @@ GTA VI 0:05.0-0:06.5 (camera slides along a razor-wire fence). On two stills 1.0
 | 13 | 0:29.1-0:30.5 | 1.4 | locked | - | -0 / 0 | +1 / 16 | +1 | 0 / 0 | level | still | 31 | hard cut | 100% |
 | 14 | 0:30.5-0:31.5 | 1.0 | lateral track right | right+out | +14 / 62 | -0 / 5 | -12 | 0 / 0 | level | ease-in+ease-out | 115 | hard cut | 100% |
 | 15 | 0:31.5-0:32.6 | 1.1 | lateral track right | right+out | +15 / 91 | -3 / 5 | -16 | 0 / 0 | 19, 9 | ease-in+ends fast | 110 | hard cut | 100% |
-| 16 | 0:32.6-0:36.8 | 4.1 | whip pan with passing truck | left+up+in | -4 / 173 | +6 / 56 | +18 | 1 / 1 | 36, 40 | ease-in+ease-out | 296 (wheel fills frame at the end) | hard cut | 100% |
+| 16 | 0:32.6-0:36.8 | 4.1 | whip pan with passing truck; contains a wheel-wipe cut at 0:34.85 that the detector did not split, so numbers span both sides | left+up+in | -4 / 173 | +6 / 56 | +18 | 1 / 1 | 36, 40 | ease-in+ease-out | 296 (wheel fills frame at the end) | hard cut | 100% |
 | 17 | 0:36.8-0:39.4 | 2.6 | pull (mixed) | right+up+out | +7 / 121 | +3 / 15 | -21 | 0 / 0 | 32, 19 | starts fast | 211 | hard cut | 100% |
 | 18 | 0:39.4-0:40.6 | 1.3 | lateral track left | left+in | -30 / 47 | -2 / 13 | +25 | 0 / 0 | level | ease-out | 123 | hard cut | 100% |
 | 19 | 0:40.6-0:41.4 | 0.8 | lateral track left | left | -11 / 34 | -2 / 35 | -3 | 1 / 0 | level | constant | 112 | hard cut | 100% |
@@ -194,7 +194,7 @@ GTA VI 0:05.0-0:06.5 (camera slides along a razor-wire fence). On two stills 1.0
 | 7 | 0:08.7-0:10.8 | 2.1 | lateral track right (mixed) | right+in | +4 / 53 | +0 / 50 | +6 | 0 / 0 | 27, 7 | still | 164 | hard cut | 100% |
 | 8 | 0:10.8-0:11.3 | 0.5 | whip pan off the jump | in | +0 / 27 | +2 / 11 | +7 | 0 / 0 | level | starts fast+ease-out | 33 | whip pan | 100% |
 | 9 | 0:11.3-0:13.3 | 2.0 | straight push | in | +0 / 47 | +2 / 6 | +14 | 0 / 0 | level | starts fast | 142 | hard cut | 100% |
-| 10 | 0:13.3-0:16.0 | 2.7 | follow bikes down the stairs, banking | left+down+in | -44 / 73 | -39 / 81 | +14 | 0 / 0 | 39, 45 | ease-out | 147 (riders within 2 m) | hard cut | 100% |
+| 10 | 0:13.3-0:16.0 | 2.7 | follow bikes down the stairs, banking | left+down+in | -44 / 73 | -39 / 81 | +14 | 0 / 0 | 39, 45 | ease-out | 147 (riders close to the lens) | hard cut | 100% |
 | 11 | 0:16.0-0:18.0 | 2.0 | locked | - | -0 / 1 | +0 / 0 | -0 | 0 / 0 | level | still | 121 | object wipe (rider body crosses lens) | 100% |
 | 12 | 0:18.0-0:19.3 | 1.3 | straight push | - | -0 / 11 | +0 / 9 | +0 | 0 / 0 | 30, 5 | still | 126 | hard cut | 100% |
 | 13 | 0:19.3-0:22.1 | 2.9 | locked | - | +0 / 0 | -0 / 8 | -0 | 0 / 0 | 11, 3 | still | 40 | hard cut | 100% |
@@ -227,7 +227,7 @@ Population: 123 detected segments (120 measurable), 67 with a moving camera; 59 
 | 10 | Speed shape | **No ease-in and no ease-out inside the film.** Enter a shot at 50% or more of its cruise speed and leave at 50% or more. Constant is the commonest single shape | 35 of 59 are already moving on frame 1 and 35 of 59 are still moving on the last frame; constant 17, starts/ends fast 15, any easing 22 |
 | 11 | Ease only at the two ends of the film | Ease-in over 1 s on the first shot, ease-out on the last | Zelda 0:03.2 and Evil Genius 2 0:00.3 ease in from black; Evil Genius 2 0:33.0-0:47.2 eases out to a stop |
 | 12 | Something close | In half of all moving shots the fastest tenth of the picture moves at **110 %w/s or more**; aim for 100 to 180. That is 5 to 10 times the whole-frame pan | near median 110, p75 145, p90 177 |
-| 13 | Cuts | Hard cut by default (88 of 110 cuts). A wipe is one object covering 90% or more of the frame for 2 to 5 frames at 30 fps while the camera keeps the same heading and speed | Evil Genius 2 leaf 0:08.5, hull 0:11.5, glass 0:19.05; Forza wheel 0:34.9; Riders body 0:16.0; 10 Ratchet portal flashes |
+| 13 | Cuts | Hard cut by default (88 of 110 cuts). A wipe is one object covering 90% or more of the frame for 2 to 5 frames at 30 fps while the camera keeps the same heading and speed | Evil Genius 2 leaf 0:08.5, hull 0:11.5, glass 0:19.05; Forza wheel 0:34.85; Riders body 0:16.0; 10 Ratchet portal flashes |
 | 14 | Tilt | Sustained under 25 %h/s; a crane move 25 to 56 %h/s one way; a fall or jump may peak at 110 to 130 | GTA 0:10.9 (+25), Mario 0:36.3 (+56), Flight Simulator 0:40.6 (-18) |
 
 ### Typical move by shot length
@@ -272,7 +272,7 @@ One reference per shot in `film/timeline.mjs`. Numbers are from the tables above
 | j2 | GTA VI 0:10.9-0:17.3 | tilt +25 / 110 (starts fast), zoom +14, pan 0 / 6, level, 0 reversals | over water, pitch up once to reveal the land |
 | j3 | Riders Republic 0:26.2-0:28.0 | track left -14 / 15 constant, zoom +11, level, 0 reversals | skim with constant drift one way |
 | j4 | Ratchet 1:12.9-1:17.6 | zoom +16, pan 0 / 12, tilt peak 80, 1 pan reversal, roll 8 deg, starts fast | slam in at speed out of the flash, straight |
-| j5 | Forza 0:31.5-0:32.6 | track right +15 / 91, ends fast (tail 64 %w/s), roll 9 deg, near 110 | alongside the vehicle, accelerate out |
+| j5 | Forza 0:31.5-0:32.6 | track right +15 / 91, ends fast, roll 9 deg, near 110 | alongside the vehicle, accelerate out |
 | j6 | Riders Republic 0:23.4-0:26.2 | zoom +30, tilt +6 / 129, pan 0 / 18, starts fast, near 164 | low skim then one climb |
 | x1 | Ratchet 1:20.0-1:25.9 | zoom +29, pan +1 / 25, 1 reversal in 6 s, near 143 | same heading and speed into the tear |
 | x2 | Ratchet 1:25.9-1:27.7 | through the rift: zoom +10, pan 0 / 1, tilt 1 / 4, level | the tear crossing is the calmest frame: no pan, no roll |
