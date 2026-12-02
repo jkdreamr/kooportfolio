@@ -12,8 +12,9 @@ export default {
     // Hold the ride at the start of the shot while assets settle in real time.
     await page.evaluate(() => { window.__kdHold = setInterval(() => { if (__qa.journey?.phase === "ride") __qa.journey.seek = 0.1; }, 100); });
   },
-  pageSetup: function () {
+  pageSetup: async function () {
     clearInterval(window.__kdHold);
+    await __kd.ready();
     // The journey glides the sky hour toward Seoul's; hold the late-afternoon light for the whole shot.
     Object.defineProperty(__qa.daylightClock, "hour", { get: () => 17, set() {}, configurable: true });
     __kd.hide("player-location-arrow");

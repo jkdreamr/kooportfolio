@@ -6,8 +6,8 @@ export default {
   id: "j2",
   frames: 223,
   setup: enterKorea,
-  pageSetup: function () {
-    __kd.dusk({ pos: [82, 4, 132], target: [-20, 18, -20], fov: 30, near: 1 });
+  pageSetup: async function () {
+    await __kd.dusk({ pos: [82, 4, 132], target: [-20, 18, -20], fov: 30, near: 1 });
   },
   frame: function (t) {
     const { glide, bez, lerp3 } = __kd, w = glide(t / (223 / 60));
