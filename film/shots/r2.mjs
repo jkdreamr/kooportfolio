@@ -1,6 +1,5 @@
-// r2 (112 f) [Mario 0:31.9-0:36.3: zoom +21 %/s constant, pan +2 %w/s]: Writing room (Home). A straight constant
-// push, left to right, at the writing desk (x -3.5..3.5, z -5.6..-2.4, things on it up to 2.2 m), arriving low over
-// its typewriter's front key rows with the desk lamp on the left. No roll; the lens looks along the travel.
-import { enter, hideAvatar, flight, tableFrame } from "./_reveal.mjs";
-const TABLE = flight("r2", 112, [[-10, 2.75, -3.2], [-0.5, 2.62, -3.3]], { fov: 50, pitch: 12 });
+// r2 (112 f, 4 beats): relay push, station 2. Writing room (Home): down the room's centre line straight at the page in
+// the typewriter (1.55 m wide, at [0, 2.53, -4.42]) from 3.0 to 4.2 m/s, ending over the keys with the page at 60%.
+import { enter, hideAvatar, relay, tableFrame } from "./_reveal.mjs";
+const TABLE = relay("r2", 112, [0, 2.53, -4.32], 1.55, 3.0, 4.2);
 export default { id: "r2", frames: 112, setup: enter("home", "writing", TABLE), pageSetup: hideAvatar, frame: tableFrame };

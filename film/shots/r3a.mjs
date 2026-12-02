@@ -1,18 +1,15 @@
-// r3 (111 f) [Forza 0:39.4-0:40.6: track -30 %w/s, zoom +25 %/s, level, near 123]: Beat Lab (Home), the real game
-// running (Cloud Trap). The ball sits over pad n (x = -3.3, -1.1, 1.1, 3.3 at z = -2) during beat n and lands on each
-// beat. One fast diagonal across the pads: the lens faces the pad row and holds that heading while the camera tracks
-// left to right at the ball's own pace (one pad, 2.2 m, a beat) and closes in, so the ball stays near the middle of
-// frame. The track runs right, not left like the reference, to keep the sequence's screen direction.
+// r3a (56 f, 2 beats; first half of r3): relay push, station 3. Beat Lab (Home), the real game running (Cloud Trap).
+// Straight at the second pad (1.9 m wide, at [-1.1, 0.85, -2]) from 4.2 to 5.4 m/s (it starts just inside the room divider at z 6). The ball lands on pad 1 on the
+// first frame and on the pad the lens is aimed at on beat 2; the cut is the frame where that pad fills 60%.
 // Film-only fixes (see _fixes.mjs): the pads flash on each landing and the ball touches the pad.
 // The game's beat is 28.125 frames and the film's is 335/12 = 27.92, so each frame the take clock is nudged forward
 // through the game's own QA seek to keep every landing on the film's beat.
-import { enter, track } from "./_reveal.mjs";
-const BEAT = 335 / 12, beats = 111 / BEAT;
-const TABLE = track("r3", 111, [-4.4, 2.0, 4.4], [-4.4 + 2.2 * beats, 2.0, 2.2], { yaw: 0, pitch: 7, fov: 60 });
+import { enter, relay } from "./_reveal.mjs";
+const TABLE = relay("r3a", 56, [-1.1, 1.3, -1.05], 1.9, 4.2, 5.4);
 const room = enter("home", "music", TABLE);
 export default {
-  id: "r3",
-  frames: 111,
+  id: "r3a",
+  frames: 56,
   // Start a take through the QA handle (the only way into the game's sheet), stop it, pick the beat on the game's own
   // sheet, and leave it ready.
   setup: async (page) => {

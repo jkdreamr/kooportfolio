@@ -12,13 +12,13 @@ export const enter = (world, scene, table, hour = HOUR) => async (page) => {
   await page.waitForFunction((w) => __film.G().world === w && __film.G().scene === "hub", world, { timeout: 600000 });
   await page.waitForTimeout(world === "home" ? 4000 : 25000);
   // The warm-up frames after the freeze are drawn from the shot's first camera, so nothing compiles or loads on frame 0.
-  await page.evaluate((c) => { window.__cam0 = c; }, { pos: cam0.pos, target: cam0.target, fov: cam0.fov, roll: 0 });
+  await page.evaluate((c) => { window.__cam0 = c; }, { pos: cam0.pos, target: cam0.target, quat: cam0.quat, fov: cam0.fov, roll: 0 });
   await page.evaluate(installFixes);
   if (!scene) { if (world === "home") await page.evaluate(() => __brassKnob()); return; }
   await page.evaluate((s) => __film.go(s), scene);
   await page.waitForFunction(([w, s]) => __film.G().scene === s && !!__qa.scene.getObjectByName(`interior-${w}-${s}-baked`), [world, scene], { timeout: 600000 });
   await page.waitForTimeout(12000);
-  await page.evaluate((n) => __roomShell(n), `interior-${world}-${scene}-baked`); // film-only walls and ceiling
+  await page.evaluate((n) => { window.__shellRoot = n; return __roomShell(n); }, `interior-${world}-${scene}-baked`); // film-only walls and ceiling
 };
 // Page side, after the freeze: keep the hour held and hide the avatar with its blue arrow and marker (3D, not DOM).
 // It also waits for the app's render loop to re-register on the virtual clock: the first stepped frame after the
@@ -50,7 +50,7 @@ export async function hideAvatarNear() {
 // linted with the shared rig's check() (no roll, yaw under 40 deg/s, heading never turns back) and played by tableFrame.
 export function tableFrame(t) {
   const c = window.__table[Math.min(window.__table.length - 1, Math.round(t * 60))];
-  __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };
+  __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
   if (c.hour != null) __film.hour(c.hour);
 }
 // A flight on the shared rig: `way` is a straight line (2 points) or one arc (3), the lens looks along the travel
@@ -67,6 +67,16 @@ export function track(id, frames, a, b, { yaw, pitch = 0, fov = 50 }) {
     return { pos, target: [pos[0] + Math.sin(yaw * rad) * 8, pos[1] - Math.tan(p) * 8, pos[2] - Math.cos(yaw * rad) * 8], fov, roll: 0 };
   });
   return linted(id, table);
+}
+// Relay push [launch films, device 1; MacBook Pro 22.87-25.87]: a straight level line down -z at one object, at
+// constant acceleration from `v0` to `v1` m/s, ending on the frame where the object (`width` m wide, front face at
+// `face` = [x, y, z]) fills 60% of the frame's width. Every station has the same heading, pitch and lens, so the
+// horizon sits at the same height across the cuts, and each starts at the speed the one before it ended on.
+export const RELAY_FOV = 50, RELAY_HALF = Math.tan((RELAY_FOV * Math.PI) / 360) * (16 / 9); // half-width of the view per metre of distance
+export function relay(id, frames, face, width, v0, v1) {
+  const T = frames / 60, len = ((v0 + v1) / 2) * T, stop = width / (0.6 * 2 * RELAY_HALF);
+  const end = [face[0], face[1], face[2] + stop], ease = (u) => (v0 * u + ((v1 - v0) * u * u) / 2) / ((v0 + v1) / 2);
+  return flight(id, frames, [[end[0], end[1], end[2] + len], end], { fov: RELAY_FOV, ease });
 }
 export function linted(id, table, limits = {}) {
   const m = check(table, 60, limits, id);
