@@ -89,7 +89,7 @@ export function linted(id, table, limits = {}) {
 // closest frames show a brass edge against the door, not a flat field of colour.
 // knobCam(width, elevation, target) frames a view `width` metres wide (35 deg lens; closer than 0.3 m it stays put
 // and narrows the lens instead, so the camera never enters the knob).
-const KNOB = { K: [-10.415, 1.705, -7.625], E: [-10.4637, 1.7083, -7.5936], D: [-11, 1.35, -7.65], H: [-11, 2.8, -7.7], C: [0, 0, -16], az: 0.58, el: 0.26 };
+const KNOB = { K: [-10.415, 1.705, -7.625], E: [-10.4637, 1.7083, -7.5936], D: [-11, 1.35, -7.65], H: [-11, 2.8, -7.7], C: [0, -14, -16], az: 0.58, el: 0.26 };
 export function knobCam(w, el, tg) {
   const dir = [Math.sin(KNOB.az) * Math.cos(el), Math.sin(el), Math.cos(KNOB.az) * Math.cos(el)];
   let d = w / 1.121, fov = 35;
@@ -98,10 +98,10 @@ export function knobCam(w, el, tg) {
 }
 // View `w` metres wide on the way back from the knob: re-aims knob > door > house > island, dips under the door's
 // awning, then climbs over the roofs.
-export function knobStep(w) {
+export function knobStep(w, nEnd = 22) {
   const k = KNOB, n = Math.log(w / 0.02) / Math.log(1.5);
   const sm = (a, b) => { const x = Math.max(0, Math.min(1, (n - a) / (b - a))); return x * x * (3 - 2 * x); };
   const mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
-  const tg = mix(mix(mix(mix(k.E, k.K, sm(2, 5)), k.D, sm(8, 12)), k.H, sm(12, 14.5)), k.C, sm(15, 22));
-  return knobCam(w, k.el - 0.14 * sm(5, 9) + 0.61 * sm(9, 22), tg);
+  const tg = mix(mix(mix(mix(k.E, k.K, sm(2, 5)), k.D, sm(8, 12)), k.H, sm(12, 14.5)), k.C, sm(15, nEnd));
+  return knobCam(w, k.el - 0.14 * sm(5, 9) + 0.61 * sm(9, nEnd), tg);
 }
