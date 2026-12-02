@@ -39,6 +39,12 @@ export function flight(way, { look = 5, bank = 0.9, maxRoll = 14, fov = 58, look
     return { pos, target, fov: fovAt(t), roll };
   };
 }
+// Explicit camera keys { t (s), p, look:[x,y,z], roll (deg), fov }, each channel monotone-cubic in time. Same output as flight().
+export function keyed(keys, { fov = 50 } = {}) {
+  const ts = keys.map((k) => k.t), ch = (get) => pchip(ts, keys.map(get));
+  const P = [0, 1, 2].map((i) => ch((k) => k.p[i])), L = [0, 1, 2].map((i) => ch((k) => k.look[i])), R = ch((k) => k.roll ?? 0), F = ch((k) => k.fov ?? fov);
+  return (f) => { const t = Math.min(ts[ts.length - 1], ts[0] + f / 60); return { pos: P.map((c) => c(t)), target: L.map((c) => c(t)), fov: F(t), roll: R(t) }; };
+}
 // Frame code for homeShot: plays frames [start, start + frames + handles] of a flight from an embedded table.
 export function flightFrames(fly, start, frames, handles = 10) {
   const tab = []; for (let f = 0; f <= frames + handles; f++) { const c = fly(start + f); tab.push({ pos: c.pos.map((v) => +v.toFixed(3)), target: c.target.map((v) => +v.toFixed(3)), fov: +c.fov.toFixed(2), roll: +(c.roll * Math.PI / 180).toFixed(4) }); }
