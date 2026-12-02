@@ -263,8 +263,9 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
         else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (TGT[0] - rel.x) * u, rel.y + (TGT[1] - rel.y) * u + 4 * 0.55 * u * (1 - u), rel.z + (TGT[2] - rel.z) * u); }
         else if (i < DROP) { ball.position.set(TGT[0], TGT[1] - Math.min(0.12, (i - LF) * 0.04), TGT[2]); }
         else { ball.position.set(IN[0], IN[1] - (i - DROP) * 0.07, IN[2]); ball.visible = ball.position.y > CUP[1] - DEEP + 0.1; } },
-      // called at the render call, after the app has set its own light levels for the frame
-      light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * (ph - b)), odd = b % 2;
+      // called at the render call, after the app has set its own light levels for the frame. The kick pulse is stepped:
+      // full on the beat, then one lower level per sixteenth, never a fade.
+      light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * Math.floor(4 * (ph - b) + 1e-6) / 4), odd = b % 2;
         const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.i >= IN_CUP[0] && P.i < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.i - OUT[0]) / (OUT[1] - OUT[0]));
         let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.i >= from) fd = d;
         const KEY = ${JSON.stringify(key)}; // run: warm key [intensity, height, sideways offset] from the camera side
