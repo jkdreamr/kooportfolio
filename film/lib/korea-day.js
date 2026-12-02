@@ -172,8 +172,8 @@ window.__kd.lantern = async (pos, R = 0.85, side = [0, 0, 1], ground = 0.17) => 
 };
 // Film-only dark cover (a deck's shadow): an axis-aligned block, flat and fog-free. Returns a setter for its opacity.
 window.__kd.cover = async ([x, y, z], color = "#05070b") => {
-  const T = await window.__kd.three(), m = kdFlat(T, color, { side: T.DoubleSide, transparent: true, opacity: 0 });
-  const b = new T.Mesh(new T.BoxGeometry(x[1] - x[0], y[1] - y[0], z[1] - z[0]), m); b.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2); b.renderOrder = 50; b.name = "kd-cover"; window.__qa.scene.add(b);
+  const T = await window.__kd.three(), m = kdFlat(T, color, { side: T.DoubleSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false }); // drawn over what is inside it (water, girders)
+  const b = new T.Mesh(new T.BoxGeometry(x[1] - x[0], y[1] - y[0], z[1] - z[0]), m); b.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2); b.renderOrder = 9999; b.name = "kd-cover"; window.__qa.scene.add(b);
   window.__kd.coverSet = (o) => { m.opacity = o; b.visible = o > 0.001; };
   window.__kd.coverSet(0);
 };
