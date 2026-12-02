@@ -6,6 +6,7 @@
 //   grow: the hole and its petals scaled about the counter's centre (the tear spreading into the letter), 1 = the counter.
 //   shift: the plate slid by this much of the frame (to hold its subject in the hole while the hole is small).
 //   zoom: (depth 0 only) the plate drawn at this scale about its shifted centre, 1 = as rendered.
+//         Drawn small, its top and bottom melt into its sky.
 //   scraps: [{ pos, rot: [x, y, z] rad, s }] loose bits of paper, placed as given.
 //   seed: a point inside the letter's counter (0..1 of the page).   open: 0 sealed .. 1 petals folded right back.
 //   depth: 0 = the plate is the world at infinity (fills the lens); > 0 = the plate hangs that far behind the page.
@@ -153,7 +154,7 @@ R.frame = async (f) => {
   const { cam, gl, scene } = R;
   if (f.plate && f.plate !== R.plateSrc) { R.plateTex.image = await img(f.plate); R.plateTex.needsUpdate = true; R.plateSrc = f.plate; }
   cam.fov = f.cam.fov; cam.position.fromArray(f.cam.pos); cam.up.set(0, 1, 0); cam.lookAt(...f.cam.target); cam.updateProjectionMatrix();
-  R.far.material.uniforms.shift.value.set(...(f.shift ?? [0, 0])); if (f.zoom) { R.far.material.uniforms.k.value = 1 / f.zoom; R.far.material.uniforms.fe.value = 0.3 * (1 - f.zoom); } // drawn small, the plate's top and bottom melt into its sky R.U.open.value = f.open; R.U.grow.value = f.grow ?? 1; for (const p of R.petals) bend(p, f.open);
+  R.far.material.uniforms.shift.value.set(...(f.shift ?? [0, 0])); if (f.zoom) { R.far.material.uniforms.k.value = 1 / f.zoom; R.far.material.uniforms.fe.value = 0.3 * (1 - f.zoom); } R.U.open.value = f.open; R.U.grow.value = f.grow ?? 1; for (const p of R.petals) bend(p, f.open);
   R.scraps.forEach((m, i) => { const c = f.scraps?.[i]; m.visible = !!c; if (c) { m.position.fromArray(c.pos); m.rotation.set(...c.rot); m.scale.setScalar(c.s); } });
   gl.render(scene, cam);
   return gl.domElement.toDataURL("image/png").slice(22);
