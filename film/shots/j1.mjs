@@ -1,12 +1,12 @@
-// j1 (84 delivered frames): the real Home -> Korea jet journey, the jet already in flight on frame 0, large and bright in
-// clear daylight and fixed in frame, Home streaming under it. Transition #9: in the last 16 table frames the camera closes
-// on the right wing until it fills the lens; j2 (Korea) begins behind it.
+// j1 (56 delivered frames, 4 beats): the real Home -> Korea jet journey, the jet climbing out over Home in bright daylight,
+// seen 3/4 from the front by a camera flying ahead of it with a lens that never turns; it grows and its right wing passes
+// over the lens, the shadowed underside filling the picture. j2 (Korea) opens under that wing: transition #9.
 // Camera table: film/lib/korea-day-paths.mjs (passes steady.mjs check()). Render with FILM_GL=swiftshader.
 import { enter } from "../lib/korea-day.mjs";
 import { j1 } from "../lib/korea-day-paths.mjs";
 export default {
   id: "j1",
-  frames: 168,
+  frames: 112,
   async setup(page) {
     await enter(page);
     await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p });

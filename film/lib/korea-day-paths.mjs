@@ -1,11 +1,11 @@
 // Camera tables (60 fps) for the korea-day sequence (pop-up cut, film/POPUP.md), 279 delivered frames at 30 fps =
-// j1 84 + j2 98 + j3 97. j1 -> j2 is transition #9 (the jet's wing sweeps across the lens, Korea is behind it); j2 -> j3 and
-// the OUT are straight cuts. Every table is one straight line (j1: the jet's own single left veer), level horizon, constant
-// speed, and passes harness/steady.mjs check().
+// j1 56 + j2 126 + j3 97. j1 -> j2 is transition #9 (the jet's wing sweeps across the lens, Korea is behind it); j2 -> j3 and
+// the OUT are straight cuts. Every table is one straight line at constant speed with a level horizon and a lens that never
+// turns (fixed yaw and pitch for the whole shot), and passes harness/steady.mjs check().
 // Render (dev server on :5199; SwiftShader because llvmpipe stalls on Korea), then assemble with film/lib/korea-day-ring.py:
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j1.mjs --w 960 --h 540 --fps 30 --to 84 --out film/out/r_j1
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 30 --to 98 --out film/out/r_j2
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j3.mjs --w 960 --h 540 --fps 30 --to 97 --out film/out/r_j3
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j1.mjs --w 960 --h 540 --fps 30 --to 56 --out film/out/p_j1
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 30 --to 126 --out film/out/p_j2
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j3.mjs --w 960 --h 540 --fps 30 --to 97 --out film/out/p_j3
 globalThis.window ??= globalThis;
 await import("./korea-day.js");
 import { check } from "../harness/steady.mjs";
@@ -35,10 +35,11 @@ const lineArc = (x0, z0, h0, run, R, turn) => (d) => {
   return { x: ex + Math.sin(h) * over, z: ez + Math.cos(h) * over, h };
 };
 export const P = JSON.parse(process.env.KD_P ?? "{}");
-// j1 (Home, day, clear air): just behind and above the jet on its own track, already in flight on frame 0, the jet large
-// and fixed in frame with Home's field, trestle and rim streaming under it round its ONE left veer. Transition #9: over
-// the last `wipe` frames the camera closes on the right wing until its upper surface fills the lens; j2 begins behind it.
-const A = { back: 5.5, up: 3.2, look: 0.5, p0: 0.1, v: 12, wipe: 16, tip: 40, wing: [-3, 0.055 + 0.15, -1.26], dip: 56, ...P.A };
+// j1 (Home, day, clear air, 4 beats): the jet climbing out over Home, seen 3/4 from the front. The camera flies ahead of it
+// on a straight line (the jet's own direction at the end of the shot) but slower, looking back with a lens that never turns,
+// so the whole aircraft reads on frame 0, grows, and its right wing passes over the lens on the last frames: the shadowed
+// underside fills the picture. j2 opens under that wing.
+const A = { m1: 86, vj: 16, vc: 8.5, wing: [-3, 0.4, -0.6], yaw: -20, up: -46, fov: 30, ...P.A };
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
@@ -46,43 +47,53 @@ const jetLocal = (j, [x, y, z]) => {
   const ch = Math.cos(j.heading), sh = Math.sin(j.heading); [x, z] = [x * ch + z * sh, -x * sh + z * ch];
   return [x, y, z];
 };
-export const j1 = { frames: 168, table: null, p: null };
+export const j1 = { frames: 112, table: null, p: null };
 {
-  const N = 168, LEN = 315.2, inv = (s) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (kd.jetPose(m).s < s) lo = m; else hi = m; } return (lo + hi) / 2; };
-  const s0 = kd.jetPose(A.p0).s, j0 = kd.jetPose(0), unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); };
+  const N = 112, LEN = 315.2, inv = (s) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (kd.jetPose(m).s < s) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); }, at = (f) => { const p = inv((A.m1 - (A.vj * (N - f)) / 60) / LEN); return [p, kd.jetPose(p)]; };
+  const [, e] = at(N), [, e0] = at(N - 1), d = unit([e.x - e0.x, e.y - e0.y, e.z - e0.z]), w = jetLocal(e, A.wing), end = [e.x + w[0], e.y + w[1], e.z + w[2]];
+  const hd = Math.atan2(-d[0], -d[2]) + A.yaw * DEG, el = A.up * DEG, look = [Math.sin(hd) * Math.cos(el), Math.sin(el), Math.cos(hd) * Math.cos(el)];
   j1.p = []; j1.table = [];
   for (let f = 0; f <= N + 10; f++) {
-    const s = s0 + (A.v * f) / 60 / LEN, pj = inv(s), j = kd.jetPose(pj), m = s * LEN - A.back, c = m > 0 ? kd.jetPose(inv(m / LEN)) : { x: j0.x, z: j0.z + m };
-    const chase = [c.x, j.y + A.up, c.z], dir0 = unit([j.x - chase[0], j.y + A.look - chase[1], j.z - chase[2]]);
-    // end of the wipe: just above the wing, lens dipped `dip` degrees into its (nose-up) surface on the heading it already has
-    const w = jetLocal(j, A.wing), end = [j.x + w[0], j.y + w[1], j.z + w[2]], hz = Math.hypot(dir0[0], dir0[2]), el = -(A.dip * DEG + j.pitch), dir1 = [(dir0[0] / hz) * Math.cos(el), Math.sin(el), (dir0[2] / hz) * Math.cos(el)];
-    const u = Math.max(0, Math.min(1, (f - (N - A.wipe)) / A.wipe)), g = 1 - (1 - u) ** 2.5, t = kd.smooth((f - (N - A.tip)) / A.tip);
-    const pos = chase.map((v, i) => v + (end[i] - v) * g), dir = unit(dir0.map((v, i) => v + (dir1[i] - v) * t));
-    j1.p.push(pj); j1.table.push({ pos, target: pos.map((v, i) => v + dir[i] * 8), fov: 62, roll: 0, near: 0.05 });
+    const pos = end.map((v, i) => v - (d[i] * A.vc * (N - f)) / 60);
+    j1.p.push(at(f)[0]); j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
   }
   j1.lint = check(j1.table, 60, undefined, "j1");
 }
-// j2 (Korea, day): ONE straight line east along the promenade (z = 12). It starts off the west rim with the island lying
-// flat as white paper (pop-up moment): the standing world's edge jumps ahead of the camera on every beat, so the rim, the
-// trees and Sungnyemun stand up and take ink as we reach them. SEOUL in paper letters stands up across the path on the
-// bar line (the last letter lands on table frame `bar`), one letter per sixteenth; the camera flies through the gap after the E, through the arch
-// of Sungnyemun (tunnel 1.8 wide, crown 1.85), and out into the plaza, where the rest of the district stands up in one wave.
-const B = { v: 26, x0: -80, z: 12, lead: 26, bar: 55, title: -46.5, flood: [128, 176], ...P.B };
-export const j2 = { frames: 196, table: null, radii: null, title: { x: B.title, z: B.z, from: B.bar - 28 }, centre: [B.x0, B.z] };
+// j2 (Korea, day, 9 beats): ONE straight line east along the promenade (z = 12), lens level and never turning. It opens
+// under the jet's wing, off the west rim: the wing's trailing edge lifts across the frame (the real ride's jet, flown over
+// the lens film-side) and Korea is behind it, lying flat as white paper against the sky. SEOUL stands up in 6 m paper
+// letters across the path from the bar line (frame 0), one letter per sixteenth. Pop-up moment: the standing world spreads
+// from Sungnyemun in beat steps (the gate behind the letters on beat 1, the ground under the letters on beat 2), then
+// floods the whole district on the next bar line as the camera goes through the arch (tunnel 1.8 wide, crown 1.85).
+// The camera flies through the O-U gap at 3 m and sinks to 1.1 m for the arch without tilting.
+const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-49, -42.5], title: -48, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, 170, 260],
+  jet: { off: [0.7, -0.6, 0], v: 8, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
+export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: 0 }, centre: B.gate };
 {
-  const yk = P.By ?? [[0, 6], [24, 5.2], [40, 1.1], [50, 1.05], [66, 1.5]] // over the rim trees, then down to the path;
-  j2.table = table((d) => ({ x: B.x0 + d, z: B.z, h: Math.PI / 2 }), height(yk), { frames: 196, v: B.v, fov: 62 });
-  // beats fall 0.6 table frames after the first frame of j2 (film frame 84 = beat 6.02)
-  const ahead = aheadRadius(j2.table, j2.centre, { lead: B.lead, phase: -0.6 }), flood = waveRadius(j2.table.length - 1, B.flood[0], B.flood[1], 260);
-  j2.radii = ahead.map((r, f) => Math.max(r, flood[f]));
+  const N = 252, y = (x) => B.y[0] + (B.y[1] - B.y[0]) * kd.smooth((x - B.sink[0]) / (B.sink[1] - B.sink[0]));
+  j2.table = []; j2.radii = []; j2.jet = [];
+  for (let f = 0; f <= N + 10; f++) {
+    const x = B.x0 + (B.v * f) / 60, pos = [x, y(x), B.z];
+    j2.table.push({ pos, target: [x + 8, pos[1], B.z], fov: 62, roll: 0, near: 0.05 });
+    let r = 0; for (const [at, to] of B.steps) r += (to - r) * kd.smooth((f - at) / 10);
+    j2.radii.push(+(r + (B.flood[2] - r) * kd.smooth((f - B.flood[0]) / (B.flood[1] - B.flood[0])) ** 2).toFixed(3));
+    // the jet (centre of its vehicle group): its right wing just over the lens on frame 0, then away ahead and up at `vel` relative to the camera
+    // The jet climbs steeply across the lens, belly toward the camera: the wing's underside fills the frame on frame 0
+    // and its trailing edge travels up the frame as the jet climbs away along its own nose.
+    const t = f / 60, J = { heading: B.jet.heading * DEG, pitch: -B.jet.pitch * DEG, roll: 0 }, wg = jetLocal(J, B.jet.at), n = jetLocal(J, [0, 0, 1]);
+    j2.jet.push({ pos: [0, 1, 2].map((i) => pos[i] + B.jet.off[i] - wg[i] + n[i] * B.jet.v * t), rot: [J.pitch, J.heading, J.roll] });
+  }
   j2.lint = check(j2.table, 60, undefined, "j2");
 }
-// j3 (Korea, day): ONE straight line east down the riverside street at head height, the normal world: cyclists, the
-// crossing, the bridge, the Han on the right, toward the mouth of the road tunnel at the east rim. Still moving on the last frame (korea-night picks up the time-lapse).
-const C = { v: 19, x0: -6, z: 17, y: 1.4, ...P.C };
+// j3 (Korea, day): ONE straight line east at 2 m, lens level: down the lane between the hanok roofs (Bukchon), out past the
+// school trip and the shop fronts, and on along the market street with the stalls on the left. Still moving on the last
+// frame (straight cut out; korea-night picks up the time-lapse).
+const C = { v: 26, from: [-54, -14.7], to: [30, -12.9], y: 2, ...P.C };
 export const j3 = { frames: 194, table: null };
 {
-  j3.table = table((d) => ({ x: C.x0 + d, z: C.z, h: Math.PI / 2 }), () => C.y, { frames: 194, v: C.v, fov: 62 });
+  const L = Math.hypot(C.to[0] - C.from[0], C.to[1] - C.from[1]), ux = (C.to[0] - C.from[0]) / L, uz = (C.to[1] - C.from[1]) / L;
+  j3.table = table((d) => ({ x: C.from[0] + ux * d, z: C.from[1] + uz * d, h: Math.atan2(ux, uz) }), () => C.y, { frames: 194, v: C.v, fov: 62 });
   j3.lint = check(j3.table, 60, undefined, "j3");
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
