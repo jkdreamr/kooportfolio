@@ -98,3 +98,8 @@ window.__kd.jetCam = (p, off, look, extra = {}) => {
   const at = (o) => [j.x, j.y, j.z].map((v, i) => v + F[i] * o[0] + U[i] * o[1] + R[i] * o[2]);
   return { pos: at(off), target: at(look), roll: -j.roll, ...extra };
 };
+// The jet where the ride really draws it (journeyRidePose): Home's track eased onto Korea's (same shape, gate at 58,61) inside the veil.
+window.__kd.ridePose = (p) => {
+  const j = window.__kd.jetPose(p), b = window.__kd.ease((p - 0.3) / 0.4);
+  return { ...j, x: j.x + 31 * b, z: j.z + 73 * b };
+};
