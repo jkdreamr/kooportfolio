@@ -39,7 +39,7 @@ export const P = JSON.parse(process.env.KD_P ?? "{}");
 // on a straight line (the jet's own direction at the end of the shot) but slower, looking back with a lens that never turns,
 // so the whole aircraft reads on frame 0, grows, and its right wing passes over the lens on the last frames: the shadowed
 // underside fills the picture. j2 opens under that wing.
-const A = { m1: 86, vj: 16, vc: 8.5, wing: [-3, 0.4, -0.6], yaw: -20, up: -46, fov: 30, ...P.A };
+const A = { m1: 86, vj: 16, rs: 51, wing: [3, 0.42, -0.6], yaw: 0, up: -32, fov: 30, ...P.A };
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
@@ -51,11 +51,11 @@ export const j1 = { frames: 112, table: null, p: null };
 {
   const N = 112, LEN = 315.2, inv = (s) => { let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (kd.jetPose(m).s < s) lo = m; else hi = m; } return (lo + hi) / 2; };
   const unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); }, at = (f) => { const p = inv((A.m1 - (A.vj * (N - f)) / 60) / LEN); return [p, kd.jetPose(p)]; };
-  const [, e] = at(N), [, e0] = at(N - 1), d = unit([e.x - e0.x, e.y - e0.y, e.z - e0.z]), w = jetLocal(e, A.wing), end = [e.x + w[0], e.y + w[1], e.z + w[2]];
-  const hd = Math.atan2(-d[0], -d[2]) + A.yaw * DEG, el = A.up * DEG, look = [Math.sin(hd) * Math.cos(el), Math.sin(el), Math.cos(hd) * Math.cos(el)];
+  const [, e] = at(N - 2), [, e0] = at(N - 3), d = unit([e.x - e0.x, e.y - e0.y, e.z - e0.z]), w = jetLocal(e, A.wing), end = [e.x + w[0], e.y + w[1], e.z + w[2]];
+  const hd = Math.atan2(d[0], d[2]) + A.yaw * DEG, el = A.up * DEG, look = [Math.sin(hd) * Math.cos(el), Math.sin(el), Math.cos(hd) * Math.cos(el)];
   j1.p = []; j1.table = [];
   for (let f = 0; f <= N + 10; f++) {
-    const pos = end.map((v, i) => v - (d[i] * A.vc * (N - f)) / 60);
+    const pos = end.map((v, i) => v - ((d[i] * A.vj + look[i] * A.rs) * (N - 2 - f)) / 60); // (the last delivered frame is table frame N - 2) behind and above the jet, closing on its wing at A.rs m/s
     j1.p.push(at(f)[0]); j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
   }
   j1.lint = check(j1.table, 60, undefined, "j1");
