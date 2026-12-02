@@ -41,7 +41,7 @@ export const P = JSON.parse(process.env.KD_P ?? "{}");
 // (launch-films device 8): over the last 14 frames the camera closes on the right wing until its upper surface, rising
 // from the bottom edge (fast, then flattening), fills the lens 0.18 above it; j2 begins under it.
 const A = { back: 7, up: 4.2, look: 0.5, p0: 0.045, m1: 46, wipe: 14, tip: 40, wing: [-3, 0.055 + 0.15, -1.26], dip: 56, ...P.A };
-const RING = { cut: 84, intake: [2.25, -0.45, 0.875], out: [3.2, 0.7, 6.9], d0: 0.04, d1: 6.6, lantern: 109, R: 1.1, ...P.RING };
+const RING = { cut: 84, intake: [2.25, -0.45, 0.875], out: [3.2, 0.7, 6.9], d0: 0.04, d1: 6.6, lantern: 109, R: 1.6, ...P.RING };
 const jetLocalPoint = RING.intake;
 const veilIn = (f) => kd.smooth((f - 118) / 72), veilOut = (f) => 1 - kd.smooth((f - 2) / 24);
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
@@ -94,7 +94,7 @@ export const j2 = { frames: 223, table: null, p: null };
 const C = { v: 27, x0: 14, z0: -20.2, z1: -16.9, tilt: -0.55, crab: 0, ...P.C }; // crab (deg): lens held a constant angle off the line
 export const j3 = { frames: 112, table: null };
 {
-  const h = Math.atan2(-50, C.z1 - C.z0), yk = P.Cy ?? [[0, 12.5], [10, 11.5], [16, 8.6], [23, 7.8], [32, 8.6], [40, 8.6], [51.5, 3.55], [60, 3.55]];
+  const h = Math.atan2(-50, C.z1 - C.z0), yk = P.Cy ?? [[0, 12.5], [10, 11.5], [16, 8.6], [23, 7.8], [32, 8.6], [40, 8.6], [51.5, 6.4], [60, 6.4]];
   j3.table = table((d) => ({ x: C.x0 + Math.sin(h) * d, z: C.z0 + Math.cos(h) * d, h }), height(yk), { frames: 112, v: C.v, fov: 62, tilt: C.tilt, win: 1.1, crab: C.crab * DEG });
   // Ring chain close: a film-only red paper lantern hangs on the line at the camera's position on frame RING.lantern. The
   // lens comes up off the roofs onto it (one pitch move), holds it at frame centre and flies into its glow.

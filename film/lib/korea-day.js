@@ -148,10 +148,14 @@ window.__kd.lantern = async (pos, R = 1.1) => {
   const glow = new T.Color("#FF7A1A"), red = new T.Color("#C4221A"), c = new T.Color();
   for (let i = 0; i < P.count; i++) { const k = Math.min(1, Math.max(0, (Math.abs(P.getY(i)) / R - 0.72) / 0.26)); c.copy(glow).lerp(red, k * k * (3 - 2 * k)); col.push(c.r, c.g, c.b); }
   geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
-  const body = new T.Mesh(geo, kdFlat(T, "#ffffff", { vertexColors: true, side: T.DoubleSide })); body.scale.y = 0.9; g.add(body);
-  for (const a of [-0.55, -0.28, 0, 0.28, 0.55]) { const r = new T.Mesh(new T.TorusGeometry(R * Math.cos(a) * 1.004, 0.012, 6, 48), kdFlat(T, "#E0560F")); r.rotation.x = Math.PI / 2; r.position.y = R * 0.9 * Math.sin(a); g.add(r); }
+  const body = new T.Mesh(geo, kdFlat(T, "#ffffff", { vertexColors: true, })); body.scale.y = 0.9; g.add(body);
+  const inside = new T.Mesh(new T.SphereGeometry(R * 0.998, 40, 28), kdFlat(T, "#FF7A1A", { side: T.BackSide })); inside.scale.y = 0.9; g.add(inside); // from inside: one flat glow
+  for (const a of [-0.55, -0.28, 0, 0.28, 0.55]) { const r = new T.Mesh(new T.TorusGeometry(R * Math.cos(a) * 1.012, 0.012, 6, 48), kdFlat(T, "#E0560F")); r.rotation.x = Math.PI / 2; r.position.y = R * 0.9 * Math.sin(a); g.add(r); }
   for (const s of [-1, 1]) { const cap = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.14, 24), kdFlat(T, "#1c1410")); cap.position.y = s * R * 0.9; g.add(cap); }
-  const cord = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 2.4, 6), kdFlat(T, "#1c1410")); cord.position.y = R * 0.9 + 1.2; g.add(cord);
+  const top = R * 0.9 + 0.9, wood = new T.MeshLambertMaterial({ color: "#4a2f22" }); // hung from a film-only wooden post and arm beside the line of flight
+  const cord = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.9, 6), kdFlat(T, "#1c1410")); cord.position.y = R * 0.9 + 0.45; g.add(cord);
+  const post = new T.Mesh(new T.BoxGeometry(0.24, pos[1] + top + 0.5, 0.24), wood); post.position.set(0, (top + 0.5 - pos[1]) / 2, 2.9); g.add(post);
+  const arm = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 3.6), wood); arm.position.set(0, top, 1.4); g.add(arm);
   const tassel = new T.Mesh(new T.CylinderGeometry(0.05, 0.02, 0.7, 8), kdFlat(T, "#C4221A")); tassel.position.y = -R * 0.9 - 0.4; g.add(tassel);
   g.position.set(...pos); g.name = "kd-lantern"; window.__qa.scene.add(g);
 };
