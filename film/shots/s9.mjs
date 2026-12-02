@@ -13,8 +13,8 @@ export default {
     await tick(300); __film.run(30, 1000 / 60); await tick(200);
     let ball = null, trail = null;
     __qa.scene.traverse((o) => {
-      if (o.isGroup && Math.abs(o.position.y - 0.48) < 1e-3 && o.children.length === 1 && o.children[0].isMesh) ball = o;
-      if (o.isInstancedMesh && o.count <= 12 && o.geometry.type === "SphereGeometry") trail = o;
+      if (o.isGroup && Math.abs(o.position.y - 0.48) < 1e-3 && o.children.length === 1 && o.children[0].isGroup && Math.abs(o.children[0].rotation.z + 0.35) < 1e-3) ball = o;
+      if (o.isInstancedMesh && o.material.color?.getHexString() === "ffdfa0") trail = o;
     });
     if (!ball) throw new Error("s9: ball not found");
     q.act("perfect"); __film.run(20, 1000 / 60); await tick(100);
@@ -23,7 +23,7 @@ export default {
     while (q.state().phase !== "flight" && n++ < 300) { __film.run(1, 1000 / 60); if (n % 20 === 0) await tick(); }
     // The camera rides inside the game's dotted ball trail; it would sit on the lens.
     if (trail) trail.material.visible = false;
-    __film.run(70, 1000 / 60);
+    __film.run(44, 1000 / 60);
     window.__s9 = { q, ball };
     console.log("[film] s9 ready", n, !!trail, ball.position.toArray().map((v) => +v.toFixed(1)));
   },
@@ -35,10 +35,9 @@ export default {
     if (!s.crossed && p[2] < -23.3) { s.crossed = t; console.log("[film] s9", f, "crossed", p.map((v) => +v.toFixed(1))); }
     const at = __fx.path("s9", t, p), u = __fx.smooth(t / (T - 0.25));
     // Start 5 m back and left of the line so the ball travels left to right; end on its tail.
-    const lag = 0.1, back = 5 * (1 - u) + 0.45;
-    const a = at(t - lag), d = __fx.norm(__fx.sub(p, at(t - 0.2)));
-    let pos = s.crossed && t - s.crossed > 0.1 ? (s.hold ??= __film.cam.pos) : __fx.add(__fx.sub(a, __fx.mul(d, back)), [-1.6 * (1 - u), 0.5 * (1 - u), 0]);
+    const back = 4.5 * (1 - u) + 0.42, a = at(t - 0.06);
+    let pos = s.crossed && t - s.crossed > 0.1 ? (s.hold ??= __film.cam.pos) : [a[0] - 1.5 * (1 - u), a[1] + 0.12 + 0.6 * (1 - u), a[2] + back];
     if (s.hold) s.hold = pos = __fx.add(pos, [0, 0, -0.25]);
-    __film.cam = __fx.whip({ pos, target: s.hold ? [0.5, pos[1], -40] : __fx.mix([0, 4.5, -23.3], p, 0.4 + 0.6 * u), fov: 60, near: 0.05 }, t, T, 0.3);
+    __film.cam = __fx.whip({ pos, target: s.hold ? [0.5, pos[1], -40] : __fx.mix([0, 4.5, -23.3], p, 0.5 + 0.5 * u), fov: 60, near: 0.05 }, t, T, 0.3);
   },
 };

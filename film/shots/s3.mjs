@@ -1,4 +1,4 @@
-// s3: Rowing. The Grand Prix pack charges the lens down the back straight, oars driving, the leader closest.
+// s3: Rowing. Water level alongside the leading eight down the back straight, travelling with it left to right.
 // The race is the game's own Grand Prix, the player's boat steered by the game's "line" bot.
 import { enterScene } from "./_sports.mjs";
 export default {
@@ -32,10 +32,10 @@ export default {
   },
   frame: (t, f) => {
     if (!__s3.warm) { __s3.warm = 1; __film.run(1, 0.01); }
-    // Back straight runs toward -x at z = -107. The camera skims the water ahead of the pack and gives ground
-    // more slowly than the boats advance, so the crews grow in frame.
-    const [bx, bz] = __s3.at(__s3.lead), T = 111 / 60, u = Math.min(1.1, t / T), e = u * u * (3 - 2 * u);
-    const lead = 12 - 4 * (0.4 * u + 0.6 * e);
-    __film.cam = { pos: [bx - lead, 1.35 - 0.3 * e, bz + 4.2 - 0.8 * e], target: [bx + 3 - 2 * e, 0.8, bz - 0.6], fov: 32, near: 0.2 };
+    // Back straight runs toward -x at z = -107. The camera skims the water beside the shell, looking across it, so the
+    // crew travels left to right; it slides from the stern pair up to the bow, then whips right off the bow ball.
+    const [bx, bz] = __s3.at(__s3.lead), T = 111 / 60, e = __fx.smooth(t / (T - 0.2));
+    const x = bx + 5.5 - 9 * e;
+    __film.cam = __fx.whip({ pos: [x, 0.42 + 0.1 * e, bz - 2.7 + 0.6 * e], target: [x - 1.6, 0.75, bz], fov: 52, near: 0.1 }, t, T, 0.25, 110);
   },
 };

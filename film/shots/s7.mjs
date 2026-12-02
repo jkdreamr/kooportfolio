@@ -1,5 +1,5 @@
 // s7: Golf, The Foothills, hole 1 tee. The game's own "sensible" bot plays the drive through the real meter presses;
-// the shot starts at the top of the backswing, strikes, and follows the ball out over the fairway.
+// the shot starts on the turf behind the teed ball, and at the strike the camera leaves with the ball up its own arc.
 // Golden-hour light is the course's own tee-sheet option (17.6). The aim preview dots and rings (gameplay UI) are hidden.
 import { enterScene } from "./_sports.mjs";
 export default {
@@ -22,27 +22,31 @@ export default {
     // frame or the downswing is missed.
     q.act("auto", "sensible");
     let n = 0;
-    while (q.state().meter.phase !== "down" && n++ < 600) { __film.run(1, 1000 / 60); await tick(8); }
-    __film.run(18, 1000 / 60);
+    while (q.state().meter.phase !== "up" && n++ < 600) { __film.run(1, 1000 / 60); await tick(8); }
+    while (q.state().meter.phase === "up" && n++ < 1200) { __film.run(1, 1000 / 60); await tick(25); }
+    if (q.state().meter.phase !== "down") throw new Error("s7: missed the downswing: " + q.state().meter.phase);
+    __film.run(24, 1000 / 60);
     // The game sizes the ball and its trail by distance from its own camera so they never vanish; measure from ours.
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
-    window.__s7 = { q, ball };
+    window.__s7 = { q, ball, B };
     console.log("[film] s7 ready", n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
   frame: (t, f) => {
-    const s = __s7;
+    const s = __s7, T = 112 / 60, B = s.B;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
-    const ph = s.q.state().phase;
-    if (ph !== s.ph) { s.ph = ph; if (ph === "flight") s.t0 = t; console.log("[film] s7", f, ph); }
-    const u = Math.min(1.1, t / (112 / 60)), e = u * u * (3 - 2 * u), m = 0.5 * u + 0.5 * e;
-    // After the strike the camera tilts up a little with the ball.
-    const a = s.t0 == null ? 0 : Math.min(1, (t - s.t0) / 1.1), k = a * a * (3 - 2 * a);
-    __film.cam = {
-      pos: [1.15 - 0.25 * m, 4.8 + 0.05 * m, 2.9 - 0.5 * m],
-      target: [-0.25, 5.3 + 1.2 * k, -6],
-      fov: 45,
-      near: 0.1,
-    };
+    const ph = s.q.state().phase, p = [B.x, B.y, B.z];
+    if (ph !== s.ph) { s.ph = ph; if (ph === "flight") s.t0 = t; console.log("[film] s7", f, ph, p.map((v) => +v.toFixed(1))); }
+    s.tee ??= p;
+    const at = __fx.path("s7", t, p);
+    // On the turf behind the teed ball for the strike, then up the ball's own arc just behind it.
+    const low = { pos: __fx.add(s.tee, [0.35, 0.22, 1.5]), target: __fx.add(s.tee, [-0.3, 0.9, -6]) };
+    let cam = low;
+    if (s.t0 != null) {
+      const k = __fx.smooth((t - s.t0) / 0.3), d = __fx.dir("s7", p, t, [0, 0.4, -1]);
+      const ride = { pos: __fx.add(at(t - 0.05), [0, 0.3, 0]), target: __fx.add(p, __fx.mul(d, 12)) };
+      cam = { pos: __fx.mix(low.pos, ride.pos, k), target: __fx.mix(low.target, ride.target, k) };
+    }
+    __film.cam = __fx.whip({ ...cam, fov: 55, near: 0.05 }, t, T, 0.3);
   },
 };
