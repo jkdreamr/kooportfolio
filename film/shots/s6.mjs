@@ -3,7 +3,7 @@
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s6",
-  frames: 111,
+  frames: +process.env.FILM_FRAMES || 56,
   preroll: 0,
   setup: (page) => enterScene(page, { scene: "badminton" }),
   pageSetup: async () => {
@@ -51,25 +51,38 @@ export default {
     window.__s6 = { V, shuttle: shuttle[0] };
     __s6.fix = __fix.badminton(shuttle[0], () => V.qa.state().lastHit, () => __s6.t ?? 0, 1.4);
     await __fix.noSlowMo();
+    // The 2-beat slide ends on the far player's return: start 34 frames into the shuttle's flight to him.
+    if (__mode !== "hits") __film.run(34, 1000 / 60);
     console.log("[film] s6 ready", S.useVs.getState().phase, n, shuttle[1].toFixed(2), shuttle[0].position.toArray().map((v) => +v.toFixed(1)), JSON.stringify(V.qa.state()).slice(0, 160));
   },
   frame: (t, f) => {
-    const S = __s6, T = 111 / 60;
+    const S = __s6, T = 56 / 60;
     S.t = t + 1; // the fix's clock: the frame about to be simulated and drawn
     if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
     const s = S.V.qa.state(), k = s.phase + s.lastHit + s.score, p = S.shuttle.position.toArray();
+    if (s.lastHit !== S.lh) { if (S.lh != null) console.log("[film] hit " + f + " " + JSON.stringify(p.map((v) => +v.toFixed(2)))); S.lh = s.lastHit; }
+    if (f % 10 === 0) console.log("[film] s6p " + JSON.stringify([f, ...p.map((v) => +v.toFixed(2))]));
     console.log("[film] s6d", f, S.fix.players.map((p) => p.gap.toFixed(2) + "/" + p.u.toFixed(2)).join(" "), s.lastHit);
     if (k !== S.k) { S.k = k; console.log("[film] s6", f, k, p.map((v) => +v.toFixed(1))); }
-    // Fly with the shuttle across the net on a fixed view axis, closing on it. When the far player hits it back the
-    // camera does not turn round: it coasts on along its own line, down past him.
-    const D = __fx.norm([-3.2, -1.2, -4.6]), e = __fx.smooth(t / T);
+    __fix.look(p, [2.8, 0.2, 0.6], 50);
+    // Device 15 take: one straight level line up the court from behind the near player at floor height, constant
+    // 0.4 m/s, lens along the line and tipped up 12 degrees. sports_cut.mjs keeps only his racket hits.
+    if (__mode === "hits") {
+      const pos = [0.3, 0.5, 11.5 - 0.4 * t];
+      return __fx.set({ pos, target: [pos[0], pos[1] + 2.1, pos[2] - 10], fov: 50, near: 0.05 });
+    }
+    // Device 2 take: the shuttle in flight, locked at 40% / 55% / 12%, heading down the court.
+    __fx.reg(p, 0.42, [0, 0, -1]);
+    // The slide (GTA VI 0:05.0): a fixed view axis across the net; the camera travels with the shuttle and closes on
+    // it at a constant rate. When the far player returns it the camera does not turn round or slow: it carries on
+    // along its own line at the speed it had.
+    const D = __fx.norm([-3.2, -1.2, -4.6]);
     if (S.k0 == null) S.k0 = k;
-    let pos = __fx.axis(__fx.soft("s6p", p, t, 0.04), D, 3.6 - 1.6 * e, 55).pos;
+    let pos = __fx.axis(__fx.soft("s6p", p, t, 0.04), D, 3.6 - 1.4 * (t / T), 55).pos;
     if (k !== S.k0) {
       const tr = __fx.track("s6", pos, S.tl ?? t); S.out ??= { t: tr.t, p: tr.p, v: tr.v };
-      pos = __fx.coast(S.out, [S.out.v[0], Math.min(S.out.v[1], -3), S.out.v[2]], t, 0.3);
+      pos = __fx.add(S.out.p, __fx.mul(S.out.v, t - S.out.t));
     } else { __fx.track("s6", pos, t); S.tl = t; }
-    __fix.look(p, [2.8, 0.2, 0.6], 50);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

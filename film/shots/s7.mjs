@@ -4,7 +4,7 @@
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s7",
-  frames: 112,
+  frames: +process.env.FILM_FRAMES || 112,
   preroll: 0,
   setup: (page) => enterScene(page, { scene: "golf", gameId: "golf" }),
   pageSetup: async () => {
@@ -50,8 +50,9 @@ export default {
     s.tee ??= p;
     // Fixed view axis down the fairway. On the turf behind the teed ball for the strike; then the camera takes the
     // ball's own arc, closing in behind it.
-    const D = __fx.norm([-1.2, 0.65, -8.7]), k = s.t0 == null ? 0 : __fx.smooth((t - s.t0) / 0.7);
+    const D = __fx.norm([-1.2, 0.65, -8.7]), k = s.t0 == null ? 0 : Math.min(1, (t - s.t0) / 0.7); // constant close on the ball, no ease
     const pos = __fx.add(__fx.soft("s7p", p, t, 0.04), __fx.mix([0.7, 0.45, 2.7], [0.06, 0.12, 0.5], k));
+    __fx.reg(p, 0.045, [-1.2, 0, -8.7]);
     __fix.look(s.tee, [0.3, 0.5, 1.7], 42);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },

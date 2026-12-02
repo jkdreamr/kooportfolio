@@ -34,7 +34,7 @@ export function installFix() {
       const board = rig.children[0], body = rig.children[1];
       __fix.pre(() => {
         const flip = Math.abs(board.rotation.z) / (Math.PI * 2);
-        if (body.position.y > 0.3) body.position.y = 0.4555 + (flip > 0 && flip < 1 ? 0.22 * Math.sin(Math.PI * flip) : 0);
+        if (body.position.y > 0.3) body.position.y = 0.4555 + (flip > 0 && flip < 1 ? 0.12 * Math.sin(Math.PI * flip) : 0);
       });
     },
     // Basketball: in the gather the game floats the ball in front of the shooter's face while both hands are raised
@@ -183,6 +183,17 @@ export function installFix() {
       if (!shells.length) throw new Error("fix.rowing: no shells");
       const ex = new V(), ey = new V(), ez = new V(), up = new V(0, 1, 0), inv = new M(), g = new V(), s = new V();
       const seats = [-1.8, -0.6, 0.6, 1.8];
+      // World position of one oar blade (the one nearest a point when first asked), for the object-lock take.
+      let pick = null;
+      __fix.blade = (x, z) => {
+        if (!pick) { let best = 1e9; for (const sh of shells) for (const oar of sh.oars) { oar.updateWorldMatrix(true, true); oar.children[1].getWorldPosition(g); const d = Math.hypot(g.x - x, g.z - z); if (d < best) { best = d; pick = oar.children[1]; } } }
+        pick.parent.updateWorldMatrix(true, true);
+        let mesh = pick; pick.traverse((o) => { if (o.geometry && mesh === pick && !pick.geometry) mesh = o; });
+        if (!mesh.geometry) return pick.getWorldPosition(new V()).toArray();
+        mesh.geometry.boundingBox || mesh.geometry.computeBoundingBox();
+        const b = mesh.geometry.boundingBox; mesh.updateWorldMatrix(true, false);
+        return new V().addVectors(b.min, b.max).multiplyScalar(0.5).applyMatrix4(mesh.matrixWorld).toArray();
+      };
       __fix.rowLog = () => shells.map((sh) => { const l = sh.log.splice(0).slice(-4); return [l[0][0], l[0][1], Math.min(...l.map((e) => e[2])), Math.max(...l.map((e) => e[2]))]; });
       __fix.pre(() => {
         for (const sh of shells) {

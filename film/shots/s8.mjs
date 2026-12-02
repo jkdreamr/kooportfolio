@@ -3,7 +3,7 @@
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s8",
-  frames: 112,
+  frames: +process.env.FILM_FRAMES || 84, // 3 beats; the bar's last beat is two object-lock cuts
   preroll: 0,
   setup: (page) => enterScene(page, { scene: "gym" }),
   pageSetup: async () => {
@@ -22,9 +22,9 @@ export default {
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     if (t >= 4 / 60 && !s.rep) { s.rep = 1; __qa.gym.rep(); }
     // Cross the floor at speed on one straight line along the north row of stations (left to right), looking along the
-    // line, straight at the lifter until his body covers the lens. One ease in.
-    const T = 112 / 60, A = [-16.5, 1.0, -14.2], B = [-5.25, 1.3, -17.1], D = __fx.norm(__fx.sub(B, A));
-    const pos = __fx.mix(A, B, Math.pow(t / T, 1.25));
+    // line, straight at the lifter until his body covers the lens. Constant speed, no ease (Forza 0:41.9).
+    const T = 84 / 60, A = [-16.5, 1.0, -14.2], B = [-5.25, 1.3, -17.1], D = __fx.norm(__fx.sub(B, A));
+    const pos = __fx.mix(A, B, t / T);
     __fix.look([-4.3, 1.05, -17.35], [1.3, 0.3, 0.5], 40);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 58, near: 0.05 });
   },

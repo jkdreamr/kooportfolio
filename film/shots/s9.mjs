@@ -66,6 +66,7 @@ export default {
     const cover = t > T - 2 / 30 - 1e-6;
     for (const m of s.skin) m.mesh.material = cover ? m.flat : m.lit;
     if (u > 0.9 || f === 0) console.log("[film] s9 exit " + JSON.stringify({ f, dist: +dist.toFixed(3), r: +r.toFixed(3), vel: vel.map((v) => +v.toFixed(2)) }));
+    __fx.reg(p, 0.28, D);
     __fx.set({ ...__fx.axis(p, D, dist, 28), near: 0.005 });
   },
 };

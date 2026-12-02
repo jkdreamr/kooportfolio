@@ -4,7 +4,7 @@
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s5",
-  frames: 112,
+  frames: +process.env.FILM_FRAMES || 112,
   preroll: 0,
   setup: (page) => enterScene(page, { scene: "skate", gameId: "skate" }),
   pageSetup: async () => {
@@ -31,8 +31,9 @@ export default {
     // Chase beside the board on a fixed view axis across his line. The camera's own track is one straight line: it
     // matches his ground speed, closes along the view axis in one ease, and climbs at a constant rate. It does not
     // follow his ollie or kickflip, so he rises and drops within the frame.
-    const p = s.rig.position, T = 112 / 60, c = __fx.smooth(t / T);
+    const p = s.rig.position, T = 112 / 60, c = t / T; // constant close, no ease (Riders Republic 0:13.3)
+    __fx.reg([p.x, p.y + 0.08, p.z], 0.82, [-1, 0, 1]);
     __fix.look([p.x, p.y + 0.45, p.z], [1.5, 0.35, 1.4], 45);
-    __fx.set(__fx.axis([p.x, 0.92 + 1.75 * (t / T), p.z], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c * c, 58));
+    __fx.set(__fx.axis([p.x, 0.92 + 1.75 * (t / T), p.z], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c, 58));
   },
 };

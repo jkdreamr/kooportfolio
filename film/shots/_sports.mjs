@@ -14,6 +14,9 @@ export async function enterScene(page, { world = "stanford", scene, gameId, hour
   await page.evaluate(installFx);
   await page.evaluate(installFix);
   await page.evaluate((v) => { window.__cuOn = !!v; }, process.env.FILM_CU ?? "");
+  // FILM_MODE=lock: the same take through the object-lock rig (launch-films device 2). FILM_MODE=hits: the long
+  // court-level take that the bounce cuts are selected from (device 15). film/shots/sports_cut.mjs lists the ranges.
+  await page.evaluate((v) => { window.__mode = v; }, process.env.FILM_MODE ?? "");
 }
 
 // Page-side camera helpers for the v2 sports shots (steady rule: fixed view axis, the camera travels with the action on one line or arc, no roll, no whip).
@@ -72,7 +75,18 @@ export function installFx() {
       return add(add(from.p, mul(v1, dt)), mul(sub(from.v, v1), tau * (1 - Math.exp(-dt / tau))));
     },
     // Steady rule: every camera goes through here. No roll; logged so film/qa/sports_check.mjs can run check() on it.
+    // Object lock (launch-films device 2): the registered object sits 40% from the left and 55% from the top at 12% of
+    // frame width. Fixed level heading H (the object's travel direction at the start of the take), fixed offset, no
+    // look-at: the camera is parented to the object and everything else streams past.
+    reg(p, size, H) { st.reg = { p, size, H: norm([H[0], 0, H[2]]) }; },
+    lockCam({ p, size, H }, fov = 40) {
+      const tv = Math.tan((fov * Math.PI) / 360), th = (tv * 16) / 9, d = size / (0.12 * 2 * th);
+      const R = norm([-H[2], 0, H[0]]), off = add(add(mul(H, d), mul(R, -0.2 * d * th)), [0, -0.1 * d * tv, 0]);
+      const pos = sub(p, off);
+      return { pos, target: add(pos, mul(H, 10)), fov, near: Math.min(0.05, d / 4) };
+    },
     set(cam) {
+      if (window.__mode === "lock" && st.reg) cam = __fx.lockCam(st.reg);
       // Close-up QA pass (FILM_CU=1): same take, the lens parked on the contact point. Not the film's camera.
       if (window.__cuOn && __fix.cu) cam = { ...__fix.cu, near: 0.05 };
       __film.cam = { ...cam, roll: 0 };
