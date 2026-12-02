@@ -1,7 +1,7 @@
 // Ring chain, rings 4 to 6 (film/TREATMENT.md "Ring chain"): shared pieces for the proof takes r4, r5, r6.
 // Every take is one straight vertical line with the ring centre at the frame centre, the lens fixed along the line,
 // no roll, ease-in only (constant acceleration from a moving start). Film-only props are plain unlit meshes.
-export const DARK = "#0b0907"; // the dark that fills the lens at each join
+export const DARK = "#000000"; // the dark that fills the lens at each join
 export const FOV = 50;
 export const N = 56; // 2 beats at 60 fps
 // The lens axis: straight down (or up), tipped 0.06 degrees off vertical so "up" on screen is defined.
