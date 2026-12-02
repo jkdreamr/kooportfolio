@@ -58,7 +58,7 @@ export const j1 = { frames: 168, table: null, p: null, intake: A.intake };
 // j2 (Korea, day): ONE straight line east along the promenade (z = 12) at head height. Out of the same haze off the west
 // rim, down to the paving, through the arch of Sungnyemun (tunnel 1.8 wide, crown 1.85), then along the promenade past the
 // playground, the plaza and its people, the subway entrance, the store and the pojangmacha, the river on the right.
-const B = { v: 26, x0: -61, z: 12, ...P.B };
+const B = { v: 26, x0: -57.5, z: 12, ...P.B };
 export const j2 = { frames: 196, table: null };
 {
   const yk = P.By ?? [[0, 3.2], [16, 1.05], [28, 1.05], [40, 1.5]];
