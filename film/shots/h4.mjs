@@ -1,19 +1,21 @@
-// h4: ONE TAKE part 3. Hidden join in the theater door: the real theater interior scene, entered already moving,
-// weaving low between the seats down the aisle until the screen fills the frame.
+// h4: the real theater interior, entered already moving: one straight line down the aisle, low, no roll, ending with
+// the screen filling the frame. The visitor is seated first (the app's own state) because that is when the app builds
+// the ceiling and side walls; the film camera replaces the seat camera. FILM-ONLY FIX (owner's permission, capture time only):
+// the app's screen is a blank panel in 3D (it plays films as a YouTube player laid over the page, which the engine
+// render cannot capture), so a plane the exact size of the app's screen is added 2 cm in front of it, playing this
+// film's own h2 preview frames (the real engine's flight over Home) in real time.
 import { homeShot } from "./_home.mjs";
-import { flight, flightFrames } from "./_flight.mjs";
+import { flightFrames } from "./_flight.mjs";
+import { steady, check } from "../harness/steady.mjs";
 const frames = 223;
-const fly = flight([
-  { t: 0, p: [0, 1.5, 10.3] },
-  { t: 0.9, p: [0.9, 1.4, 7.4] },
-  { t: 1.6, p: [-1.3, 1.25, 5] },
-  { t: 2.3, p: [1.3, 1.25, 0] },
-  { t: 3.0, p: [0, 1.9, -4] },
-  { t: 3.717, p: [0, 3.3, -6.6] },
-  { t: 3.9, p: [0, 3.5, -7.1] },
-], { look: 4, fov: 62 });
+const SCREEN = `{ const T = await import("/node_modules/three/build/three.module.js"); const L = new T.TextureLoader(); const tex = [];
+  for (let i = 0; i < 112; i++) { const x = await L.loadAsync("/film/out/pv/h2/f" + String(i).padStart(6, "0") + ".png"); x.colorSpace = T.SRGBColorSpace; tex.push(x); }
+  const m = new T.Mesh(new T.PlaneGeometry(10.4, 5.85), new T.MeshBasicMaterial({ map: tex[0], toneMapped: false })); m.name = "film-screen"; m.position.set(0, 3.65, -10.225);
+  window.__qa.scene.add(m); window.__h4 = { m, tex }; }`;
+export const TAB = steady([[0, 1.6, 10.2], [0, 3.65, -6.7]], { frames, fov: 55, ahead: 6, smooth: 0.3 });
+export const LINT = check(TAB, 60, undefined, "h4");
 export default homeShot({
   id: "h4", frames, hours: [6.7, 6.7], warm: 2, near: 0.1,
-  extraSetup: "window.__film.go('theater'); await new Promise((r) => setTimeout(r, 9000)); window.__film.run(30); await new Promise((r) => setTimeout(r, 4000)); window.__film.run(30)",
-  extraFrame: flightFrames(fly, 0, frames),
+  extraSetup: "window.__film.go('theater'); await new Promise((r) => setTimeout(r, 9000)); window.__film.run(30); await new Promise((r) => setTimeout(r, 3000)); window.__film.run(30); (await import('/src/game/scenes/MovieTheater.tsx')).useTheater.getState().sit(); await new Promise((r) => setTimeout(r, 3000)); window.__film.run(30); " + SCREEN,
+  extraFrame: "{ const s = window.__h4; s.m.material.map = s.tex[Math.min(111, Math.floor(t * 30))]; } " + flightFrames((f) => TAB[Math.min(TAB.length - 1, f)], 0, frames, 10),
 });

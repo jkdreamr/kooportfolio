@@ -13,20 +13,27 @@ export function at(d) {
 const smooth = (x) => x * x * (3 - 2 * x);
 function key(keys, t, k, def) {
   let i = 0; while (i < keys.length - 2 && t > keys[i + 1].t) i++;
-  const a = keys[i], b = keys[i + 1], u = smooth(Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))));
+  const a = keys[i], b = keys[i + 1], u0 = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t))), u = keys[0].lin ? u0 : smooth(u0); // keys[0].lin: linear between keys
   const va = a[k] ?? def, vb = b[k] ?? def; return va + (vb - va) * u;
 }
 // Smoothed track point (averages the polyline over +-1.5 units so the camera does not tick at sample joints).
 function soft(d) { let x = 0, z = 0, dx = 0, dz = 0; for (let j = -3; j <= 3; j++) { const q = at(d + j * 0.5); x += q.x; z += q.z; dx += q.dx; dz += q.dz; } const l = Math.hypot(dx, dz); return { x: x / 7, z: z / 7, dx: dx / l, dz: dz / l }; }
-export function trainCam(p0, keys, frames, handles = 10) {
+// rate = journey scrub speed relative to the app's real 14 s ride.
+export function trainCam(p0, keys, frames, handles = 10, rate = 1) {
   const tab = [];
   for (let f = 0; f <= frames + handles; f++) {
-    const t = f / 60, E = distAt(Math.min(0.485, p0 + t / 14)) + Math.max(0, p0 + t / 14 - 0.485) * 14 * 19.3;
+    const t = f / 60, pr = p0 + (rate * t) / 14, E = distAt(Math.min(0.485, pr)) + Math.max(0, pr - 0.485) * 14 * 19.3;
     const c = E + key(keys, t, "rel", 0), q = soft(c), lat = key(keys, t, "lat", 0), ah = key(keys, t, "ahead", 14), g = soft(c + ah), tl = key(keys, t, "tlat", 0);
     const pos = [q.x - q.dz * lat, key(keys, t, "y", 4.4), q.z + q.dx * lat];
     const far = key(keys, t, "across", 0); // 1 = look square across the track from the island side
     const fwd = [g.x - g.dz * tl, key(keys, t, "ty", 2.6), g.z + g.dx * tl], acr = [q.x + q.dz * 6, pos[1], q.z - q.dx * 6];
     tab.push({ pos: pos.map((v) => +v.toFixed(3)), target: fwd.map((v, i) => +(v + (acr[i] - v) * far).toFixed(3)), fov: +key(keys, t, "fov", 60).toFixed(2), roll: +(key(keys, t, "roll", 0) * Math.PI / 180).toFixed(4) });
   }
+  // The lens heading is re-cut to one constant-rate turn from the first frame's heading to the last frame's (the real
+  // track wiggles a few degrees each way, which would otherwise pan the lens back and forth). Pitch is kept.
+  const yawOf = (c) => Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]);
+  const y0 = yawOf(tab[0]); let y1 = yawOf(tab[tab.length - 1]); while (y1 - y0 > Math.PI) y1 -= 2 * Math.PI; while (y1 - y0 < -Math.PI) y1 += 2 * Math.PI;
+  tab.forEach((c, i) => { const y = y0 + ((y1 - y0) * i) / (tab.length - 1), h = Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2]), k = 20 / h;
+    c.target = [c.pos[0] + Math.sin(y) * 20, c.pos[1] + (c.target[1] - c.pos[1]) * k, c.pos[2] + Math.cos(y) * 20].map((v) => +v.toFixed(4)); });
   return `{ const TAB = ${JSON.stringify(tab)}; const x = Math.min(TAB.length - 1, t * 60), i = Math.min(TAB.length - 2, Math.floor(x)), u = x - i, A = TAB[i], B = TAB[i + 1], L = (a, b) => a + (b - a) * u; window.__film.cam = { pos: A.pos.map((v, k) => L(v, B.pos[k])), target: A.target.map((v, k) => L(v, B.target[k])), fov: L(A.fov, B.fov), roll: L(A.roll, B.roll) }; }`;
 }
