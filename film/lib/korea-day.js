@@ -1,0 +1,59 @@
+// Page-side helpers for the korea-day sequence (j1 to j3). Film-only; injected with page.addScriptTag.
+// jetPose(p) is a port of the plane branch of journeyPose (src/game/core/journeyPath.ts) for the Home stand,
+// so a shot can place the camera for the same frame the journey draws the jet (checked against the scene: see scout/kd-jet.mjs).
+(() => {
+  const ease = (x) => { const p = Math.max(0, Math.min(1, x)); return p * p * p * (p * (p * 6 - 15) + 10); };
+  const dist = (p) => { const r = 0.18; if (p > 1 - r) return 1 - dist(1 - p); if (p >= r) return (p - r / 2) / (1 - r); const t = p / r; return (r * (t ** 3 - 0.5 * t ** 4)) / (1 - r); };
+  const speed = (p) => { const q = Math.min(p, 1 - p) / 0.18; return q >= 1 ? 1 / 0.82 : (3 * q * q - 2 * q * q * q) / 0.82; };
+  const LIFT = 0.07, TOUCH = 0.945, DEG = Math.PI / 180, mix = (a, b, w) => a + (b - a) * w;
+  const alt = (s) => (s <= LIFT || s >= TOUCH ? 0 : s < 0.36 ? 36 * ease((s - LIFT) / (0.36 - LIFT)) : s <= 0.64 ? 36 : 36 * (1 - ease((s - 0.64) / (TOUCH - 0.64))));
+  const T = { climbOut: 30, veer: 25, veerAngle: Math.PI / 3, turn: 30, taxi: 2 };
+  const VS = Math.sin(T.veerAngle), VC = Math.cos(T.veerAngle);
+  const CROSS = (T.turn * (1 + VC) - T.veer * (1 - VC) - 2 * T.taxi) / VS, FINAL = T.climbOut + (T.veer + T.turn) * VS + CROSS * VC;
+  const LEGS = [[T.climbOut, 0], [T.veerAngle * T.veer, -T.veer], [CROSS, 0], [(Math.PI + T.veerAngle) * T.turn, T.turn], [FINAL, 0], [Math.PI * T.taxi, T.taxi]];
+  const LEN = LEGS.reduce((a, [l]) => a + l, 0);
+  const track = (m) => {
+    let left = Math.max(0, Math.min(LEN, m)), x = 0, z = 0, h = 0, k = 0;
+    for (const [length, r] of LEGS) {
+      const d = Math.min(left, length);
+      if (r === 0) { x += Math.sin(h) * d; z += Math.cos(h) * d; }
+      else { const cx = x + Math.cos(h) * r, cz = z - Math.sin(h) * r; h += d / r; x = cx - Math.cos(h) * r; z = cz + Math.sin(h) * r; }
+      k = r ? 1 / r : 0; left -= d; if (left <= 0) break;
+    }
+    return { x, z, heading: h, curvature: k };
+  };
+  const N = 512, raw = new Float64Array(N + 1), bank = new Float64Array(N + 1);
+  for (let i = 0; i <= N; i++) raw[i] = track((i / N) * LEN).curvature;
+  const win = Math.round((18 / LEN) * N);
+  for (let i = 0; i <= N; i++) { let sum = 0, w8 = 0; for (let k = -win; k <= win; k++) { const j = i + k; if (j < 0 || j > N) continue; const w = 1 - Math.abs(k) / (win + 1); sum += raw[j] * w; w8 += w; } bank[i] = sum / w8; }
+  const curv = (s) => { const f = Math.max(0, Math.min(1, s)) * N, i = Math.min(N - 1, Math.floor(f)); return bank[i] + (bank[i + 1] - bank[i]) * (f - i); };
+  const pitch = (s) => {
+    const fpa = Math.atan((alt(s + 1e-4) - alt(s - 1e-4)) / 2e-4 / LEN) / DEG;
+    let deg = 9 * ease((s - 0.036) / 0.06);
+    deg = mix(deg, 16 * Math.tanh((fpa + 4) / 16), ease((s - 0.08) / 0.05));
+    deg = mix(deg, 2, ease((s - 0.26) / 0.13));
+    return deg * DEG; // first half of the ride only
+  };
+  const GATE = [27, -12]; // HOME_AIRPORT_GATE
+  const jetPose = (p) => {
+    const s = dist(p), pt = pitch(s), tr = track(s * LEN), v = speed(p);
+    return { x: GATE[0] + tr.x, y: 1.2 + alt(s) + Math.max(0, 0.6 * Math.sin(pt) - 1.2 * (1 - Math.cos(pt))), z: GATE[1] + 4 + tr.z, heading: tr.heading, pitch: -pt,
+      roll: -Math.atan(7.4 * v * v * curv(s)) * ease((s - 0.1) / 0.06) * ease((0.905 - s) / 0.075), s };
+  };
+  // Hide scene objects for good (the app rewrites .visible every frame, so pin the property).
+  const hide = (...names) => { const scene = window.__qa.scene; let n = 0; scene.traverse((o) => { if (names.includes(o.name) && !o.__kdHidden) { Object.defineProperty(o, "visible", { get: () => false, set() {}, configurable: true }); o.__kdHidden = true; n++; } }); return n; };
+  const smooth = (x) => { const p = Math.max(0, Math.min(1, x)); return p * p * (3 - 2 * p); };
+  (typeof window !== "undefined" ? window : globalThis).__kd = { jetPose, hide, ease, smooth, mix };
+})();
+// Shot progress 0..1 that keeps moving through both cuts (and the handle frames) and eases in between.
+window.__kd.glide = (u, k = 0.6) => (1 - k) * u + k * window.__kd.smooth(u);
+window.__kd.lerp3 = (a, b, w) => a.map((v, i) => v + (b[i] - v) * w);
+// Quadratic Bezier through a control point: a curved move with no corner.
+window.__kd.bez = (a, c, b, w) => a.map((v, i) => (1 - w) * (1 - w) * v + 2 * (1 - w) * w * c[i] + w * w * b[i]);
+// Korea dusk: hold the hour, drop the avatar and its marker, and draw a few frames so frame 0 is a finished picture.
+window.__kd.dusk = (cam, hour = 18.6) => {
+  __film.hour(hour);
+  __kd.hide("player-location-arrow", "village-player");
+  __film.cam = cam;
+  __film.run(6, 1000 / 60);
+};
