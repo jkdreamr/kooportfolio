@@ -21,10 +21,10 @@ export default {
     const s = (window.__s8 ??= {});
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     if (t >= 4 / 60 && !s.rep) { s.rep = 1; __qa.gym.rep(); }
-    // Cross the floor at speed along the north row of stations (left to right), swinging in until the lifter's body
-    // covers the lens.
-    const T = 112 / 60, u = t / T, e = Math.pow(u, 1.25), c = __fx.smooth((u - 0.55) / 0.45);
-    const pos = [-16.5 + 11.8 * e, 1.0 + 0.2 * c, -14.2 - 2.7 * c];
-    __film.cam = { pos, target: __fx.mix([pos[0] + 4, 1.0, -17.6], [-4.6, 1.2, -17.4], __fx.smooth(u / 0.6)), fov: 58, near: 0.05 };
+    // Cross the floor at speed on one straight line along the north row of stations (left to right), looking along the
+    // line, straight at the lifter until his body covers the lens. One ease in.
+    const T = 112 / 60, A = [-16.5, 1.0, -14.2], B = [-5.25, 1.3, -17.1], D = __fx.norm(__fx.sub(B, A));
+    const pos = __fx.mix(A, B, Math.pow(t / T, 1.25));
+    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 58, near: 0.05 });
   },
 };

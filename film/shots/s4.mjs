@@ -48,14 +48,13 @@ export default {
     };
     const hoop = [0, 3.05, -5];
     S.back ??= __fx.norm([p[0] - hoop[0], 0, p[2] - hoop[2]]);
-    const u = S.t0 == null ? 0 : __fx.smooth((t - S.t0) / (b.T || 1)), off = 2.1 * (1 - u);
-    const side = [-S.back[2], 0, S.back[0]];
-    // Once through the net, stop following the ball and coast on down the same line.
-    const ride = __fx.soft("s4p", __fx.add(__fx.add(at(t - 0.09), __fx.mul(S.back, off)), __fx.add(__fx.mul(side, -0.5 * (1 - u)), [0, 0.35 * (1 - u), 0])), t, 0.035);
+    // Fixed view axis from the shooter to the hoop, 4 degrees up. The camera rides that axis behind the ball and closes
+    // on it in one ease, so it goes through the rim with the ball; then it coasts on down the same line.
+    const D = __fx.norm([-S.back[0], 0.07, -S.back[2]]), e = __fx.smooth(t / 1.3);
+    const ride = __fx.axis(__fx.soft("s4p", at(t - 0.05), t, 0.035), D, 2.6 - 2.15 * e, 62, 0.25 * (1 - e)).pos;
     if (b.phase !== "flight" && S.t0 != null) { const k = __fx.track("s4", ride, S.tl ?? t); S.out ??= { t: k.t, p: k.p, v: k.v }; }
     else { __fx.track("s4", ride, t); S.tl = t; }
-    const pos = S.out ? __fx.coast(S.out, [-S.back[0] * 1.2, -2.6, -S.back[2] * 1.2], t) : ride;
-    const tgt = __fx.soft("s4", S.out ? __fx.add(pos, [-S.back[0], -1.2, -S.back[2]]) : __fx.mix(hoop, p, 0.5 + 0.5 * u), t, 0.05);
-    __film.cam = __fx.whip({ pos, target: tgt, fov: 62, near: 0.05 }, t, T, 0.3);
+    const pos = S.out ? __fx.coast(S.out, [S.out.v[0] * 0.4, -2.6, S.out.v[2] * 0.4], t, 0.25) : ride;
+    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 62, near: 0.05 });
   },
 };

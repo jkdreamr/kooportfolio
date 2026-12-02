@@ -13,7 +13,7 @@ export async function enterScene(page, { world = "stanford", scene, gameId, hour
   await page.evaluate(installFx);
 }
 
-// Page-side camera helpers for the v2 sports shots (the camera travels with the action; shots end on a whip or a fill).
+// Page-side camera helpers for the v2 sports shots (steady rule: fixed view axis, the camera travels with the action on one line or arc, no roll, no whip).
 export function installFx() {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], len = (a) => Math.hypot(a[0], a[1], a[2]);
@@ -68,13 +68,16 @@ export function installFx() {
       const dt = t - from.t;
       return add(add(from.p, mul(v1, dt)), mul(sub(from.v, v1), tau * (1 - Math.exp(-dt / tau))));
     },
-    // Whip pan toward screen right over the last w seconds before T (and on through the handle frames).
-    whip(cam, t, T, w = 0.2, deg = 150) {
-      const k = (t - (T - w)) / w;
-      if (k <= 0) return cam;
-      const a = (deg * Math.PI / 180) * k * k, f = sub(cam.target, cam.pos), c = Math.cos(a), s = Math.sin(a);
-      cam.target = add(cam.pos, [f[0] * c - f[2] * s, f[1] * (1 - Math.min(1, k)), f[0] * s + f[2] * c]);
-      return cam;
+    // Steady rule: every camera goes through here. No roll; logged so film/qa/sports_check.mjs can run check() on it.
+    set(cam) {
+      __film.cam = { ...cam, roll: 0 };
+      console.log("[film] cam " + JSON.stringify([cam.pos, cam.target].map((v) => v.map((x) => +x.toFixed(4)))));
+    },
+    // The one rig for subject shots: the camera sits on a fixed view axis `d` behind the subject, `dist` back. The view
+    // never turns, so the subject holds one place in frame and only grows as dist closes.
+    axis(subject, d, dist, fov, lift = 0) {
+      const pos = add(sub(subject, mul(d, dist)), [0, lift, 0]);
+      return { pos, target: add(pos, mul(d, 10)), fov, near: 0.05 };
     },
   };
 }

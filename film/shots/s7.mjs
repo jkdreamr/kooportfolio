@@ -48,16 +48,10 @@ export default {
     // The camera flies inside the game's tracer; its newest dot would sit on the lens.
     s.trail.material.visible = false;
     s.tee ??= p;
-    const at = __fx.path("s7", t, p);
-    // On the turf behind the teed ball for the strike, then up the ball's own arc just behind it.
-    const low = { pos: __fx.add(s.tee, [0.7, 0.45, 2.7]), target: __fx.add(s.tee, [-0.5, 1.1, -6]) };
-    let cam = low;
-    if (s.t0 != null) {
-      const k = __fx.smooth((t - s.t0) / 0.3), d = __fx.dir("s7", p, t, [0, 0.4, -1], 0.15);
-      const ride = { pos: __fx.add(__fx.sub(p, __fx.mul(d, 0.45)), [0, 0.1, 0]), target: __fx.add(p, __fx.mul(d, 12)) };
-      cam = { pos: __fx.mix(low.pos, ride.pos, k), target: __fx.mix(low.target, ride.target, k) };
-    }
-    cam = { pos: cam.pos, target: __fx.soft("s7", cam.target, t, 0.05) };
-    __film.cam = __fx.whip({ ...cam, fov: 55, near: 0.05 }, t, T, 0.3);
+    // Fixed view axis down the fairway. On the turf behind the teed ball for the strike; then the camera takes the
+    // ball's own arc, closing in behind it.
+    const D = __fx.norm([-1.2, 0.65, -8.7]), k = s.t0 == null ? 0 : __fx.smooth((t - s.t0) / 0.7);
+    const pos = __fx.add(__fx.soft("s7p", p, t, 0.04), __fx.mix([0.7, 0.45, 2.7], [0.06, 0.12, 0.5], k));
+    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

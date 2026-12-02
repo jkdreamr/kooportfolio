@@ -27,9 +27,9 @@ export default {
     if (fr >= 70 && !s.flipped) { s.flipped = 1; s.q.act("trick", "kickflip"); }
     const m = s.q.state().message;
     if (m !== s.m) { s.m = m; console.log("[film] s5", f, m); }
-    // Chase beside the board at rail height, looking across the line so he travels left to right; close until his
-    // body covers the lens on the kickflip.
-    const p = s.rig.position, q = __fx.soft("s5p", [p.x, 0, p.z], t, 0.03), T = 112 / 60, e = __fx.smooth(t / T), c = __fx.smooth((t - (T - 0.45)) / 0.45);
-    __film.cam = { pos: [q[0] + 2.3 - 0.4 * e - 1.55 * c, 0.55 + 0.25 * e + 0.5 * c, q[2] + 1.6 - 2.0 * e + 0.4 * c], target: __fx.soft("s5", [p.x, p.y + 0.75, p.z - 0.5 + 0.5 * c], t, 0.04), fov: 58, near: 0.05 };
+    // Chase beside the board on a fixed view axis across his line, so he holds one place in frame travelling left to
+    // right; the camera closes along that axis in one ease until his body covers the lens on the kickflip.
+    const p = s.rig.position, q = __fx.soft("s5p", [p.x, p.y, p.z], t, 0.03), T = 112 / 60, c = __fx.smooth(t / T);
+    __fx.set(__fx.axis([q[0], q[1] + 0.95, q[2]], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c * c, 58));
   },
 };

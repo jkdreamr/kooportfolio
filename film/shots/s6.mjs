@@ -56,17 +56,15 @@ export default {
     if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
     const s = S.V.qa.state(), k = s.phase + s.lastHit + s.score, p = S.shuttle.position.toArray();
     if (k !== S.k) { S.k = k; console.log("[film] s6", f, k, p.map((v) => +v.toFixed(1))); }
-    // Fly beside the shuttle, a little behind and above, across the net with it; it travels left to right. When the far
-    // player hits it back the camera keeps its line and speed, drops past him, and whips right.
-    const at = __fx.path("s6", t, p), a = at(t - 0.05), e = __fx.smooth(t / T);
+    // Fly with the shuttle across the net on a fixed view axis, closing on it. When the far player hits it back the
+    // camera does not turn round: it coasts on along its own line, down past him.
+    const D = __fx.norm([-3.2, -1.2, -4.6]), e = __fx.smooth(t / T);
     if (S.k0 == null) S.k0 = k;
-    let pos = [a[0] + 2.4 - 0.9 * e, a[1] + 0.3, a[2] + 1.6 - 0.6 * e], target = [p[0] - 0.8, p[1] - 0.9, p[2] - 3];
+    let pos = __fx.axis(__fx.soft("s6p", p, t, 0.04), D, 3.6 - 1.6 * e, 55).pos;
     if (k !== S.k0) {
       const tr = __fx.track("s6", pos, S.tl ?? t); S.out ??= { t: tr.t, p: tr.p, v: tr.v };
-      pos = __fx.coast(S.out, [S.out.v[0], -5, S.out.v[2]], t, 0.3);
-      target = [s.p2[0] * 1.4, 1.3, (s.p2[1] - 2) * 1.4];
+      pos = __fx.coast(S.out, [S.out.v[0], Math.min(S.out.v[1], -3), S.out.v[2]], t, 0.3);
     } else { __fx.track("s6", pos, t); S.tl = t; }
-    target = __fx.soft("s6", target, t, 0.12);
-    __film.cam = __fx.whip({ pos, target, fov: 55, near: 0.05 }, t, T, 0.2, 130);
+    __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };
