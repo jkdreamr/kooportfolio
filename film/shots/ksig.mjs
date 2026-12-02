@@ -40,8 +40,10 @@ const people = [
   [[-11.8, 15.6], back + 0.5, "pump", 0.5, 1], [on(0.955, -1.15), back + 1.0, "up", 0, 1],
 ].map(([at, yaw, style, off, amp, lean]) => ({ at: at.map((v) => +v.toFixed(3)), yaw: +yaw.toFixed(3), style, off, amp, lean }));
 // black card: full for the first and last two 30 fps frames, clear in between
-const live = `{ const K = (window.__ksig ??= {}); K.k = i < 4 || i >= ${frames - 4} ? 0 : Math.min(1, (i - 3) / 8); window.__party?.step(i, beat);
-  const h = Math.floor((i + 0.5) / (beat / 2)); for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
+const DBG = process.env.KSIG_DEBUG ?? ""; // diagnosis of renderer hangs: nocrowd | nolamp | noshadow | hideN (crowd member N) | nudgeN (move member N 3 cm)
+const dbg = [...DBG.matchAll(/nudge(\d+)/g)].map((m) => `{ const c = __party.spec[${m[1]}]; c.at0 ??= c.at[0]; c.at[0] = c.at0 + 0.03; }`).join("") + [...DBG.matchAll(/hide(\d+)/g)].map((m) => `__party.batch.hide(${m[1]});`).join("") + (DBG.includes("nocrowd") ? "__party.batch.mesh.visible = false;" : "") + (DBG.includes("noshadow") ? "__qa.gl.shadowMap.enabled = false; __qa.scene.traverse((o) => { if (o.isLight) o.castShadow = false; });" : "");
+const live = `{ const K = (window.__ksig ??= {}); K.k = i < 4 || i >= ${frames - 4} ? 0 : Math.min(1, (i - 3) / 8); window.__party?.step(i, beat); ${dbg}
+  const h = Math.floor((i + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
 export default {
   id: "ksig",
   frames,
