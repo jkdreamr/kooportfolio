@@ -5,5 +5,5 @@ export default {
   frames: 112,
   setup: enter("korea", "cognition"),
   pageSetup: hideAvatar,
-  path: move(112, { pos: [3.9, 5.9, 20.6], target: [-2.1, 2.1, 9.6], fov: 30 }, { pos: [1.9, 5.1, 17.4], target: [-2.1, 2.5, 9.6], fov: 30 }),
+  path: move(112, { pos: [3.9, 6.2, 20.6], target: [-2.1, 2.0, 9.6], fov: 30 }, { pos: [1.9, 5.1, 17.4], target: [-2.1, 2.5, 9.6], fov: 30 }),
 };

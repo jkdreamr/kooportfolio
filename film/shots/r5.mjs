@@ -5,5 +5,5 @@ export default {
   frames: 111,
   setup: enter("home", "kitchen"),
   pageSetup: hideAvatar,
-  path: move(111, { pos: [5.3, 3.9, 4.3], target: [-1.6, 0.9, -4.5], fov: 35 }, { pos: [3.7, 3.0, 1.9], target: [-1.6, 1.05, -4.5], fov: 35 }),
+  path: move(111, { pos: [5.3, 4.1, 4.3], target: [-1.6, 0.7, -4.5], fov: 35 }, { pos: [3.7, 3.0, 1.9], target: [-1.6, 1.05, -4.5], fov: 35 }),
 };
