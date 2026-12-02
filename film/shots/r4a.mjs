@@ -1,11 +1,19 @@
-// r4 (112 f): Go room (Home), a real game in progress on the 9x9 board. The opening is played through the game's own
-// board buttons (its place() handler, two-player "Local" mode so no bot thinks during the shot); three more stones
-// are played on beats 2, 3 and 4 inside the shot.
-import { enter, move } from "./_reveal.mjs";
-const room = enter("home", "go");
+// r4, first 72 of 112 f: part 4. Go room (Home): low over the real 9x9 board with a game in progress (played through the
+// game's own board buttons in two-player "Local" mode); two more stones land on beats 2 and 3 inside the shot.
+// The Go room and the island are separate scenes in the app, so r4 is two renders joined at frame 72 (see r4b, _r4.sh).
+import { enter, fly } from "./_reveal.mjs";
+const PATH = fly(72, [
+  { p: [-10.5, 3.4, 1.6], look: [-3, 1.5, -3], roll: 0 },
+  { p: [-7, 3.0, 0.4], look: [-2, 1.5, -3], roll: 4 },
+  { p: [-3.6, 2.7, -0.4], look: [-1.3, 1.5, -3], roll: 2 },
+  { p: [-0.6, 2.7, -0.5], look: [0.6, 1.4, -3.4], roll: -3 },
+  { p: [2.2, 2.9, -0.6], look: [4.5, 1.0, -5], roll: -5 },
+  { p: [5, 3.1, -1.2], look: [7.5, 0.8, -8], roll: -3 },
+]);
+const room = enter("home", "go", PATH.keys[0]);
 export default {
-  id: "r4",
-  frames: 112,
+  id: "r4a",
+  frames: 72,
   setup: async (page) => {
     await room(page);
     await page.evaluate(async () => {
@@ -30,7 +38,8 @@ export default {
       __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
       if (__film.cam) { __film.cam.near = 0.5; __film.cam.far = 4000; }
     });
-    __film.run(20);
+    if (window.__cam0) __film.cam = window.__cam0;
+    __film.run(40);
     window.__r4 = 0;
   },
   frame: function (t) {
@@ -41,5 +50,5 @@ export default {
       [...document.querySelectorAll("button")].filter((b) => b.getAttribute("role") === "gridcell")[moves[i][1] * 9 + moves[i][0]].click();
     }
   },
-  path: move(112, { pos: [2.9, 4.1, 0.9], target: [-0.7, 1.4, -2.7], fov: 30 }, { pos: [2.3, 3.6, 0.4], target: [-0.7, 1.4, -2.7], fov: 30 }),
+  path: PATH,
 };

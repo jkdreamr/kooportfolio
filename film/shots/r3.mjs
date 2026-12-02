@@ -1,8 +1,15 @@
-// r3 (111 f): Beat Lab (Home), the real game running: the four beat pads light and rise in turn, one per beat, with
-// the game's own bouncing marker and pulse ring. Beat "Cloud Trap" is 128 BPM = 28.125 frames a beat at 60 fps (the
-// cut wants 27.9), running on the game's own clock from the first beat of bar 1 at frame 0.
-import { enter, move } from "./_reveal.mjs";
-const room = enter("home", "music");
+// r3 (111 f): part 3. Beat Lab (Home), the real game running (Cloud Trap, 128 BPM = 28.125 frames a beat, the cut wants
+// 27.9): low across the four pads while they light and rise in turn, one per beat from frame 0.
+import { enter, fly } from "./_reveal.mjs";
+const PATH = fly(111, [
+  { p: [-15, 2.6, 3.0], look: [-6, 1.0, -1], roll: 0 },
+  { p: [-9.5, 2.2, 1.6], look: [-2.5, 0.6, -2], roll: 4 },
+  { p: [-4.5, 1.9, 0.5], look: [-0.5, 0.6, -2], roll: 2 },
+  { p: [0, 1.9, 0.3], look: [2.6, 0.6, -2.4], roll: -3 },
+  { p: [4.5, 2.1, 0.2], look: [7.5, 1.2, -5], roll: -5 },
+  { p: [8.5, 2.5, -0.3], look: [11, 1.0, -8], roll: -3 },
+]);
+const room = enter("home", "music", PATH.keys[0]);
 export default {
   id: "r3",
   frames: 111,
@@ -28,9 +35,10 @@ export default {
     while (!__film.rafs.size) await new Promise((r) => setTimeout(r, 50));
     __film.hooks.push(() => {
       __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
-      if (__film.cam) { __film.cam.near = 0.5; __film.cam.far = 4000; }
+      if (__film.cam) { __film.cam.near = 0.3; __film.cam.far = 4000; }
     });
-    __film.run(20);
+    if (window.__cam0) __film.cam = window.__cam0;
+    __film.run(40);
     const q = __qa.games.music;
     q.act("start");
     q.act("seek", q.state().grid.countIn); // skip the count-in: frame 0 is beat 1 of bar 1
@@ -41,5 +49,5 @@ export default {
     const q = __qa.games.music, s = q.state(), n = Math.floor((s.time - s.grid.countIn) / s.grid.beatS + 1e-6);
     if (n !== window.__r3beat) { window.__r3beat = n; q.act("tap"); }
   },
-  path: move(111, { pos: [3.4, 5.4, 5.0], target: [0.5, 0.5, -1.7], fov: 32 }, { pos: [2.8, 4.7, 4.1], target: [0.5, 0.5, -1.7], fov: 32 }),
+  path: PATH,
 };
