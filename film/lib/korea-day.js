@@ -53,7 +53,11 @@ window.__kd.bez = (a, c, b, w) => a.map((v, i) => (1 - w) * (1 - w) * v + 2 * (1
 // Korea dusk: hold the hour, drop the avatar and its marker, and draw a few frames so frame 0 is a finished picture.
 // Right after __film.freeze() the app's render loop is still parked on the browser's own animation frame; until
 // that fires once the virtual clock has nothing to step and frame 0 would be captured blank.
-window.__kd.ready = () => new Promise((res) => { const tick = () => (__film.rafs.size ? res() : setTimeout(tick, 50)); tick(); });
+window.__kd.ready = () => new Promise((res) => {
+  const info = __qa.gl.info.render;
+  const tick = () => { const n = info.frame; __film.step(0.001); if (info.frame > n) res(); else setTimeout(tick, 50); };
+  tick();
+});
 window.__kd.dusk = async (cam, hour = 18.6) => {
   await __kd.ready();
   __film.hour(hour);

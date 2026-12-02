@@ -1,3 +1,4 @@
+// Render with FILM_GL=swiftshader: llvmpipe stalls for minutes on single frames in Korea at dusk.
 // j2 (223 f): Korea revealed at dusk (hour 18.6). The camera starts below the south-east rim wall with only the
 // tower tops on the skyline, then cranes up and pushes in until the peaks, N Seoul Tower, the palace roofs and
 // both Han River basins are laid out underneath.
