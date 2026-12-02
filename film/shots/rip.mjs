@@ -4,12 +4,12 @@
 // takes give the paper's exact coverage (film/comp/rip.py) so a plate the engine cannot draw in one pass (three islands)
 // can sit where the site's 3D canvas sits. FILM_N: take length in 60 fps frames. FILM_RATE: clock rate of the whole take (the
 // closing rip is this take at 0.5, written backwards).
-const KEY = process.env.FILM_KEY, N = +(process.env.FILM_N || 446), RATE = +(process.env.FILM_RATE || 1), OPEN = !!process.env.FILM_OPEN;
+const KEY = process.env.FILM_KEY, N = +(process.env.FILM_N || 446), RATE = +(process.env.FILM_RATE || 1), OPEN = !!process.env.FILM_OPEN, TELL = !!process.env.FILM_TELL; // TELL: no rip, only the site's own "loose letter" stir (controller.ts tell impulse) on frame 0
 // FILM_OPEN (paper_open, pop-up cut): the site's speed until the slit has crossed the page (30 fps frame 22), then the same
 // tear on a slower clock so the pop behind it is seen through a wide opening by frame 100 and the paper is gone near frame 180.
 const rate = OPEN ? "(f < 22 ? 1 : f < 150 ? 14 / 128 : 1 / 3)" : String(RATE);
 export default {
   id: "rip" + (OPEN ? "_open" : RATE !== 1 ? "_r" + RATE : "") + (KEY != null ? "_k" + KEY : ""), kind: "paper", real: true, frames: N,
-  frame: new Function("t", "f", `const p = __qa.peephole; ${KEY != null ? `__paper.key = [${KEY}, ${KEY}, ${KEY}];` : ""} if (f === 0) { p.rip(); if (!window.__cams) { const g = __qa.gl, d = g.render; g.render = (sc, c) => { if (c.isPerspectiveCamera) (window.__cams ||= {})[c.uuid + (g.getRenderTarget() ? "T" : "S")] = { pos: c.getWorldPosition(c.position.clone()).toArray(), m: c.matrixWorld.toArray(), fov: c.fov, view: c.view && c.view.enabled ? c.view : null, n: sc.children.length }; return d.call(g, sc, c); }; window.__cams = {}; } } return ${rate};`),
+  frame: new Function("t", "f", `const p = __qa.peephole; ${KEY != null ? `__paper.key = [${KEY}, ${KEY}, ${KEY}];` : ""} if (f === 0 && ${TELL}) p.sim.impulse(18, -12); if (f === 0 && !${TELL}) { p.rip(); if (!window.__cams) { const g = __qa.gl, d = g.render; g.render = (sc, c) => { if (c.isPerspectiveCamera) (window.__cams ||= {})[c.uuid + (g.getRenderTarget() ? "T" : "S")] = { pos: c.getWorldPosition(c.position.clone()).toArray(), m: c.matrixWorld.toArray(), fov: c.fov, view: c.view && c.view.enabled ? c.view : null, n: sc.children.length }; return d.call(g, sc, c); }; window.__cams = {}; } } return ${rate};`),
   meta: () => { const c = __qa.camera, p = __qa.peephole; return { cams: (() => { const x = window.__cams; window.__cams = {}; return x; })(), phase: p.phase, tearT: +(+p.tearT).toFixed(3), pos: c.position.toArray().map((v) => +v.toFixed(3)), q: c.quaternion.toArray().map((v) => +v.toFixed(5)), fov: +c.fov.toFixed(2) }; },
 };
