@@ -1,19 +1,20 @@
-// k1 (reference: "Right Up Our Alley" 0.0-7.0, night street to the front door). One level arc at constant speed:
-// in from across the street, sweeping right past the lit houses and the villagers, straightening onto the
-// Kappa Sigma front door, which fills the frame at the out point. k2 starts inside (hidden join on the door).
-import { frameFn, setupFn, stanfordNight, steadyTable } from "./lib/ksig.mjs";
+// k1 (reference: "Right Up Our Alley" 0.0-7.0, night approach and in through the front door). One straight, level
+// run at constant speed: off the quad walk, low across the Oval, between the palms, over the street and up the
+// steps of the Kappa Sigma house; the front door swings in and the camera flies through it into the dark hallway.
+// k2 continues the same move inside (the scene switch is hidden in the dark doorway).
+// Film-only scene corrections (lib/ksig.mjs OPEN_FRONT_DOOR): the baked-shut door is replaced by a doorway, a
+// hallway and a hinged leaf.
+import { frameFn, setupFn, stanfordNight, steadyTable, OPEN_FRONT_DOOR } from "./lib/ksig.mjs";
 const frames = 224;
-// quarter circle (heading west -> north) of radius R ending at END, then straight up the steps to the door
-const R = 11.5, END = [17, 24.2], way = [];
-for (let k = 0; k <= 12; k++) { const a = (k / 12) * (Math.PI / 2); way.push([END[0] + R * (1 - Math.sin(a)), 2.5 - 0.25 * (k / 12), END[1] + R * Math.cos(a)]); }
-way.unshift([way[0][0] + 5, 2.5, way[0][2]]);
-way.push([17, 2.05, 19.3]);
-const cam = steadyTable("k1", way, { frames, smooth: 0.3 });
+const cam = steadyTable("k1", [[21.2, 2.3, 41.5], [17, 2.05, 17.3]], { frames, smooth: 0.3 });
 export const lint = cam.lint;
+// the leaf starts to swing 1.2 s before the lens reaches the doorway and is fully open 0.25 s before it
+const cross = cam.table.findIndex((c) => c[2] < 18.3);
+const door = `{ const u = Math.max(0, Math.min(1, (i - ${cross - 72}) / 57)); if (window.__ksigDoor) window.__ksigDoor.rotation.y = 1.75 * u * u * (3 - 2 * u); }`;
 export default {
   id: "k1",
   frames,
   setup: stanfordNight,
-  pageSetup: setupFn(cam, { before: "__film.hour(22);", hidden: ["village-player", "player-location-arrow"] }),
-  frame: frameFn(cam),
+  pageSetup: setupFn(cam, { before: "__film.hour(22);" + OPEN_FRONT_DOOR, hidden: ["village-player", "player-location-arrow"] }),
+  frame: frameFn(cam, door),
 };
