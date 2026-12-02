@@ -48,7 +48,6 @@ export default {
     __qa.scene.traverse((o) => { if (o.isGroup && o.children.length === 1) groups.push([o, o.position.clone()]); });
     __film.run(2, 1000 / 60);
     const shuttle = groups.map(([o, p0]) => [o, o.position.distanceTo(p0)]).sort((a, b) => b[1] - a[1])[0];
-    __film.run(22, 1000 / 60);
     window.__s6 = { V, shuttle: shuttle[0] };
     console.log("[film] s6 ready", S.useVs.getState().phase, n, shuttle[1].toFixed(2), shuttle[0].position.toArray().map((v) => +v.toFixed(1)), JSON.stringify(V.qa.state()).slice(0, 160));
   },
@@ -57,8 +56,17 @@ export default {
     if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
     const s = S.V.qa.state(), k = s.phase + s.lastHit + s.score, p = S.shuttle.position.toArray();
     if (k !== S.k) { S.k = k; console.log("[film] s6", f, k, p.map((v) => +v.toFixed(1))); }
-    // Fly beside the shuttle, a little behind and above, across the net with it; it travels left to right.
+    // Fly beside the shuttle, a little behind and above, across the net with it; it travels left to right. When the far
+    // player hits it back the camera keeps its line and speed, drops past him, and whips right.
     const at = __fx.path("s6", t, p), a = at(t - 0.05), e = __fx.smooth(t / T);
-    __film.cam = __fx.whip({ pos: [a[0] + 2.4 - 0.9 * e, a[1] + 0.3, a[2] + 1.6 - 0.6 * e], target: [p[0] - 0.8, p[1] - 0.9, p[2] - 3], fov: 55, near: 0.05 }, t, T, 0.25, 130);
+    if (S.k0 == null) S.k0 = k;
+    let pos = [a[0] + 2.4 - 0.9 * e, a[1] + 0.3, a[2] + 1.6 - 0.6 * e], target = [p[0] - 0.8, p[1] - 0.9, p[2] - 3];
+    if (k !== S.k0) {
+      S.out ??= { t, pos: S.pos, v: __fx.mul(__fx.sub(S.pos, S.prev), 1 / (t - S.tp)), tgt: S.tgt };
+      const dt = t - S.out.t, m = __fx.smooth(dt / 0.35), them = [s.p2[0] * 1.4, 1.3, (s.p2[1] - 2) * 1.4];
+      pos = __fx.add(S.out.pos, [S.out.v[0] * dt, -2.2 * dt - 3 * dt * dt, S.out.v[2] * dt]);
+      target = __fx.mix(S.out.tgt, them, m);
+    } else { S.prev = S.pos ?? pos; S.tp = S.tc ?? t - 1 / 30; S.pos = pos; S.tc = t; S.tgt = target; }
+    __film.cam = __fx.whip({ pos, target, fov: 55, near: 0.05 }, t, T, 0.2, 130);
   },
 };

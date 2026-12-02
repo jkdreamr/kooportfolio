@@ -35,7 +35,7 @@ export default {
     // Back straight runs toward -x at z = -107. The camera skims the water beside the shell, looking across it, so the
     // crew travels left to right; it slides from the stern pair up to the bow, then whips right off the bow ball.
     const [bx, bz] = __s3.at(__s3.lead), T = 111 / 60, e = __fx.smooth(t / (T - 0.2));
-    const x = bx + 5.5 - 9 * e;
+    const x = bx + 5.5 - 6.8 * e;
     __film.cam = __fx.whip({ pos: [x, 0.42 + 0.1 * e, bz - 2.7 + 0.6 * e], target: [x - 1.6, 0.75, bz], fov: 52, near: 0.1 }, t, T, 0.25, 110);
   },
 };

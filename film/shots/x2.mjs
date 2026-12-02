@@ -3,7 +3,7 @@
 // The camera reaches RUN.tear exactly at the out point; the tear is composited there by the paper session. With a level
 // camera and constant heading that point stays at one screen position for the whole shot: RUN.screen.
 import { enterStanford, hubPageSetup, installFx } from "./_sports.mjs";
-export const RUN = { speed: 16, height: 1.5, fov: 55, yawLeftDeg: 25, start: [6, 1.5, 23], tear: [6 + 16 * 56 / 60, 1.5, 23], screen: [0.752, 0.5] };
+export const RUN = { speed: 16, height: 2.3, fov: 55, yawLeftDeg: 25, start: [6, 2.3, 21.7], tear: [6 + 16 * 56 / 60, 2.3, 21.7], screen: [0.752, 0.5] };
 export default {
   id: "x2",
   frames: 56,
@@ -14,6 +14,6 @@ export default {
     __film.hour(17.9);
     __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
     const x = 6 + 16 * t, a = (25 * Math.PI) / 180;
-    __film.cam = { pos: [x, 1.5, 23], target: [x + Math.cos(a) * 10, 1.5, 23 - Math.sin(a) * 10], fov: 55, near: 0.1 };
+    __film.cam = { pos: [x, 2.3, 21.7], target: [x + Math.cos(a) * 10, 2.3, 21.7 - Math.sin(a) * 10], fov: 55, near: 0.1 };
   },
 };
