@@ -78,8 +78,8 @@ export const j2 = { frames: 196, table: null, radii: null, title: { x: B.title, 
   j2.lint = check(j2.table, 60, undefined, "j2");
 }
 // j3 (Korea, day): ONE straight line east down the riverside street at head height, the normal world: cyclists, the
-// crossing, the bridge, the Han on the right. Still moving on the last frame (korea-night picks up the time-lapse).
-const C = { v: 26, x0: -12, z: 17, y: 1.3, ...P.C };
+// crossing, the bridge, the Han on the right, toward the mouth of the road tunnel at the east rim. Still moving on the last frame (korea-night picks up the time-lapse).
+const C = { v: 19, x0: -6, z: 17, y: 1.4, ...P.C };
 export const j3 = { frames: 194, table: null };
 {
   j3.table = table((d) => ({ x: C.x0 + d, z: C.z, h: Math.PI / 2 }), () => C.y, { frames: 194, v: C.v, fov: 62 });
