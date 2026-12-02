@@ -1,11 +1,11 @@
-// k2 (84 f, 3 beats) RING CHAIN PROOF: Beat Lab (Home). Starts with the black of a stage speaker's woofer cone filling
-// the lens (k1's "O") and pulls straight back from it, level, the cone at the frame centre, at one constant rate
-// (0.5 m to 10 m). Film-only: the cone (the site's is dark blue-grey, at [-7.7, 1.4, -6.88], radius 0.59) is drawn
+// k2 (56 f, 2 beats) RING CHAIN PROOF: Beat Lab (Home). Starts with the black of a stage speaker's woofer cone filling
+// the lens (k1's "O") and pulls straight back from it, level, the cone at the frame centre, at constant speed
+// (0.45 m to 1.93 m, where the grey ring is 80% of the frame height: p1 matches a Beat Lab pad to it). Film-only: the cone (the site's is dark blue-grey, at [-7.7, 1.4, -6.88], radius 0.59) is drawn
 // flat black. The Beat Lab game is not running in this rough proof.
 import { enter, linted } from "./_reveal.mjs";
-const S = [-7.7, 1.4, -6.86], N = 84;
+const S = [-7.7, 1.4, -6.86], N = 56;
 const TABLE = linted("k2", Array.from({ length: N + 11 }, (_, f) => {
-  const d = 0.5 * Math.pow(10 / 0.5, f / (N - 1));
+  const d = 0.45 + (1.93 - 0.45) * (f / (N - 1)); // constant 1.6 m/s; at 1.93 m the ring (r 0.72) is 80% of the frame height
   return { pos: [S[0], S[1], S[2] + d], target: S, fov: 50, roll: 0 };
 }));
 export default {

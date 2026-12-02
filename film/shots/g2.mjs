@@ -7,13 +7,15 @@
 // still of the real Go room, set 0.9 m behind the door face and drawn over it.
 import { readFileSync } from "node:fs";
 import { enter, hideAvatarNear, linted } from "./_reveal.mjs";
-const N = 390, K0 = [-10.4255, 1.586, -7.7245], D = [-11, 1.35, -7.65], HS = [-11, 2.8, -7.7], C = [0, -14, -16], W0 = 0.0123, W1 = 185, AZ = 0.58;
+const N = 390, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.0123, W1 = 185, AZ = 0.58;
 const mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
 const TABLE = linted("g2", Array.from({ length: N + 11 }, (_, f) => {
   const w = W0 * Math.pow(W1 / W0, f / (N - 1)), n = Math.log(w / 0.02) / Math.log(1.5), nEnd = Math.log(W1 / 0.02) / Math.log(1.5);
   const sm = (a, b) => { const x = Math.max(0, Math.min(1, (n - a) / (b - a))); return x * x * (3 - 2 * x); };
-  const kw = 1 - sm(8, 12), tg = mix(mix(mix(K0, D, sm(8, 12)), HS, sm(12, 14.5)), C, sm(15, nEnd));
-  const az = AZ * sm(5, 11.5), el = 0.12 * sm(5, 9) + 0.61 * sm(9, nEnd);   // square-on to the door until the plate and knob are in frame
+  // One arc, every term monotone: the aim slides from the keyhole to the island centre in proportion to the view width
+  // (no intermediate door / house aims: those made the pan and tilt reverse), the bearing swings once, the lens tilts once.
+  const kw = 1 - sm(8, 12), tg = mix(K0, C, w / W1);
+  const az = AZ * sm(5, 11.5), el = 0.73 * sm(5, nEnd);                     // square-on to the door until the plate and knob are in frame
   const dir = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)];
   let d = w / 1.121, fov = 35;
   if (d < 0.3) { fov = (Math.atan((w / 0.6) * (9 / 16)) * 360) / Math.PI; d = 0.3; }
@@ -52,7 +54,7 @@ export default {
       });
       window.__boreMat = lit;
     }
-    window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (f - 3) / 6, (76 - f) / 30)); // room seen through the keyhole, gone by f76
+    window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (f - 3) / 2, (24 - f) / 4)); // room seen through the keyhole on preview frames 2-11 only
     __film.hour(c.hour);
     const h = window.__knobFix[4].position, o = [(h.x - K0[0]) * c.kw, (h.y - K0[1]) * c.kw, (h.z - K0[2]) * c.kw]; // the keyhole as built
     __film.cam = { pos: c.pos.map((v, i) => v + o[i]), target: c.target.map((v, i) => v + o[i]), fov: c.fov, roll: 0 };
