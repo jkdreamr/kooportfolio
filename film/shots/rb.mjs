@@ -3,6 +3,6 @@
 import { homeShot } from "./_home.mjs";
 import { R5, P0 } from "./_ride.mjs";
 import { RING } from "./_ring.mjs";
-const frames = 112, D0 = 2.8, D1 = 0.13, HOLD = 8;
+const frames = 140, D0 = 2.8, D1 = 0.13, HOLD = 8;
 export default homeShot({ id: "rb", frames, hours: [7.5, 7.7], near: 0.05, extraSetup: `await home.ride(${P0}); ` + RING,
   extraFrame: R5.code + ` { const g = window.__ring.hub(0), u = Math.min(1, t * 60 / ${frames - HOLD}); window.__ring.look(g, ${D0} + ${D1 - D0} * (0.35 * u + 0.65 * u * u), 55); }` });
