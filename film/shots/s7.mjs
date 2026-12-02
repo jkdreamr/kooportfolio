@@ -59,8 +59,8 @@ export default {
       // Drawn in the scene at the ball's place, over the game's own ball (which becomes a 6-sided blob in flight).
       const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#f0e2dc", fog: false, depthTest: false }));
       skin.renderOrder = 999; skin.frustumCulled = false; __qa.scene.add(skin);
-      __fix.pre(() => { ball.getWorldPosition(skin.position); if (window.__s7?.hide) ball.visible = false; skin.visible = ball.visible; skin.rotation.x -= 0.2; });
-      window.__s7R = W; }
+      __fix.pre(() => { ball.getWorldPosition(skin.position); const hide = !!window.__s7?.hide; if (hide) ball.visible = false; skin.visible = !hide; skin.rotation.x -= 0.2; });
+      ball.material.visible = false; window.__s7R = W; window.__s7skin = skin; }
     window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
@@ -85,7 +85,7 @@ export default {
 
     const br = __s7R, bp = s.ball.getWorldPosition(new s.V()).toArray();
     if (f < 16) console.log("[film] s7m " + f + " " + ph + " " + m.phase + " " + s.meterValue(m, performance.now()).toFixed(3) + " vis " + s.ball.visible);
-    const o = () => ({ p: s.ball.getWorldPosition(new s.V()).toArray(), r: br });
+    const o = () => { s.ball.getWorldPosition(__s7skin.position); __s7skin.updateMatrixWorld(true); return { p: __s7skin.position.toArray(), r: br }; };
     __fx.join(o, o, t, T - 1 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
