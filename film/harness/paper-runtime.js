@@ -23,6 +23,7 @@
       cam.near = v.near ?? 2; cam.far = 60000;
     } else {
       cam.position.set(v.cx - r.width / 2, r.height / 2 - v.cy, z);
+      if (paper.lock) { cam.quaternion.identity(); cam.up.set(0, 1, 0); }
       cam.near = Math.max(1, z * 0.02);
       cam.far = dist * 3 + z;
       cam.rotation.set(0, 0, v.roll ?? 0);
@@ -164,6 +165,14 @@
     paper.holdRest = true;
     const draw = gl.render;
     gl.render = (scene, camera) => {
+      // paper.key = [r, g, b] (0..1): the world is not drawn; whatever shows past the paper is this flat colour, so the
+      // take can be keyed and other pictures laid behind the tear in film/comp (pass "behind").
+      const sheet = camera === P().sink?.camera;
+      if (paper.key && !sheet) { // every picture that is not the paper: the world, its sky pass
+        if (!gl.getRenderTarget()) { gl.state.buffers.color.setMask(true); gl.state.buffers.depth.setMask(true); gl.state.buffers.color.setClear(paper.key[0], paper.key[1], paper.key[2], 1, false); gl.clear(true, true, false); }
+        return;
+      }
+      if (sheet && paper.lock) { paper.applyView(); camera.updateMatrixWorld(); }
       if (paper.hideDiscs && camera === window.__qa.camera) {
         if (!paper.sky) window.__qa.scene.traverse((o) => { if (!paper.sky && o.material?.uniforms?.sunShown) paper.sky = o; });
         if (paper.sky) paper.sky.material.uniforms.sunShown.value = 0;

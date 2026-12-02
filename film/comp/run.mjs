@@ -27,8 +27,8 @@ const metaOf = (d) => (d && fs.existsSync(path.join(d, "meta.json")) ? JSON.pars
 const onB = o.on === "b";
 if (onB) { [o.a, o.b] = [o.b, o.a]; o.bhold = true; }
 const A = list(o.a), B = list(o.b), mA = metaOf(o.a), mB = metaOf(o.b);
-// --x dirA,dirB: extra plates, walked with A from --xfrom (clamped to their last frame); passes read them as this.X[k].img.
-const XD = o.x ? o.x.split(",") : [], X = XD.map(list), xfrom = +(o.xfrom ?? 0);
+// --x dirA,dirB: extra plates, walked with A from --xfrom (one value, or one per plate; clamped to their first and last frame); passes read them as this.X[k].img.
+const XD = o.x ? o.x.split(",") : [], X = XD.map(list), xfrom = String(o.xfrom ?? 0).split(",").map(Number), xf = (k) => xfrom[Math.min(k, xfrom.length - 1)];
 if (onB && o.bfrom == null) o.bfrom = B.length - 1;
 const p0 = +(o.p0 ?? 0), p1 = +(o.p1 ?? 1);
 const from = +(o.from ?? 0), to = +(o.to ?? A.length), fps = +(o.fps ?? 30), bfrom = +(o.bfrom ?? 0);
@@ -52,7 +52,7 @@ for (let i = 0; i < A.length; i++) {
   const dst = path.join(o.out, A[i]);
   if (i < from || i >= to) { fs.copyFileSync(path.join(o.a, A[i]), dst); continue; }
   const bi = B.length ? Math.min(B.length - 1, o.bhold ? bfrom : bfrom + i - from) : -1;
-  const xs = X.map((l, k) => `/x/${k}/${l[Math.min(l.length - 1, xfrom + i - from)]}`);
+  const xs = X.map((l, k) => `/x/${k}/${l[Math.max(0, Math.min(l.length - 1, xf(k) + i - from))]}`);
   const b64 = await page.evaluate(async ([name, a, b, ma, mb, i, n, p, fps, opt, bi, bn, swap, xs]) => {
     const load = async (u) => (u ? createImageBitmap(await (await fetch(u)).blob()) : null);
     const [ia, ib, ...ix] = await Promise.all([load(a), load(b), ...xs.map(load)]);
