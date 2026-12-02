@@ -1,14 +1,16 @@
 // r3 (111 f): part 3. Beat Lab (Home), the real game running (Cloud Trap, 128 BPM = 28.125 frames a beat, the cut wants
 // 27.9): low across the four pads while they light and rise in turn, one per beat from frame 0.
 import { enter, fly } from "./_reveal.mjs";
+// The ball sits over pad n (x = -3.3, -1.1, 1.1, 3.3 at z = -2) during beat n and lands on each beat, so the lens
+// reaches each pad as the ball does and ends on the fourth. It rides above the top of the bounce (2.75) so the ball
+// stays in frame against the floor.
 const PATH = fly(111, [
-  { p: [-11, 2.5, 2.4], look: [-4, 0, -1.5], roll: 0 },
-  { p: [-6.5, 2.2, 1.2], look: [-2.2, 0, -2], roll: 3 },
-  { p: [-2.9, 1.95, 0.3], look: [-0.9, 0, -2], roll: 2 },
-  { p: [0.5, 1.95, 0.1], look: [2.2, 0, -2.2], roll: -2 },
-  { p: [4.5, 2.1, 0.1], look: [7.5, 0, -4], roll: -3 },
-  { p: [8.5, 2.3, -0.4], look: [10.5, 0, -6], roll: -2 },
-], { fov: 36, pitch: 30 });
+  { p: [-9, 4.6, 2.8], look: [-3.3, 1.5, -2], roll: 0 },
+  { p: [-5.6, 4.4, 1.9], look: [-2.6, 1.5, -2], roll: 3 },
+  { p: [-2.6, 4.3, 1.4], look: [-0.6, 1.5, -2], roll: 2 },
+  { p: [0, 4.3, 1.2], look: [1.7, 1.5, -2], roll: -2 },
+  { p: [2.3, 4.3, 1.2], look: [3.3, 1.5, -2], roll: -3 },
+], { fov: 36 });
 const room = enter("home", "music", PATH.keys[0]);
 export default {
   id: "r3",
