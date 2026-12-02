@@ -4,15 +4,16 @@
 // the board (see _v5.py). Game set-up, beat lock and the pad-glow fix are r3a's.
 import { enter, linted } from "./_reveal.mjs";
 export const SCREEN = { c: [0, 2.31, -6.13], w: 1.4222, h: 0.8 }; // 16:9 area of the board's dark panel (0.8 m high)
-const N = 56, D1 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), Z0 = 2.2;
+const P = 56, N = 56 + P, D1 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), Z0 = 2.2, WIDE = +(process.env.FILM_WIDE || 1); // P frames of run-up play on a Cognition monitor
+const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 export const TABLE = linted("b3", Array.from({ length: N + 11 }, (_, f) => {
-  const z = Z0 + (SCREEN.c[2] + D1 - Z0) * (f / (N - 2));
-  return { pos: [0, SCREEN.c[1], z], target: [0, SCREEN.c[1], z - 8], fov: 50, roll: 0 };
+  const z = f < P ? Z0 + 2.2 * (1 - Math.pow(f / P, 3.52)) : Z0 + (SCREEN.c[2] + D1 - Z0) * ((f - P) / 54);
+  return { pos: [0, SCREEN.c[1], z], target: [0, SCREEN.c[1], z - 8], fov: FOV, roll: 0 };
 }));
 const room = enter("home", "music", TABLE);
 export default {
-  id: "b3",
-  frames: 56,
+  id: WIDE > 1 ? "b3_w" : "b3",
+  frames: N,
   // Start a take through the QA handle (the only way into the game's sheet), stop it, pick the beat on the game's own
   // sheet, and leave it ready.
   setup: async (page) => {

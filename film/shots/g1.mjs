@@ -4,7 +4,8 @@
 // beat 2 (f56), then leaves. The game on the board is real (played through the game's buttons); the centre stone and
 // the hand are film-only props.
 import { enter, linted } from "./_reveal.mjs";
-const B = [-1.5, 1.66, -3], P = 56, N = 84 + P, WIDE = +(process.env.FILM_WIDE || 1); // P frames of pre-roll play on the Beat Lab board
+const B = [-1.5, 1.66, -3], P = 56, N = 84 + P + 24, // 24 more play inside the keyhole
+   WIDE = +(process.env.FILM_WIDE || 1); // P frames of pre-roll play on the Beat Lab board
 const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 const TABLE = linted("g1", Array.from({ length: N + 11 }, (_, f) => {
   const y = B[1] + (f < P ? 6 * Math.pow(1.5, 1 - f / P) : 6 * Math.pow(0.1, (f - P) / 83));

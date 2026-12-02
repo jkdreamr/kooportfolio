@@ -1,6 +1,6 @@
 // e1 (446 f, 16 beats): out of the real keyhole of the Home kitchen door to all three islands. ONE straight line and
 // ONE fixed lens direction (33 deg off the door's normal, 42 deg down): the camera backs away along a fixed ray, the
-// view width growing at a rate that only eases down (2.5x faster at the keyhole than at the end) (0.06 m to 560 m); nothing pans, tilts or rolls. For the first 10 preview
+// view width growing at a rate that only eases down (10x faster at the keyhole than at the end) (0.06 m to 560 m); nothing pans, tilts or rolls. For the first 10 preview
 // frames the keyhole shows the lit Go room (a still of the real room, film-only); then plate, knob, door, house,
 // village, Home island, Stanford (screen left) and Korea (screen right); then the colour drains and the three fold flat.
 // The engine draws one island per world, so the other two are separate passes of this same camera, shifted by OFF:
@@ -9,25 +9,26 @@
 import { readFileSync } from "node:fs";
 import { enter, hideAvatarNear, linted } from "./_reveal.mjs";
 import { POPUP } from "../harness/popup.mjs";
-const WORLD = process.env.FILM_WORLD || "home", MATTE = !!process.env.FILM_MATTE;
-const N = 446, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.06, W1 = 560, AZ = 0.58, EL = 0.73;
+const WORLD = process.env.FILM_WORLD || "home", MATTE = !!process.env.FILM_MATTE, KEY = !!process.env.FILM_KEY; // KEY: keyhole aperture drawn white, for _v5.py to cut
+const N = 446, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.03, W1 = 560, AZ = 0.58, EL = 0.73;
 const R = [Math.cos(AZ), 0, -Math.sin(AZ)], BK = [-Math.sin(AZ), 0, -Math.cos(AZ)];   // screen right, and away from the lens
 const place = (r, b, c) => [C[0] + R[0] * r + BK[0] * b - c[0], 0, C[2] + R[2] * r + BK[2] * b - c[1]];
 const OFF = { home: [0, 0, 0], stanford: place(-118, 50, [14, 36]), korea: place(118, 50, [7, 16]) }[WORLD];
-// #13 first half: from F_INK the colour drains to paper, from F_FOLD each island folds flat from its shore inwards (popup.mjs)
-const PC = { home: [-6, -18], stanford: [14, 36], korea: [7, 16] }[WORLD], F_INK = 376, F_FOLD = 388, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// #13 first half, all in single-frame steps on the beat grid: dusk on beat 13, the sky to paper on beat 14, then each
+// island folds flat from its shore inwards, one ring per sixteenth (popup.mjs, hard edge)
+const PC = { home: [-6, -18], stanford: [14, 36], korea: [7, 16] }[WORLD], RS = { home: 1, stanford: 1.5, korea: 1.5 }[WORLD], BEAT = 27.905, F_DUSK = Math.round(13 * BEAT), F_INK = Math.round(14 * BEAT), ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
 const dir = [Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL)];
 const TABLE = linted("e1", Array.from({ length: N + 11 }, (_, f) => {
-  const u = f / (N - 1), w = W0 * Math.pow(W1 / W0, 0.4 * u + 0.6 * (1 - (1 - u) * (1 - u))), tg = mix(K0, C, w / W1).map((v, i) => v - OFF[i]);
+  const u = f / (N - 1), w = W0 * Math.pow(W1 / W0, 0.25 * u + 0.75 * (1 - Math.pow(1 - u, 3))), tg = mix(K0, C, w / W1).map((v, i) => v - OFF[i]);
   let d = w / 1.121, fov = 35;
   if (d < 0.3) { fov = (Math.atan((w / 0.6) * (9 / 16)) * 360) / Math.PI; d = 0.3; }
-  return { pos: tg.map((v, i) => v + dir[i] * d), target: tg, fov, roll: 0, hour: 7 + 11.9 * Math.min(1, f / (N - 1)), kw: Math.max(0, 1 - w / 2), pc: PC, ink: 1 - ss((f - F_INK) / 50), rad: f < F_INK ? null : 400 * (1 - ss((f - F_FOLD) / (N + 6 - F_FOLD))) };
+  return { pos: tg.map((v, i) => v + dir[i] * d), target: tg, fov, roll: 0, hour: f < F_DUSK ? 16.5 : 18.9, key: KEY, kw: Math.max(0, 1 - w / 2), pc: PC, ink: f < F_INK ? 1 : 0, rad: f < F_INK ? null : f < F_INK + 7 ? 400 : [70, 56, 42, 28, 14, 0][Math.min(5, Math.floor((f - F_INK - 7) / 7))] * RS };
 }));
 const IMG = "data:image/png;base64," + readFileSync(new URL("../out/stills/goroom.png", import.meta.url)).toString("base64");
 const home = enter(WORLD, null, TABLE, 7);
 export default {
-  id: WORLD === "home" ? "e1" : "e1_" + WORLD + (MATTE ? "_m" : ""), frames: N,
+  id: KEY ? "e1_key" : WORLD === "home" ? "e1" : "e1_" + WORLD + (MATTE ? "_m" : ""), frames: N,
   setup: async (page) => {
     await home(page);
     await page.evaluate(async (d) => { const im = new Image(); im.src = d; await im.decode(); window.__goImg = im; }, IMG);
@@ -36,7 +37,7 @@ export default {
   pageSetup: MATTE || WORLD !== "home" ? new Function(`const MATTE_ON = ${MATTE}; return (${hideAvatarNear.toString()})().then(() => __film.hooks.push(() => { const h = __qa.scene.getObjectByName("hub-root"); if (h && MATTE_ON) h.visible = false; const fg = __qa.scene.fog; if (fg) { fg.near = 1e6; fg.far = 2e6; } }))`) : hideAvatarNear,
   frame: function (t) {
     const f = Math.round(t * 60), c = window.__table[f], K0 = [-10.4255, 1.586, -7.7245];
-    if (c.rad == null) window.__popup.off(); else window.__popup.set({ centre: c.pc, radius: c.rad, soft: 40, ink: c.ink });
+    if (c.rad == null) window.__popup.off(); else window.__popup.set({ centre: c.pc, radius: c.rad, soft: 1, ink: c.ink });
     if (!window.__knobFix) { const fg = __qa.scene.fog; if (fg) { fg.near = 1e6; fg.far = 2e6; } // the other islands sit in the same clear air as Home
       __film.hour(c.hour); __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 }; return; }
     if (!window.__bore) {
@@ -61,7 +62,8 @@ export default {
       });
       window.__boreMat = lit;
     }
-    window.__boreMat.emissiveIntensity = Math.max(0, Math.min(1, (22 - f) / 4)); // room seen through the keyhole on preview frames 0-9, gone by 11
+    if (c.key) window.__boreMat.emissiveMap = null;
+    window.__boreMat.emissiveIntensity = c.key && f < 22 ? 1 : 0; // room seen through the keyhole on preview frames 0-9, gone by 11
     for (const m of window.__bore) m.visible = window.__boreMat.emissiveIntensity > 0;
     __film.hour(c.hour);
     const h = window.__knobFix[4].position, o = [(h.x - K0[0]) * c.kw, (h.y - K0[1]) * c.kw, (h.z - K0[2]) * c.kw]; // the keyhole as built
