@@ -8,7 +8,7 @@ The owner rejected v1 ("it's just zoom ins of different parts") and asked for st
 - `research/refs-style-music-edit/REPORT.md` section 7 (rules).
 
 Rules
-1. The camera flies: low, fast, close, banking. No slow push-ins, no slow orbits, no locked wides. If a frame could be a postcard it is too far or too slow.
+1. The camera flies: low, fast, close, level (see the camera rule below). No slow push-ins, no slow orbits, no locked wides. If a frame could be a postcard it is too far or too slow.
 2. Interiors are entered in motion through the real door from the street. No room portraits.
 3. Physical wipes only (paper, a body, a door frame, a carriage). No dissolves.
 4. Cuts on the bar, half bar or beat. Leave every shot moving; match direction and speed over cuts.
