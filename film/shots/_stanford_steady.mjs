@@ -24,15 +24,16 @@ const NF = DIST.length - 1, ease = (u) => { const x = Math.min(NF, u * NF), i = 
 const flight = steady(WAY, { frames: NF, fov: 70, smooth: 0.38, handles: 0, ease }).slice(LEAD, LEAD + S1 + S2 + H + 1);
 if (flight.length < S1 + S2 + H + 1) throw new Error("s1+s2 path too short for 335 frames + handles: " + flight.length);
 const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
-// quad (156f): one straight level line due south from the Oval's north end, over the red S and THE OVAL sign, between
-// the entry lamps, under the Main Quad's entry arch, over the Quad fountain, at Memorial Church's front. 10.8 m/s.
-const quad = steady([[20, 2.0, 26], [20, 2.6, 54]], { frames: 156, fov: 70, smooth: 0, handles: 2 });
-// run (178f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
-// past the basketball court toward the pond beside the boathouse. Constant 17.3 m/s (38 deg/s in the arc); the shot ends
+// quad (228f): one straight line due south from the Oval's north end, over the red S and THE OVAL sign, between the
+// entry lamps, under the Main Quad's entry arch, over the Quad fountain, at Memorial Church's front; the lens is held
+// 8 deg up so the church's round emblem (20, 4.7, 57.9) sits in the upper middle of the frame at the end. 7.5 m/s.
+const quad = steady([[20, 2.0, 26], [20, 2.6, 54.5]], { frames: 228, fov: 70, smooth: 0, pitch: -0.14, handles: 2 });
+// run (202f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
+// past the basketball court toward the pond beside the boathouse. Constant 15.2 m/s; the shot ends
 // in the air, still moving, about 6 m short of the water.
 const RR = 26, RA = (60 * Math.PI) / 180, W11 = [[22, 3.0, 21.7]];
 for (let i = 0; i <= 24; i++) { const a = (i / 24) * RA; W11.push([-2 - RR * Math.sin(a), 3.0, 21.7 + RR * (1 - Math.cos(a))]); }
-const RUN = 178, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 });
+const RUN = 202, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 });
 const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
 export const tables = { s12: flight, s1, s2, quad, s11 };
 const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
