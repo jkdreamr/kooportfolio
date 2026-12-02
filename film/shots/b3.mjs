@@ -1,12 +1,12 @@
 // b3 (56 f, 2 beats): #12, into the screen. Beat Lab (Home), the real game running (Cloud Trap): level, straight down
 // the room's centre line at constant speed, over the pads as the ball lands and they light, into the display board
-// behind them (3.35 x 1.45 m), ending where the board fills the frame top to bottom. The assembly lays the Go shot on
+// behind them, ending (30-fps frame 27) where a 16:9 area of the board's dark panel fills the frame. The assembly lays the Go shot on
 // the board (see _v5.py). Game set-up, beat lock and the pad-glow fix are r3a's.
 import { enter, linted } from "./_reveal.mjs";
-export const SCREEN = { c: [0, 2.6, -6.22], w: 3.35, h: 1.45 };
+export const SCREEN = { c: [0, 2.31, -6.13], w: 1.4222, h: 0.8 }; // 16:9 area of the board's dark panel (0.8 m high)
 const N = 56, D1 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), Z0 = 2.2;
 export const TABLE = linted("b3", Array.from({ length: N + 11 }, (_, f) => {
-  const z = Z0 + (SCREEN.c[2] + D1 - Z0) * (f / (N - 1));
+  const z = Z0 + (SCREEN.c[2] + D1 - Z0) * (f / (N - 2));
   return { pos: [0, SCREEN.c[1], z], target: [0, SCREEN.c[1], z - 8], fov: 50, roll: 0 };
 }));
 const room = enter("home", "music", TABLE);

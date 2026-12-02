@@ -15,14 +15,14 @@ const R = [Math.cos(AZ), 0, -Math.sin(AZ)], BK = [-Math.sin(AZ), 0, -Math.cos(AZ
 const place = (r, b, c) => [C[0] + R[0] * r + BK[0] * b - c[0], 0, C[2] + R[2] * r + BK[2] * b - c[1]];
 const OFF = { home: [0, 0, 0], stanford: place(-118, 50, [14, 36]), korea: place(118, 50, [7, 16]) }[WORLD];
 // #13 first half: from F_INK the colour drains to paper, from F_FOLD each island folds flat from its shore inwards (popup.mjs)
-const PC = { home: [-6, -18], stanford: [14, 36], korea: [7, 16] }[WORLD], F_INK = 380, F_FOLD = 392, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const PC = { home: [-6, -18], stanford: [14, 36], korea: [7, 16] }[WORLD], F_INK = 376, F_FOLD = 388, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 const mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
 const dir = [Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL)];
 const TABLE = linted("e1", Array.from({ length: N + 11 }, (_, f) => {
   const u = f / (N - 1), w = W0 * Math.pow(W1 / W0, 0.4 * u + 0.6 * (1 - (1 - u) * (1 - u))), tg = mix(K0, C, w / W1).map((v, i) => v - OFF[i]);
   let d = w / 1.121, fov = 35;
   if (d < 0.3) { fov = (Math.atan((w / 0.6) * (9 / 16)) * 360) / Math.PI; d = 0.3; }
-  return { pos: tg.map((v, i) => v + dir[i] * d), target: tg, fov, roll: 0, hour: 7 + 11.9 * Math.min(1, f / (N - 1)), kw: Math.max(0, 1 - w / 2), pc: PC, ink: 1 - ss((f - F_INK) / 50), rad: f < F_INK ? null : 400 * (1 - ss((f - F_FOLD) / (N - 4 - F_FOLD))) };
+  return { pos: tg.map((v, i) => v + dir[i] * d), target: tg, fov, roll: 0, hour: 7 + 11.9 * Math.min(1, f / (N - 1)), kw: Math.max(0, 1 - w / 2), pc: PC, ink: 1 - ss((f - F_INK) / 50), rad: f < F_INK ? null : 400 * (1 - ss((f - F_FOLD) / (N + 6 - F_FOLD))) };
 }));
 const IMG = "data:image/png;base64," + readFileSync(new URL("../out/stills/goroom.png", import.meta.url)).toString("base64");
 const home = enter(WORLD, null, TABLE, 7);
