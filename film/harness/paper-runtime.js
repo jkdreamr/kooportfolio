@@ -14,10 +14,19 @@
     const v = paper.view ?? { cx: r.width / 2, cy: r.height / 2, w: r.width };
     const dist = r.height / 2 / Math.tan((cam.fov * Math.PI) / 360);
     const z = (dist * v.w) / r.width;
-    cam.position.set(v.cx - r.width / 2, r.height / 2 - v.cy, z);
-    cam.near = Math.max(1, z * 0.02);
-    cam.far = dist * 3 + z;
-    cam.rotation.set(0, 0, v.roll ?? 0);
+    if (v.pos) {
+      // Free camera in sheet space (x right, y up, z out of the page, CSS px, origin at the page centre).
+      cam.position.set(v.pos[0], v.pos[1], v.pos[2]);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(v.look[0], v.look[1], v.look[2] ?? 0);
+      if (v.roll) cam.rotateZ(v.roll);
+      cam.near = v.near ?? 2; cam.far = 60000;
+    } else {
+      cam.position.set(v.cx - r.width / 2, r.height / 2 - v.cy, z);
+      cam.near = Math.max(1, z * 0.02);
+      cam.far = dist * 3 + z;
+      cam.rotation.set(0, 0, v.roll ?? 0);
+    }
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   };
@@ -43,7 +52,43 @@
   paper.smooth = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (u * 6 - 15) + 10); };
   // Blend two views; width is blended in log space so a push reads as constant-speed travel.
   paper.mix = (a, b, u) => ({ cx: a.cx + (b.cx - a.cx) * u, cy: a.cy + (b.cy - a.cy) * u, w: Math.exp(Math.log(a.w) + (Math.log(b.w) - Math.log(a.w)) * u) });
-  paper.use = (v) => paper.setView(v.cx, v.cy, v.w, v.roll ?? 0);
+  paper.use = (v) => { paper.view = v; };
+  // Distance at which the flat sheet exactly fills the frame.
+  paper.dist = () => { const p = P(); return p.raster.height / 2 / Math.tan((p.sink.camera.fov * Math.PI) / 360); };
+  // Screen position (0..1, y down) of page points given in CSS px: for the film layer (film/comp).
+  paper.project = (pts) => {
+    const p = P(), cam = p.sink.camera, r = p.raster, V = cam.position.constructor;
+    paper.applyView();
+    return pts.map(([x, y]) => { const v = new V(x - r.width / 2, r.height / 2 - y, 0).project(cam); return [+(v.x / 2 + 0.5).toFixed(5), +(0.5 - v.y / 2).toFixed(5)]; });
+  };
+  // The sun and moon discs are pinned to the screen, not the world: hide them when the camera turns.
+  // (The app rewrites the uniform every frame, so it is set again at draw time: see arm.)
+  paper.discs = (on) => { paper.hideDiscs = !on; };
+  // World position of the sky's cloud billboard nearest to a direction from the world camera.
+  paper.cloud = (pos, dir, only) => {
+    const g = window.__qa.scene.getObjectByName("env-clouds"), mesh = g.children.find((c) => c.isInstancedMesh);
+    const V = g.position.constructor, M = new g.matrix.constructor(); let best = null, bd = -2;
+    g.updateMatrixWorld(true);
+    for (let i = 0; i < mesh.count; i++) {
+      if (only != null && i !== only) continue;
+      mesh.getMatrixAt(i, M);
+      const w = new V().setFromMatrixPosition(M).applyMatrix4(mesh.matrixWorld), v = w.clone().sub(new V(...pos)).normalize();
+      const dot = v.x * dir[0] + v.y * dir[1] + v.z * dir[2];
+      if (dot > bd) { bd = dot; best = { i, pos: w.toArray() }; }
+    }
+    return best;
+  };
+  // World camera that turns and moves with the sheet camera, so the sheet stands in the world.
+  // base: world position of the page centre; az: world heading (deg) the page faces away from; scale: m per CSS px.
+  paper.worldCam = (base, az, scale, fov) => {
+    const cam = P().sink.camera, V = cam.position.constructor, a = (az * Math.PI) / 180;
+    paper.applyView();
+    const F = [Math.sin(a), 0, Math.cos(a)], R = [-Math.cos(a), 0, Math.sin(a)];
+    const m = (v) => [R[0] * v.x + F[0] * -v.z, v.y, R[2] * v.x + F[2] * -v.z];
+    const d = m(new V(0, 0, -1).applyQuaternion(cam.quaternion)), o = m(cam.position);
+    const pos = [base[0] + o[0] * scale, base[1] + o[1] * scale, base[2] + o[2] * scale];
+    return (window.__film.cam = { pos, dir: d, target: [pos[0] + d[0] * 100, pos[1] + d[1] * 100, pos[2] + d[2] * 100], fov: fov ?? cam.fov });
+  };
   // Re-rasterise the page for the sheet at a higher texel density than the site's cap of 2
   // (same rasteriser, same DOM), so a macro on the heading is not a blown-up texture.
   paper.sharpen = async (dpr) => {
@@ -96,6 +141,14 @@
     gl.setPixelRatio = () => setRatio(ratio);
     gl.setPixelRatio();
     paper.holdRest = true;
+    const draw = gl.render;
+    gl.render = (scene, camera) => {
+      if (paper.hideDiscs && camera === window.__qa.camera) {
+        if (!paper.sky) window.__qa.scene.traverse((o) => { if (!paper.sky && o.material?.uniforms?.sunShown) paper.sky = o; });
+        if (paper.sky) paper.sky.material.uniforms.sunShown.value = 0;
+      }
+      return draw.call(gl, scene, camera);
+    };
     clearTimeout(p.tellTimer);
     st.setState({ setWorldScissor: () => {}, worldScissor: null });
     st.getState().setWorldVisible(true);
