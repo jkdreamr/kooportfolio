@@ -1,0 +1,3 @@
+#!/bin/bash
+# Preview renders (960x540, 30 fps) for the given shot ids, sequentially. Usage: film/shots/_preview.sh r1 r2 ...
+for id in "$@"; do rm -rf film/out/${id}_960x540_30; node film/harness/render.mjs film/shots/$id.mjs --w 960 --h 540 --fps 30 > film/out/$id.preview.log 2>&1; tail -1 film/out/$id.preview.log; done
