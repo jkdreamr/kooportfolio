@@ -145,23 +145,20 @@ export const OPEN_FRONT_DOOR = `
 // ksig: the house interior is a cut-away with no ceiling and no right or front wall, so a level camera sees the void.
 // Close the room: a ceiling and plain walls on the open sides. The front wall stands at the room's real exit arch
 // (posts at x = +-1.7, z = 19.3, lintel at 3.2) and leaves the arch open, so the lens can leave through it.
-// Outside the arch is the island itself: the hub world stays mounted while a room is shown, so it is switched back
-// on and dropped HUB_DROP below the room, which puts the party a few floors up over the campus at night.
-export const HUB_DROP = 10;
 export const CLOSE_PARTY_ROOM = `
   ${FILM_THREE}
   {
     __qa.scene.updateMatrixWorld(true);
     const H = 4.4, root = new THREE.Group(); root.name = "film-ksig-room"; __qa.scene.add(root);
     const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, emissive: c, emissiveIntensity: 0.015 });
-    const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = false; b.receiveShadow = false; root.add(b); };
+    const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = false; b.receiveShadow = false; b.userData.noPop = true; root.add(b); };
     const wall = mat(0xd9ccb0), Z = 19.5;
     const lid = mat(0xb9a98a); lid.emissiveIntensity = 0.1; box(-19.4, 18, H, H + 0.3, -21.4, Z, lid); // ceiling
     box(17.45, 17.8, -0.5, H, -21.4, Z, wall); // right side
     box(-19.4, -1.875, -0.5, H, Z - 0.2, Z, wall); box(1.875, 18, -0.5, H, Z - 0.2, Z, wall); box(-1.875, 1.875, 3.39, H, Z - 0.2, Z, wall); // front, open at the exit arch
     box(-19.4, -19.05, -0.5, H, -21.4, Z, wall); // behind the left wall, shows only above it
     box(-19.4, 18, -0.5, H, -21.4, -21.05, wall); // behind the back wall, shows only above it
-    const hub = __qa.scene.getObjectByName("hub-root"); if (hub) { hub.visible = true; hub.position.y = -${HUB_DROP}; hub.updateMatrixWorld(true); }
+    
     window.__ksig = Object.assign(window.__ksig ?? {}, { H });
     // the party light is applied at the render call itself, after the app has set its own light levels for the frame
     const gl = __qa.gl, draw = gl.render.bind(gl);
@@ -177,8 +174,10 @@ export const CLOSE_PARTY_ROOM = `
 // people: [{ at: [x, z], yaw, style, off, amp, tall }]; cup: [x, rimY, z] of the cup the lens is in; target: rim of the
 // table cup the ball is thrown at; release / land: frames of the throw; drop: frame the ball enters the lens's cup;
 // inCup: [from, to] frames spent in the cup; fills: [[fromFrame, [dx, dz]]] direction the colour wash travels;
+// strobe: frame from which every beat opens with 4 table frames (2 at 30 fps) of full white room light.
+// pop: { centre: [x, z], radii: [per table frame], from } the pop-up wave (harness/popup.mjs); the crowd stands up with it.
 // out: [from, to] frames over which the party light gives way to the island's own night light.
-export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out }) => `
+export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out, strobe = 1e9, pop = null }) => `
   {
     const rt = await import("/src/game/world/character/sculpt/runtime.ts"), us = await import("/src/game/world/character/sculpt/useSculpt.ts"),
       npcs = await import("/src/game/core/npcs.ts"), sk = await import("/src/game/world/character/skeleton.ts");
@@ -221,7 +220,9 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       p.hipL = p.hipR = h; p.kneeL = p.kneeR = 2 * h; p.ankleL = p.ankleR = h; p.bob = -(sk.SK.thigh + sk.SK.shin) * (1 - Math.cos(h));
       return p;
     };
-    const baseFor = (c) => { const k = S * (c.tall ?? 1); at.set(c.at[0], c.style === "sit" ? (c.seat ?? 1.3) - 0.69 * k : 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size.set(k, k, k)); };
+    const POP = ${JSON.stringify(pop)}, back = (t) => { const u = Math.min(1, Math.max(0, t)) - 1; return 1 + 2.5 * u * u * u + 1.5 * u * u; };
+    const stand = (c, i) => { if (!POP || i < POP.from) return 1; const R = POP.radii[Math.min(POP.radii.length - 1, i)], d = Math.hypot(c.at[0] - POP.centre[0], c.at[1] - POP.centre[1]); return Math.max(0.02, back(1 - Math.min(1, Math.max(0, (d - (R - 4)) / 4)))); };
+    const baseFor = (c, i = 0) => { const k = S * (c.tall ?? 1), g = stand(c, i); at.set(c.at[0], c.style === "sit" ? (c.seat ?? 1.3) - 0.69 * k : 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size.set(k, k * g, k)); };
 
     // the inside of the red cup, as the lens sees it from the bottom: dark deep down, red toward the rim.
     // Drawn on its inner face only, so nothing of it shows from outside. It hangs just off the end of the pong table and
@@ -253,7 +254,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
     const MAG = new THREE.Color(0xff2d95), BLU = new THREE.Color(0x3a6bff), AMB = new THREE.Color(0xff9a3c), wash = new THREE.Color(), dir = new THREE.Vector3();
     const P = (window.__party = { batch, spec, i: 0, beat: 27.9,
       step(i, beat) { P.i = i; P.beat = beat;
-        spec.forEach((c, k) => { const pose = poseFor(c, i, beat), b0 = baseFor(c); batch.write(k, pose, b0); if (cups[k]) cups[k].position.set(0, -0.06, 0.09).applyMatrix4(sk.solveJoints(pose, b0).handR); });
+        spec.forEach((c, k) => { const pose = poseFor(c, i, beat), b0 = baseFor(c, i); batch.write(k, pose, b0); if (cups[k]) cups[k].visible = stand(c, i) > 0.9; if (cups[k]) cups[k].position.set(0, -0.06, 0.09).applyMatrix4(sk.solveJoints(pose, b0).handR); });
         ball.visible = true;
         if (i <= RF) handAt(i, beat, ball.position);
         else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (TGT[0] - rel.x) * u, rel.y + (TGT[1] - rel.y) * u + 4 * 0.55 * u * (1 - u), rel.z + (TGT[2] - rel.z) * u); }
@@ -268,7 +269,8 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
           if (hemi.groundColor) hemi.groundColor.copy(own["world-hemisphere"].g).lerp(wash.setHex(0x30102a).lerp(odd ? BLU : MAG, 0.75 * cupK).lerp(AMB, 0.35 * cupK), w); }
         if (amb) mixI(amb, own["world-ambient"], 0.03);
         if (sun) { mixI(sun, own["world-sun"], 0.55 + 1.2 * env); sun.color.copy(own["world-sun"].c).lerp(AMB, w); if (w > 0.5) sun.position.copy(sun.target.position).add(at.set(18, 60, 26)); else sun.position.copy(own["world-sun"].p); }
-        if (fill) { mixI(fill, own["world-fill"], 0.5 + 1.5 * env); fill.color.copy(own["world-fill"].c).lerp(odd ? BLU : MAG, w); if (w > 0.5) fill.position.copy(fill.target.position).add(dir.set(-fd[0] * 30, 9, -fd[1] * 30)); else fill.position.copy(own["world-fill"].p); } },
+        if (fill) { mixI(fill, own["world-fill"], 0.5 + 1.5 * env); fill.color.copy(own["world-fill"].c).lerp(odd ? BLU : MAG, w); if (w > 0.5) fill.position.copy(fill.target.position).add(dir.set(-fd[0] * 30, 9, -fd[1] * 30)); else fill.position.copy(own["world-fill"].p); }
+        if (P.i >= ${strobe} && (P.i - ${strobe}) % P.beat < 4) { for (const l of [hemi, sun, fill]) if (l) l.color.setHex(0xffffff); if (hemi) { hemi.intensity = 3.4; hemi.groundColor?.setHex(0xffffff); } if (amb) amb.intensity = 1.4; if (sun) sun.intensity = 3.2; if (fill) fill.intensity = 2.6; } },
     });
     P.step(0, ${BEAT});
   }
