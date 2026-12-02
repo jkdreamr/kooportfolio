@@ -74,3 +74,14 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
 }; return fx; })()`;
 
 export const both = (...fs) => `((F) => (f) => { for (const g of F) g(f); })([${fs.join(", ")}])`;
+
+// IN half of transition #4 (film/POPUP.md): Home's train enters the tunnel and the frame is dark; this sequence opens on
+// the tunnel's far end, a small bright disc of sky at frame centre that grows until it clears the frame in 15 table
+// frames (30 fps frames 0-7). It is a dark sheet 0.3 m ahead of the lens with a round hole; the picture in the hole is
+// the fall beside Hoover Tower, already moving. There is no frame of full darkness in this sequence.
+export const tunnelIn = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
+    const m = flat("#000000"); const ring = tris(S, annulus(1, 600, 0), m); ring.renderOrder = 9999; ring.userData.noPop = true; st = { ring }; }
+  const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
+  const o = st.ring; o.position.set(q[0], q[1], q[2]); o.lookAt(c.pos[0], c.pos[1], c.pos[2]); o.rotateX(Math.PI / 2);
+  o.visible = f < 16; o.scale.setScalar(0.03 + 0.55 * Math.pow(f / 15, 1.7));
+}; })()`;

@@ -24,9 +24,9 @@ const NF = DIST.length - 1, ease = (u) => { const x = Math.min(NF, u * NF), i = 
 const flight = steady(WAY, { frames: NF, fov: 70, smooth: 0.38, handles: 0, ease }).slice(LEAD, LEAD + S1 + S2 + H + 1);
 if (flight.length < S1 + S2 + H + 1) throw new Error("s1+s2 path too short for 335 frames + handles: " + flight.length);
 const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
-// quad (108f): one straight level line due south from the Oval's north end, over the red S and THE OVAL sign, between
-// the entry lamps, under the Main Quad's entry arch, over the Quad fountain, at Memorial Church's front. 15.6 m/s.
-const quad = steady([[20, 2.0, 26], [20, 2.6, 54]], { frames: 108, fov: 70, smooth: 0, handles: 2 });
+// quad (156f): one straight level line due south from the Oval's north end, over the red S and THE OVAL sign, between
+// the entry lamps, under the Main Quad's entry arch, over the Quad fountain, at Memorial Church's front. 10.8 m/s.
+const quad = steady([[20, 2.0, 26], [20, 2.6, 54]], { frames: 156, fov: 70, smooth: 0, handles: 2 });
 // run (178f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
 // past the basketball court toward the pond beside the boathouse. Constant 17.3 m/s (38 deg/s in the arc); the shot ends
 // in the air, still moving, about 6 m short of the water.
