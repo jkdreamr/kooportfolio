@@ -139,22 +139,52 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
 // Ring chain IN (film/RINGS.md): the sequence opens on flat gold, which is a gold ring around the lens that the camera
 // leaves: 60 fps frames 0-3 are a full gold cover, then the ring's hole opens from the frame centre until it clears.
 export const GOLD = "#E0B030", WATER = "#2A6F8F";
-export const ringIn = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
-    const m = flat("${GOLD}"); m.depthTest = true; m.depthFunc = 1; m.depthWrite = true;
+export const ringOpen = (color) => `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
+    const m = flat("${color}"); m.depthTest = true; m.depthFunc = 1; m.depthWrite = true;
     const ring = tris(S, annulus(1, 600, 0), m), cover = tris(S, annulus(0, 600, 0), m); ring.renderOrder = cover.renderOrder = 9999; st = { ring, cover }; }
   const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
   for (const o of [st.ring, st.cover]) { o.position.set(q[0], q[1], q[2]); o.lookAt(c.pos[0], c.pos[1], c.pos[2]); o.rotateX(Math.PI / 2); }
   st.cover.visible = f < 4; st.ring.visible = f >= 4 && f < 20; const u = (f - 3) / 14; st.ring.scale.setScalar(0.004 + 0.5 * Math.pow(Math.max(0, u), 1.7));
 }; })()`;
+export const ringIn = ringOpen(GOLD);
+// Inner joins: a round flat disc standing in the world square on the line, 0.25 m beyond the camera's position at
+// 60 fps frame idx of the table, so the camera flies at its centre and it fills the lens for the last frames before
+// the join (the next part opens behind ringOpen of the same colour). Radius r metres; grow = [frames, r0] lets it
+// swell from r0 over the last frames (the vault's gold); rim adds a stone ring round it (the Oval's dark round arch).
+// Once it is near enough to fill the frame it draws over everything, so nothing in front of it breaks the fill.
+export const DARK = "#000000";
+export const portal = (color, table, idx, r, { rim = false, grow = null, f0 = 0 } = {}) => { const c = table[idx], d = c.target.map((v, i) => v - c.pos[i]), l = Math.hypot(...d), D = d.map((v) => v / l), P = c.pos.map((v, i) => v + D[i] * 0.25);
+  return `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
+    const m = flat("${color}"), disc = tris(S, annulus(0, 1, 0), m); disc.position.set(${P}); disc.lookAt(${P.map((v, i) => v - D[i])}); disc.rotateX(Math.PI / 2);
+    const ring = ${rim} ? tris(S, annulus(1, 1.13, 0), mat("#b9a98a")) : null; if (ring) { ring.position.copy(disc.position); ring.quaternion.copy(disc.quaternion); }
+    st = { m, disc, ring }; }
+  const g = ${JSON.stringify(grow)}, k = f - ${f0}, u = g ? Math.max(0, Math.min(1, (k - (${idx} - g[0])) / g[0])) : 1, R = g ? g[1] + (${r} - g[1]) * u * u : ${r};
+  st.disc.scale.setScalar(R); if (st.ring) st.ring.scale.setScalar(R);
+  const dist = ${D.map((v, i) => `(${P[i]} - c.pos[${i}]) * ${v}`).join(" + ")}, fill = dist < R / 1.5;
+  st.m.depthFunc = fill ? 1 : 3; st.disc.renderOrder = fill ? 9999 : 0; st.disc.visible = dist > 0.02 || fill;
+}; })()`; };
 // Ring chain OUT: a film-only round fountain basin on the s11 line. The camera dives into its water; once the lens is
 // under the surface a flat water-colour cover fills the frame (the next sequence opens on the same colour).
 export const BASIN = [19.8, 21.7], BASIN_Y = 0.42;
+// The engine's grade moves an unlit colour (#2A6F8F comes out about #00739C at night), so the water and the cover are
+// given WATER_IN = #406C84, the input measured to come out as (43, 110-111, 143-144) at the night hour (FILM_CAL, see below).
+export const WATER_IN = process.env.FILM_WATER_IN || "#406C84";
+// FILM_CAL='["#rrggbb", ...]': calibration. From 60 fps frame 112 on (after the delivered frames) the cover shows the
+// listed colours, two frames each, so one render of s11 --from 56 measures what each input comes out as.
+const CAL = process.env.FILM_CAL || "null";
+// The two villagers standing within 3.3 m of the basin (instanced body parts under village-npcs) are scaled to nothing
+// before every draw; the site rewrites their matrices each frame, so the renderer's render call is wrapped.
 export const basinFix = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
     const G = new seed.parent.constructor(); G.name = "film-basin"; G.position.set(${BASIN[0]}, 0, ${BASIN[1]}); S.add(G);
-    const stone = mat("#b9a98a"), lip = mat("#d8cbb0"), water = flat("${WATER}"), R = 1.5, W = 0.28, H = ${BASIN_Y} + 0.1;
+    const stone = mat("#b9a98a"), lip = mat("#d8cbb0"), water = flat("${WATER_IN}"), R = 1.5, W = 0.28, H = ${BASIN_Y} + 0.1;
     tris(G, [...tube(R + W, -0.3, H), ...tube(R, -0.3, H)], stone); tris(G, annulus(R, R + W, H), lip); tris(G, annulus(0, R, ${BASIN_Y}), water);
-    const m = flat("${WATER}"); m.depthTest = true; m.depthFunc = 1; m.depthWrite = true; const cover = tris(S, annulus(0, 600, 0), m); cover.renderOrder = 9999; st = { cover }; }
+    const m = flat("${WATER_IN}"); m.depthTest = true; m.depthFunc = 1; m.depthWrite = true; const cover = tris(S, annulus(0, 600, 0), m); cover.renderOrder = 9999; st = { cover, m };
+    const npcs = S.getObjectByName("village-npcs"), V = __qa.camera.position.constructor, p = new V(), M = S.matrixWorld.constructor, im = new M(), w = new M(), gl = __qa.gl, r = gl.render;
+    const clear = () => { if (npcs) npcs.traverse((o) => { if (!o.isInstancedMesh) return; let n = 0; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, im); w.multiplyMatrices(o.matrixWorld, im); p.setFromMatrixPosition(w);
+      if (Math.hypot(p.x - ${BASIN[0]}, p.z - ${BASIN[1]}) < 3.3) { im.makeScale(0, 0, 0); o.setMatrixAt(i, im); n++; } } if (n) o.instanceMatrix.needsUpdate = true; }); };
+    gl.render = (sc, cam) => { clear(); return r(sc, cam); }; }
   const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
   st.cover.position.set(q[0], q[1], q[2]); st.cover.lookAt(c.pos[0], c.pos[1], c.pos[2]); st.cover.rotateX(Math.PI / 2); st.cover.visible = c.pos[1] < ${BASIN_Y} + 0.05;
+  const cal = ${CAL}; if (cal && f >= 112) { st.cover.visible = true; st.m.emissive.set(cal[Math.min(cal.length - 1, (f - 112) >> 1)]); }
 }; })()`;
-export const both = (a, b) => `((A, B) => (f) => { A(f); B(f); })(${a}, ${b})`;
+export const both = (...fs) => `((F) => (f) => { for (const g of F) g(f); })([${fs.join(", ")}])`;

@@ -14,7 +14,7 @@ for s in $S; do
     for f in $D/f*.png; do n=$((10#$(basename $f .png | cut -c2-)))
       [ $n -lt $((CUT + (FPS == 60 ? 8 : 0))) ] && cp $f $A/
       [ $n -ge $CUT ] && cp $f $B/$(printf f%06d.png $((n - CUT))); done;;
-  s10) if [ "$FPS" = 60 ]; then CUT=44 TO=120; else CUT=22 TO=56; fi
+  s10) if [ "$FPS" = 60 ]; then CUT=44 TO=130; else CUT=22 TO=61; fi
     FILM_PART=a R film/shots/s10.mjs --to $CUT
     FILM_PART=b R film/shots/s10.mjs --from $CUT --to $TO;;
   s11) if [ "$FPS" = 60 ]; then TO=119; else TO=56; fi; R film/shots/s11.mjs --to $TO;;

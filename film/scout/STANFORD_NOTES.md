@@ -30,3 +30,11 @@
 - IN: frames 0-1 flat #E0B030; a centred round hole opens in a gold cover from frame 2 and clears the corners by about frame 8, over the plumb drop at 6.3 m/s.
 - OUT: s11 runs west at 7.6 m/s and dives 35 degrees into a film-only basin at (19.8, 21.7), water at y 0.42. Frames 274-276 flat cover stepping to #2A6F8F, 277-278 flat #2A6F8F.
 - The football cover on s10 is off. s10 -> s11 is a hard cut from the chest's gold.
+
+## Ring chain, pass 2 (inner joins are rings)
+- Assembly (`film/shots/ring_stanford.sh`): s12 frames 0-164, s10 frames 1-59 (s10 is now 122 timeline frames: the vault half got 10 more), s11 frames 0-54 = 279.
+- Oval -> tower door (delivery 150-167): a film-only dark round arch with a stone rim stands on the s12 line at the Oval; the camera flies into its centre. Flat dark (0,7,33) on 164, (0,4,32) on 165-166; s10 opens behind a centred round hole in the same dark.
+- Vault -> run (212-227): a film-only gold disc swells from the chest's coin and fills the lens (222-223, about (218,187,54)); s11 opens behind a centred round hole in the same gold (224-225 flat).
+- Water OUT: basin water and under-surface cover use input #406C84, measured (FILM_CAL in `_stanford_fix.mjs`) to render as (43,111,143) at the night hour; flat from 275.
+- s10 vault half now starts at z 12.0 inside the doorway (was 15.2 in the passage), so the door jambs no longer cross the frame edges. Hiding the jamb meshes by position did not work and was dropped.
+- The two villagers within 3.3 m of the basin are scaled to zero each draw (film-only).

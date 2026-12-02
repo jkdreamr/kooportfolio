@@ -27,7 +27,8 @@ const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
 // s10a: straight at the tower's real door. s10b: one straight line across the vault, above the bench and the floor coins to the chest's gold.
 export const DOOR_FRAMES = 44;
 const s10a = steady([[4.82, 1.2, 47.7], [4.82, 1.2, 54.45]], { frames: DOOR_FRAMES, fov: 70, smooth: 0, handles: 2 }); // ends with the dark doorway filling most of the frame; the vault half starts in the dark passage 5 frames from its mouth
-const s10b = steady([[0, 1.45, 15.2], [0, 2.6, -0.6]], { frames: 112 - DOOR_FRAMES, fov: 70, smooth: 0, pitch: 0.3, handles: H });
+// starts at z 12.0, inside the doorway: from the passage (z 15.2) the door jambs crossed both frame edges as striped wedges
+const s10b = steady([[0, 1.62, 12.0], [0, 2.6, -0.6]], { frames: 122 - DOOR_FRAMES, fov: 70, smooth: 0, pitch: 0.3, handles: H });
 // s11: one straight run west along the frontage street, over the villagers, then ONE arc down (9.5 m radius, to 35 deg)
 // and a straight dive into the film-only fountain basin at [19.8, 21.7]: the lens is under the water surface (y 0.42) by
 // 60 fps frame 102, so 30 fps frames 51-55 are flat water colour (a 5-frame fill). Constant 15.1 m/s throughout.
