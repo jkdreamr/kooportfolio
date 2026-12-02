@@ -37,3 +37,26 @@ export function trainCam(p0, keys, frames, handles = 10, rate = 1) {
     c.target = [c.pos[0] + Math.sin(y) * 20, c.pos[1] + (c.target[1] - c.pos[1]) * k, c.pos[2] + Math.cos(y) * 20].map((v) => +v.toFixed(4)); });
   return `{ const TAB = ${JSON.stringify(tab)}; const x = Math.min(TAB.length - 1, t * 60), i = Math.min(TAB.length - 2, Math.floor(x)), u = x - i, A = TAB[i], B = TAB[i + 1], L = (a, b) => a + (b - a) * u; window.__film.cam = { pos: A.pos.map((v, k) => L(v, B.pos[k])), target: A.target.map((v, k) => L(v, B.target[k])), fov: L(A.fov, B.fov), roll: L(A.roll, B.roll) }; }`;
 }
+
+// Device 7 (film/research/launch-films/REPORT.md): hard mounts on the real train. The train runs at SLEEPER * 60 / 7 units/s
+// so one sleeper (0.848 apart, film/scout/train.mjs) passes every 7 frames (a quarter beat). Every mount is rigid to the
+// train and looks along one shared heading: the track tangent at the engine, smoothed, and forced to turn one way only.
+// mounts: [{ from (frame), rel, lat, y, pitch (deg, + up), fov, close: [rel0, rel1] (optional constant-speed creep) }].
+export const SLEEPER = 0.848, MOUNT_V = (SLEEPER * 60) / 7;
+const progAt = (d) => { let a = 0, b = 0.485; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (distAt(m) < d) a = m; else b = m; } return (a + b) / 2; };
+export function mountCam(p0, f0, mounts, frames, { handles = 10, whipIn = 0 } = {}) {
+  const D0 = distAt(p0), N = frames + handles, yaw = [];
+  const wide = (d) => { let dx = 0, dz = 0; for (let j = -12; j <= 12; j++) { const q = at(d + j * 0.5); dx += q.dx; dz += q.dz; } return Math.atan2(dx, dz); };
+  for (let f = 0; f <= N; f++) { let y = wide(D0 + (MOUNT_V * (f0 + f)) / 60); if (f) { while (y - yaw[f - 1] > Math.PI) y -= 2 * Math.PI; while (y - yaw[f - 1] < -Math.PI) y += 2 * Math.PI; y = Math.min(y, yaw[f - 1]); } yaw.push(y); }
+  const tab = [], prog = [];
+  for (let f = 0; f <= N; f++) {
+    let m = mounts[0], next = N + 1; mounts.forEach((k, i) => { if (f >= k.from) { m = k; next = mounts[i + 1] ? mounts[i + 1].from : N + 1; } });
+    const E = D0 + (MOUNT_V * (f0 + f)) / 60, rel = m.close ? m.close[0] + ((m.close[1] - m.close[0]) * Math.min(1, (f - m.from) / (Math.min(next, frames) - 1 - m.from))) : m.rel;
+    const q = at(E + rel), lat = m.lat || 0, pos = [q.x - q.dz * lat, m.y, q.z + q.dx * lat];
+    const w = f < whipIn ? ((45 * Math.PI) / 180) * (1 - f / whipIn) : 0, y = yaw[f] + w, pt = ((m.pitch || 0) * Math.PI) / 180;
+    tab.push({ pos: pos.map((v) => +v.toFixed(4)), target: [pos[0] + Math.sin(y) * Math.cos(pt) * 20, pos[1] + Math.sin(pt) * 20, pos[2] + Math.cos(y) * Math.cos(pt) * 20].map((v) => +v.toFixed(4)), fov: m.fov || 60, roll: 0 });
+    prog.push(+progAt(E).toFixed(6));
+  }
+  const code = `{ const TAB = ${JSON.stringify(tab)}; const PR = ${JSON.stringify(prog)}; const i = Math.min(TAB.length - 1, Math.round(t * 60)); home.seek(PR[i]); const A = TAB[i]; window.__film.cam = { pos: A.pos, target: A.target, fov: A.fov, roll: 0 }; }`;
+  return { tab, code };
+}
