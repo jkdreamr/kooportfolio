@@ -43,6 +43,19 @@
     patched = gl;
     return true;
   };
+  // ---- world helpers (all use the app's own QA handles; nothing here changes site code) ----
+  const qa = () => window.__qa;
+  // Hold the daylight clock at an exact hour (0-24). Call every frame for a time-lapse.
+  film.hour = (h) => { const c = qa().daylightClock; c.heldBy = "film"; c.hour = h; };
+  film.G = () => qa().game.getState();
+  // Instant world switch from the hub: "home" | "stanford" | "korea".
+  film.world = (w) => { const g = film.G(); if (g.world !== w) g.travel(w, w === "korea" || g.world === "korea" ? "plane" : "train"); };
+  film.go = (scene) => film.G().go(scene);
+  film.teleport = (x, z) => { qa().runtime.x = x; qa().runtime.z = z; };
+  // Start a real journey (train or plane); then drive qa.journey.seek (0..1) while journey.phase === "ride".
+  film.journey = (destination, mode) => qa().game.setState({ travelRequest: { destination, mode } });
+  // Run n world frames without capturing (to settle state changes, e.g. after a world switch).
+  film.run = (n, dtMs = 1000 / 30) => { for (let i = 0; i < n; i++) film.step(dtMs); window.__qa.gl.getContext().finish(); };
   // One film frame: set time-dependent state, advance the world by dt, render.
   film.frame = (tSec, frame, dtMs) => {
     film.install();

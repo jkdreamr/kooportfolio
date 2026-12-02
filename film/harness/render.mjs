@@ -26,7 +26,7 @@ await page.addInitScript({ path: path.join(here, "runtime.js") });
 await page.goto(opt.url + (shot.route ?? "/play") + `?tier=${opt.tier ?? "high"}`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.__qa?.gl && window.__qa?.scene && window.__qa?.game, null, { timeout: 900000 });
 if (shot.setup) await shot.setup(page, opt);
-await page.waitForFunction(() => window.__qa.gl.domElement.closest("div[style*=opacity]") ? getComputedStyle(window.__qa.gl.domElement.parentElement.parentElement).opacity === "1" || [...document.querySelectorAll("div")].some((d) => d.contains(window.__qa.gl.domElement) && d.style.opacity === "1.000") : true, null, { timeout: 300000 });
+await page.waitForFunction(() => { let el = window.__qa.gl.domElement; while (el && el !== document.body) { if (el.style.opacity !== "" && parseFloat(el.style.opacity) < 0.999) return false; el = el.parentElement; } return true; }, null, { timeout: 300000 });
 await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up finish in real time
 await page.evaluate(() => { __film.hideUi(); __film.install(); __film.freeze(); });
 if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
@@ -42,7 +42,7 @@ for (let f = start; f < to; f++) {
   const cam = camAt ? camAt(t) : null;
   await page.evaluate(([t, f, fps, dt, cam]) => { if (cam) __film.cam = cam; if (__film.shotFrame) __film.shotFrame(t, f, fps); __film.frame(t, f, dt); }, [t, f, opt.fps, dt, cam]);
   if (f < from || (fs.existsSync(file) && !opt.force)) continue;
-  await page.screenshot({ path: file, type: "png" });
+  await page.screenshot({ path: file, type: "png", timeout: 300000 });
   if ((f - from) % 30 === 0) console.log(`${shot.id} f${f}/${to} ${(((Date.now() - t0) / 1000) / (f - start + 1)).toFixed(2)} s/frame`);
 }
 await browser.close();

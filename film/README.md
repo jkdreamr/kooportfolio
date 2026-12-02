@@ -16,3 +16,5 @@ Rules for every session working here
 - `render.mjs`: `node film/harness/render.mjs film/shots/<shot>.mjs --w 3840 --h 2160 --fps 60 [--from --to]` against `npm run dev -- --port 5199`. PNG frames land in `film/out/` (ignored). Resumable; forces `?tier=high`.
 - Measured on the 8-core GPU-less VM (SwiftShader, high tier, hub view): about 2 s/frame at 1920x1080, about 6 s/frame at 3840x2160. Preview at `--w 960 --h 540 --fps 30`.
 - Repeat runs match to about 48 dB PSNR, not bit-exact: the world runs in real time while it loads, so ambient life (clouds, villagers, the plane) starts from a slightly different state. Split renders at cuts, never inside a shot.
+- `still.mjs` + `film/scout/*.mjs`: scout stills from one browser session. World helpers on `__film` (`hour`, `world`, `go`, `journey`, `run`) use the app's QA handles.
+- Gotchas: a world switch or first entry to a scene costs 1.5 to 2.5 min of shader compile under SwiftShader (once per browser). Interiors and games load lazily, so they need real `wait` time as well as stepped frames. The blue "you are here" arrow and the avatar marker are in the 3D scene, not the DOM: hide them per shot via `__qa.scene`.
