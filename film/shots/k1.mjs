@@ -6,11 +6,12 @@
 // hallway and a hinged leaf.
 import { frameFn, setupFn, stanfordNight, steadyTable, OPEN_FRONT_DOOR } from "./lib/ksig.mjs";
 const frames = 224;
-const cam = steadyTable("k1", [[21.2, 2.3, 41.5], [17, 2.05, 17.3]], { frames, smooth: 0.3 });
+// head height (villagers stand about 1.25 tall on ground at 0.3 to 0.5), out of the gap between the quad buildings
+const cam = steadyTable("k1", [[19.7, 1.75, 50.5], [17, 1.9, 17.3]], { frames, smooth: 0.3 });
 export const lint = cam.lint;
 // the leaf starts to swing 1.2 s before the lens reaches the doorway and is fully open 0.25 s before it
 const cross = cam.table.findIndex((c) => c[2] < 18.3);
-const door = `{ const u = Math.max(0, Math.min(1, (i - ${cross - 72}) / 57)); if (window.__ksigDoor) window.__ksigDoor.rotation.y = 1.75 * u * u * (3 - 2 * u); }`;
+const door = `{ const u = Math.max(0, Math.min(1, (i - ${cross - 72}) / 57)); const e = u * u * (3 - 2 * u); if (window.__ksigDoor) window.__ksigDoor.rotation.y = 1.75 * e; window.__ksigSpill?.(e); }`;
 export default {
   id: "k1",
   frames,

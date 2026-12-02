@@ -3,11 +3,15 @@
 // down the pong room over the pong table and its cups, over the half wall, across the corner of the card table
 // and on down the common room. Yaw is 0 for the whole shot; the last quarter beat is a whip to the right (90 deg
 // in 7 frames, 771 deg/s) and the cut sits at its midpoint. The room's own props move on the beat.
-// Film-only scene corrections (lib/ksig.mjs CLOSE_PARTY_ROOM): a ceiling and walls on the cut-away sides; the
-// picture ramps up from dark over the first 0.4 s to carry the join from the dark doorway.
-import { frameFn, setupFn, stanfordNight, steadyTable, CLOSE_PARTY_ROOM } from "./lib/ksig.mjs";
+// Film-only scene corrections (lib/ksig.mjs): CLOSE_PARTY_ROOM adds a ceiling and walls on the cut-away sides;
+// PARTY adds the crowd (the engine's own villager models), the pong ball and the party light. The first frames
+// clear from the warm door light k1 ends in.
+import { BEAT, frameFn, setupFn, stanfordNight, steadyTable, CLOSE_PARTY_ROOM, PARTY } from "./lib/ksig.mjs";
 const frames = 223;
-const cam = steadyTable("k2", [[13.6, 2.45, 20.0], [-4.47, 2.45, -13.0]], { frames, smooth: 0.3 });
+// head height of the party crowd (people stand 2.35 tall beside this room's furniture: the pong table top is at 1.6)
+const LINE = [13.6, 20.0, -4.47, -13.0], EYE = 2.05;
+const cam = steadyTable("k2", [[LINE[0], EYE, LINE[1]], [LINE[2], EYE, LINE[3]]], { frames, smooth: 0.3 });
+const LAND = Math.round(3 * BEAT), RELEASE = LAND - 30; // the pong ball drops into the cup on the fourth kick
 export const lint = cam.lint; // checked before the whip is added: the straight part must pass the steady rule
 // the whip: 90 deg of yaw to the right over 7 frames centred on the out point
 export const whip = { from: frames - 3.5, to: frames + 3.5, deg: 90 };
@@ -16,7 +20,7 @@ for (let f = 0; f < cam.table.length; f++) {
   const c = cam.table[f], dx = c[3] - c[0], dz = c[5] - c[2], a = Math.atan2(dx, -dz) + (u * whip.deg * Math.PI) / 180, r = Math.hypot(dx, dz);
   c[3] = +(c[0] + Math.sin(a) * r).toFixed(5); c[5] = +(c[2] - Math.cos(a) * r).toFixed(5);
 }
-const ramp = `{ const u = Math.max(0, Math.min(1, i / 24)); if (window.__ksig) window.__ksig.k = 0.03 + 0.97 * u * u * (3 - 2 * u); }`;
+const ramp = `{ const u = Math.max(0, Math.min(1, (i + 1) / 10)); if (window.__ksig) window.__ksig.k = u * u * (3 - 2 * u); window.__party?.step(i, beat); }`;
 const beats = `
   const K = (window.__ksig ??= { beat: -1, half: -1 });
   const life = __qa.roomLife, lamps = (on) => { for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== on) life.use(p.id); };
@@ -42,6 +46,6 @@ export default {
     await page.evaluate(() => __qa.roomLife.use("bean-bag")); // the avatar takes the bean bag by the TV
     await page.waitForTimeout(3000);
   },
-    pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM }),
+    pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + PARTY({ line: LINE, release: RELEASE, land: LAND }), hidden: ["player-location-arrow", "village-player"] }),
   frame: frameFn(cam, beats + ramp),
 };
