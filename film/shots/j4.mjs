@@ -15,13 +15,13 @@ const A = LANTERN.centre, L = Math.hypot(B[0] - A[0], B[2] - A[2]), d = [(B[0] -
 const at = (m) => [A[0] + d[0] * m, A[1], A[2] + d[1] * m];
 // HEAD: the avatar's head centre above its origin and its radius (measured on stills). The figure grows 3x as it
 // closes (film-only) so the head covers the lens corners; it ends 3 cm off the lens. The rig's pose is animated in
-// its shader and swings the head off the lens from frame 124, so the assembly uses frames 0-123 (62 at 30 fps).
-const HEAD = { y: Number(process.env.J4_HEAD_Y ?? 0.98), r: Number(process.env.J4_HEAD_R ?? 0.2), grow: 3, up: 1.157 };
+// its shader: `lean` is how far the running pose carries the head forward and down (model units, off stills).
+const HEAD = { y: Number(process.env.J4_HEAD_Y ?? 0.98), r: Number(process.env.J4_HEAD_R ?? 0.2), grow: 3, up: 1.157, lean: [0.07, 0.03] };
 const SIGN = { x: at(5)[0], z: at(5)[2], y: 2.45, rot: Math.atan2(d[0], d[1]), words: WORDS, drop: [96, 103], cross: [108, 122], head: HEAD, camY: A[1] };
 const table = ringTable("j4", at(0.12), at(0.12 + LEN), A, { frames: FRAMES, fov: 68 });
 table.forEach((c, f) => { if (f >= SIGN.cross[0]) c.near = 0.02; });
 
-export default koreaFlight({
+const shot = koreaFlight({
   id: "j4",
   frames: FRAMES,
   table,
@@ -63,8 +63,10 @@ export default koreaFlight({
     k.showAvatar = u >= 0;
     if (u >= 0) {
       // Left to right across the lens and in toward it; from u = 1 the head sits on the lens axis, 3 cm off the glass.
-      const c = k.cam(t).pos, e = Math.min(1, u), s = 1 - (1 - e) * (1 - e), lat = -1.7 * (1 - s), g = 1 + (C.head.grow - 1) * s, ahead = 1.3 + (C.head.r * g + 0.03 - 1.3) * s, r = [C.d[1], -C.d[0]];
-      k.state.walk = [c[0] - C.d[0] * ahead + r[0] * lat, c[2] - C.d[1] * ahead + r[1] * lat, Math.atan2(r[0], r[1]), C.camY - C.head.y - C.head.up * (g - 1), g];
+      const c = k.cam(t).pos, e = Math.min(1, u), s = 1 - (1 - e) * (1 - e), g = 1 + (C.head.grow - 1) * s, lat = -1.7 * (1 - s) - C.head.lean[0] * g * s, g0 = 1 + (C.head.grow - 1) * s, ahead = 1.3 + (C.head.r * g + 0.03 - 1.3) * s, r = [C.d[1], -C.d[0]];
+      k.state.walk = [c[0] - C.d[0] * ahead + r[0] * lat, c[2] - C.d[1] * ahead + r[1] * lat, Math.atan2(r[0], r[1]), C.camY - C.head.y - C.head.up * (g - 1) + C.head.lean[1] * g * s, g];
     } else k.state.walk = null;
   `),
 });
+shot.preroll = 64; // resumed renders replay the whole shot so the walker's pose matches a straight-through render
+export default shot;
