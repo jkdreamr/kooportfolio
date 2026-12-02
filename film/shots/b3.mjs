@@ -47,7 +47,7 @@ export default {
     if (!window.__r3go) { window.__r3go = true; q.act("start"); if (q.state().phase !== "playing") throw new Error("Beat Lab did not start"); }
     // The world steps 1 / fps after this and is then drawn, so put the take clock one step before this frame's beat time.
     const g = q.state().grid;
-    q.act("seek", g.countIn + (t / film) * g.beatS - 1 / fps);
+    q.act("seek", g.countIn + (t / film + 4) * g.beatS - 1 / fps); // 4 beats in, so the ball is already bouncing in the run-up
     const n = Math.floor(t / film + 1e-6);
     if (n !== window.__r3beat) { window.__r3beat = n; q.act("tap"); }
     __padGlow(t / film);

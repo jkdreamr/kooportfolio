@@ -1,6 +1,6 @@
 // e1 (446 f, 16 beats): out of the real keyhole of the Home kitchen door to all three islands. ONE straight line and
 // ONE fixed lens direction (33 deg off the door's normal, 42 deg down): the camera backs away along a fixed ray, the
-// view width growing at a rate that only eases down (10x faster at the keyhole than at the end) (0.06 m to 560 m); nothing pans, tilts or rolls. For the first 10 preview
+// view width growing at a rate that only eases down (10x faster at the keyhole than at the end) (0.012 m to 560 m); nothing pans, tilts or rolls. For the first 10 preview
 // frames the keyhole shows the lit Go room (a still of the real room, film-only); then plate, knob, door, house,
 // village, Home island, Stanford (screen left) and Korea (screen right); then the colour drains and the three fold flat.
 // The engine draws one island per world, so the other two are separate passes of this same camera, shifted by OFF:
@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { enter, hideAvatarNear, linted } from "./_reveal.mjs";
 import { POPUP } from "../harness/popup.mjs";
 const WORLD = process.env.FILM_WORLD || "home", MATTE = !!process.env.FILM_MATTE, KEY = !!process.env.FILM_KEY; // KEY: keyhole aperture drawn white, for _v5.py to cut
-const N = 446, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.03, W1 = 560, AZ = 0.58, EL = 0.73;
+const N = 446, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.012, W1 = 560, AZ = 0.58, EL = 0.73;
 const R = [Math.cos(AZ), 0, -Math.sin(AZ)], BK = [-Math.sin(AZ), 0, -Math.cos(AZ)];   // screen right, and away from the lens
 const place = (r, b, c) => [C[0] + R[0] * r + BK[0] * b - c[0], 0, C[2] + R[2] * r + BK[2] * b - c[1]];
 const OFF = { home: [0, 0, 0], stanford: place(-118, 50, [14, 36]), korea: place(118, 50, [7, 16]) }[WORLD];
