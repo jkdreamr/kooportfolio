@@ -1,14 +1,22 @@
-// k2 (reference: "Right Up Our Alley" 7.0-25.0, low over the tables). The move from k1 carries on inside: out of
-// the dark, straight down the pong room over the pong table and its cups, then ONE arc to the left over the half
-// wall and across the card table, and straight on down the common room, still moving at the out point (the
-// split-flap pass is composited over the last half bar). Level horizon, constant speed. The room's props move on the beat.
+// k2 (launch-films device 10 "whip or nothing"; camera numbers from Evil Genius 2 0:19.1-0:33.0, one pass through
+// a crowded room). The move from k1 carries on inside: out of the dark, ONE straight level line at constant speed
+// down the pong room over the pong table and its cups, over the half wall, across the corner of the card table
+// and on down the common room. Yaw is 0 for the whole shot; the last quarter beat is a whip to the right (90 deg
+// in 7 frames, 771 deg/s) and the cut sits at its midpoint. The room's own props move on the beat.
 // Film-only scene corrections (lib/ksig.mjs CLOSE_PARTY_ROOM): a ceiling and walls on the cut-away sides; the
-// exposure ramps up from dark over the first 0.4 s to carry the join from the dark doorway.
+// picture ramps up from dark over the first 0.4 s to carry the join from the dark doorway.
 import { frameFn, setupFn, stanfordNight, steadyTable, CLOSE_PARTY_ROOM } from "./lib/ksig.mjs";
 const frames = 223;
-const cam = steadyTable("k2", [[4.8, 2.2, 21.0], [6.9, 2.35, 5.2], [-1.5, 2.5, -3.7], [-8.5, 2.3, -12.6]], { frames, smooth: 0.5 });
-export const lint = cam.lint;
-const ramp = `{ const u = Math.max(0, Math.min(1, i / 24)); if (window.__ksig) window.__ksig.k = 0.015 + 0.985 * u * u * (3 - 2 * u); }`;
+const cam = steadyTable("k2", [[13.6, 2.45, 20.0], [-4.47, 2.45, -13.0]], { frames, smooth: 0.3 });
+export const lint = cam.lint; // checked before the whip is added: the straight part must pass the steady rule
+// the whip: 90 deg of yaw to the right over 7 frames centred on the out point
+export const whip = { from: frames - 3.5, to: frames + 3.5, deg: 90 };
+for (let f = 0; f < cam.table.length; f++) {
+  const u = Math.max(0, Math.min(1, (f - whip.from) / (whip.to - whip.from))); if (!u) continue;
+  const c = cam.table[f], dx = c[3] - c[0], dz = c[5] - c[2], a = Math.atan2(dx, -dz) + (u * whip.deg * Math.PI) / 180, r = Math.hypot(dx, dz);
+  c[3] = +(c[0] + Math.sin(a) * r).toFixed(5); c[5] = +(c[2] - Math.cos(a) * r).toFixed(5);
+}
+const ramp = `{ const u = Math.max(0, Math.min(1, i / 24)); if (window.__ksig) window.__ksig.k = 0.03 + 0.97 * u * u * (3 - 2 * u); }`;
 const beats = `
   const K = (window.__ksig ??= { beat: -1, half: -1 });
   const life = __qa.roomLife, lamps = (on) => { for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== on) life.use(p.id); };

@@ -130,8 +130,8 @@ export const OPEN_FRONT_DOOR = `
     const hall = box(16.0, 18.0, 0.45, 3.1, 12.5, 18.0, new THREE.MeshBasicMaterial({ color: 0x020203, side: THREE.BackSide }));
     // 4. the door leaf, hinged on its left edge, swinging into the hallway
     const leaf = new THREE.Group(); leaf.position.set(O.x0, 0, 18.31); root.add(leaf);
-    box(0, O.x1 - O.x0, O.y0, O.y1, -0.09, 0.09, lit([0.17, 0.3, 0.22]), leaf);
-    box(1.38, 1.5, 1.62, 1.74, 0.09, 0.17, lit([0.9, 0.71, 0.3]), leaf);
+    box(0, O.x1 - O.x0, O.y0, O.y1, -0.09, 0.09, lit([0.07, 0.125, 0.095]), leaf);
+    box(1.38, 1.5, 1.62, 1.74, 0.09, 0.17, lit([0.6, 0.47, 0.2]), leaf);
     window.__ksigDoor = leaf; window.__ksigDoorInfo = { moved, cut, face };
   }
 `;
@@ -155,8 +155,13 @@ export const CLOSE_PARTY_ROOM = `
     box(-19.4, -19.05, -0.5, H, -21.4, 22.6, wall); // behind the left wall, shows only above it
     box(-19.4, 18, -0.5, H, -21.4, -21.05, wall); // behind the back wall, shows only above it
     window.__ksig = Object.assign(window.__ksig ?? { beat: -1, half: -1 }, { exp: __qa.gl.toneMappingExposure, H });
-    // exposure is applied at the render call itself, after the app's own per-frame updates
-    const gl = __qa.gl, draw = gl.render.bind(gl);
-    gl.render = (sc, cm) => { if (window.__ksig.k != null) gl.toneMappingExposure = window.__ksig.exp * window.__ksig.k; return draw(sc, cm); };
+    // Light ramp across the join: a black card just in front of the lens whose opacity is 1 - __ksig.k
+    // (renderer exposure had no visible effect in this scene, so the ramp is done with the card).
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }));
+    card.renderOrder = 1e6; card.frustumCulled = false; card.visible = false; __qa.scene.add(card);
+    const gl = __qa.gl, draw = gl.render.bind(gl), P = new THREE.Vector3(), D = new THREE.Vector3();
+    gl.render = (sc, cm) => { const c = window.__film.cam, k = window.__ksig.k;
+      if (c && k != null && k < 0.999 && cm === __qa.camera) { P.fromArray(c.pos); D.fromArray(c.target).sub(P).normalize(); card.position.copy(P).addScaledVector(D, 0.3); card.lookAt(P); card.material.opacity = 1 - k; card.visible = true; } else card.visible = false;
+      return draw(sc, cm); };
   }
 `;
