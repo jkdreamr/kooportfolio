@@ -17,8 +17,12 @@ export default koreaFlight({
   // ceiling, so the lens saw the void above the platform and inside the car. Added at capture time: a platform
   // ceiling with light strips, a higher concourse ceiling with the bulkhead between them, a wall behind the
   // track, and a roof on the train (it rides with the train).
-  tick: new Function("t", "f", "fps", "k", `if (f !== -1) return;
-    __qa.subway.goto(-6, 13); __qa.subway.phase(${PHASE0});
+  tick: dress(PHASE0),
+});
+
+// Shared with ring_tunnel: sets the timetable phase and adds the set dressing, once, before the warm-up frames.
+export function dress(phase) { return new Function("t", "f", "fps", "k", `if (f !== -1) return;
+    __qa.subway.goto(-6, 13); __qa.subway.phase(${phase});
     if (k.state.dressed) return; k.state.dressed = true;
     const S = __qa.scene, st = S.getObjectByName("subway-station"), tr = S.getObjectByName("subway-train-baked");
     let Mesh, Box, wall;
@@ -38,5 +42,4 @@ export default koreaFlight({
     tr.geometry.computeBoundingBox(); const b = tr.geometry.boundingBox;
     box(tr, slab, b.min.x, b.max.x, b.max.y, b.max.y + 0.08, b.min.z, b.max.z);
     for (let z = b.min.z + 1; z < b.max.z - 1; z += 2.4) box(tr, lamp, (b.min.x + b.max.x) / 2 - 0.1, (b.min.x + b.max.x) / 2 + 0.1, b.max.y - 0.03, b.max.y, z, z + 1.4);
-  `),
-});
+  `); }

@@ -88,7 +88,9 @@ export function arcTable(way, { id, frames, fov = 62, ahead = 8, posSmooth = 0.1
 
 /** A v2 shot: the world as koreaNight sets it up, the camera on a flightTable. */
 export function koreaFlight({ id, frames, points, flight = {}, ...rest }) {
-  const tab = arcTable(points, { id, frames, ...flight });
+  rest = { ...rest };
+  const tab = rest.table ?? arcTable(points, { id, frames, ...flight });
+  delete rest.table;
   const shot = koreaNight({ id, frames, a: null, b: null, ...rest });
   const setup = shot.setup;
   shot.table = tab;
