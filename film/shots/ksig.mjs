@@ -25,7 +25,7 @@ const lerp = (a, b, u) => a.map((v, k) => v + (b[k] - v) * u), unit = (a, b) => 
 const dA = unit(A0, A1), dC = unit(C0, C1), table = [], rig = [];
 for (let f = 0; f < frames + 8; f++) {
   let pos, dir;
-  if (f < CUT2) { pos = [CUP[0], CUP[1] - 0.45 + ((2.0 - (CUP[1] - 0.45)) * (f - CUT1)) / (CUT2 - CUT1), CUP[2]]; dir = [dC[0] * 0.002, 1, dC[2] * 0.002]; }
+  if (f < CUT2) { pos = [CUP[0], CUP[1] - 0.45 + ((1.5 - (CUP[1] - 0.45)) * (f - CUT1)) / (CUT2 - CUT1), CUP[2]]; dir = [dC[0] * 0.002, 1, dC[2] * 0.002]; }
   else { pos = lerp(C0, C1, (f - CUT2) / (frames - CUT2)); dir = dC; }
   const target = pos.map((v, k) => v + dir[k] * 8);
   table.push([...pos, ...target, 58, 0].map((v) => +v.toFixed(5))); rig.push({ pos, target, fov: 58, roll: 0 });
