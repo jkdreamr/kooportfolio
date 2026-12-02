@@ -24,6 +24,10 @@ const kit = `
 // bars, handle and lock are re-parented to a hinge and swung outward, and the opening behind them is dark with a
 // small gold light in it (the vault's doorway, seen from far down the passage).
 export const GLOW = "#d9b676";
+// Incoming half of the s9 -> s10 wipe: s9 ends with the football (site colour #713b25) covering the lens. s10 opens on a
+// flat panel of that leather, 20% darker, 0.2 m ahead of the lens for 60 fps frames 0-3, which then lifts over the lens
+// and is gone by frame 8 (the scene grade pulls the panel toward red, hence the yellower hex), while the camera is already at cruise speed toward the tower door.
+export const COVER = "#5a3a14";
 export const doorFix = `(() => { let st = null; return (f) => {
   if (!st) { ${kit}
     const leaf = [], V = __qa.camera.position.constructor, c = new V();
@@ -34,8 +38,10 @@ export const doorFix = `(() => { let st = null; return (f) => {
     for (const o of leaf) hinge.attach(o);
     box(S, [4.82, 1.345, 54.592], [1.07, 2.22, 0.004], mat("#000000"));
     box(S, [4.82, 1.234, 54.588], [0.039, 0.039, 0.002], mat("${GLOW}", true));
-    st = { hinge, n: leaf.length }; window.__filmDoor = st.n;
+    st = { hinge, n: leaf.length, cover: box(S, [0, 0, 0], [0.8, 0.4, 0.01], mat("${COVER}", true)) }; window.__filmDoor = st.n;
   }
+  const cp = __film.cam && __film.cam.pos, k = Math.max(0, f - 1) / 6; st.cover.visible = !!cp && f < 8;
+  if (cp) st.cover.position.set(cp[0], cp[1] + 0.36 * k, cp[2] + 0.2);
   const u = Math.max(0, Math.min(1, (f - 2) / 30)); st.hinge.rotation.y = u * u * (3 - 2 * u) * 1.75; st.hinge.updateMatrixWorld(true);
 }; })()`;
 // s10 vault half: the secret room is built with two walls and no ceiling (the site's camera never looks the other way).
