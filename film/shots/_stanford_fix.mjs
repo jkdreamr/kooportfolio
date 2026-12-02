@@ -75,13 +75,21 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
 
 export const both = (...fs) => `((F) => (f) => { for (const g of F) g(f); })([${fs.join(", ")}])`;
 
-// IN half of transition #4 (film/POPUP.md): Home's train enters the tunnel and the frame is dark; this sequence opens on
-// the tunnel's far end, a small bright disc of sky at frame centre that grows until it clears the frame in 15 table
-// frames (30 fps frames 0-7). It is a dark sheet 0.3 m ahead of the lens with a round hole; the picture in the hole is
-// the fall beside Hoover Tower, already moving. There is no frame of full darkness in this sequence.
+// IN half of transition #4 (film/POPUP.md): Home ends riding the train into a tunnel going dark; this sequence opens
+// inside a tunnel, its far mouth small and bright at the vanishing point, growing until we burst out into the fall
+// beside Hoover Tower (30 fps frames 0-7). FILM-ONLY geometry: the stanford world has no tunnel. A dark tube
+// (radius 1.6 m) with ribs every 2 m, a floor, sleepers every 0.7 m and two rails lies along the lens axis; its mouth
+// starts 12 m ahead and reaches the lens at table frame 16, so the walls, ribs and sleepers rush past (45 m/s).
+// Drawn without depth test in a fixed order so the tower (0.45 m from the lens) cannot poke into the tunnel.
 export const tunnelIn = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
-    const m = flat("#000000"); const ring = tris(S, annulus(1, 600, 0), m); ring.renderOrder = 9999; ring.userData.noPop = true; st = { ring }; }
-  const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
-  const o = st.ring; o.position.set(q[0], q[1], q[2]); o.lookAt(c.pos[0], c.pos[1], c.pos[2]); o.rotateX(Math.PI / 2);
-  o.visible = f < 16; o.scale.setScalar(0.03 + 0.55 * Math.pow(f / 15, 1.7));
+    const G = new (Object.getPrototypeOf(Object.getPrototypeOf(seed)).constructor)(); G.name = "film-tunnel"; S.add(G); let n = 9990;
+    const put = (o) => { o.material.depthTest = false; o.material.depthWrite = false; o.renderOrder = n++; o.userData.noPop = true; return o; };
+    const zt = (r, z0, z1) => { const P = tube(r, z0, z1); for (let i = 0; i < P.length; i += 3) { const y = P[i + 1]; P[i + 1] = P[i + 2]; P[i + 2] = y; } return P; };
+    put(tris(G, zt(1.6, -45, 0), flat("#07070b")));
+    const ribs = []; for (let z = -44; z < 0; z += 2) ribs.push(...zt(1.58, z, z + 0.3)); put(tris(G, ribs, flat("#1b1a22")));
+    put(box(G, [0, -1.1, -22.5], [3.2, 0.02, 45], flat("#0e0d10")));
+    const sl = []; for (let z = -44.8; z < 0; z += 0.7) sl.push(z); const m = flat("#2b2016"); for (const z of sl) put(box(G, [0, -1.08, z], [1.9, 0.04, 0.24], m)).renderOrder = 9995;
+    const rm = flat("#6b6c74"); for (const x of [-0.55, 0.55]) put(box(G, [x, -1.03, -22.5], [0.07, 0.08, 45], rm)).renderOrder = 9996; st = { G }; }
+  const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, D = 12 * (1 - f / 16), G = st.G;
+  G.visible = f < 16; G.position.set(c.pos[0], c.pos[1], c.pos[2]); G.lookAt(c.target[0], c.target[1], c.target[2]); G.position.set(c.pos[0] + (d[0] / l) * D, c.pos[1] + (d[1] / l) * D, c.pos[2] + (d[2] / l) * D);
 }; })()`;

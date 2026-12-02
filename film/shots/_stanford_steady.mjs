@@ -26,8 +26,12 @@ if (flight.length < S1 + S2 + H + 1) throw new Error("s1+s2 path too short for 3
 const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
 // quad (228f): one straight line due south from the Oval's north end, over the red S and THE OVAL sign, between the
 // entry lamps, under the Main Quad's entry arch, over the Quad fountain, at Memorial Church's front; the lens is held
-// 8 deg up so the church's round emblem (20, 4.7, 57.9) sits in the upper middle of the frame at the end. 7.5 m/s.
-const quad = steady([[20, 2.0, 26], [20, 2.6, 54.5]], { frames: 228, fov: 70, smooth: 0, pitch: -0.14, handles: 2 });
+// 8 deg up so the church's round emblem (20, 4.7, 57.9) sits in the upper middle of the frame at the end.
+// Speed: 5.7 m/s to frame 164, one ramp (smoothstep, 40 frames) to the run's 15.2 m/s, held from frame 204 so both
+// sides of the emblem join (frames 204-226) travel at the same speed.
+const QV1 = (15.2 / 60), QA = 164, QR = 40, QL = 28.5, QF = 228, QV0 = (QL - QV1 * (QF - QA - QR) - QV1 * QR / 2) / (QA + QR / 2);
+const qDist = (f) => { if (f <= QA) return QV0 * f; const r = Math.min(1, (f - QA) / QR), ramp = QV0 * r * QR + (QV1 - QV0) * QR * (r * r * r - r * r * r * r / 2); return QV0 * QA + ramp + QV1 * Math.max(0, f - QA - QR); };
+const quad = steady([[20, 2.0, 26], [20, 2.6, 54.5]], { frames: QF, fov: 70, smooth: 0, pitch: -0.14, handles: 2, ease: (u) => qDist(u * QF) / QL });
 // run (202f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
 // past the basketball court toward the pond beside the boathouse. Constant 15.2 m/s; the shot ends
 // in the air, still moving, about 6 m short of the water.
