@@ -108,9 +108,9 @@ for k in range(56, 98):
 cuts.append(i)  # the black stone covers the lens; that black is the inside of the keyhole, the lit Go room behind it for 9 frames
 for k in range(223):
     im = e1_frame(k)
-    if k < 11:  # the room behind the keyhole, receding down the dark bore faster than the hole itself shrinks
+    if k < 10:  # the room behind the keyhole, receding down the dark bore faster than the hole itself shrinks
         hole = np.abs(arr(img("e1_key", k)) - arr(img("e1", k))).max(axis=2) > 40
-        w = 900 * 0.62 ** k
+        w = 900 * 0.79 ** k
         if hole.any() and w >= 10:
             ys, xs = np.nonzero(hole); cx, cy = xs.mean(), ys.mean(); h = w * 9 / 16
             r = arr(ROOM.resize((max(1, round(w)), max(1, round(h))), Image.LANCZOS))

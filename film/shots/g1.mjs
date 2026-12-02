@@ -76,11 +76,11 @@ export default {
     const f0 = Math.round(t * 60), c = window.__table[f0], f = Math.max(0, f0 - 112);
     __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
     const L = 56, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-    const a = 1 - ss(f / L);                       // 1 away, 0 on the point
-    const lift = f <= L ? 0.2 + 1.3 * Math.min(1, (L - f) / 14) : 0;
-    const sx = -1.5, sy = 1.54 + (f < L ? lift * (f > L - 14 ? ss((L - f) / 14) : 1) : 0), sz = -3 + 9 * a;
-    window.__stone.position.set(sx, sy, f < L ? sz : -3);
-    const out = f <= L ? 0 : ss((f - L) / 16);     // the hand leaves the way it came
-    window.__hand.position.set(sx, (f < L ? sy : 1.54) + 0.5 * out, (f < L ? sz : -3) + 11 * out);
+    // the hand slides in from the bottom edge over the whole first beat and a half, easing to rest on the point, and
+    // draws back the same way, starting from rest: it never crosses the frame edge fast
+    const u = Math.min(1, f / L), a = (1 - u) * (1 - u), o = Math.max(0, Math.min(1, (f - L) / 28)), out = o * o;
+    const sx = -1.5, sy = 1.54 + 0.9 * a, sz = -3 + 3 * a + 2 * Math.max(0, 1 - f0 / 112); // further off during the pre-roll, when the lens is higher
+    window.__stone.position.set(sx, f < L ? sy : 1.54, f < L ? sz : -3);
+    window.__hand.position.set(sx, (f < L ? sy : 1.54) + 0.3 * out, (f < L ? sz : -3) + 2.5 * out);
   },
 };
