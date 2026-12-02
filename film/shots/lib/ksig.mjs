@@ -71,27 +71,33 @@ export function setupFn({ table, near, far }, { before = "", hidden = ["player-l
 
 // ---- Treatment v2: first-person fly-through (reference: "Right Up Our Alley", one take through thresholds) ----
 // keys: one position per beat (key i is where the camera is on kick i), plus one past the handle.
-// Position is a Catmull-Rom spline through the keys. Inside each beat the time is warped (fast off the kick,
-// slower into the next), so speed snaps up on every kick. The camera looks down its own path (`look` beats
+// Position is a Catmull-Rom spline through the keys. Speed along the path is constant (no per-beat speed changes: they read as pauses). The camera looks down its own path (`look` beats
 // ahead), banks into turns and takes a short roll kick on each beat, alternating sides.
 const cr = (p0, p1, p2, p3, t) => p1.map((_, k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t));
-export function flyTable({ keys, frames, fov = 58, look = 0.55, punch = 1.5, bank = 0.5, kickRoll = 0.07, aim, near = 0.1, far = 3000 }) {
-  const P = (s) => { const n = keys.length - 1, c = Math.max(0, Math.min(n - 1e-6, s)), i = Math.floor(c), g = (j) => keys[Math.max(0, Math.min(n, j))]; const p = cr(g(i - 1), g(i), g(i + 1), g(i + 2), c - i); if (s > n) { const d = cr(g(n - 2), g(n - 1), g(n), g(n), 1).map((v, k) => v - cr(g(n - 2), g(n - 1), g(n), g(n), 0.99)[k]); return p.map((v, k) => v + d[k] * (s - n) * 100); } return p; };
-  const S = (f) => { const b = f / BEAT, i = Math.floor(b), p = b - i; return i + 1 - (1 - p) ** punch; };
+export function flyTable({ keys, frames, fov = 58, look = 3.2, bank = 0.5, kickRoll = 0.045, aim, near = 0.1, far = 3000 }) {
+  const P = (s) => { const n = keys.length - 1, c = Math.max(0, Math.min(n - 1e-6, s)), i = Math.floor(c), g = (j) => keys[Math.max(0, Math.min(n, j))]; const p = cr(g(i - 1), g(i), g(i + 1), g(i + 2), c - i); if (s > n) { const e = cr(g(n - 2), g(n - 1), g(n), g(n), 0.98); return p.map((v, k) => v + ((v - e[k]) / 0.02) * (s - n)); } return p; };
+  // Constant speed along the path (arc-length timing): the out point lands on key n-1, handles carry on at the same speed.
+  const N = 4000, last = keys.length - 1, L = [0]; let prev = P(0);
+  for (let i = 1; i <= N; i++) { const q = P((i / N) * last); L.push(L[i - 1] + Math.hypot(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2])); prev = q; }
+  const outLen = L[Math.round(((last - 1) / last) * N)];
+  const D = (f) => (outLen * f) / frames;
+  const S = (f, plus = 0) => { const raw = D(f) + plus; if (raw > L[N]) return last + ((raw - L[N]) / (L[N] - L[N - 1])) / N * last; const d = raw; let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] < d) lo = m; else hi = m; } return ((lo + (d - L[lo]) / Math.max(1e-9, L[hi] - L[lo])) / N) * last; };
   const n = frames + HANDLE, table = [];
   for (let f = 0; f < n; f++) {
-    const s = S(f), pos = P(s), ahead = P(s + look), far2 = P(s + look * 2);
+    const pos = P(S(f)), ahead = P(S(f, look)), far2 = P(S(f, look * 2));
     let target = ahead;
     if (aim) { const k = Math.max(0, Math.min(1, (f - aim.from) / (aim.to - aim.from))), e = k * k * (3 - 2 * k); target = ahead.map((v, j) => v + (aim.at[j] - v) * e); }
     // bank: signed turn of the heading over the look-ahead, in the ground plane
     const a = [ahead[0] - pos[0], ahead[2] - pos[2]], b = [far2[0] - ahead[0], far2[2] - ahead[2]];
     const turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
     const into = f - Math.floor(f / BEAT) * BEAT, side = Math.floor(f / BEAT) % 2 ? -1 : 1;
-    const kick = side * kickRoll * Math.min(1, (into + 1) / 2) * Math.exp(-into / 7);
+    const x = into / BEAT, kick = side * kickRoll * 5 * x * Math.exp(1 - 5 * x);
     const roll = Math.max(-0.45, Math.min(0.45, -bank * turn)) + kick;
     table.push([...pos, ...target, fov, roll].map((v) => +v.toFixed(5)));
   }
+  // low-pass the look target (binomial, about a quarter second) so the heading never snaps
+  for (let pass = 0; pass < 24; pass++) { const c = table.map((r) => r.slice(3, 6)); for (let f = 1; f < n - 1; f++) for (let k = 0; k < 3; k++) table[f][3 + k] = +(0.25 * c[f - 1][k] + 0.5 * c[f][k] + 0.25 * c[f + 1][k]).toFixed(5); }
   // smooth the bank so it leans in and out instead of stepping
-  for (let pass = 0; pass < 3; pass++) for (let f = 1; f < n - 1; f++) table[f][7] = +(0.25 * table[f - 1][7] + 0.5 * table[f][7] + 0.25 * table[f + 1][7]).toFixed(5);
+  for (let pass = 0; pass < 10; pass++) for (let f = 1; f < n - 1; f++) table[f][7] = +(0.25 * table[f - 1][7] + 0.5 * table[f][7] + 0.25 * table[f + 1][7]).toFixed(5);
   return { table, near, far };
 }
