@@ -16,3 +16,25 @@ Idea: the site opens by tearing paper, so the whole world is paper. Behind the r
 
 ## Rules that still hold
 Real page rip from the site at both ends. Level camera, straight line or one arc, check() passes. No invented circles or flat-colour holds. One train shot. Sequences join by straight cuts on the beat or by a pop-up wave crossing the frame. Same bar grid and frame counts as film/RINGS.md.
+
+## Transitions: every join is different (owner: "a variety of different transitions ... to be creative you need to be diverse and clever")
+
+The pop-up wave is the frame of the film (open, close, one moment per place), NOT the join between places. No transition type is used twice.
+
+| # | Join | Transition | Owner |
+|---|---|---|---|
+| 1 | Page -> world | The site's real page rip | paper |
+| 2 | Flat paper -> living world | Pop-up wave, three islands stand up on bar 2 | home |
+| 3 | Home street -> train | The real train crosses the lens at 1 m and wipes the frame; behind it we are riding its nose | home |
+| 4 | Train -> Stanford | Train into the real tunnel (or its own steam if no tunnel is on the line); the light at the far end grows and is the sky we are falling through beside Hoover Tower | home out, stanford in |
+| 5 | Stanford -> sports | Split screen: six live panels slam in one per beat (one sport each, all moving), then the rowing panel pushes the others off and fills the frame | sports |
+| 6 | Sport -> sport | Object lock match cuts (ball/board/shuttle at same screen spot and size) | sports |
+| 7 | Sports -> Ksig | Golf ball drops into the real hole; the dark is the inside of the red pong cup | sports out, ksig in |
+| 8 | Ksig -> jet | Strobe flash-forward: on the last 4 beats 2-frame flashes of the jet cut into the party strobes, twice as often each beat, until the jet stays | director in assembly |
+| 9 | Jet -> Korea | Jet wing sweeps across the lens; Korea is behind it | korea-day |
+| 10 | Korea day -> night | Time-lapse on one street run: sun drops in one bar, neon signs switch on one per sixteenth | korea-night |
+| 11 | Seoul -> rooms | The real moon fills the frame white; the white is the sheet in the typewriter and letters hammer onto it | korea-night out, reveal in |
+| 12 | Room -> room | Through the screens: push into a monitor/sheet/pad and the next room is what is on it | reveal |
+| 13 | World -> page | Colour drains, the three islands fold flat, the real rip plays backwards and heals | reveal + paper |
+
+Graphics: paper-letter place titles (letters.mjs). In the reveal only: thin hairline callouts with small serif captions tracked to real objects, saying what each thing really is in the portfolio (text taken from the site's own content, never invented).
