@@ -18,7 +18,9 @@ export function ringTable(id, a, b, target, { frames = 56, fov = 60, along = (u)
 // the camera does), so it cannot be flown at. Film-only: that painted moon is switched off and a moon of the
 // same colour hangs in the world beyond N Seoul Tower.
 // It sits on the line that continues j6's last lens axis: from j6's out position past the east side of the deck.
-export const J6_OUT = [-21.88, 9.5, 12.29], PASS = [-31.2, 19.0, -30.6];
+// J6_OUT is j6's camera position on its out frame (table[223]); j6 holds its lens on PASS, so the moon is at
+// the frame centre on the cut and ring_moon carries straight on.
+export const J6_OUT = [-20.019, 8.639, 13.5], J6_SPEED = 13.94, PASS = [-31.2, 19.0, -30.6];
 const ray = PASS.map((v, i) => v - J6_OUT[i]), rl = Math.hypot(...ray);
 export const MOON = { centre: J6_OUT.map((v, i) => +(v + (ray[i] / rl) * (rl + 16)).toFixed(2)), radius: 4, hex: "#F4F1EA" };
 export const LANTERN = { centre: [8.3, 1.7, -14.4], radius: 0.45, hex: "#FF7A1A" };
