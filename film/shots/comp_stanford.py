@@ -6,7 +6,7 @@ out 76-108   s12 over s13: the Quad push is seen through the key-green counter o
 out 112-177  s13 (Main Quad push toward Memorial Church)
 out 178-189  s13 over s11: the run is seen in the key-green disc growing out of the church emblem
 out 190-278  s11 (run), night (s11n) switching on in eight slanted bands, one per sixteenth, out 223-248
-out 275-278  the lens goes under the pond: s11u (film-only underwater pass) below the surface line; 278 is all under
+out 275-278  the lens goes under (surface line in 275-277) the pond: s11u (film-only underwater pass) below the surface line; 278 is all under
 """
 import sys, os, numpy as np
 from PIL import Image
@@ -51,12 +51,12 @@ def car(f, i):
     nc = ld("s12nc", i); m = (np.abs(f - nc).max(-1, keepdims=True) > 10).astype(np.float32)
     if m.sum() < 50: return f
     return hblur(f * m, 120) + nc * (1 - hblur(m, 120))
-# EXIT (out 274-278): the lens goes under the pond. It is taken as a port 0.7 m tall: the part of it below the surface
+# EXIT (out 274-278): the lens goes under the pond. It is taken as a port 0.9 m tall: the part of it below the surface
 # shows the underwater pass (s11u), the part above the night run (s11n, lens held just over the water). The line
 # between them is the surface where it meets the glass: a few low waves that travel, and a pale meniscus.
 RUNC = json.loads(subprocess.check_output(["node", "-e", "import('./film/shots/_stanford_steady.mjs').then(m => process.stdout.write(JSON.stringify([m.WATER, m.tables.s11.map(c => c.pos[1])])))"]).decode().split("\n")[-1])
 def under(f, i):
-    j = i - B; y = RUNC[1][2 * j]; k = (RUNC[0]["y"] + RUNC[0]["port"] - y) / (2 * RUNC[0]["port"])
+    j = i - B; y = RUNC[1][2 * j]; k = (RUNC[0]["y"] + RUNC[0]["up"] - y) / (RUNC[0]["up"] + RUNC[0]["down"])
     if k <= 0: return f
     w = ld("s11u", j)
     if k >= 1: return w

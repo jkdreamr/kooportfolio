@@ -58,9 +58,10 @@ const gDist = (f) => { const v0 = 14 / 60, v1 = 9 / 60, r = Math.max(0, Math.min
 const ground = Array.from({ length: 224 + H + 1 }, (_, f) => { const d = gDist(f), [x, z] = GP[Math.round(d / GSTEP)], h = gHead(d), y = gY(d), t = gTilt(d);
   return { pos: [x, y, z], target: [x + Math.sin(h) * 8, y + Math.tan(t) * 8, z - Math.cos(h) * 8], roll: 0, fov: 70 }; });
 const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
-// The two picture passes of the exit: the lens port is taken as 0.7 m tall, so while the surface crosses it the upper
-// part of the frame is the above pass (lens held 0.08 m above the water) and the lower part the under pass (held 0.12 m below).
-export const WATER = { y: WATER_Y, port: 0.35 };
+// The two picture passes of the exit: the lens port is taken as 0.9 m tall, reaching 0.5 m above the lens axis and
+// 0.4 m below, so the surface takes four delivered frames to cross it (275-278). The upper part of the frame is the
+// above pass (lens held 0.08 m above the water), the lower part the under pass (held 0.12 m below).
+export const WATER = { y: WATER_Y, up: 0.5, down: 0.4 };
 const clampY = (T, lo, hi) => T.map((c) => { const y = Math.max(lo, Math.min(hi, c.pos[1])), d = y - c.pos[1]; return { ...c, pos: [c.pos[0], y, c.pos[2]], target: [c.target[0], c.target[1] + d, c.target[2]] }; });
 export const tables = { s12: ground, fall: flight, s1, s2, quad, s11, s11a: clampY(s11, WATER_Y + 0.08, 99), s11u: clampY(s11, -99, WATER_Y - 0.12) };
 const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
