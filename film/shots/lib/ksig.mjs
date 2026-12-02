@@ -177,10 +177,10 @@ export const CLOSE_PARTY_ROOM = `
 // people: [{ at: [x, z], yaw, style, off, amp, tall }]; cup: [x, rimY, z] of the cup the lens is in; target: rim of the
 // table cup the ball is thrown at; release / land: frames of the throw; drop: frame the ball enters the lens's cup;
 // inCup: [from, to] frames spent in the cup; fills: [[fromFrame, [dx, dz]]] direction the colour wash travels;
-// strobe: frame from which every beat opens with 4 table frames (2 at 30 fps) of full white room light.
+// day: frame from which the party light is off and the island's own light (set by the shot's hour) is left alone.
 // pop: { centre: [x, z], radii: [per table frame], from } the pop-up wave (harness/popup.mjs); the crowd stands up with it.
 // out: [from, to] frames over which the party light gives way to the island's own night light.
-export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out, strobe = 1e9, pop = null, key = [1.6, 16, 10] }) => `
+export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out, day = 1e9, pop = null, key = [1.6, 16, 10] }) => `
   {
     const rt = await import("/src/game/world/character/sculpt/runtime.ts"), us = await import("/src/game/world/character/sculpt/useSculpt.ts"),
       npcs = await import("/src/game/core/npcs.ts"), sk = await import("/src/game/world/character/skeleton.ts");
@@ -241,7 +241,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
     // the cup it comes down past the lens
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6, emissive: 0xf4f1ea, emissiveIntensity: 0.45 }));
     ball.name = "film-ksig-ball"; __qa.scene.add(ball);
-    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.05, CUP[1] + 0.4, CUP[2] + 0.03];
+    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.085, CUP[1] + 0.4, CUP[2] + 0.05]; // off the cup's axis, so the ball passes beside the lens and never covers it
     const handAt = (i, beat, out) => { const J = sk.solveJoints(poseFor(spec[thrower], i, beat), baseFor(spec[thrower])); return out.set(0, -0.07, 0.05).applyMatrix4(J.handR); };
 
     // a red cup (the pong table's own cup, smaller) in the right hand of everyone talking or sitting
@@ -262,10 +262,11 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
         if (i <= RF) handAt(i, beat, ball.position);
         else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (TGT[0] - rel.x) * u, rel.y + (TGT[1] - rel.y) * u + 4 * 0.55 * u * (1 - u), rel.z + (TGT[2] - rel.z) * u); }
         else if (i < DROP) { ball.position.set(TGT[0], TGT[1] - Math.min(0.12, (i - LF) * 0.04), TGT[2]); }
-        else { ball.position.set(IN[0], IN[1] - (i - DROP) * 0.07, IN[2]); ball.visible = ball.position.y > CUP[1] - DEEP + 0.1; } },
+        else { ball.scale.setScalar(0.45); ball.position.set(IN[0], IN[1] - (i - DROP) * 0.07, IN[2]); ball.visible = ball.position.y > CUP[1] - DEEP + 0.1; } },
       // called at the render call, after the app has set its own light levels for the frame. The kick pulse is stepped:
       // full on the beat, then one lower level per sixteenth, never a fade.
-      light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * Math.floor(4 * (ph - b) + 1e-6) / 4), odd = b % 2;
+      light() { if (P.i >= ${day}) { for (const n of Object.keys(byName)) byName[n].position.copy(own[n].p); return; }
+        const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * Math.floor(4 * (ph - b) + 1e-6) / 4), odd = b % 2;
         const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.i >= IN_CUP[0] && P.i < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.i - OUT[0]) / (OUT[1] - OUT[0]));
         let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.i >= from) fd = d;
         const KEY = ${JSON.stringify(key)}; // run: warm key [intensity, height, sideways offset] from the camera side
@@ -274,9 +275,24 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
           if (hemi.groundColor) hemi.groundColor.copy(own["world-hemisphere"].g).lerp(wash.setHex(0x30102a).lerp(odd ? BLU : MAG, 0.75 * cupK).lerp(AMB, 0.35 * cupK), w); }
         if (amb) mixI(amb, own["world-ambient"], 0.03);
         if (sun) { mixI(sun, own["world-sun"], cupK ? 0.55 + 1.2 * env : KEY[0] * (0.8 + 0.2 * env)); sun.color.copy(own["world-sun"].c).lerp(AMB, w); if (w > 0.5) sun.position.copy(sun.target.position).add(at.set(-fd[0] * 30 + KEY[2] * fd[1], KEY[1], -fd[1] * 30 - KEY[2] * fd[0])); else sun.position.copy(own["world-sun"].p); }
-        if (fill) { mixI(fill, own["world-fill"], 0.5 + 1.5 * env); fill.color.copy(own["world-fill"].c).lerp(odd ? BLU : MAG, w); if (w > 0.5) fill.position.copy(fill.target.position).add(dir.set(-fd[0] * 30, 9, -fd[1] * 30)); else fill.position.copy(own["world-fill"].p); }
-        if (P.i >= ${strobe} && (P.i - ${strobe}) % P.beat < 4) { for (const l of [hemi, sun, fill]) if (l) l.color.setHex(0xffffff); if (hemi) { hemi.intensity = 3.4; hemi.groundColor?.setHex(0xffffff); } if (amb) amb.intensity = 1.4; if (sun) sun.intensity = 3.2; if (fill) fill.intensity = 2.6; } },
+        if (fill) { mixI(fill, own["world-fill"], 0.5 + 1.5 * env); fill.color.copy(own["world-fill"].c).lerp(odd ? BLU : MAG, w); if (w > 0.5) fill.position.copy(fill.target.position).add(dir.set(-fd[0] * 30, 9, -fd[1] * 30)); else fill.position.copy(own["world-fill"].p); } },
     });
     P.step(0, ${BEAT});
   }
+`;
+
+// The jet. Film-only copy of the site's passenger jet, built from the same pieces, sizes and colours as JetBody /
+// PassengerJet / EngineCore in src/game/world/TravelVehicles.tsx (the site's own jet is baked into the airport's static
+// batch when parked and only mounted during a journey). Gear up. Nose is +Z. The shot poses it every frame.
+export const JET = `
+  { const g = new THREE.Group(); g.name = "film-ksig-jet"; g.visible = false; __qa.scene.add(g);
+    const mats = (g.userData.mats = {}), mat = (c) => (mats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, emissive: c, emissiveIntensity: 0 })); // the shot lights it from the house at night (emissive)
+    const sph = new THREE.SphereGeometry(1, 24, 16), box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 20);
+    const put = (geo, p, s, c, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); m.userData.noPop = true; m.frustumCulled = false; g.add(m); };
+    put(sph, [0, 0, 0], [0.65, 0.65, 4], "#ece5cf"); put(sph, [0, 0.28, 2.8], [0.52, 0.32, 0.8], "#527781");
+    put(box, [-0.625, 0, -1.7], [0.06, 0.8, 0.65], "#526673"); put(box, [0, 0.2, -2.9], [3.5, 0.12, 1], "#356a67"); put(box, [0, 0.95, -2.8], [0.18, 1.8, 1.5], "#356a67", [-0.25, 0, 0]);
+    for (const side of [-1, 1]) { for (const z of [-1.8, -1.1, -0.4, 0.3, 1, 1.7]) put(box, [side * 0.61, 0.15, z], [0.08, 0.2, 0.26], "#476673");
+      put(cyl, [side * 2.25, -0.45, 0.05], [0.36, 1.6, 0.36], "#657d7b", [Math.PI / 2, 0, 0]);
+      put(cyl, [side * 2.25, -0.45, 0.86], [0.32, 0.02, 0.32], "#476673", [Math.PI / 2, 0, 0]); put(cyl, [side * 2.25, -0.45, -0.53], [0.26, 0.85, 0.26], "#476673", [Math.PI / 2, 0, 0]); }
+    put(box, [0, -0.02, -0.2], [8.5, 0.15, 1.6], "#d6d4c5", [0, -0.12, 0]); }
 `;

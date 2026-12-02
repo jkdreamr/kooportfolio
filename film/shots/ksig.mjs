@@ -3,18 +3,20 @@
 //           inside of the cup): the ball drops in past the lens, three faces lean over the mouth, the lens rises.
 //  f24-104  As the lens reaches the rim it pitches one way from straight up to level (never back) while it keeps
 //           rising to head height and starts forward, so the party comes up over the cup's rim between the faces.
-//  f140-446 The same straight head-height line at constant speed through the packed party, between the sofa and the
-//           card table, over the half wall and across the front lounge toward the exit arch, still inside and moving
-//           at the out point. The paper letters KAPPA over SIGMA stand up over the front lounge one per sixteenth,
-//           the last landing on the bar-3 downbeat; the lens passes under them. Bar 4: the room light strobes to
-//           full white for 2 frames on each of the last 4 beats (transition 8).
+//  f140-356 The same straight head-height line at constant speed through the packed party, between the sofa and the
+//           card table, over the half wall and across the front lounge. The paper letters KAPPA over SIGMA stand up
+//           over the front lounge one per sixteenth, the last landing on the bar-3 downbeat; the lens passes under them.
+//  f356-446 Out through the house's exit arch into the open air (transition 8). The jet comes over from behind going
+//           the same way; the lens pitches up once (never back) and climbs along its own line of sight after it. On
+//           beat 14 (f392), with the jet's belly over the lens, the sky steps from night to day in one frame; the last
+//           frames are the jet climbing away on the day sky. No strobes and no full-frame flashes anywhere.
 // The heading never changes (the vertical plane of the run line); the path is one arc in that plane, from straight up
 // to straight ahead.
 // Film-only (lib/ksig.mjs): ceiling and walls on the cut-away sides, the island shown outside the arch, the crowd
 // (the engine's own villager models), the ball, the inside of the cup, the cups in hands, the party light, the letters.
 import { check } from "../harness/steady.mjs";
 import { LETTERS, RISE } from "../harness/letters.mjs";
-import { BEAT, frameFn, setupFn, stanfordNight, CLOSE_PARTY_ROOM, PARTY } from "./lib/ksig.mjs";
+import { BEAT, frameFn, setupFn, stanfordNight, CLOSE_PARTY_ROOM, PARTY, JET } from "./lib/ksig.mjs";
 const frames = 446, EYE = 2.05; // head height of the crowd (people stand 2.35 tall beside this room's furniture)
 const BAR3 = Math.round(8 * BEAT), BAR4 = Math.round(12 * BEAT); // 223, 335
 const TGT = [6, 1.86, 4.5]; // rim of the front cup on the pong table
@@ -25,16 +27,29 @@ const CUP = [C0[0] + 0.2 * dC[0], +(process.env.KSIG_RIM ?? 1.6), C0[2] + 0.2 * 
 // Rise: constant 0.0113 m/frame from 0.45 under the rim (reached at f40), easing to a stop at head height. Forward:
 // none until GO, then one constant acceleration to the run's speed at FULL; from there the lens is 1.25 m behind where
 // the old cut-in run was at the same frame. Pitch: 90 -> 0 between TILT and LEVEL.
-const RISE_V = 0.95 / 84, GO = 60, FULL = 140, TILT = 24, LEVEL = 104, RUN_V = Math.hypot(C1[0] - C0[0], C1[2] - C0[2]) / 362, SLOW = 60, Y_SLOW = CUP[1] - 0.45 + RISE_V * SLOW, STOP = (2 * (EYE - Y_SLOW)) / RISE_V;
+const RISE_V = 0.95 / 84, GO = 60, FULL = 140, TILT = 24, LEVEL = 104, RUN_V = 0.137, UP0 = 356, UP1 = 410, UP = (+(process.env.KSIG_UP ?? 45) * Math.PI) / 180, DAY = Math.round(14 * BEAT) + 1, SLOW = 60, Y_SLOW = CUP[1] - 0.45 + RISE_V * SLOW, STOP = (2 * (EYE - Y_SLOW)) / RISE_V;
 for (let f = 0; f < frames + 8; f++) {
   const k = Math.min(1, Math.max(0, (f - SLOW) / STOP)), y = f < SLOW ? CUP[1] - 0.45 + RISE_V * f : Y_SLOW + RISE_V * STOP * (k - (k * k) / 2);
   const s = f < GO ? 0 : f < FULL ? (RUN_V * (f - GO) ** 2) / (2 * (FULL - GO)) : (RUN_V * (FULL - GO)) / 2 + RUN_V * (f - FULL);
-  const u = Math.min(1, Math.max(0, (f - TILT) / (LEVEL - TILT))), pitch = (Math.PI / 2 - 0.002) * (1 - (u - (0.3 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI)));
-  const pos = [CUP[0] + dC[0] * s, y, CUP[2] + dC[2] * s], dir = [dC[0] * Math.cos(pitch), Math.sin(pitch), dC[2] * Math.cos(pitch)];
-  const target = pos.map((v, i) => v + dir[i] * 8);
-  table.push([...pos, ...target, 58, 0].map((v) => +v.toFixed(5))); rig.push({ pos, target, fov: 58, roll: 0 });
+  const u = Math.min(1, Math.max(0, (f - TILT) / (LEVEL - TILT))), v = Math.min(1, Math.max(0, (f - UP0) / (UP1 - UP0)));
+  const pitch = f <= UP0 ? (Math.PI / 2 - 0.002) * (1 - (u - (0.3 * Math.sin(2 * Math.PI * u)) / (2 * Math.PI))) : UP * (0.5 - 0.5 * Math.cos(Math.PI * v));
+  const dir = [dC[0] * Math.cos(pitch), Math.sin(pitch), dC[2] * Math.cos(pitch)];
+  // to UP0 the lens is on the run line; after it, it travels along its own line of sight at the same speed
+  const pos = f <= UP0 ? [CUP[0] + dC[0] * s, y, CUP[2] + dC[2] * s] : rig[f - 1].pos.map((p, i) => p + RUN_V * dir[i]);
+  const target = pos.map((p, i) => p + dir[i] * 8);
+  table.push([...pos, ...target, 58, 0].map((p) => +p.toFixed(5))); rig.push({ pos, target, fov: 58, roll: 0 });
 }
-// the director's order is a 90 degree tilt inside this shot, so the pitch limit is raised from 40 to 90 deg/s
+// The jet (lib/ksig.mjs JET), placed in the lens's own vertical plane: X metres along the line of sight, Y above it,
+// nose TH above the line of sight. It overtakes from behind at 0.26 m/frame with its belly 0.1 m over the lens (nose
+// past the lens as the lens passes the arch, tail past it 14 frames after DAY), nose 24 degrees below the line of sight
+// so the belly lies across the picture; once the tail is clear it noses up past the line of sight and banks, so the
+// lens ends looking at its back.
+const JET0 = 368, sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 15) / 28), DIP = +(process.env.KSIG_DIP ?? 0.42), TH = -DIP + (DIP + 0.35) * q, X = 0.4 + 0.26 * g, Y = ((0.75 - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - sm((g - 15) / 20));
+  const c = rig[Math.max(JET0, f)].pos, cp = Math.asin((rig[Math.max(JET0, f)].target[1] - c[1]) / 8), h = X * Math.cos(cp) - Y * Math.sin(cp), v = X * Math.sin(cp) + Y * Math.cos(cp);
+  jet.push([c[0] + dC[0] * h, c[1] + v, c[2] + dC[2] * h, cp + TH, (+(process.env.KSIG_JB ?? 0.45)) * q].map((p) => +p.toFixed(4))); }
+// the director's order is a 90 degree tilt inside this shot, so the pitch limit is raised from 40 to 90 deg/s;
+// (check() counts heading reversals only; the pitch up after the jet is the one ordered change of pitch direction)
 export const lint = { A: check(rig, 60, { pitchRate: 90 }, "ksig") };
 export const cuts = [];
 const cam = { table, near: +(process.env.KSIG_NEAR ?? 0.012), far: 3000 };
@@ -77,14 +92,16 @@ for (const c of people) { const t = ((c.at[0] - C0[0]) * dC[0] + (c.at[1] - C0[2
 // to face the oncoming lens, which passes under it. Each line stands on a paper strip (a pop-up book tab). Letter k of
 // the ten starts at sixteenth k and takes RISE sixteenths, so the last lands on the bar-3 downbeat.
 const T0 = BAR3 - (9 + RISE) * (BEAT / 4);
-const TZ = +(process.env.KSIG_TZ ?? 5), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 0.95), TY = [3.55, 2.45], THEAD = Math.atan2(-dC[0], -dC[2]);
+const TZ = +(process.env.KSIG_TZ ?? 11), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 0.95), TY = [3.55, 2.45], THEAD = Math.atan2(-dC[0], -dC[2]);
 const title = `{ const strips = new THREE.Group(); strips.name = "film-ksig-strips"; strips.visible = false; __qa.scene.add(strips);
   ${JSON.stringify(TY)}.forEach((y, k) => { const W = window.__letters.add({ id: "ksig" + k, text: ["KAPPA", "SIGMA"][k], at: [${TX.toFixed(3)}, y, ${TZ}], heading: ${THEAD.toFixed(4)}, height: ${TH} });
     const m = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: 0xd8d2c4 })); m.position.set(${TX.toFixed(3)}, y - 0.02, ${TZ}); m.rotation.y = ${THEAD.toFixed(4)}; m.userData.noPop = true; strips.add(m); }); }`;
-const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [0, Math.round(2 * BEAT)], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], strobe: BAR4, key: (process.env.KSIG_KEY ?? "1.6,16,10").split(",").map(Number) });
+const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [0, Math.round(2 * BEAT)], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], day: DAY, key: (process.env.KSIG_KEY ?? "1.6,16,10").split(",").map(Number) });
 const DBG = process.env.KSIG_DEBUG ?? ""; // diagnosis of renderer hangs: nocrowd | nolamp | hideN (crowd member N)
 const dbg = [...DBG.matchAll(/hide(\d+)/g)].map((m) => `__party.batch.hide(${m[1]});`).join("") + (DBG.includes("nocrowd") ? "__party.batch.mesh.visible = false;" : "");
 const live = `{ window.__party?.step(i, beat); ${dbg}
+  if (i >= ${DAY}) __film.hour(${+(process.env.KSIG_HOUR ?? 15)});
+  { const J = ${JSON.stringify(jet)}[i], g = __qa.scene.getObjectByName("film-ksig-jet"); g.visible = i >= ${JET0}; for (const m of Object.values(g.userData.mats)) m.emissiveIntensity = i >= ${DAY} ? 0 : ${+(process.env.KSIG_GLOW ?? 0.2)}; g.position.set(J[0], J[1], J[2]); g.rotation.set(-J[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, J[4], "YXZ"); g.updateMatrixWorld(true); }
   { const s = (i - ${T0}) / ${BEAT / 4}; window.__letters.pop("ksig0", s); window.__letters.pop("ksig1", s - 5); const st = __qa.scene.getObjectByName("film-ksig-strips"); if (st) st.visible = s >= 0; }
   const h = Math.floor((i + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
 export default {
@@ -105,6 +122,6 @@ export default {
     });
   },
   // village-weather, ambient-wildlife: the island's drifting weather motes and birds would cross the room
-  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + party + LETTERS + title, hidden: ["player-location-arrow", "village-player", "village-weather", "ambient-wildlife"] }),
+  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + party + LETTERS + title + JET, hidden: ["player-location-arrow", "village-player", "village-weather", "ambient-wildlife"] }),
   frame: frameFn(cam, live),
 };
