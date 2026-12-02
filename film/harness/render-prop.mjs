@@ -25,7 +25,7 @@ console.log("ring", JSON.stringify(await page.evaluate((o) => __ring.init(o), { 
 const total = Math.round((shot.frames * opt.fps) / 60);
 for (let i = 0; i < total; i++) {
   const f = Math.round((i * 60) / opt.fps), p = plates[Math.max(0, Math.min(plates.length - 1, opt.pfrom + Math.round((shot.plate(f) * opt.fps) / 60)))];
-  const b64 = await page.evaluate((a) => __ring.frame(a), { cam: shot.table[f], open: shot.open(f), plate: `/__media/plate/${p}` });
+  const b64 = await page.evaluate((a) => __ring.frame(a), { cam: shot.table[f], open: shot.open(f), grow: shot.grow(f), shift: shot.shift ? shot.shift(f) : [0, 0], plate: `/__media/plate/${p}` });
   fs.writeFileSync(path.join(out, `f${String(i).padStart(6, "0")}.png`), Buffer.from(b64, "base64"));
 }
 await browser.close();

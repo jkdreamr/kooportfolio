@@ -3,6 +3,8 @@
 // flies straight through the hole. The page picture is a still of the site's own page (film/shots/o12.mjs frame 0).
 // Driven per frame by film/harness/render-prop.mjs: __ring.init({ w, h, page, seed, petals, depth }) then
 // __ring.frame({ cam: { pos, target, fov }, open, plate }) -> PNG data URL.
+//   grow: the hole and its petals scaled about the counter's centre (the tear spreading into the letter), 1 = the counter.
+//   shift: the plate slid by this much of the frame (to hold its subject in the hole while the hole is small).
 //   seed: a point inside the letter's counter (0..1 of the page).   open: 0 sealed .. 1 petals folded right back.
 //   depth: 0 = the plate is the world at infinity (fills the lens); > 0 = the plate hangs that far behind the page.
 import * as THREE from "three";
@@ -32,17 +34,20 @@ R.init = async (o) => {
   const mask = new THREE.DataTexture(md, mw, mh); mask.flipY = false; mask.minFilter = mask.magFilter = THREE.LinearFilter; mask.needsUpdate = true;
   const tex = new THREE.Texture(pg); tex.colorSpace = THREE.NoColorSpace; tex.flipY = false; tex.anisotropy = 16; tex.needsUpdate = true;
   const uvOf = "vec2 uvOf(vec2 p){ return vec2(p.x / 16.0 + C.x, C.y - p.y / 16.0 * (16.0 / 9.0)); }";
-  const U = (R.U = { page: { value: tex }, mask: { value: mask }, C: { value: new THREE.Vector2(cx / mw, cy / mh) }, open: { value: 0 }, rad: { value: (Math.max(x1 - x0, y1 - y0) * k) / 2 } });
+  // the page graded to the film's paper colour (film/RINGS.md: #F4F1EA), its grain flattened so a join frame is exact
+  const inkL = ink / 255, grade = `vec3 grade(vec3 t){ return mix(vec3(${(inkL).toFixed(4)}) , vec3(244.0, 241.0, 234.0) / 255.0, clamp((t.r - ${inkL.toFixed(4)}) / (0.9 - ${inkL.toFixed(4)}), 0.0, 1.0)); }`;
+  const U = (R.U = { page: { value: tex }, mask: { value: mask }, C: { value: new THREE.Vector2(cx / mw, cy / mh) }, open: { value: 0 }, grow: { value: 1 }, rad: { value: (Math.max(x1 - x0, y1 - y0) * k) / 2 } });
   // the page: three times the frame each way (white paper beyond the still), a hole where the counter was, and the
   // petals' shadow round the hole
   const page = new THREE.Mesh(new THREE.PlaneGeometry(PW * 3, PH * 3), new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: "varying vec2 P; void main(){ P = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform sampler2D page, mask; uniform vec2 C; uniform float open, rad; varying vec2 P; ${uvOf}
+    fragmentShader: `uniform sampler2D page, mask; uniform vec2 C; uniform float open, rad, grow; varying vec2 P; ${uvOf} ${grade}
       void main(){ vec2 uv = uvOf(P); bool in01 = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0;
-        if (open > 0.0 && in01 && texture2D(mask, uv).r > 0.5) discard;
-        vec3 c = in01 ? texture2D(page, uv).rgb : texture2D(page, vec2(0.02, 0.02)).rgb;
-        float r = length((P - vec2(0.0, -0.06 * rad)) / vec2(0.75, 1.0)) / rad;
+        vec2 um = C + (uv - C) / grow; // the tear spreads: the hole is the counter's own shape, grown
+        if (open > 0.0 && texture2D(mask, um).r > 0.5) discard;
+        vec3 c = grade(in01 ? texture2D(page, uv).rgb : vec3(1.0));
+        float r = length((P - vec2(0.0, -0.06 * rad * grow)) / vec2(0.75, 1.0)) / (rad * grow);
         c *= 1.0 - 0.3 * min(1.0, open * 1.6) * smoothstep(1.9, 1.0, r);
         gl_FragColor = vec4(c, 1.0); }`,
   }));
@@ -50,9 +55,9 @@ R.init = async (o) => {
   // the plate: the world behind the page
   U.plate = { value: null };
   const far = (R.far = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { plate: U.plate, full: { value: o.depth ? 0 : 1 }, k: { value: 1 } }, depthTest: false, depthWrite: false,
+    uniforms: { plate: U.plate, full: { value: o.depth ? 0 : 1 }, k: { value: 1 }, shift: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
     vertexShader: "uniform float full; varying vec2 v; void main(){ v = uv; gl_Position = full > 0.5 ? vec4(position.xy, 0.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "uniform sampler2D plate; uniform float k; varying vec2 v; void main(){ vec2 u = clamp((vec2(v.x, 1.0 - v.y) - 0.5) * k + 0.5, 0.001, 0.999); gl_FragColor = vec4(texture2D(plate, u).rgb, 1.0); }" /* beyond the plate: its edge pixels, so the hole never shows nothing */,
+    fragmentShader: "uniform sampler2D plate; uniform float k; uniform vec2 shift; varying vec2 v; void main(){ vec2 u = clamp((vec2(v.x, 1.0 - v.y) - 0.5) * k + 0.5 + shift, 0.001, 0.999); gl_FragColor = vec4(texture2D(plate, u).rgb, 1.0); }" /* beyond the plate: its edge pixels, so the hole never shows nothing */,
   })));
   far.renderOrder = -1; far.frustumCulled = false;
   if (o.depth) { const hh = o.depth * Math.tan((o.fov * Math.PI) / 360); far.scale.set(hh * (o.w / o.h) * 3, hh * 3, 1); far.material.uniforms.k = { value: 3 }; far.position.z = -o.depth; }
@@ -76,17 +81,17 @@ R.init = async (o) => {
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("flatP", new THREE.BufferAttribute(flat, 2)); geo.setAttribute("edge", new THREE.BufferAttribute(edge, 1)); geo.setIndex(idx);
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: U, side: THREE.DoubleSide, extensions: { derivatives: true },
-      vertexShader: "attribute vec2 flatP; attribute float edge; varying vec2 F; varying float E; varying vec3 W; void main(){ F = flatP; E = edge; W = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: `uniform sampler2D page; uniform vec2 C; uniform float open; varying vec2 F; varying float E; varying vec3 W; ${uvOf}
+      vertexShader: "uniform float grow; attribute vec2 flatP; attribute float edge; varying vec2 F; varying float E; varying vec3 W; void main(){ F = flatP; E = edge; W = position * grow; gl_Position = projectionMatrix * modelViewMatrix * vec4(W, 1.0); }",
+      fragmentShader: `uniform sampler2D page; uniform vec2 C; uniform float open, grow; varying vec2 F; varying float E; varying vec3 W; ${uvOf} ${grade}
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         void main(){ // torn sides: fibres of paper left along each tear
           float fib = 0.012 + 0.03 * h(floor(F * 260.0)) + 0.02 * h(floor(F * 70.0));
           if (open > 0.0 && E < fib) discard;
           vec3 n = normalize(cross(dFdx(W), dFdy(W))); float l = abs(dot(n, normalize(vec3(-0.35, 0.5, 0.8))));
-          vec3 c = texture2D(page, uvOf(F)).rgb;
-          if (!gl_FrontFacing) c *= vec3(0.93, 0.92, 0.9);
+          // the face carries what was printed there (the letter's ink, once the tear has spread into it); the back is bare paper
+          vec3 c = gl_FrontFacing ? grade(texture2D(page, uvOf(F * grow)).rgb) : grade(vec3(1.0)) * vec3(0.95, 0.94, 0.92);
           c *= mix(1.0, 0.62 + 0.38 * l, min(1.0, open * 4.0));
-          if (open > 0.0 && E < fib + 0.02) c = mix(c, vec3(1.0), 0.5);
+          if (open > 0.0 && E < fib + 0.02) c = mix(c, vec3(1.0), 0.4);
           gl_FragColor = vec4(c, 1.0); }`,
     }));
     mesh.frustumCulled = false; scene.add(mesh);
@@ -114,7 +119,7 @@ R.frame = async (f) => {
   const { cam, gl, scene } = R;
   if (f.plate && f.plate !== R.plateSrc) { R.plateTex.image = await img(f.plate); R.plateTex.needsUpdate = true; R.plateSrc = f.plate; }
   cam.fov = f.cam.fov; cam.position.fromArray(f.cam.pos); cam.up.set(0, 1, 0); cam.lookAt(...f.cam.target); cam.updateProjectionMatrix();
-  R.U.open.value = f.open; for (const p of R.petals) bend(p, f.open);
+  R.far.material.uniforms.shift.value.set(...(f.shift ?? [0, 0])); R.U.open.value = f.open; R.U.grow.value = f.grow ?? 1; for (const p of R.petals) bend(p, f.open);
   gl.render(scene, cam);
   return gl.domElement.toDataURL("image/png").slice(22);
 };
