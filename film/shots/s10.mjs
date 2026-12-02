@@ -4,6 +4,7 @@
 // the same frame folder: FILM_PART=a --to 40 (at 60 fps), then FILM_PART=b --from 40 --to 120.
 import { enterStanford, enterVault, pageSetup } from "./_stanford.mjs";
 import { tables, tableFrame, DOOR_FRAMES } from "./_stanford_steady.mjs";
+import { doorFix, vaultFix } from "./_stanford_fix.mjs";
 const b = process.env.FILM_PART === "b";
 export default { id: "s10", frames: 112, pageSetup, preroll: b ? 0 : 30, setup: b ? enterVault : enterStanford(17.6),
-  frame: b ? tableFrame(tables.s10b, { f0: DOOR_FRAMES }) : tableFrame(tables.s10a) };
+  frame: b ? tableFrame(tables.s10b, { f0: DOOR_FRAMES, fx: vaultFix }) : tableFrame(tables.s10a, { fx: doorFix }) };

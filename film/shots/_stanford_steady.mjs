@@ -1,30 +1,38 @@
 // Stanford camera tables on the shared steady rig (film/harness/steady.mjs): level horizon, a straight line or
 // one arc per shot, lens along the smoothed direction of travel. check() runs at import, so a shot that swings
-// fails the build. s1 is the one allowed exception: the fall rolls once, slowly, one way, and pitches out.
+// fails the build. s1 is a plumb drop (lens straight down, no roll) with one pull-out, so its pitch limit is relaxed.
 import { steady, check, lint } from "../harness/steady.mjs";
 const H = 8; // handle frames
-// One ease for s1: fast in the fall, slower in the glide (speed ratio 3:1), never stops.
-const brake = (u) => 1.5 * u - 0.5 * u * u;
-const s1 = steady([[7.0, 52, 59.5], [7.7, 5, 53.5], [8.5, 1.3, 47.5], [8.5, 1.3, 41.5], [8.6, 1.5, 35]],
-  { frames: 223, fov: 70, smooth: 0.75, ease: brake, handles: H });
-// the single slow roll: 80 degrees at the top, unwinding one way to level by frame 150
-s1.forEach((c, f) => { const u = Math.min(1, f / 150); c.roll = (80 * (1 - u * u * (3 - 2 * u)) * Math.PI) / 180; });
-// s2: straight down the east Quad arcade toward the Oval, one arc right as it bursts out past the red S.
-const s2 = steady([[27.85, 1.1, 49], [27.85, 1.1, 37.5], [22.1, 1.7, 30.1]], { frames: 112, fov: 70, smooth: 0.33, handles: H });
+// s1+s2 are ONE flight (335 frames, one table, split at the cut frame 223, so position, heading and speed match):
+// plumb drop down Hoover Tower's door face about 0.45 m off the stone (face at z 55.03, cap overhang to 54.84), lens
+// straight down, no roll; one pull-out; straight through the alley between the arts building and the Quad's west
+// wing; then one arc right between two palms and low across the Oval past the red S. Constant speed throughout.
+// LEAD frames of the same line are built before frame 0 and dropped, so frame 0 is already at cruise speed.
+const S1 = 223, S2 = 112, LEAD = 40;
+const WAY = [[5.4085, 26, 54.58], [5.43, 6.5, 54.5], [6.345, 1.3, 51.1], [9.2, 1.3, 40.5], [11.3, 1.3, 37.0], [14.8, 1.4, 33.5], [19.8, 1.35, 30.9], [26.2, 1.5, 28.9]];
+const PER = 0.166; // metres per 60 fps frame (10 m/s)
+WAY[0] = [WAY[0][0], WAY[0][1] + LEAD * PER, WAY[0][2]];
+const wayLen = WAY.slice(1).reduce((n, p, i) => n + Math.hypot(...p.map((v, k) => v - WAY[i][k])), 0);
+const flight = steady(WAY, { frames: Math.round(wayLen / PER), fov: 70, smooth: 0.38, handles: 0 }).slice(LEAD, LEAD + S1 + S2 + H + 1);
+if (flight.length < S1 + S2 + H + 1) throw new Error("s1+s2 path too short for 335 frames + handles: " + flight.length);
+const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
 // s10a: straight at the tower's real door. s10b: one straight line across the vault, above the bench and the floor coins to the chest's gold.
-export const DOOR_FRAMES = 40;
-const s10a = steady([[1.2, 1.4, 45], [4.82, 1.0, 54.42]], { frames: DOOR_FRAMES, fov: 70, smooth: 0.2, handles: 2 });
-const s10b = steady([[6.4, 1.7, 11.5], [0.2, 2.1, -2.6]], { frames: 112 - DOOR_FRAMES, fov: 70, smooth: 0.2, pitch: 0.3, handles: H });
+export const DOOR_FRAMES = 44;
+const s10a = steady([[4.82, 1.2, 47.7], [4.82, 1.2, 54.68]], { frames: DOOR_FRAMES, fov: 70, smooth: 0, handles: 2 }); // f43 is 0.10 m from the dark doorway
+const s10b = steady([[0, 1.3, 20], [0, 2.6, -0.6]], { frames: 112 - DOOR_FRAMES, fov: 70, smooth: 0, pitch: 0.3, handles: H });
 // s11: one straight run west along the frontage street, over the villagers.
-const s11 = steady([[46, 2.3, 21.7], [18, 2.1, 21.7]], { frames: 111, fov: 70, smooth: 0.3, pitch: 0.1, handles: H });
-export const tables = { s1, s2, s10a, s10b, s11 };
+const s11 = steady([[46, 2.6, 21.7], [18, 2.6, 21.7]], { frames: 111, fov: 70, smooth: 0, pitch: 0.1, handles: H });
+const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
+export const tables = { s12: flight, s1, s2, s10a, s10b, s11 };
+const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
+if (process.env.DBG) console.log(dbg(flight).filter((_, i) => i % 10 == 0).map((v, i) => i * 10 + ":" + v.map((x) => x.toFixed(0))).join(" "));
 export const metrics = {
-  s1: check(s1, 60, { roll: 81 }, "s1"), s2: check(s2, 60, {}, "s2"),
+  s1: check(s1, 60, { pitchRate: S1_PITCH }, "s1"), s2: check(s2, 60, {}, "s2"),
   s10a: check(s10a, 60, {}, "s10a"), s10b: check(s10b, 60, {}, "s10b"), s11: check(s11, 60, {}, "s11"),
 };
 const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; })`;
 // Frame function for render.mjs: the table is baked into page source; t is seconds, tables are 60 fps.
-export const tableFrame = (table, { hour = "17.6", f0 = 0 } = {}) => ({
-  toString: () => `(() => { const T = ${JSON.stringify(table.map((c) => ({ pos: c.pos, target: c.target, roll: c.roll, fov: c.fov, near: 0.06 })))}; return (t) => { __film.hour(${typeof hour === "string" ? hour : `(${hour.toString()})(t)`}); ${hide}; __film.cam = T[Math.max(0, Math.min(T.length - 1, Math.round(t * 60) - ${f0}))]; }; })()`,
+export const tableFrame = (table, { hour = "17.6", f0 = 0, fx = null } = {}) => ({
+  toString: () => `(() => { const FX = ${fx || "null"}; const T = ${JSON.stringify(table.map((c) => ({ pos: c.pos, target: c.target, roll: c.roll, fov: c.fov, near: 0.06 })))}; return (t) => { __film.hour(${typeof hour === "string" ? hour : `(${hour.toString()})(t)`}); ${hide}; __film.cam = T[Math.max(0, Math.min(T.length - 1, Math.round(t * 60) - ${f0}))]; if (FX) FX(Math.round(t * 60)); }; })()`,
 });
-if (process.argv[1]?.endsWith("_stanford_steady.mjs")) console.log(JSON.stringify(metrics), JSON.stringify(lint(s1)));
+if (process.argv[1]?.endsWith("_stanford_steady.mjs")) console.log(JSON.stringify(metrics), [0,60,100,120,140,160,180,200,223,260,300,334].map((f)=>f+":"+flight[f].pos.map((v)=>v.toFixed(1))).join(" | "));
