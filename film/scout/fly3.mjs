@@ -1,0 +1,13 @@
+import { mkFly } from "../shots/_fly.mjs";
+import * as P from "../shots/_stanford_paths.mjs";
+import { enterVault } from "../shots/_stanford.mjs";
+const hide = "(()=>{let n=0;__qa.scene.traverse(o=>{if(/village-player|player-location-arrow/.test(o.name)){o.visible=false;n++}});return n})()";
+const W = process.env.P ?? "fall", vault = W === "vault";
+const plan = [{ eval: `__film.hour(${process.env.H ?? 17.6})` }, { eval: hide }, { run: 2 }, { shot: "blank", cam: { pos: [10, 60, 40], target: [10, 0, 40.5], fov: 45 } }];
+if (vault) for (const [n, pos, target] of [["top", [0, 26, 0.5], [0, 0, 0]], ["front", [0, 2, 10], [0, 1, -3]], ["left", [-9, 2, 0], [0, 1, -3]], ["right", [9, 2, 0], [0, 1, -3]], ["back", [0, 3, -9], [0, 1, 5]]]) plan.push({ shot: "o_" + n, cam: { pos, target, fov: 70, near: 0.06 } });
+const fly = mkFly(P[W]);
+const N = +(process.env.N ?? 24), T0 = +(process.env.T0 ?? 0), T1 = +(process.env.T1 ?? 5.58);
+for (let i = 0; i < N; i++) plan.push({ shot: `p_${String(i).padStart(2, "0")}`, cam: fly(T0 + (T1 - T0) * i / (N - 1)) });
+plan.setup = vault ? enterVault : async (page) => { await page.evaluate(() => { window.requestIdleCallback = () => 0; __film.world("stanford"); __film.hour(17.6); }); await page.waitForFunction(() => __qa.gl.info.render.calls > 260, null, { timeout: 600000 }); };
+plan.settle = 8000;
+export default plan;

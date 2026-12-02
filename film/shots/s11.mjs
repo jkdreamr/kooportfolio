@@ -1,10 +1,6 @@
-// s11: one locked camera over the campus while the hour runs 18.4 -> 21.5 and the lamps come on.
+// s11 (111f): one street-level run (frontage street west, then down the Oval's west side past its lamp posts)
+// while the hour runs 18.4 -> 21.5, so windows, lanterns and lamp halos come on during the run.
 import { enterStanford, pageSetup } from "./_stanford.mjs";
-export default {
-  id: "s11", frames: 111, pageSetup, setup: enterStanford(18.4),
-  frame: (t) => {
-    __film.hour(18.4 + (21.5 - 18.4) * (t / (111 / 60)));
-    __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
-    __film.cam = { pos: [48, 20, 68], target: [18, 8, 24], fov: 34 };
-  },
-};
+import { flyFrame } from "./_fly.mjs";
+import { street } from "./_stanford_paths.mjs";
+export default { id: "s11", frames: 111, pageSetup, setup: enterStanford(18.4), frame: flyFrame(street, { hour: (t) => 18.4 + Math.min(1, t / (111 / 60)) * 3.1 }) };

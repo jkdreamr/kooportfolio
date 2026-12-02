@@ -1,11 +1,6 @@
-// s2: push over the Oval's red S to the Quad arcades and Memorial Church.
+// s2 (112f): continues s1's flight from the cut frame: across the Oval's red S, right into the Quad's east arcade,
+// down its length between wall and pillars, out through the last arch.
 import { enterStanford, pageSetup } from "./_stanford.mjs";
-export default {
-  id: "s2", frames: 112, pageSetup, setup: enterStanford(17.9),
-  frame: (t) => {
-    const u = t / (112 / 60), L = (a, b) => a.map((v, i) => v + (b[i] - v) * u);
-    __film.hour(17.9);
-    __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
-    __film.cam = { pos: L([20, 13, 10], [20, 8, 29]), target: L([20, 5, 52], [20, 7, 60]), fov: 40 };
-  },
-};
+import { flyFrame } from "./_fly.mjs";
+import { fall, S2_FRAMES, CUT } from "./_stanford_paths.mjs";
+export default { id: "s2", frames: S2_FRAMES, pageSetup, setup: enterStanford(17.6), frame: flyFrame(fall, { hour: "17.6", t0: CUT }) };

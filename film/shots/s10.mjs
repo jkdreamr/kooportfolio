@@ -1,10 +1,11 @@
-// s10: the Hoover Tower secret room. Push in from the room to the open chest of gold coins.
-import { enterVault, pageSetup } from "./_stanford.mjs";
-export default {
-  id: "s10", frames: 112, pageSetup, setup: enterVault,
-  frame: (t) => {
-    const u = t / (112 / 60), L = (a, b) => a.map((v, i) => v + (b[i] - v) * u);
-    __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
-    __film.cam = { pos: L([-7, 7, 7], [-3.4, 4.3, 2.6]), target: [0, 1.05, -3], fov: 44 };
-  },
-};
+// s10 (112f): at Hoover Tower's real door until it fills the lens (frames 0-39, island), then the vault room
+// already travelling: over the floor gold, across the open chest, out along the wall (frames 40-111 + handles).
+// The door is a solid mesh and the vault is a separate scene, so the two halves are rendered in two passes into
+// the same frame folder: FILM_PART=a --to 40 (at 60 fps), then FILM_PART=b --from 40 --to 120.
+import { enterStanford, enterVault, pageSetup } from "./_stanford.mjs";
+import { flyFrame } from "./_fly.mjs";
+import { door, vault } from "./_stanford_paths.mjs";
+export const DOOR_FRAMES = 40;
+const b = process.env.FILM_PART === "b";
+export default { id: "s10", frames: 112, pageSetup, preroll: b ? 0 : 30, setup: b ? enterVault : enterStanford(17.6),
+  frame: b ? flyFrame(vault, { hour: "17.6", t0: -DOOR_FRAMES / 60 }) : flyFrame(door, { hour: "17.6" }) };

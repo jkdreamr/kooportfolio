@@ -11,3 +11,7 @@
 - First grabbed frame after the freeze is blank white: `pageSetup` in `film/shots/_stanford.mjs` spends it.
 - Underside cloud puffs sit at the SW/W corners around y -10..-25; near plane is ~17, so close foreground gets cut.
 - Vault room is at the origin, chest at [0,0,-3].
+- v2 (fly-through): paths are keyed in `film/shots/_stanford_paths.mjs`, interpolated by `film/shots/_fly.mjs`; render with `film/shots/render_stanford.sh <w> <h> <fps>`. Camera near plane 0.06 for close passes (the app default cuts foreground).
+- Campus is about half human scale: eye level ~1.1 m, villagers' heads ~1.75 m, Oval lamp heads 2.4 m, Hoover Tower 15 m. World = (20 - 0.66*designX, 50 - (0.65*designZ + 4)).
+- Flyable gaps: Quad side arcades along x=12.0 / x=27.85 (z 39..58, 0.66 m wide); alley between arts building and west wing x=8.5 (z 42..47). Entry piers at (16.4|23.6, 23.25) and the STANFORD sign at (20, 24.5) block the Oval's north entry.
+- Vault room has walls on the left and back only; front and right are open to the backdrop.
