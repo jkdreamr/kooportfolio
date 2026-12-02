@@ -68,19 +68,24 @@ export const j1 = { frames: 112, table: null, p: null };
 // from Sungnyemun in beat steps (the gate behind the letters on beat 1, the ground under the letters on beat 2), then
 // floods the whole district on the next bar line as the camera goes through the arch (tunnel 1.8 wide, crown 1.85).
 // The camera flies through the O-U gap at 3 m and sinks to 1.1 m for the arch without tilting.
-const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-49, -42.5], title: -48, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [20, 32, 50, 80, 120, 180, 260]],
-  jet: { off: [0.7, -0.6, 0], v: 8, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
+const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]],
+  jet: { off: [0.7, -0.6, 0], v: 12, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
 export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: -35 }, centre: B.gate };
 {
   const N = 252, y = (x) => B.y[0] + (B.y[1] - B.y[0]) * kd.smooth((x - B.sink[0]) / (B.sink[1] - B.sink[0]));
-  j2.table = []; j2.radii = []; j2.jet = [];
+  j2.table = []; j2.radii = []; j2.jet = []; j2.spring = [];
   for (let f = 0; f <= N + 10; f++) {
     const x = B.x0 + (B.v * f) / 60, pos = [x, y(x), B.z];
     j2.table.push({ pos, target: [x + 8, pos[1], B.z], fov: 62, roll: 0, near: 0.05 });
-    // Ink is a STEP: the radius jumps in one frame on a beat (steps) and then on every sixteenth (flood); never eased.
+    // Ink is a STEP: the radius jumps in one frame on a beat (steps) and then on every eighth (flood); never eased.
     let r = 0; for (const [at, to] of B.steps) if (f >= at) r = to;
-    if (f >= B.flood[0]) r = B.flood[1][Math.min(B.flood[1].length - 1, Math.floor((f - B.flood[0]) / (27.905 / 4)))];
+    if (f >= B.flood[0]) r = B.flood[1][Math.min(B.flood[1].length - 1, Math.floor((f - B.flood[0]) / (27.905 / 2)))];
     j2.radii.push(r);
+    // Height springs (film-side, shots/j2.mjs): the ring that took ink on the last step stands up over 12 table frames
+    // with popup.mjs's own back-out (8% overshoot); everything inside the previous radius is already standing.
+    if (f && r !== j2.radii[f - 1]) { j2.stepAt = f; j2.prevR = j2.radii[f - 1]; }
+    const u = Math.min(1, ((f - (j2.stepAt ?? -99)) + 2) / 12) - 1;
+    j2.spring.push({ prev: j2.prevR ?? 0, k: +(0.14 + 0.86 * (1 + 2.5 * u * u * u + 1.5 * u * u)).toFixed(4) });
     // the jet (centre of its vehicle group): its right wing just over the lens on frame 0, then away ahead and up at `vel` relative to the camera
     // The jet climbs steeply across the lens, belly toward the camera: the wing's underside fills the frame on frame 0
     // and its trailing edge travels up the frame as the jet climbs away along its own nose.
@@ -92,11 +97,15 @@ export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x
 // j3 (Korea, day): ONE straight line east at 2 m, lens level: down the lane between the hanok roofs (Bukchon), out past the
 // school trip and the shop fronts, and on along the market street with the stalls on the left. Still moving on the last
 // frame (straight cut out; korea-night picks up the time-lapse).
-const C = { v: 26, from: [-54, -14.7], to: [30, -12.9], y: 2, ...P.C };
+const C = { v: 26, from: [-54, -14.7], to: [30, -12.9], y: 1.1, ...P.C };
 export const j3 = { frames: 194, table: null };
 {
   const L = Math.hypot(C.to[0] - C.from[0], C.to[1] - C.from[1]), ux = (C.to[0] - C.from[0]) / L, uz = (C.to[1] - C.from[1]) / L;
   j3.table = table((d) => ({ x: C.from[0] + ux * d, z: C.from[1] + uz * d, h: Math.atan2(ux, uz) }), () => C.y, { frames: 194, v: C.v, fov: 62 });
   j3.lint = check(j3.table, 60, undefined, "j3");
+  // The join j2 -> j3: one villager stands on the line 0.35 m beyond j2's last frame, back to the lens, and the same
+  // villager stands 0.35 m beyond j3's first frame (same heading, speed and lens height either side).
+  const e = j2.table[250].pos; j2.walker = [e[0] + 0.35, e[2]];
+  j3.walker = [C.from[0] + ux * 0.35, C.from[1] + uz * 0.35]; j3.dir = [ux, uz]; j3.from = C.from;
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
