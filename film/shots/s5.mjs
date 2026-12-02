@@ -27,9 +27,10 @@ export default {
     if (fr >= 70 && !s.flipped) { s.flipped = 1; s.q.act("trick", "kickflip"); }
     const m = s.q.state().message;
     if (m !== s.m) { s.m = m; console.log("[film] s5", f, m); }
-    // Chase beside the board on a fixed view axis across his line, so he holds one place in frame travelling left to
-    // right; the camera closes along that axis in one ease until his body covers the lens on the kickflip.
-    const p = s.rig.position, q = __fx.soft("s5p", [p.x, p.y, p.z], t, 0.03), T = 112 / 60, c = __fx.smooth(t / T);
-    __fx.set(__fx.axis([q[0], q[1] + 0.95, q[2]], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c * c, 58));
+    // Chase beside the board on a fixed view axis across his line. The camera's own track is one straight line: it
+    // matches his ground speed, closes along the view axis in one ease, and climbs at a constant rate. It does not
+    // follow his ollie or kickflip, so he rises and drops within the frame.
+    const p = s.rig.position, T = 112 / 60, c = __fx.smooth(t / T);
+    __fx.set(__fx.axis([p.x, 0.92 + 1.75 * (t / T), p.z], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c * c, 58));
   },
 };

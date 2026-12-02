@@ -54,7 +54,7 @@ export default {
     const ride = __fx.axis(__fx.soft("s4p", at(t - 0.05), t, 0.035), D, 2.6 - 2.15 * e, 62, 0.25 * (1 - e)).pos;
     if (b.phase !== "flight" && S.t0 != null) { const k = __fx.track("s4", ride, S.tl ?? t); S.out ??= { t: k.t, p: k.p, v: k.v }; }
     else { __fx.track("s4", ride, t); S.tl = t; }
-    const pos = S.out ? __fx.coast(S.out, [S.out.v[0] * 0.4, -2.6, S.out.v[2] * 0.4], t, 0.25) : ride;
+    const pos = S.out ? __fx.coast(S.out, [S.out.v[0] * 0.2, -2.6, S.out.v[2] * 0.2], t, 0.25) : ride;
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 62, near: 0.05 });
   },
 };
