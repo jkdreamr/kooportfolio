@@ -36,10 +36,10 @@ export const KIT = `const kit = (() => { const S = __qa.scene; let Mesh, Box, Sp
   const add = (parent, g, m, name) => { const o = new Mesh(g, m); o.frustumCulled = false; o.name = name; parent.add(o); return o; };
   return { S, Mesh, Box, Sphere, std, glow, add }; })();
 `;
-const moonSrc = `if (!k.state.moon) { k.state.moon = true; ${KIT}
+export const moonSrc = `if (!k.state.moon) { k.state.moon = true; ${KIT}
   kit.S.traverse((o) => { const m = o.material;
     if (m && m.fragmentShader && m.fragmentShader.includes("moon * night * sunShown")) { m.fragmentShader = m.fragmentShader.replace("moon * night * sunShown", "0.0"); m.needsUpdate = true; } });
-  kit.add(kit.S, new kit.Sphere(${MOON.radius}, 64, 40), kit.glow("${MOON.hex}"), "film-moon").position.set(${MOON.centre.join(", ")});
+  { const o = kit.add(kit.S, new kit.Sphere(${MOON.radius}, 64, 40), kit.glow("${MOON.hex}"), "film-moon"); o.userData.noPop = true; o.position.set(${MOON.centre.join(", ")}); }
 }
 `;
 /** Film-only moon, installed on the first tick. */
