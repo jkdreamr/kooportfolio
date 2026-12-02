@@ -1,0 +1,5 @@
+import { LIB } from "../shots/_home.mjs";
+const dump = `(() => { const S = __qa.scene, by = {}; S.traverse((o) => { if (!o.material) return; for (const m of [].concat(o.material)) { const k = m.type + (m.onBeforeCompile && !/^(function )?onBeforeCompile\\(\\)\\s*\\{\\s*\\}/.test(String(m.onBeforeCompile).replace(/\\/\\*.*?\\*\\//g, "")) ? "+hook" : "") + (o.isInstancedMesh ? " inst" : o.isSkinnedMesh ? " skin" : o.isPoints ? " pts" : o.isSprite ? " spr" : o.isLine ? " line" : "") + (m.transparent ? " tr" : "") + (m.alphaTest ? " at" : ""); by[k] = (by[k] || 0) + 1; } });
+  const sh = []; S.traverse((o) => { if (o.material && o.material.isShaderMaterial) sh.push((o.name || o.parent?.name || "?") + ":" + Object.keys(o.material.uniforms).slice(0, 6).join(",")); });
+  return JSON.stringify(by) + " SHADERS " + sh.join(" | ") + " tone " + __qa.gl.toneMapping + " cs " + __qa.gl.outputColorSpace + " fonts " + [...document.fonts].map((f) => f.family + " " + f.weight + " " + f.status).join(";"); })()`;
+export default [{ eval: LIB }, { eval: "__qa.game.setState({ panel: 'none' }); 1" }, { wait: 1000, run: 5 }, { eval: dump }];
