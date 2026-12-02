@@ -105,7 +105,7 @@ export const j3 = { frames: 112, table: null };
     j3.table.forEach((c, f) => {
       const to = L.map((v, i) => v - c.pos[i]), dist = Math.hypot(...to), d0 = unit(c.target.map((v, i) => v - c.pos[i]));
       if (f <= RING.lantern && dist > 0.6) hold = unit(to);
-      const u = kd.smooth((f - 44) / 52), dir = unit(d0.map((v, i) => v + (hold[i] - v) * u));
+      const u = kd.smooth((f - 30) / 66), dir = unit(d0.map((v, i) => v + (hold[i] - v) * u));
       c.target = c.pos.map((v, i) => v + dir[i] * 8);
     });
   }
