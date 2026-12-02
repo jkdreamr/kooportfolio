@@ -22,6 +22,6 @@ export default {
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     if (t >= 4 / 60 && !s.rep) { s.rep = 1; __qa.gym.rep(); }
     const u = Math.min(1.1, t / (112 / 60)), e = u * u * (3 - 2 * u), m = 0.5 * u + 0.5 * e;
-    __film.cam = { pos: [-3.0 - 0.5 * m, 0.4 + 0.15 * m, -13.4 - 0.9 * m], target: [-4.6, 1.2, -17.4], fov: 36, near: 0.1 };
+    __film.cam = { pos: [-3.0 - 0.5 * m, 0.4 + 0.15 * m, -13.4 - 0.9 * m], target: [-4.6, 1.05, -17.4], fov: 30, near: 0.1 };
   },
 };
