@@ -1,20 +1,17 @@
+// j3 (112 f): roof-skimming run, same speed and heading as the end of j2. North along the Bukchon hanok ridges with the
+// eaves passing under the lens, a hard banked right turn at the palace gate, over its two tiled roofs and the red roof
+// beyond, and out with the next building's wall rising to fill the lens (a wipe for the cut). About 28 units/s.
 // Render with FILM_GL=swiftshader: llvmpipe stalls for minutes on single frames in Korea at dusk.
-// j3 (112 f): low pass east along the main street at dusk: skimming the Bukchon hanok tiles, then lifting over
-// the Gyeongbokgung gate roof with the city towers ahead.
 import { enterKorea } from "../lib/korea-day.mjs";
 export default {
   id: "j3",
   frames: 112,
   setup: enterKorea,
   pageSetup: async function () {
-    await __kd.dusk({ pos: [-50, 4.6, -14.4], target: [-25, 6, -18], fov: 45, near: 0.3 });
+    window.__kdPath = __kd.path([[-37.5, 4.4, 3], [-37.5, 4.3, -6], [-37, 4.5, -13], [-34, 5.6, -18.5], [-28, 7.6, -20.5], [-21, 8.6, -20], [-13, 7.6, -20], [-6, 7.2, -20], [2, 10, -20]], { ahead: 8, bank: 0.5, maxRoll: 0.24, lift: -1.2 });
+    await __kd.dusk(__kdPath.cam(0, { fov: 70, near: 0.1 }));
   },
   frame: function (t) {
-    const { glide, bez, lerp3 } = __kd, w = glide(t / (112 / 60), 0.4);
-    __film.cam = {
-      pos: bez([-50, 4.6, -14.4], [-38, 4.8, -14.4], [-27, 9.8, -13.5], w),
-      target: lerp3([-25, 6, -18], [-3, 7, -21], w),
-      fov: 45, near: 0.3,
-    };
+    __film.cam = __kdPath.cam(t * 28, { fov: 70, near: 0.1 });
   },
 };

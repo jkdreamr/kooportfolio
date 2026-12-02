@@ -1,6 +1,6 @@
 // j1 (223 f): the real Home -> Korea jet journey, played at its real speed. Already rolling on frame 0,
 // wheels leave the runway at frame ~51, the island drops away under the wing as the jet banks out.
-// The camera flies in formation off the jet's left side, derived from the site's own flight path (film/lib/korea-day.js).
+// The camera rides the jet's right wing looking aft, placed from the site's own flight path (film/lib/korea-day.js).
 import { enter } from "../lib/korea-day.mjs";
 export default {
   id: "j1",
@@ -19,22 +19,17 @@ export default {
     Object.defineProperty(__qa.daylightClock, "hour", { get: () => 17, set() {}, configurable: true });
     __kd.hide("player-location-arrow");
     // Draw a few frames at the opening pose so frame 0 is a finished picture.
-    const j = __kd.jetPose(0.1);
-    __film.cam = { pos: [j.x + 11, j.y + 0.25, j.z + 5], target: [j.x, j.y + 0.8, j.z + 2], fov: 38, near: 0.5 };
+    __film.cam = __kd.jetCam(0.1, [2, 1.5, 3.4], [-20, -1.5, 0.5], { fov: 62, near: 0.05 });
     for (let i = 0; i < 6; i++) { __qa.journey.seek = 0.1; __film.run(1, 1000 / 60); }
   },
   frame: function (t, f, fps) {
-    const { jetPose, smooth, mix } = __kd, P0 = 0.1, RIDE = 18;
+    const { smooth, mix } = __kd, P0 = 0.1, RIDE = 18;
     const p = P0 + t / RIDE;
     __qa.journey.seek = p - 1 / fps / RIDE; // the ride advances one frame after the seek
     __kd.hide("player-location-arrow");
-    const j = jetPose(p), fw = [Math.sin(j.heading), Math.cos(j.heading)], rt = [-fw[1], fw[0]];
+    // Bolted to the right wing root looking aft over the wing and tail: the field rushes away, the wheels leave it,
+    // the island edge and its waterfall drop out from under the wing as the jet banks out.
     const w = smooth(t / 3.85);
-    const back = mix(-5, 3, w), up = mix(0.25, 5.5, w), side = mix(-11, -16, w), lookUp = mix(0.8, -3.2, w), lookF = mix(2, 0, w);
-    __film.cam = {
-      pos: [j.x - fw[0] * back + rt[0] * side, j.y + up, j.z - fw[1] * back + rt[1] * side],
-      target: [j.x + fw[0] * lookF, j.y + lookUp, j.z + fw[1] * lookF],
-      fov: mix(38, 42, w), near: 0.5,
-    };
+    __film.cam = __kd.jetCam(p, [2, 1.5, 3.4], [-20, mix(-1.5, -4.5, w), mix(0.5, 2.5, w)], { fov: 62, near: 0.05 });
   },
 };

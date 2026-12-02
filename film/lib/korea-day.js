@@ -65,3 +65,36 @@ window.__kd.dusk = async (cam, hour = 18.6) => {
   __film.cam = cam;
   __film.run(6, 1000 / 60);
 };
+// FPV flight along a Catmull-Rom spline through keys [[x,y,z],...] at constant speed (never eases: the shot is
+// at full speed on frame 0 and still moving at the cut). The lens looks `ahead` units down the path and banks into turns.
+window.__kd.path = (keys, { ahead = 9, bank = 0.5, maxRoll = 0.3, lift = 0 } = {}) => {
+  const P = [keys[0], ...keys, keys[keys.length - 1]], N = 80 * (keys.length - 1);
+  const cr = (u) => {
+    const f = Math.max(0, Math.min(keys.length - 1 - 1e-9, u)), i = Math.floor(f), t = f - i, [a, b, c, d] = [P[i], P[i + 1], P[i + 2], P[i + 3]];
+    return [0, 1, 2].map((k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - 3 * c[k] + d[k] - a[k]) * t * t * t));
+  };
+  const pts = [], len = [0];
+  for (let i = 0; i <= N; i++) { pts.push(cr((i / N) * (keys.length - 1))); if (i) len.push(len[i - 1] + Math.hypot(...pts[i].map((v, k) => v - pts[i - 1][k]))); }
+  const L = len[N];
+  const at = (s) => {
+    if (s >= L) { const a = pts[N - 1], b = pts[N], d = Math.hypot(...b.map((v, k) => v - a[k])); return b.map((v, k) => v + ((v - a[k]) / d) * (s - L)); } // run straight on past the last key
+    let lo = 0, hi = N; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (len[m] <= s) lo = m; else hi = m; }
+    const w = (s - len[lo]) / (len[hi] - len[lo] || 1); return pts[lo].map((v, k) => v + (pts[hi][k] - v) * w);
+  };
+  const head = (s) => { const a = at(s), b = at(s + 1.5); return Math.atan2(b[0] - a[0], b[2] - a[2]); };
+  return { length: L, at, cam: (s, extra = {}) => {
+    let dh = head(s + ahead) - head(Math.max(0, s - 2)); dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    const t = at(s + ahead); t[1] += lift;
+    return { pos: at(s), target: t, roll: Math.max(-maxRoll, Math.min(maxRoll, dh * bank)), ...extra };
+  } };
+};
+// A camera bolted to the jet: offsets are [forward, up, right] in the jet's own frame (heading, pitch and bank), so the airframe
+// stays put in the picture while the world tilts and falls away.
+window.__kd.jetCam = (p, off, look, extra = {}) => {
+  const j = window.__kd.jetPose(p), pt = -j.pitch, ch = Math.cos(j.heading), sh = Math.sin(j.heading);
+  const F = [sh * Math.cos(pt), Math.sin(pt), ch * Math.cos(pt)], R0 = [-ch, 0, sh], U0 = [-sh * Math.sin(pt), Math.cos(pt), -ch * Math.sin(pt)];
+  const c = Math.cos(j.roll), s = -Math.sin(j.roll);
+  const R = R0.map((v, i) => v * c + U0[i] * s), U = U0.map((v, i) => U0[i] * c - R0[i] * s);
+  const at = (o) => [j.x, j.y, j.z].map((v, i) => v + F[i] * o[0] + U[i] * o[1] + R[i] * o[2]);
+  return { pos: at(off), target: at(look), roll: -j.roll, ...extra };
+};

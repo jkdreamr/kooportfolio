@@ -1,21 +1,18 @@
+// j2 (223 f): in fast over the rim, FPV. Up the face of the Han waterfall, through the lantern gate and the canal under the
+// footbridge, flat out along the river past the ferry, under the fountain bridge between its piers, then up and out
+// over the embankment with N Seoul Tower and the peaks ahead. Constant speed (about 33 units/s), banking into the turns.
+// Reference: Flight Simulator inside/outside pair (refs-game-trailers section 10): j1 rides the airframe, j2 is the place it flew to, from outside.
 // Render with FILM_GL=swiftshader: llvmpipe stalls for minutes on single frames in Korea at dusk.
-// j2 (223 f): Korea revealed at dusk (hour 18.6). The camera starts below the south-east rim wall with only the
-// tower tops on the skyline, then cranes up and pushes in until the peaks, N Seoul Tower, the palace roofs and
-// both Han River basins are laid out underneath.
 import { enterKorea } from "../lib/korea-day.mjs";
 export default {
   id: "j2",
   frames: 223,
   setup: enterKorea,
   pageSetup: async function () {
-    await __kd.dusk({ pos: [82, 4, 132], target: [-20, 18, -20], fov: 30, near: 1 });
+    window.__kdPath = __kd.path([[90, -6, 41], [82, -2.5, 41], [77, -1.3, 41], [70, -1.3, 41], [63, -1.3, 40.6], [52, -1.2, 37], [38, -1.1, 33.5], [24, -1.1, 32.5], [12, -1.1, 32.5], [2, -1, 31.5], [-6, 0.5, 29], [-13, 3.6, 22], [-20, 6.5, 10]], { ahead: 9, bank: 0.5, maxRoll: 0.22 });
+    await __kd.dusk(__kdPath.cam(0, { fov: 62, near: 0.1 }));
   },
   frame: function (t) {
-    const { glide, bez, lerp3 } = __kd, w = glide(t / (223 / 60));
-    __film.cam = {
-      pos: bez([82, 4, 132], [74, 21, 120], [58, 29, 100], w),
-      target: lerp3([-20, 18, -20], [-30, 9, -25], w),
-      fov: 30, near: 1,
-    };
+    __film.cam = __kdPath.cam((t * __kdPath.length) / (223 / 60), { fov: 62, near: 0.1 });
   },
 };
