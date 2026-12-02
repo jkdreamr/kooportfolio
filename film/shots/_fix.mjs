@@ -22,6 +22,20 @@ export function installFix() {
     pre(fn) { __film.install?.(); hook(); fns.push(fn); },
     // The games' "juice" slows the simulation at the big moment (ball near the posts, made basket). In a shot that
     // rides the ball this reads as a stutter, so the shared game clock is kept at 1x.
+    // Golf: the course's sky dome, sun and self-lit white clouds stay in afternoon light whatever the clock says. The
+    // clock is held at the neighbours' hour and the dome, lights and clouds are brought down to that hour's dusk.
+    async golfDusk(hour = 17.5) {
+      const { daylightClock } = await import("/src/game/core/timeOfDay.ts");
+      const dusk = [];
+      let clouds = 0;
+      __qa.scene.traverse((o) => {
+        if (o.isLight) dusk.push(() => { o.userData.i0 ??= o.intensity; o.intensity = o.userData.i0 * (o.isDirectionalLight ? 0.75 : 0.5); o.color.set(o.isDirectionalLight ? "#ff9d6e" : "#b79ad0"); if (o.groundColor) o.groundColor.set("#4a3a4a"); });
+        else if (o.isMesh && o.material?.isMeshBasicMaterial && o.material.vertexColors && o.material.fog === false && o.renderOrder === -1) o.material.color.set("#e88f8a");
+        else if (o.isInstancedMesh && o.material?.emissiveIntensity === 0.85 && o.material.fog === false) { o.material.emissive.set("#c98a96"); o.material.emissiveIntensity = 0.5; clouds++; }
+      });
+      __fix.pre(() => { daylightClock.heldBy = "golf"; daylightClock.hour = hour; for (const f of dusk) f(); if (__qa.scene.fog) __qa.scene.fog.color.set("#d9a08f"); });
+      return { lights: dusk.length, clouds };
+    },
     async noSlowMo() {
       const { gameClock } = await import("/src/game/scenes/juice/juice.ts");
       __fix.pre(() => gameClock.reset());

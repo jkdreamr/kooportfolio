@@ -38,12 +38,15 @@ export default {
       const V = p.constructor, c = __film.cam?.pos ?? [0, 0, 0], ws = [];
       s.rig.children[0].traverse((o) => { if (o.isMesh && o.geometry.type === "CylinderGeometry") ws.push(o); });
       const w = (o) => o.getWorldPosition(new V());
-      s.wheel = ws.sort((x, y) => (w(x).x * 2.3 + w(x).z * 2.1) - (w(y).x * 2.3 + w(y).z * 2.1)).pop(); // nearest the lens along the view axis
+      s.wheel = ws.sort((x, y) => w(x).z - w(y).z).pop(); // nearest the lens along the view axis
       s.wr = (s.wheel.geometry.parameters.radiusTop || 0.03) * s.wheel.getWorldScale(new V()).x; s.V = V;
       console.log("[film] s5 wheels " + ws.length + " r " + s.wr.toFixed(3));
     }
     const o = () => ({ p: s.wheel.getWorldPosition(new s.V()).toArray(), r: s.wr });
     __fx.join(o, o, t, T - 1 / fps);
-    __fx.set(__fx.axis([p.x, 0.92 + 1.75 * (t / T), p.z], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c, 58));
+    // Forward travel: behind him on his own line down the park, lens fixed along the line and slightly down, closing
+    // at a constant rate. The camera stays at one height, so his ollie and kickflip rise within the frame.
+    if (f % 10 === 0) console.log("[film] s5p " + f + " " + JSON.stringify(p.toArray().map((v) => +v.toFixed(2))));
+    __fx.set(__fx.axis([p.x, 0.75, p.z], __fx.norm([0, -0.16, -1]), 5.2 - 2.2 * c, 62));
   },
 };

@@ -12,7 +12,7 @@ export default {
     q.act("start", { course: "stanford", mode: "practice", hole: 0 });
     await tick(300);
     __qa.daylightClock.heldBy = "golf";
-    __qa.daylightClock.hour = 17.6;
+    __qa.daylightClock.hour = 17.5;
     __film.run(60, 1000 / 60); await tick(300);
     let trail = null;
     __qa.scene.traverse((o) => { if (o.isInstancedMesh && o.material.color?.getHexString() === "fff6d8") trail = o; });
@@ -38,18 +38,8 @@ export default {
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
     const { meterValue } = await import("/src/game/core/golf/shot.ts");
-    // Dusk, like the other sports: the course's golden-hour clock is held on every frame (the app resets it to
-    // afternoon when the round starts).
-    const { daylightClock } = await import("/src/game/core/timeOfDay.ts");
-    // The course keeps its own blue sky dome and day lights whatever the clock says, so the dusk is also set on the
-    // scene itself (film-only): dome and clouds tinted, sun low-orange and dimmer, fill dimmer and cooler.
-    const C = ball.material.color.constructor, dusk = [];
-    __qa.scene.traverse((o) => {
-      if (o.isLight) dusk.push(() => { o.userData.i0 ??= o.intensity; o.intensity = o.userData.i0 * (o.isDirectionalLight ? 0.75 : 0.5); o.color.set(o.isDirectionalLight ? "#ff9d6e" : "#b79ad0"); if (o.groundColor) o.groundColor.set("#4a3a4a"); });
-      else if (o.isMesh && o.material?.isMeshBasicMaterial && o.material.vertexColors && o.material.fog === false && o.renderOrder === -1) { o.material.color = new C("#e88f8a"); }
-    });
-    console.log("[film] s7 dusk lights " + dusk.length);
-    __fix.pre(() => { daylightClock.heldBy = "golf"; daylightClock.hour = 17.6; for (const f of dusk) f(); if (__qa.scene.fog) __qa.scene.fog.color.set("#d9a08f"); });
+    // Dusk, like the other sports: same hour as its neighbours (17.5).
+    console.log("[film] s7 dusk " + JSON.stringify(await __fix.golfDusk(17.5)));
     // Film-only: dimples on the ball (a dot bump map), so it reads as a golf ball when it fills the lens.
     { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#777";
       for (let j = 0; j < 12; j++) for (let i = 0; i < 24; i++) { x.beginPath(); x.arc(i * 10.67 + (j % 2) * 5.3 + 4, j * 10.67 + 5, 3.4, 0, 7); x.fill(); }
