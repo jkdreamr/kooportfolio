@@ -34,5 +34,34 @@ export const lib = () => {
     P.use({ pos, look, near: 1 });
     return P.worldCam([-6, 60, -18], 30, 0.02, 35);
   };
+  // v3 (o1 + o2 as one take, g = seconds from the film's first frame): no tool, just the rip.
+  // The camera starts on the word (about 40% of frame width) already drifting left and closing, so the page turns in
+  // perspective as the tear opens; it threads the gap at THRU3 (the bar 3 downbeat) and flies on into the sky, nose down.
+  P.CUT = 223 / 60; P.THRU3 = 335 / 60;
+  // o.wide (c1, filmed forwards and written backwards): the same move from the whole page, starting from rest, with no
+  // world camera of its own.
+  P.rip = (g, o = {}) => {
+    const D = P.dist(), ox = (o.wide ? 640 : P.kc[0]) - 640, oy = 360 - (o.wide ? 312 : P.kc[1]), A2 = (D * (o.wide ? 1100 : P.wEnd)) / 1280, T1 = 4.0;
+    const W = [P.GAP[0] - 640, 360 - P.GAP[1], -40];
+    const polar = (t) => { const u = o.wide ? (t / T1) ** 1.7 : t / T1, q = Math.sin((Math.min(1, u) * Math.PI) / 2), th = 0.95 * q, ph = 0.18 * q, r = A2 * (1 - (o.wide ? 0.8 : 0.66) * u); return [ox - r * Math.sin(th) * Math.cos(ph), oy + r * Math.sin(ph), r * Math.cos(th) * Math.cos(ph)]; };
+    const P1 = polar(T1), V1 = polar(T1).map((p, i) => (p - polar(T1 - 0.01)[i]) / 0.01), L = P.THRU3 + 0.45 - T1; // the lens meets the curled lip a little before it reaches the gap point
+    const s = Math.max(0, (g - T1) / L), e = s < 1 ? s * s : 1 + 2 * (s - 1) + 12 * (s - 1) ** 2;
+    const pos = g <= T1 ? polar(g) : P1.map((p, i) => { const a = p + V1[i] * (g - T1) * Math.max(0, 1 - s); return a + (W[i] - a) * Math.min(e, 1) + (W[i] - P1[i]) * Math.max(0, e - 1); });
+    const l = P.smooth((g - 1.6) / 2.6), look = [ox + (W[0] - ox) * l, oy + (W[1] - oy) * l, 0];
+    if (pos[2] < 260) { const m = P.smooth((260 - pos[2]) / 200); look[0] += (pos[0] + (W[0] - P1[0]) - look[0]) * m; look[1] += (pos[1] + (W[1] - P1[1]) - look[1]) * m; look[2] = (pos[2] - P1[2]) * m; }
+    const dive = o.wide ? 0 : P.smooth((g - P.THRU3) / 1.1); look[1] -= 520 * dive; // nose down toward Home once through
+    P.use({ pos, look, near: 1 });
+    return o.wide ? null : P.worldCam([-6, 60, -18], 30, 0.02, 35);
+  };
+  // App seconds of tear at film time g (g0: the frame the paper parted): a slow close opening through o1,
+  // breaking wide on the bar 2 downbeat (CUT), the lips curled right back as the camera goes through.
+  P.tearAt = (g, g0) => {
+    const K = [[g0, 0.004], [P.CUT, 0.07], [P.CUT + 0.3, 0.27], [P.THRU3 - 0.3, 0.42], [P.THRU3 + 0.1, 0.72], [P.CUT * 2, 1.25]];
+    for (let i = 1; i < K.length; i++) if (g <= K[i][0] || i === K.length - 1) return K[i - 1][1] + ((K[i][1] - K[i - 1][1]) * (g - K[i - 1][0])) / (K[i][0] - K[i - 1][0]);
+  };
   P.GAP = [812, 250]; // where the camera threads the tear
 };
+
+// The world behind c1's tear: the last pose of the reveal session's r5 (its __step(n), n = 26 + log 4 / log 1.5: straight
+// down the island's axis at 0.73 rad elevation, view width 0.02 m x 1.5^n, dusk), still falling away a little.
+export const R5 = { hour: 18.9, n: 26 + Math.log(4) / Math.log(1.5), cam: (n) => { const d = (0.02 * 1.5 ** n) / 1.121; return { pos: [0, Math.sin(0.73) * d, -16 + Math.cos(0.73) * d], target: [0, 0, -16], fov: 35, near: 1, far: 20000 }; } };
