@@ -1,25 +1,32 @@
-// j4: slam into neon night. One straight line west across the Sejong plaza at head height: between two granite
-// planters, a lamp post 0.6 m off the lens, the kiosks on the right, past the statue flock as it lifts, at a neon sign that stands across the plaza.
-// The sign loses its left word every quarter beat (7 frames) as it grows, then a walker crosses the lens left
-// to right in 14 frames and the cut to the subway sits on the covered frame.
-// [Zelda 2:47; launch-films device 4, MacBook Pro 63.30-64.30]
-// Film-only set dressing, added at capture time (nothing under src/): the sign (three word meshes on a gantry)
-// and the scripted crossing, which is played by the site's own avatar rig.
+// j4: the IN join and the plaza run as one move. The camera starts inside a paper lantern (flat #FF7A1A) and
+// flies straight backward away from it, west across the Sejong plaza at head height, the lantern held at the
+// frame centre and shrinking. It backs out under a neon sign that stands across the plaza; the sign comes into
+// frame above the lantern and loses its left word every quarter beat (7 frames). Then the walker (the site's
+// round-headed avatar) steps in from the left until its head fills the whole lens: the join to the subway.
+// One straight line, constant speed, heading fixed. [launch-films device 4, MacBook Pro 63.30-64.30]
+// Film-only set dressing, added at capture time (nothing under src/): the lantern, the sign (three word meshes
+// on a gantry) and the scripted crossing, which is played by the site's own avatar rig.
 import { koreaFlight } from "./_korea_night.mjs";
+import { ringTable, LANTERN, lanternSrc } from "./_rings.mjs";
 
 export const WORDS = ["WELCOME", "TO", "SEOUL"];
-const A = [-6, 1.1, -8.75], B = [-24.5, 1.1, -8.0];
-const L = Math.hypot(B[0] - A[0], B[2] - A[2]), d = [(B[0] - A[0]) / L, (B[2] - A[2]) / L];
-const SIGN = { x: A[0] + d[0] * 19.2, z: A[2] + d[1] * 19.2, y: 2.45, rot: Math.atan2(-d[0], -d[1]), words: WORDS, drop: [84, 91], cross: [96, 110] };
+const FRAMES = 128, LEN = 17.5, B = [-24.5, LANTERN.centre[1], -8.0];
+const A = LANTERN.centre, L = Math.hypot(B[0] - A[0], B[2] - A[2]), d = [(B[0] - A[0]) / L, (B[2] - A[2]) / L];
+const at = (m) => [A[0] + d[0] * m, A[1], A[2] + d[1] * m];
+// HEAD: the avatar's head centre above its origin and its radius (measured on stills); the head ends 3 cm off the lens.
+const HEAD = { y: Number(process.env.J4_HEAD_Y ?? 0.98), r: Number(process.env.J4_HEAD_R ?? 0.33) };
+const SIGN = { x: at(5)[0], z: at(5)[2], y: 2.45, rot: Math.atan2(d[0], d[1]), words: WORDS, drop: [96, 103], cross: [108, 122], head: HEAD, camY: A[1] };
+const table = ringTable("j4", at(0.12), at(0.12 + LEN), A, { frames: FRAMES, fov: 68 });
+table.forEach((c, f) => { if (f >= SIGN.cross[0]) c.near = 0.02; });
 
 export default koreaFlight({
   id: "j4",
-  frames: 112,
-  points: [A, B],
-  flight: { fov: 68, posSmooth: 0, dirSmooth: 0, pitch: 0.05 },
+  frames: FRAMES,
+  table,
   // The real flock lifts when the walker comes within 3 m: the hidden avatar is put inside that radius (far side,
-  // out of reach of the "Scatter" prop so no prompt opens) so the birds climb through lens height as we arrive.
+  // out of reach of the "Scatter" prop so no prompt opens) so the birds climb through lens height as we pass.
   tick: new Function("t", "f", "fps", "k", `const C = ${JSON.stringify({ ...SIGN, d })};
+    ${lanternSrc}
     const S = __qa.scene, F = t * 60;
     if (!k.state.set) {
       k.state.set = true;
@@ -46,15 +53,16 @@ export default koreaFlight({
         x0 += sizes[i] + GAP; return o;
       });
       const before = S.onBeforeRender;
-      S.onBeforeRender = function (...a) { before.apply(this, a); const w = k.state.walk, p = S.getObjectByName("village-player"); if (w && p) { p.position.set(w[0], p.position.y, w[1]); p.rotation.set(0, w[2], 0); p.updateMatrixWorld(true); } };
+      S.onBeforeRender = function (...a) { before.apply(this, a); const w = k.state.walk, p = S.getObjectByName("village-player"); if (w && p) { p.position.set(w[0], w[3], w[1]); p.rotation.set(0, w[2], 0); p.updateMatrixWorld(true); } };
     }
-    if (t >= 0.4 && !k.state.sent) { k.state.sent = true; __film.teleport(-13.6, -8.9); }
+    if (t >= 0.2 && !k.state.sent) { k.state.sent = true; __film.teleport(-13.6, -8.9); }
     k.state.words.forEach((o, i) => { o.visible = i >= (F >= C.drop[1] ? 2 : F >= C.drop[0] ? 1 : 0); });
     const u = (F - C.cross[0]) / (C.cross[1] - C.cross[0]);
     k.showAvatar = u >= 0;
     if (u >= 0) {
-      const c = k.cam(t).pos, e = Math.min(1, u), lat = -1.5 * (1 - e) + Math.max(0, u - 1) * 0.08, ahead = 1.0 - 0.6 * e, r = [-C.d[1], C.d[0]];
-      k.state.walk = [c[0] + C.d[0] * ahead + r[0] * lat, c[2] + C.d[1] * ahead + r[1] * lat, Math.atan2(r[0], r[1])];
+      // Left to right across the lens and in toward it; from u = 1 the head sits on the lens axis, 3 cm off the glass.
+      const c = k.cam(t).pos, e = Math.min(1, u), s = 1 - (1 - e) * (1 - e), lat = -1.7 * (1 - s), ahead = 1.3 + (C.head.r + 0.03 - 1.3) * s, r = [C.d[1], -C.d[0]];
+      k.state.walk = [c[0] - C.d[0] * ahead + r[0] * lat, c[2] - C.d[1] * ahead + r[1] * lat, Math.atan2(r[0], r[1]), C.camY - C.head.y];
     } else k.state.walk = null;
   `),
 });
