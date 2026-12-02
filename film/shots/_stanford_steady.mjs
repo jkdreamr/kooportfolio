@@ -33,11 +33,16 @@ const QV1 = (15.2 / 60), QA = 164, QR = 40, QL = 28.5, QF = 228, QV0 = (QL - QV1
 const qDist = (f) => { if (f <= QA) return QV0 * f; const r = Math.min(1, (f - QA) / QR), ramp = QV0 * r * QR + (QV1 - QV0) * QR * (r * r * r - r * r * r * r / 2); return QV0 * QA + ramp + QV1 * Math.max(0, f - QA - QR); };
 const quad = steady([[20, 2.0, 26], [20, 2.6, 54.5]], { frames: QF, fov: 70, smooth: 0, pitch: -0.14, handles: 2, ease: (u) => qDist(u * QF) / QL });
 // run (202f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
-// past the basketball court toward the pond beside the boathouse. Constant 15.2 m/s; the shot ends
-// in the air, still moving, about 6 m short of the water.
-const RR = 26, RA = (60 * Math.PI) / 180, W11 = [[22, 3.0, 21.7]];
+// past the basketball court, then straight on along the arc's tangent onto the pond (POND -26,42, 12 x 8 m, water y 0.255).
+// Constant 15.2 m/s. Over the last 48 table frames the lens descends in one smoothstep from 3 m to 0.5 m (0.25 m above
+// the water) while the 7 deg down-tilt levels out, so the last frame is level, just past the near bank, skimming the water.
+const RR = 26, RA = (60 * Math.PI) / 180, RX = 4.85, W11 = [[22 - RX, 3.0, 21.7]];
 for (let i = 0; i <= 24; i++) { const a = (i / 24) * RA; W11.push([-2 - RR * Math.sin(a), 3.0, 21.7 + RR * (1 - Math.cos(a))]); }
-const RUN = 202, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 });
+W11.push([-2 - RR * Math.sin(RA) - RX * Math.cos(RA), 3.0, 21.7 + RR * (1 - Math.cos(RA)) + RX * Math.sin(RA)]);
+const RUN = 202, RD = 48, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 }).map((c, f) => {
+  const u = Math.max(0, (f - (RUN - 1 - RD)) / RD), k = u * u * (3 - 2 * u), y = 3.0 - 2.5 * k;
+  return { ...c, pos: [c.pos[0], y, c.pos[2]], target: [c.target[0], y - Math.tan(0.12 * (1 - k)) * 8, c.target[2]] };
+});
 const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
 export const tables = { s12: flight, s1, s2, quad, s11 };
 const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
