@@ -142,51 +142,51 @@ export const OPEN_FRONT_DOOR = `
   }
 `;
 
-// k2: the house interior is a cut-away with no ceiling and no right or front wall, so a level camera sees the void.
-// Close the room: a ceiling at the top of the existing walls and plain walls on the open sides.
+// ksig: the house interior is a cut-away with no ceiling and no right or front wall, so a level camera sees the void.
+// Close the room: a ceiling and plain walls on the open sides. The front wall stands at the room's real exit arch
+// (posts at x = +-1.7, z = 19.3, lintel at 3.2) and leaves the arch open, so the lens can leave through it.
+// Outside the arch is the island itself: the hub world stays mounted while a room is shown, so it is switched back
+// on and dropped HUB_DROP below the room, which puts the party a few floors up over the campus at night.
+export const HUB_DROP = 10;
 export const CLOSE_PARTY_ROOM = `
   ${FILM_THREE}
   {
     __qa.scene.updateMatrixWorld(true);
-    let top = 0; const v = new THREE.Vector3();
-    __qa.scene.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry?.attributes?.position) return; const p = o.geometry.attributes.position;
-      for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (Math.abs(v.x) < 19.5 && Math.abs(v.z) < 21.5 && v.y < 9 && v.y > top) top = v.y; } });
-    const H = Math.max(4.2, top) + 0.02, root = new THREE.Group(); root.name = "film-ksig-room"; __qa.scene.add(root);
+    const H = 4.4, root = new THREE.Group(); root.name = "film-ksig-room"; __qa.scene.add(root);
     const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, emissive: c, emissiveIntensity: 0.015 });
     const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = false; b.receiveShadow = false; root.add(b); };
-    const wall = mat(0xd9ccb0);
-    box(-19.4, 18, H, H + 0.3, -21.4, 22.6, mat(0xb9a98a)); // ceiling
-    box(17.45, 17.8, -0.5, H, -21.4, 22.6, wall); // right side
-    box(-19.4, 18, -0.5, H, 22.3, 22.6, wall); // front
-    box(-19.4, -19.05, -0.5, H, -21.4, 22.6, wall); // behind the left wall, shows only above it
+    const wall = mat(0xd9ccb0), Z = 19.5;
+    const lid = mat(0xb9a98a); lid.emissiveIntensity = 0.05; box(-19.4, 18, H, H + 0.3, -21.4, Z, lid); // ceiling
+    box(17.45, 17.8, -0.5, H, -21.4, Z, wall); // right side
+    box(-19.4, -1.875, -0.5, H, Z - 0.2, Z, wall); box(1.875, 18, -0.5, H, Z - 0.2, Z, wall); box(-1.875, 1.875, 3.39, H, Z - 0.2, Z, wall); // front, open at the exit arch
+    box(-19.4, -19.05, -0.5, H, -21.4, Z, wall); // behind the left wall, shows only above it
     box(-19.4, 18, -0.5, H, -21.4, -21.05, wall); // behind the back wall, shows only above it
-    window.__ksig = Object.assign(window.__ksig ?? { beat: -1, half: -1 }, { exp: __qa.gl.toneMappingExposure, H });
-    // Ring joins: a black card just in front of the lens (opacity 1 - __ksig.k) makes the first and last frames exact black.
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide }));
-    card.renderOrder = 1e6; card.frustumCulled = false; card.visible = false; __qa.scene.add(card);
-    const gl = __qa.gl, draw = gl.render.bind(gl), P = new THREE.Vector3(), D = new THREE.Vector3();
-    gl.render = (sc, cm) => { const c = window.__film.cam, k = window.__ksig.k;
-      if (c && k != null && k < 0.999 && cm === __qa.camera) { P.fromArray(c.pos); D.fromArray(c.target).sub(P).normalize(); card.position.copy(P).addScaledVector(D, 0.3); card.lookAt(P); card.material.opacity = 1 - k; card.visible = true; } else card.visible = false;
-      if (cm === __qa.camera) window.__party?.light?.();
-      return draw(sc, cm); };
+    const hub = __qa.scene.getObjectByName("hub-root"); if (hub) { hub.visible = true; hub.position.y = -${HUB_DROP}; hub.updateMatrixWorld(true); }
+    window.__ksig = Object.assign(window.__ksig ?? {}, { H });
+    // the party light is applied at the render call itself, after the app has set its own light levels for the frame
+    const gl = __qa.gl, draw = gl.render.bind(gl);
+    gl.render = (sc, cm) => { if (cm === __qa.camera) window.__party?.light?.(); return draw(sc, cm); };
   }
 `;
 
-// The party (ring chain v3). Film-only: a crowd built from the engine's own villager models (the baked "sculpt" cast and
-// its SculptBatch renderer, posed through the engine's own skeleton), a pong ball thrown into the cup the camera is
-// in, the inside of that cup, a speaker stack by the record cabinet, and party light. Everything is a pure function
-// of the frame index, so the shot can be rendered in chunks.
+// The party. Film-only: a crowd built from the engine's own villager models (the baked "sculpt" cast and its
+// SculptBatch renderer, posed through the engine's own skeleton), a pong ball thrown into a cup, the inside of the
+// cup as the lens sees it from the bottom, and party light. Everything is a pure function of the frame index, so
+// the shot can be rendered in chunks.
 // Runs after CLOSE_PARTY_ROOM in the same page script (uses its THREE and window.__ksig).
-// people: [{ at: [x, z], yaw, style, off, amp }]; cup: [x, rimY, z]; speaker: { at: [x, y, z], dir: [dx, dz] }.
-export const PARTY = ({ people, cup, release, land, speaker, upTo }) => `
+// people: [{ at: [x, z], yaw, style, off, amp }]; cup: [x, rimY, z] of the cup the lens is in; target: rim of the
+// table cup the ball is thrown at; release / land: frames of the throw; drop: frame the ball enters the lens's cup;
+// inCup: [from, to] frames spent in the cup; fills: [[fromFrame, [dx, dz]]] direction the colour wash travels;
+// out: [from, to] frames over which the party light gives way to the island's own night light.
+export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out }) => `
   {
     const rt = await import("/src/game/world/character/sculpt/runtime.ts"), us = await import("/src/game/world/character/sculpt/useSculpt.ts"),
       npcs = await import("/src/game/core/npcs.ts"), sk = await import("/src/game/world/character/skeleton.ts");
     const cast = rt.castNow(); if (!cast) throw new Error("sculpt cast not loaded");
-    const S = 1.25, RF = ${release}, LF = ${land}, CUP = ${JSON.stringify(cup)}, spec = ${JSON.stringify(people)}, SPK = ${JSON.stringify(speaker)};
+    const S = 1.25, RF = ${release}, LF = ${land}, DROP = ${drop}, CUP = ${JSON.stringify(cup)}, TGT = ${JSON.stringify(target)}, spec = ${JSON.stringify(people)}, IN_CUP = ${JSON.stringify(inCup)}, FILLS = ${JSON.stringify(fills)}, OUT = ${JSON.stringify(out)};
     const want = ["student", "classmate", "teammate", "hooper", "runner", "musician", "producer", "skater", "drummer", "rower", "coxswain", "lifter", "researcher", "maker", "regular", "busker", "photographer", "shuttle-player", "rebounder", "record-shopper", "dog-walker", "play-caller", "visitor", "neighbor"];
     const chars = want.map((id) => npcs.villagers.find((v) => v.id === id)).filter((v) => v && cast.has(v.figure ?? v.id)).map(us.sculptCharFor);
-    // the thrower and the people reaching over the cup need empty hands
+    // the thrower and the people bent over the cup need empty hands
     const free = chars.filter((c) => !c.holds?.holdL && !c.holds?.holdR), busy = chars.filter((c) => !free.includes(c));
     const order = spec.map((c) => ((c.style === "throw" || c.style === "lean") && free.length ? free : busy.length ? busy : free).shift());
     const batch = new rt.SculptBatch(cast, order, "hero"); batch.mesh.castShadow = false; batch.mesh.name = "film-ksig-crowd"; __qa.scene.add(batch.mesh);
@@ -214,60 +214,48 @@ export const PARTY = ({ people, cup, release, land, speaker, upTo }) => `
     };
     const baseFor = (c) => { at.set(c.at[0], 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size); };
 
-    // the inside of the red cup, as the camera sees it from the bottom: black deep down, red toward the rim.
+    // the inside of the red cup, as the lens sees it from the bottom: dark deep down, red toward the rim.
     // Drawn on its inner face only, so nothing of it shows from outside. It hangs just off the end of the pong table and
     // below its top: under the table's own cups the table would block the view up, and from table height the faces
     // of people standing round it are too far off the lens axis to be seen.
     const R = 0.16, DEEP = 0.92, tube = new THREE.CylinderGeometry(R, R * 0.8, DEEP, 48, 24, true), tp = tube.attributes.position, tc = new Float32Array(tp.count * 3), red = new THREE.Color(0xb3261e), cc = new THREE.Color();
-    for (let k = 0; k < tp.count; k++) { const u = Math.pow(Math.max(0, tp.getY(k) / DEEP + 0.5), 2.2); cc.setRGB(red.r * u, red.g * u, red.b * u); tc.set([cc.r, cc.g, cc.b], k * 3); }
+    for (let k = 0; k < tp.count; k++) { const u = 0.06 + 0.94 * Math.pow(Math.max(0, tp.getY(k) / DEEP + 0.5), 1.6); cc.setRGB(red.r * u, red.g * u, red.b * u); tc.set([cc.r, cc.g, cc.b], k * 3); }
     tube.setAttribute("color", new THREE.BufferAttribute(tc, 3));
     const inside = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false, fog: false })); inside.position.set(CUP[0], CUP[1] - DEEP / 2, CUP[2]); inside.name = "film-ksig-cup"; __qa.scene.add(inside);
-    const floorCap = new THREE.Mesh(new THREE.CircleGeometry(R, 32), new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false })); floorCap.rotation.x = -Math.PI / 2; floorCap.position.set(CUP[0], CUP[1] - DEEP, CUP[2]); __qa.scene.add(floorCap);
+    const floorCap = new THREE.Mesh(new THREE.CircleGeometry(R, 32), new THREE.MeshBasicMaterial({ color: 0x1c0605, toneMapped: false, fog: false })); floorCap.rotation.x = -Math.PI / 2; floorCap.position.set(CUP[0], CUP[1] - DEEP, CUP[2]); __qa.scene.add(floorCap);
 
-    // pong ball: in the thrower's hand, an arc to the rim of the cup landing on a kick, then down the cup past the lens
+    // pong ball: in the thrower's hand, an arc into the table cup landing on a kick; after the cut to the inside of
+    // the cup it comes down past the lens
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6, emissive: 0xf4f1ea, emissiveIntensity: 0.45 }));
     ball.name = "film-ksig-ball"; __qa.scene.add(ball);
-    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.05, CUP[1] + 0.05, CUP[2] + 0.03];
+    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.05, CUP[1] + 0.4, CUP[2] + 0.03];
     const handAt = (i, beat, out) => { const J = sk.solveJoints(poseFor(spec[thrower], i, beat), baseFor(spec[thrower])); return out.set(0, -0.07, 0.05).applyMatrix4(J.handR); };
-
-    // speaker stack: the round thing the shot ends in. Cabinet, two cones that kick on the beat, black dust caps;
-    // behind the head-height cone the cabinet is black inside, so the frame is black once the lens is through.
-    const spk = new THREE.Group(); spk.name = "film-ksig-speaker"; spk.position.set(SPK.at[0], 0, SPK.at[2]); spk.rotation.y = Math.atan2(-SPK.dir[0], -SPK.dir[1]); __qa.scene.add(spk); // local +z faces the camera
-    const std = (c, r = 0.8) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0.1 }), blk = new THREE.MeshBasicMaterial({ color: 0x000000, toneMapped: false, fog: false, side: THREE.DoubleSide });
-    const Y = SPK.at[1], TOP = Y + 1.0, cab = new THREE.Mesh(new THREE.BoxGeometry(1.7, TOP, 1.9), std(0x1b1c20)); cab.position.set(0, TOP / 2, -0.95 - 0.25); spk.add(cab);
-    const void_ = new THREE.Mesh(new THREE.BoxGeometry(1.6, TOP - 0.1, 1.8), blk); void_.position.copy(cab.position); spk.add(void_);
-    const cones = [[Y, 0.68], [Y - 1.25, 0.5]].map(([y, r]) => { const g = new THREE.Group(); g.position.set(0, y, 0); spk.add(g);
-      const rim = new THREE.Mesh(new THREE.RingGeometry(r * 0.9, r, 48), std(0x6f7278, 0.4)); rim.position.z = 0.012; g.add(rim);
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.9, r * 0.42, 0.24, 48, 1, true), new THREE.MeshStandardMaterial({ color: 0x2c2d33, roughness: 0.9, side: THREE.DoubleSide })); cone.rotation.x = Math.PI / 2; cone.position.z = -0.11; g.add(cone);
-      const basket = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.27, 48, 1, true), std(0x1b1c20)); basket.rotation.x = Math.PI / 2; basket.position.z = -0.125; g.add(basket);
-      const cap = new THREE.Mesh(new THREE.CircleGeometry(r * 0.45, 40), blk); cap.position.z = -0.2; g.add(cap);
-      const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 48), blk); hole.position.z = -0.24; g.add(hole); return g; });
 
     // party light. Extra point lights made every material recompile for minutes under software GL, so the party
     // light re-uses the scene's own four lights: the sun becomes an amber key from above, the fill a magenta / blue
     // wash along the camera's travel (it lights the faces turned to the lens), the sky light a dim violet whose
-    // ground side lights the faces looking down into the cup. Glowing discs on the ceiling stand where the colour comes from.
-    const H = window.__ksig.H, byName = {}; __qa.scene.traverse((o) => { if (o.isLight && o.name.startsWith("world-")) byName[o.name] = o; });
-    const MAG = new THREE.Color(0xff2d95), BLU = new THREE.Color(0x3a6bff), AMB = new THREE.Color(0xff9a3c), wash = new THREE.Color();
-    const disc = (c, x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: false })); m.rotation.x = Math.PI / 2; m.position.set(x, H - 0.01, z); __qa.scene.add(m); return m; };
-    const discs = [[disc(0xff9a3c, CUP[0], CUP[2], 0.7), AMB, 0], [disc(0xff2d95, CUP[0] - 1.9, CUP[2] + 0.4, 0.45), MAG, 1], [disc(0x3a6bff, CUP[0] + 1.7, CUP[2] - 0.9, 0.45), BLU, 2], [disc(0xff2d95, -3, 8, 0.5), MAG, 1], [disc(0x3a6bff, -8, 11.5, 0.5), BLU, 2], [disc(0xff9a3c, -13, 14, 0.55), AMB, 0], [disc(0xff2d95, 10, 14, 0.45), MAG, 1]];
-    const fillDir = new THREE.Vector3(-SPK.dir[0] * 30, 9, -SPK.dir[1] * 30);
-    const P = (window.__party = { batch, spec, i: 0, beat: 27.9, up: ${upTo},
+    // ground side lights the faces looking down into the cup. Past the exit arch the island's own night light returns.
+    const byName = {}; __qa.scene.traverse((o) => { if (o.isLight && o.name.startsWith("world-")) byName[o.name] = o; });
+    const own = {}; for (const [n, l] of Object.entries(byName)) own[n] = { i: l.intensity, c: l.color.clone(), g: l.groundColor?.clone(), p: l.position.clone() };
+    const MAG = new THREE.Color(0xff2d95), BLU = new THREE.Color(0x3a6bff), AMB = new THREE.Color(0xff9a3c), wash = new THREE.Color(), dir = new THREE.Vector3();
+    const P = (window.__party = { batch, spec, i: 0, beat: 27.9,
       step(i, beat) { P.i = i; P.beat = beat;
         spec.forEach((c, k) => batch.write(k, poseFor(c, i, beat), baseFor(c)));
+        ball.visible = true;
         if (i <= RF) handAt(i, beat, ball.position);
-        else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (IN[0] - rel.x) * u, rel.y + (IN[1] - rel.y) * u + 4 * 1.1 * u * (1 - u), rel.z + (IN[2] - rel.z) * u); }
-        else ball.position.set(IN[0], IN[1] - (i - LF) * 0.07, IN[2]);
-        ball.visible = ball.position.y > CUP[1] - DEEP + 0.1;
-        const ph = i / beat, env = Math.exp(-3.2 * (ph - Math.floor(ph + 1e-6))); cones.forEach((g, k) => (g.position.z = 0.05 * env * (k ? 0.7 : 1))); },
+        else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (TGT[0] - rel.x) * u, rel.y + (TGT[1] - rel.y) * u + 4 * 0.55 * u * (1 - u), rel.z + (TGT[2] - rel.z) * u); }
+        else if (i < DROP) { ball.position.set(TGT[0], TGT[1] - Math.min(0.12, (i - LF) * 0.04), TGT[2]); }
+        else { ball.position.set(IN[0], IN[1] - (i - DROP) * 0.07, IN[2]); ball.visible = ball.position.y > CUP[1] - DEEP + 0.1; } },
       // called at the render call, after the app has set its own light levels for the frame
-      light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * (ph - b)), odd = b % 2, lv = [0.45 + 0.55 * env, odd ? 0.25 : 0.4 + 0.6 * env, odd ? 0.4 + 0.6 * env : 0.25];
-        const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = 1 - sm((P.i - P.up) / 20);
-        if (hemi) { hemi.intensity = 0.16 + 0.1 * env + cupK * (0.75 + 0.5 * env); hemi.color.setHex(0x7a3cff); hemi.groundColor?.copy(wash.setHex(0x30102a)).lerp(odd ? BLU : MAG, 0.75 * cupK).lerp(AMB, 0.35 * cupK); }
-        if (amb) amb.intensity = 0.03;
-        if (sun) { sun.color.copy(AMB); sun.intensity = 0.55 + 1.2 * env; sun.position.copy(sun.target.position).add(at.set(18, 60, 26)); }
-        if (fill) { fill.color.copy(odd ? BLU : MAG); fill.intensity = 0.5 + 1.5 * env; fill.position.copy(fill.target.position).add(fillDir); }
-        for (const [m, c, k] of discs) m.material.color.copy(c).multiplyScalar(lv[k]); },
+      light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * (ph - b)), odd = b % 2;
+        const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.i >= IN_CUP[0] && P.i < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.i - OUT[0]) / (OUT[1] - OUT[0]));
+        let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.i >= from) fd = d;
+        const mixI = (l, o, v) => (l.intensity = o.i + (v - o.i) * w);
+        if (hemi) { mixI(hemi, own["world-hemisphere"], 0.16 + 0.1 * env + cupK * (0.75 + 0.5 * env)); hemi.color.copy(own["world-hemisphere"].c).lerp(wash.setHex(0x7a3cff), w);
+          if (hemi.groundColor) hemi.groundColor.copy(own["world-hemisphere"].g).lerp(wash.setHex(0x30102a).lerp(odd ? BLU : MAG, 0.75 * cupK).lerp(AMB, 0.35 * cupK), w); }
+        if (amb) mixI(amb, own["world-ambient"], 0.03);
+        if (sun) { mixI(sun, own["world-sun"], 0.55 + 1.2 * env); sun.color.copy(own["world-sun"].c).lerp(AMB, w); if (w > 0.5) sun.position.copy(sun.target.position).add(at.set(18, 60, 26)); else sun.position.copy(own["world-sun"].p); }
+        if (fill) { mixI(fill, own["world-fill"], 0.5 + 1.5 * env); fill.color.copy(own["world-fill"].c).lerp(odd ? BLU : MAG, w); if (w > 0.5) fill.position.copy(fill.target.position).add(dir.set(-fd[0] * 30, 9, -fd[1] * 30)); else fill.position.copy(own["world-fill"].p); } },
     });
     P.step(0, ${BEAT});
   }
