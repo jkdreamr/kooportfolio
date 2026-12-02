@@ -7,9 +7,12 @@
 // Deterministic: nothing reads the clock or Math.random.
 //
 // usage: node film/comp/run.mjs <pass> --a <dirA> [--b <dirB>] --out <dir> [--fps 30]
-//          [--from 0] [--to n] [--bfrom 0] [--bhold] [--opt '{"json":1}']
+//          [--from 0] [--to n] [--bfrom 0] [--bhold] [--p0 0] [--p1 1] [--on b] [--opt '{"json":1}']
 // Frames of A outside [from, to) are copied through untouched. B frame = bfrom + (i - from),
-// or always bfrom with --bhold.
+// or always bfrom with --bhold. p runs p0..p1 over [from, to).
+// A transition that straddles a cut is run twice: over the tail of A (--p1 0.5 --bhold) and
+// over the head of B with --on b (--p0 0.5): then B's frames are the ones walked and written,
+// and A is held on its last frame (or --bfrom, counted in A).
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +24,11 @@ const args = process.argv.slice(2), name = args[0], o = {};
 for (let i = 1; i < args.length; i++) if (args[i].startsWith("--")) o[args[i].slice(2)] = args[i + 1]?.startsWith("--") || args[i + 1] == null ? true : args[++i];
 const list = (d) => (d ? fs.readdirSync(d).filter((f) => /^f\d+\.png$/.test(f)).sort() : []);
 const metaOf = (d) => (d && fs.existsSync(path.join(d, "meta.json")) ? JSON.parse(fs.readFileSync(path.join(d, "meta.json"), "utf8")) : []);
+const onB = o.on === "b";
+if (onB) { [o.a, o.b] = [o.b, o.a]; o.bhold = true; }
 const A = list(o.a), B = list(o.b), mA = metaOf(o.a), mB = metaOf(o.b);
+if (onB && o.bfrom == null) o.bfrom = B.length - 1;
+const p0 = +(o.p0 ?? 0), p1 = +(o.p1 ?? 1);
 const from = +(o.from ?? 0), to = +(o.to ?? A.length), fps = +(o.fps ?? 30), bfrom = +(o.bfrom ?? 0);
 fs.mkdirSync(o.out, { recursive: true });
 
@@ -43,7 +50,7 @@ for (let i = 0; i < A.length; i++) {
   const dst = path.join(o.out, A[i]);
   if (i < from || i >= to) { fs.copyFileSync(path.join(o.a, A[i]), dst); continue; }
   const bi = B.length ? Math.min(B.length - 1, o.bhold ? bfrom : bfrom + i - from) : -1;
-  const b64 = await page.evaluate(async ([name, a, b, ma, mb, i, n, p, fps, opt, bi, bn]) => {
+  const b64 = await page.evaluate(async ([name, a, b, ma, mb, i, n, p, fps, opt, bi, bn, swap]) => {
     const load = async (u) => (u ? createImageBitmap(await (await fetch(u)).blob()) : null);
     const [ia, ib] = await Promise.all([load(a), load(b)]);
     const c = document.getElementById("c");
@@ -51,10 +58,11 @@ for (let i = 0; i < A.length; i++) {
     const ctx = c.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = "none";
     ctx.drawImage(ia, 0, 0);
-    __comp.pass[name].transition.call({ ctx, w: c.width, h: c.height, t: i / fps, fps, opt }, { img: ia, meta: ma, i, n }, { img: ib, meta: mb, i: bi, n: bn }, p);
+    const fa = { img: ia, meta: ma, i, n }, fb = { img: ib, meta: mb, i: bi, n: bn };
+    __comp.pass[name].transition.call({ ctx, w: c.width, h: c.height, t: i / fps, fps, opt }, swap ? fb : fa, swap ? fa : fb, p);
     ia.close(); ib?.close();
     return c.toDataURL("image/png").slice(22);
-  }, [name, "/a/" + A[i], bi >= 0 ? "/b/" + B[bi] : null, mA[i] ?? null, mB[bi] ?? null, i - from, to - from, to - from > 1 ? (i - from) / (to - from - 1) : 0, fps, o.opt ? JSON.parse(o.opt) : {}, bi, B.length]);
+  }, [name, "/a/" + A[i], bi >= 0 ? "/b/" + B[bi] : null, mA[i] ?? null, mB[bi] ?? null, i - from, to - from, p0 + (p1 - p0) * (to - from > 1 ? (i - from) / (to - from - 1) : 0), fps, o.opt ? JSON.parse(o.opt) : {}, bi, B.length, onB]);
   fs.writeFileSync(dst, Buffer.from(b64, "base64"));
 }
 await browser.close();
