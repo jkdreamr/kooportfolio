@@ -43,20 +43,20 @@ export const lib = () => {
   P.rip = (g, o = {}) => {
     const D = P.dist(), ox = (o.wide ? 640 : P.kc[0]) - 640, oy = 360 - (o.wide ? 312 : P.kc[1]), A2 = (D * (o.wide ? 1100 : P.wEnd)) / 1280, T1 = 4.0;
     const W = [P.GAP[0] - 640, 360 - P.GAP[1], -40];
-    const polar = (t) => { const u = o.wide ? (t / T1) ** 1.7 : t / T1, q = Math.sin((Math.min(1, u) * Math.PI) / 2), th = 0.95 * q, ph = 0.18 * q, r = A2 * (1 - (o.wide ? 0.8 : 0.66) * u); return [ox - r * Math.sin(th) * Math.cos(ph), oy + r * Math.sin(ph), r * Math.cos(th) * Math.cos(ph)]; };
-    const P1 = polar(T1), V1 = polar(T1).map((p, i) => (p - polar(T1 - 0.01)[i]) / 0.01), L = P.THRU3 + 0.45 - T1; // the lens meets the curled lip a little before it reaches the gap point
+    const polar = (t) => { const u = o.wide ? (t / T1) ** 1.7 : t / T1, q = Math.sin((Math.min(1, u) * Math.PI) / 2), th = 0.95 * q, ph = 0.18 * q, r = A2 * (1 - (o.wide ? 0.6 : 0.66) * u); return [ox - r * Math.sin(th) * Math.cos(ph), oy + r * Math.sin(ph), r * Math.cos(th) * Math.cos(ph)]; };
+    const P1 = polar(T1), V1 = polar(T1).map((p, i) => (p - polar(T1 - 0.01)[i]) / 0.01), L = P.THRU3 + 0.75 - T1; // the lens meets the curled lip a little before it reaches the gap point
     const s = Math.max(0, (g - T1) / L), e = s < 1 ? s * s : 1 + 2 * (s - 1) + 12 * (s - 1) ** 2;
     const pos = g <= T1 ? polar(g) : P1.map((p, i) => { const a = p + V1[i] * (g - T1) * Math.max(0, 1 - s); return a + (W[i] - a) * Math.min(e, 1) + (W[i] - P1[i]) * Math.max(0, e - 1); });
     const l = P.smooth((g - 1.6) / 2.6), look = [ox + (W[0] - ox) * l, oy + (W[1] - oy) * l, 0];
     if (pos[2] < 260) { const m = P.smooth((260 - pos[2]) / 200); look[0] += (pos[0] + (W[0] - P1[0]) - look[0]) * m; look[1] += (pos[1] + (W[1] - P1[1]) - look[1]) * m; look[2] = (pos[2] - P1[2]) * m; }
-    const dive = o.wide ? 0 : P.smooth((g - P.THRU3) / 1.1); look[1] -= 520 * dive; // nose down toward Home once through
+    const dive = o.wide ? 0 : P.smooth((g - P.THRU3) / 1.7); look[1] -= 60 * dive; // nose down toward Home once through
     P.use({ pos, look, near: 1 });
-    return o.wide ? null : P.worldCam([-6, 60, -18], 30, 0.02, 35);
+    return o.wide ? null : P.worldCam([60, 46, -130], 30, 0.06, 35); // Home ([-6, 4, -18]) lies dead ahead of the through heading
   };
   // App seconds of tear at film time g (g0: the frame the paper parted): a slow close opening through o1,
   // breaking wide on the bar 2 downbeat (CUT), the lips curled right back as the camera goes through.
   P.tearAt = (g, g0) => {
-    const K = [[g0, 0.004], [P.CUT, 0.07], [P.CUT + 0.3, 0.27], [P.THRU3 - 0.3, 0.42], [P.THRU3 + 0.1, 0.72], [P.CUT * 2, 1.25]];
+    const K = [[g0, 0.004], [P.CUT, 0.07], [P.CUT + 0.15, 0.27], [P.THRU3 - 0.1, 0.42], [P.THRU3 + 0.3, 0.72], [P.CUT * 2, 1.25]];
     for (let i = 1; i < K.length; i++) if (g <= K[i][0] || i === K.length - 1) return K[i - 1][1] + ((K[i][1] - K[i - 1][1]) * (g - K[i - 1][0])) / (K[i][0] - K[i - 1][0]);
   };
   P.GAP = [812, 250]; // where the camera threads the tear
