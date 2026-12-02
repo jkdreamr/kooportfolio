@@ -13,7 +13,7 @@ for (let i = 0; i < argv.length; i += 2) opt[argv[i].replace(/^--/, "")] = isNaN
 const plan = (await import(pathToFileURL(path.resolve(planFile)))).default;
 fs.mkdirSync(opt.out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
-const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb"] });
+const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...(process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl"]), "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb"] });
 const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 await page.addInitScript({ path: path.join(here, "clock.js") });
@@ -29,8 +29,11 @@ for (const s of plan) {
   if (s.cam !== undefined) await page.evaluate((c) => { __film.cam = c; }, s.cam);
   if (s.run) await page.evaluate((n) => __film.run(n), s.run);
   if (s.shot) {
-    await page.evaluate((ui) => { ui ? __film.showUi() : __film.hideUi(); __film.frame(0, 0, 1000 / 30); }, !!s.ui);
-    const t0 = Date.now(); await page.screenshot({ path: path.join(opt.out, s.shot + ".png"), type: "png", timeout: 300000 }); console.log("ms", Date.now() - t0);
+    const t0 = Date.now();
+    const b64 = await page.evaluate((ui) => { ui ? __film.showUi() : __film.hideUi(); __film.frame(0, 0, 1000 / 30); return ui ? null : __film.grab(); }, !!s.ui);
+    const file = path.join(opt.out, s.shot + ".png");
+    if (b64) fs.writeFileSync(file, Buffer.from(b64, "base64")); else await page.screenshot({ path: file, type: "png", timeout: 300000 });
+    console.log("ms", Date.now() - t0);
     console.log("shot", s.shot);
   }
 }

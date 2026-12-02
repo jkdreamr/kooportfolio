@@ -56,6 +56,8 @@
   film.journey = (destination, mode) => qa().game.setState({ travelRequest: { destination, mode } });
   // Run n world frames without capturing (to settle state changes, e.g. after a world switch).
   film.run = (n, dtMs = 1000 / 30) => { for (let i = 0; i < n; i++) film.step(dtMs); window.__qa.gl.getContext().finish(); };
+  // PNG of the WebGL canvas itself (no DOM, no CSS fades), as base64. Call right after film.frame in the same task.
+  film.grab = () => new Promise((res) => window.__qa.gl.domElement.toBlob((b) => { const r = new FileReader(); r.onload = () => res(r.result.slice(r.result.indexOf(",") + 1)); r.readAsDataURL(b); }, "image/png"));
   // One film frame: set time-dependent state, advance the world by dt, render.
   film.frame = (tSec, frame, dtMs) => {
     film.install();
