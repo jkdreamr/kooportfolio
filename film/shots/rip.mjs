@@ -10,6 +10,6 @@ const KEY = process.env.FILM_KEY, N = +(process.env.FILM_N || 446), RATE = +(pro
 const rate = OPEN ? "(f < 22 ? 1 : f < 150 ? 14 / 128 : 1 / 3)" : String(RATE);
 export default {
   id: "rip" + (OPEN ? "_open" : RATE !== 1 ? "_r" + RATE : "") + (KEY != null ? "_k" + KEY : ""), kind: "paper", real: true, frames: N,
-  frame: new Function("t", "f", `const p = __qa.peephole; ${KEY != null ? `__paper.key = [${KEY}, ${KEY}, ${KEY}];` : ""} if (f === 0) p.rip(); return ${rate};`),
-  meta: () => { const c = __qa.camera, p = __qa.peephole; return { phase: p.phase, tearT: +(+p.tearT).toFixed(3), pos: c.position.toArray().map((v) => +v.toFixed(3)), q: c.quaternion.toArray().map((v) => +v.toFixed(5)), fov: +c.fov.toFixed(2) }; },
+  frame: new Function("t", "f", `const p = __qa.peephole; ${KEY != null ? `__paper.key = [${KEY}, ${KEY}, ${KEY}];` : ""} if (f === 0) { p.rip(); if (!window.__cams) { const g = __qa.gl, d = g.render; g.render = (sc, c) => { if (c.isPerspectiveCamera) (window.__cams ||= {})[c.uuid + (g.getRenderTarget() ? "T" : "S")] = { pos: c.getWorldPosition(c.position.clone()).toArray(), m: c.matrixWorld.toArray(), fov: c.fov, view: c.view && c.view.enabled ? c.view : null, n: sc.children.length }; return d.call(g, sc, c); }; window.__cams = {}; } } return ${rate};`),
+  meta: () => { const c = __qa.camera, p = __qa.peephole; return { cams: (() => { const x = window.__cams; window.__cams = {}; return x; })(), phase: p.phase, tearT: +(+p.tearT).toFixed(3), pos: c.position.toArray().map((v) => +v.toFixed(3)), q: c.quaternion.toArray().map((v) => +v.toFixed(5)), fov: +c.fov.toFixed(2) }; },
 };

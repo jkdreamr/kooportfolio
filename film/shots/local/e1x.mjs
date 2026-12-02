@@ -4,7 +4,7 @@
 // laid together with a darken (min) since everything but the island outlines is paper.
 import { enter, hideAvatarNear, linted } from "./_reveal.mjs";
 import { POPUP } from "../harness/popup.mjs";
-const WORLD = process.env.FILM_WORLD || "home";
+const WORLD = process.env.FILM_WORLD || "home", EASE = +(process.env.EASE || 0.9);
 const N = 446, F0 = 444, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.06, W1 = 560, AZ = 0.58, EL = 0.73, L = 440, F_FOLD = 388;
 const R = [Math.cos(AZ), 0, -Math.sin(AZ)], BK = [-Math.sin(AZ), 0, -Math.cos(AZ)];
 const place = (r, b, c) => [C[0] + R[0] * r + BK[0] * b - c[0], 0, C[2] + R[2] * r + BK[2] * b - c[1]];
@@ -15,7 +15,7 @@ const dir = [Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(
 const lw = (f) => { const u = f / (N - 1); return 0.4 * u + 0.6 * (1 - (1 - u) * (1 - u)); }, k = Math.log(W1 / W0);
 let lg = lw(F0) * k; const r1 = (lw(F0) - lw(F0 - 1)) * k;
 const TABLE = linted("e1x", Array.from({ length: L + 11 }, (_, g) => {
-  if (g > 0) lg += r1 * (1 - 0.9 * ss(g / 90));
+  if (g > 0) lg += r1 * (1 - EASE * ss(g / 90));
   const f = F0 + g, w = W0 * Math.exp(lg), tg = mix(K0, C, Math.min(1, w / W1)).map((v, i) => v - OFF[i]);
   return { pos: tg.map((v, i) => v + (dir[i] * w) / 1.121), target: tg, fov: 35, roll: 0, pc: PC, rad: 400 * (1 - ss((f - F_FOLD) / (N + 6 - F_FOLD))) };
 }));
