@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Reveal v5: film/out/v3/reveal.mp4 (391 f, 960x540, 30 fps) from the 30-fps preview frames. POPUP.md #11 IN, #12, #13.
-  t1 70  typed sheet fills the frame, letters hammer on, pull back to the typewriter
-  c2 28  the Writing shot carries on, on a Cognition monitor; one arc out and across to the next monitor, the Beat Lab run-up on it
+  t1 56  typed sheet fills the frame, letters hammer on, pull back to the typewriter
+  c2 42  the Writing shot carries on, on a Cognition monitor; one arc out and across to the next monitor, the Beat Lab run-up on it
   b3 28  that monitor's picture is now the frame: Beat Lab, push into the display board; the Go room is on it
   g1 42  the board's picture is now the frame: plumb drop on the Go board
-  e1 223 from the stone's black: the lit Go room behind the keyhole, receding; out to three islands; dusk, paper sky and the fold in single-frame steps (popup.mjs)
+  e1 223 from the stone's black: the lit Go room behind the keyhole, receding; out to three islands; dusk spreads outward from Home and the paper closes in from the frame edges as travelling waves, then the fold (popup.mjs)
 Film-only work done here, on the flat picture: the screens' contents (axis-aligned insets placed from the camera tables),
 the hairline captions (site text only), and Stanford/Korea laid over the Home pass."""
 import glob, json, math, os, subprocess, numpy as np
@@ -54,11 +54,12 @@ def caption(im, a, anchor, at, title, text, dark=False):
     out = im.convert("RGBA"); out.alpha_composite(lay); return out.convert("RGB")
 fade = lambda k, a, b: 1 if a <= k < b else 0  # captions are set at once, on and off
 
-def e1_frame(k):
-    im = arr(img("e1", k)); ink = 1 if 2 * k < 391 else 0  # the sky goes to paper in one frame, on beat 14 (e1.mjs F_INK)
+def e1_frame(k, var=""):
+    """var "L": dusk and ink arrive later, "E": ink earlier (e1.mjs); the waves below sweep between the states"""
+    im = arr(img("e1" + var, k)); ink = 1 if var == "L" else 0 if var == "E" else 1 if 2 * k < 391 else 0  # the sky goes to paper in one frame, on beat 14 (e1.mjs F_INK)
     if k < 133: return im
     for w in ("stanford", "korea"):
-        A, B = (f"{OUT}/e1_{w}{m}_960x540_30/f{k:06d}.png" for m in ("", "_m"))
+        A, B = (f"{OUT}/e1{var}_{w}{m}_960x540_30/f{k:06d}.png" for m in ("", "_m"))
         assert os.path.exists(A) and os.path.exists(B), A
         A, B = arr(Image.open(A).convert("RGB")), arr(Image.open(B).convert("RGB"))
         al = np.clip((np.abs(A - B).max(axis=2) - 5) / 8, 0, 1)
@@ -88,37 +89,54 @@ i = 0; cuts = []
 def put(im):
     global i
     (im if isinstance(im, Image.Image) else Image.fromarray(np.clip(im, 0, 255).round().astype(np.uint8))).save(f"{tmp}/{i:06d}.png"); i += 1
-for k in range(70):
+# Captions only where there is time to read them: a short one, at least a second, never across a join.
+for k in range(56):
     cam = T["t1"][2 * k]; S = cam["target"]
-    put(caption(img("t1", k), fade(k, 42, 70), project(cam, [S[0] + 0.75, S[1] + 0.1, S[2]]), (470, 40), "Essay folder", "Josh loves to write: poetry, songwriting and essays.", True))
+    put(caption(img("t1", k), fade(k, 22, 54), project(cam, [S[0] + 0.75, S[1] + 0.1, S[2]]), (470, 40), "Essay folder", "", True))
 cuts.append(i)  # the frame becomes a monitor: the Writing shot carries on, on the screen
-for k in range(28):
+for k in range(42):
     cam = T["c2"][2 * k]
-    im = inset(img("c2", k), screen("t1", 70 + k), cam, CS["c"], CS["w"], CS["h"])
-    im = inset(im, screen("b3", k), cam, CS2["c"], CS["w"], CS["h"])
-    put(caption(im, fade(k, 7, 21), project(cam, [-2.1, 3.25, 10.88]), (300, 60), "Chief of Staff, APAC", "Cognition makes Devin, the AI software engineer."))
+    im = inset(img("c2", k), screen("t1", 56 + k), cam, CS["c"], CS["w"], CS["h"])
+    put(inset(im, screen("b3", max(0, k - 14)), cam, CS2["c"], CS["w"], CS["h"]))
 cuts.append(i)  # the second monitor's picture becomes the frame: the Beat Lab run-up carries on
 for k in range(28):
-    cam = T["b3"][56 + 2 * k]
-    im = inset(img("b3", 28 + k), img("g1", 28 + k), cam, BS["c"], BS["w"], BS["h"])
-    put(caption(im, fade(k, 0, 14), project(cam, [1.1, 1.25, -2.0]), (150, 60), "Fairytale", "Josh debuted with the digital single “Fairytale” under Korean hip hop label Dejavu Group.", True))
+    put(inset(img("b3", 28 + k), img("g1", 28 + k), T["b3"][56 + 2 * k], BS["c"], BS["w"], BS["h"]))
 cuts.append(i)  # the board's picture becomes the frame: the Go drop carries on
 for k in range(56, 98):
-    put(caption(img("g1", k), fade(k, 63, 91), (585, 235), (640, 150), "Go", "Josh plays Go.", True))
+    put(caption(img("g1", k), fade(k, 58, 92), (585, 235), (640, 150), "Go", "Josh plays Go.", True))
 cuts.append(i)  # the black stone covers the lens; that black is the inside of the keyhole, the lit Go room behind it for 9 frames
+STONE = arr(img("g1", 97))[270, 480]  # the stone's black as it covers the lens
+yy, xx = np.mgrid[0:H, 0:W]
+def e1_cam(k):
+    u = 2 * k / 445; w = 0.012 * (560 / 0.012) ** (0.25 * u + 0.75 * (1 - (1 - u) ** 3)); K0, C = np.array([-10.4255, 1.586, -7.7245]), np.array([0, -14, -16.0])
+    tg = K0 + (C - K0) * w / 560; d = np.array([math.sin(0.58) * math.cos(0.73), math.sin(0.73), math.cos(0.58) * math.cos(0.73)])
+    return {"pos": tg + d * w / 1.121, "target": tg, "fov": 35}
+Rv, Bk = np.array([math.cos(0.58), 0, -math.sin(0.58)]), np.array([-math.sin(0.58), 0, -math.cos(0.58)])
+ISLES = [np.array([-6, 0, -18.0])] + [np.array([0, 0, -16.0]) + Rv * r + Bk * 50 for r in (-118, 118)]
+def reach(k, pts):
+    """distance of every pixel from the nearest of the islands, in ground metres (the lens looks down 42 degrees)"""
+    cam = e1_cam(k); m = 2 * np.linalg.norm(cam["pos"] - cam["target"]) * math.tan(math.radians(17.5)) / H
+    return np.min([np.hypot(xx - x, (yy - y) / math.sin(0.73)) * m for x, y in (project(cam, p) for p in pts)], axis=0)
 for k in range(223):
     im = e1_frame(k)
-    if k < 10:  # the room behind the keyhole, receding down the dark bore faster than the hole itself shrinks
+    if 182 <= k < 190:    # dusk spreads outward from Home, a ring further each frame; what it has passed is in dusk
+        far = reach(k, ISLES[:1]); im = np.where((far < far.max() * (k - 181) / 8)[..., None], im, e1_frame(k, "L"))
+    elif 190 <= k < 203:  # the paper closes in from the frame edges to the islands' shores; then the fold carries on inwards (e1.mjs)
+        far = reach(k, ISLES); edge = 75 + (far.max() - 75) * (1 - (k - 189) / 13)
+        im = np.where((far > edge)[..., None], im if k >= 196 else e1_frame(k, "E"), e1_frame(k, "L"))
+    if k < 19:  # the lens draws back off the stone: the stone shrinks onto its point, the lit room around it recedes down the keyhole's dark bore
         hole = np.abs(arr(img("e1_key", k)) - arr(img("e1", k))).max(axis=2) > 40
-        w = 900 * 0.79 ** k
-        if hole.any() and w >= 10:
-            ys, xs = np.nonzero(hole); cx, cy = xs.mean(), ys.mean(); h = w * 9 / 16
-            r = arr(ROOM.resize((max(1, round(w)), max(1, round(h))), Image.LANCZOS))
-            x0, y0 = round(cx - r.shape[1] / 2), round(cy - r.shape[0] / 2)
-            yy, xx = np.mgrid[0:H, 0:W]; rad = np.hypot((xx - cx) / (w / 2), (yy - cy) / (h / 2))
+        w = 2600 * 0.74 ** k; h = w * 9 / 16; q = 0.66 ** k
+        if hole.any():
+            ys, xs = np.nonzero(hole); cx, cy = xs.mean(), ys.mean()
+            x0, y0 = cx - w / 2, cy - h / 2; sc = ROOM.width / w
+            lay = arr(ROOM.transform((W, H), Image.AFFINE, (sc, 0, -x0 * sc, 0, sc, -y0 * sc), Image.BICUBIC))
+            rad = np.hypot((xx - cx) / (w / 2), (yy - cy) / (h / 2))
             a = np.clip((1 - rad) / 0.45, 0, 1); a = a * a * (3 - 2 * a) * hole  # lit middle falling off into the dark of the bore
-            lay = np.zeros((H, W, 3)); ya, yb, xa, xb = max(0, y0), min(H, y0 + r.shape[0]), max(0, x0), min(W, x0 + r.shape[1])
-            lay[ya:yb, xa:xb] = r[ya - y0:yb - y0, xa - x0:xb - x0]
+            bx, by = cx, cy  # the centre point of the board in the room picture
+            sx, sy, R = bx + (480 - bx) * q, by + (270 - by) * q, max(760 * q, 0.017 * w)
+            st = np.clip(R - np.hypot(xx - sx, (yy - sy) / (0.4 + 0.6 * q)) + 0.5, 0, 1)
+            lay = lay * (1 - st[..., None]) + STONE * st[..., None]
             im = im * (1 - a[..., None]) + lay * a[..., None]
     put(im)
 assert i == 391, i

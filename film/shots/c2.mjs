@@ -1,12 +1,12 @@
-// c2 (56 f, 2 beats): #12, screen to screen. Cognition office (Korea), lens fixed square to the monitor wall, level.
-// Starts where the right-hand Devin monitor (2.39 x 0.99 m) fills the frame top to bottom, at rest; one arc out to about 3.5 m and across to the left-hand monitor, ending (table frame 54) where
+// c2 (84 f, 3 beats): #12, screen to screen. Cognition office (Korea), lens fixed square to the monitor wall, level.
+// Starts where the right-hand Devin monitor (2.39 x 0.99 m) fills the frame top to bottom, at rest; one arc out to about 3.5 m and across to the left-hand monitor, ending (table frame 82) where
 // that one fills the frame, at rest again. The assembly lays the Writing shot on the first
 // screen and the Beat Lab run-up on the second (see _v5.py).
 import { enter, hideAvatar, linted, tableFrame } from "./_reveal.mjs";
 export const SCREEN = { c: [-0.05, 2.38, 10.88], w: 2.39, h: 0.99 }, SCREEN2 = { c: [-4.15, 2.38, 10.88], w: 2.39, h: 0.99 };
-const N = 56, D0 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const N = 84, D0 = SCREEN.h / 2 / Math.tan((50 * Math.PI) / 360), ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
 export const TABLE = linted("c2", Array.from({ length: N + 11 }, (_, f) => {
-  const s = Math.min(1, f / 54), g = 1.2 * 16 * s * s * (1 - s) * (1 - s); // at rest on each screen, so the picture on it carries the move across the join
+  const s = Math.min(1, f / 82), g = 1.2 * 16 * s * s * (1 - s) * (1 - s); // at rest on each screen, so the picture on it carries the move across the join
   const p = [SCREEN.c[0] + (SCREEN2.c[0] - SCREEN.c[0]) * ss(s), SCREEN.c[1], SCREEN.c[2] + D0 * Math.exp(g)];
   return { pos: p, target: [p[0], p[1], p[2] - 8], fov: 50, roll: 0 };
 }));
