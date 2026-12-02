@@ -34,6 +34,16 @@ export default {
     const p = s.rig.position, T = 112 / 60, c = t / T; // constant close, no ease (Riders Republic 0:13.3)
     __fx.reg([p.x, p.y + 0.08, p.z], 0.82, [-1, 0, 1]);
     __fix.look([p.x, p.y + 0.45, p.z], [1.5, 0.35, 1.4], 45);
+    if (!s.wheel) {
+      const V = p.constructor, c = __film.cam?.pos ?? [0, 0, 0], ws = [];
+      s.rig.children[0].traverse((o) => { if (o.isMesh && o.geometry.type === "CylinderGeometry") ws.push(o); });
+      const w = (o) => o.getWorldPosition(new V());
+      s.wheel = ws.sort((x, y) => (w(x).x * 2.3 + w(x).z * 2.1) - (w(y).x * 2.3 + w(y).z * 2.1)).pop(); // nearest the lens along the view axis
+      s.wr = (s.wheel.geometry.parameters.radiusTop || 0.03) * s.wheel.getWorldScale(new V()).x; s.V = V;
+      console.log("[film] s5 wheels " + ws.length + " r " + s.wr.toFixed(3));
+    }
+    const o = () => ({ p: s.wheel.getWorldPosition(new s.V()).toArray(), r: s.wr });
+    __fx.join(o, o, t, T - 1 / fps);
     __fx.set(__fx.axis([p.x, 0.92 + 1.75 * (t / T), p.z], __fx.norm([-2.3, 0.2, -2.1]), 3.3 - 2.75 * c, 58));
   },
 };

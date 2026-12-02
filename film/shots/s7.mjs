@@ -37,10 +37,34 @@ export default {
     // The game sizes the ball and its trail by distance from its own camera so they never vanish; measure from ours.
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
-    window.__s7 = { q, ball, B, trail };
+    const { meterValue } = await import("/src/game/core/golf/shot.ts");
+    // Dusk, like the other sports: the course's golden-hour clock is held on every frame (the app resets it to
+    // afternoon when the round starts).
+    const { daylightClock } = await import("/src/game/core/timeOfDay.ts");
+    // The course keeps its own blue sky dome and day lights whatever the clock says, so the dusk is also set on the
+    // scene itself (film-only): dome and clouds tinted, sun low-orange and dimmer, fill dimmer and cooler.
+    const C = ball.material.color.constructor, dusk = [];
+    __qa.scene.traverse((o) => {
+      if (o.isLight) dusk.push(() => { o.userData.i0 ??= o.intensity; o.intensity = o.userData.i0 * (o.isDirectionalLight ? 0.75 : 0.5); o.color.set(o.isDirectionalLight ? "#ff9d6e" : "#b79ad0"); if (o.groundColor) o.groundColor.set("#4a3a4a"); });
+      else if (o.isMesh && o.material?.isMeshBasicMaterial && o.material.vertexColors && o.material.fog === false && o.renderOrder === -1) { o.material.color = new C("#e88f8a"); }
+    });
+    console.log("[film] s7 dusk lights " + dusk.length);
+    __fix.pre(() => { daylightClock.heldBy = "golf"; daylightClock.hour = 17.6; for (const f of dusk) f(); if (__qa.scene.fog) __qa.scene.fog.color.set("#d9a08f"); });
+    // Film-only: dimples on the ball (a dot bump map), so it reads as a golf ball when it fills the lens.
+    { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#777";
+      for (let j = 0; j < 12; j++) for (let i = 0; i < 24; i++) { x.beginPath(); x.arc(i * 10.67 + (j % 2) * 5.3 + 4, j * 10.67 + 5, 3.4, 0, 7); x.fill(); }
+      const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js")); const tex = new T3.CanvasTexture(c);
+      tex.colorSpace = T3.SRGBColorSpace; ball.geometry.computeBoundingSphere();
+      const W = Math.abs(ball.geometry.boundingSphere.radius * 1.3 * ball.getWorldScale(new T3.Vector3()).x);
+      // Drawn in the scene at the ball's place, over the game's own ball (which becomes a 6-sided blob in flight).
+      const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#f0e2dc", fog: false, depthTest: false }));
+      skin.renderOrder = 999; skin.frustumCulled = false; __qa.scene.add(skin);
+      __fix.pre(() => { ball.getWorldPosition(skin.position); if (window.__s7?.hide) ball.visible = false; skin.visible = ball.visible; skin.rotation.x -= 0.2; });
+      window.__s7R = W; }
+    window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
-  frame: (t, f) => {
+  frame: (t, f, fps) => {
     const s = __s7, T = 112 / 60, B = s.B;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     const ph = s.q.state().phase, p = [B.x, B.y, B.z];
@@ -54,6 +78,15 @@ export default {
     const pos = __fx.add(__fx.soft("s7p", p, t, 0.04), __fx.mix([0.7, 0.45, 2.7], [0.06, 0.12, 0.5], k));
     __fx.reg(p, 0.045, [-1.2, 0, -8.7]);
     __fix.look(s.tee, [0.3, 0.5, 1.7], 42);
+    // The club head reaches the ball two frames before the game launches it. The teed ball is not drawn on those
+    // frames after the first contact frame, so it is gone from the tee once it has been hit.
+    const m = s.G.getState().meter, done = ph === "address" && m.phase === "down" && s.meterValue(m, performance.now()) <= 0.045;
+    s.hide = done; // applied just before the draw: the game re-shows its ball every frame
+
+    const br = __s7R, bp = s.ball.getWorldPosition(new s.V()).toArray();
+    if (f < 16) console.log("[film] s7m " + f + " " + ph + " " + m.phase + " " + s.meterValue(m, performance.now()).toFixed(3) + " vis " + s.ball.visible);
+    const o = () => ({ p: s.ball.getWorldPosition(new s.V()).toArray(), r: br });
+    __fx.join(o, o, t, T - 1 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

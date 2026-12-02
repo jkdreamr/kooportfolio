@@ -17,6 +17,7 @@ export async function enterScene(page, { world = "stanford", scene, gameId, hour
   // FILM_MODE=lock: the same take through the object-lock rig (launch-films device 2). FILM_MODE=hits: the long
   // court-level take that the bounce cuts are selected from (device 15). film/shots/sports_cut.mjs lists the ranges.
   await page.evaluate((v) => { window.__mode = v; }, process.env.FILM_MODE ?? "");
+  await page.evaluate((v) => { window.__frames = v; }, +process.env.FILM_FRAMES || 0);
 }
 
 // Page-side camera helpers for the v2 sports shots (steady rule: fixed view axis, the camera travels with the action on one line or arc, no roll, no whip).
@@ -85,12 +86,38 @@ export function installFx() {
       const pos = sub(p, off);
       return { pos, target: add(pos, mul(H, 10)), fov, near: Math.min(0.05, d / 4) };
     },
+    // Round-object joins (film/RINGS.md): a = the round thing the shot opens on, b = the one it ends on; each is
+    // { p, r } or a function returning it. On the first frame a, and on the last frame (t = end) b, sits at the frame
+    // centre spanning FRAC of the frame height. Applied just before the draw, after the world and the contact fixes
+    // have moved everything, so the disc is centred on what is drawn. Only the camera's position moves, along and
+    // across the shot's one fixed view direction; its distance to the object closes or opens at a constant zoom rate
+    // (geometric), with no ease after or before a join.
+    join(a, b, t, end, ta = 0.4, tb = 0.45) {
+      st.join = { a, b, t, end, ta, tb };
+      if (st.jh) return; st.jh = 1;
+      __fix.pre(() => {
+        const j = st.join, cam = st.base, c = __qa.camera; if (!j || !cam || window.__mode === "lock" || (window.__cuOn && __fix.cu)) return;
+        const D = norm(sub(cam.target, cam.pos)), k = __fx.FRAC * Math.tan((cam.fov * Math.PI) / 360);
+        let pos = cam.pos, near = cam.near ?? 0.05;
+        const pull = (o, w) => {
+          if (!o || w <= 0) return; if (typeof o === "function") o = o();
+          const d = o.r / k, at = sub(o.p, mul(D, d)), L = len(sub(o.p, pos));
+          pos = mix(pos, at, L > d * 1.05 ? (L - d ** w * L ** (1 - w)) / (L - d) : w); near = Math.min(near, Math.max(0.004, (len(sub(o.p, pos)) - o.r) / 3));
+        };
+        pull(j.a, Math.max(0, 1 - j.t / j.ta));
+        pull(j.b, Math.min(1, Math.max(0, (j.t - (j.end - j.tb)) / j.tb)));
+        __film.cam = { ...cam, pos, target: add(pos, mul(D, 10)), near, roll: 0 }; // the harness applies it in the draw that follows
+        console.log("[film] cam " + JSON.stringify([pos, add(pos, mul(D, 10))].map((v) => v.map((x) => +x.toFixed(4)))));
+      });
+    },
+    FRAC: 0.7,
     set(cam) {
+      st.base = cam;
       if (window.__mode === "lock" && st.reg) cam = __fx.lockCam(st.reg);
       // Close-up QA pass (FILM_CU=1): same take, the lens parked on the contact point. Not the film's camera.
       if (window.__cuOn && __fix.cu) cam = { ...__fix.cu, near: 0.05 };
       __film.cam = { ...cam, roll: 0 };
-      console.log("[film] cam " + JSON.stringify([cam.pos, cam.target].map((v) => v.map((x) => +x.toFixed(4)))));
+      if (!st.join) console.log("[film] cam " + JSON.stringify([cam.pos, cam.target].map((v) => v.map((x) => +x.toFixed(4)))));
     },
     // The one rig for subject shots: the camera sits on a fixed view axis `d` behind the subject, `dist` back. The view
     // never turns, so the subject holds one place in frame and only grows as dist closes.

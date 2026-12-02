@@ -32,16 +32,18 @@ export default {
     await __fix.noSlowMo();
     console.log("[film] s3 ready", JSON.stringify(R.race.boats.map((b) => [+b.s.toFixed(1), +b.d.toFixed(1)])), n);
   },
-  frame: (t, f) => {
+  frame: (t, f, fps) => {
     if (!__s3.warm) { __s3.warm = 1; __film.run(1, 0.01); }
     // GTA VI 0:19.2: a constant lateral track, already moving on frame 1 and still moving on the last. No ease.
     // Back straight runs toward -x at z = -107. The camera skims the water beside the shell on a fixed view axis across
     // it, so the crew travels left to right; relative to the boat it slides on one straight line from the stern pair
     // up to the bow, closing until a rower fills the lens.
-    const [bx, bz] = __s3.at(__s3.lead), T = 111 / 60, e = t / T, D = __fx.norm([-1.6, 0.3, 2.7]);
+    const [bx, bz] = __s3.at(__s3.lead), T = (+__frames || 111) / 60, e = t / T, D = __fx.norm([-1.6, 0.3, 2.7]);
     const pos = [bx + 5.5 - 6.8 * e, 0.45, bz - 2.7 + 1.5 * e];
     __fx.reg(__fix.blade(bx, bz - 3), 0.9, [-1, 0, 0]);
     __fix.look([bx, 0.3, bz], [2.2, 4.6, -5.4], 58);
+    // Ends on the oar blade nearest the lens axis (round-object join into the skate wheel).
+    __fx.join(null, () => ({ p: __fix.blade(pos[0] + D[0] * 3, pos[2] + D[2] * 3), r: 0.42 }), t, T - 1 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 52, near: 0.1 });
     console.log("[film] s3blade " + JSON.stringify(__fix.rowLog()));
   },

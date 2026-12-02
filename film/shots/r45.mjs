@@ -45,6 +45,7 @@ export default {
   frame: (t, f) => {
     const S = __r45, RIM = [0, 3.05, -5], TR = 2.27, A = 3.2, VR = 8.48, PR = 85 / 2.27, b = S.fix.ball;
     S.t = t;
+    if (!S.br) { S.br = 0.19; b.traverse((m) => { if (m.geometry?.type === "SphereGeometry") S.br = Math.max(S.br, m.geometry.parameters.radius * m.getWorldScale(new b.position.constructor()).x); }); console.log("[film] r45 ball r " + S.br); }
     if (b.position.y > 3.2) S.up = 1;
     if (S.up && b.position.y < 0.45) S.gone = 1; // the ball has dropped into the hole ahead of us
     let pos, pitch;
@@ -59,9 +60,14 @@ export default {
     }
     // The ball drops into the hole ahead of us: it is gone once we are on it.
     b.visible = !S.gone;
-    if (t > TR - 0.3) { const g = S.B.court; g.p.x = 13; g.r.x = -13; }
+    // From the first frame both players' routes go round the cup instead of across it: neither may come within KEEP of
+    // the point under the hoop, so nobody enters (or is removed from) the frame as we look straight down.
+    { const g = S.B.court, KEEP = 3.1; for (const m of [g.p, g.r]) { const dx = m.x, dz = m.z + 5, d = Math.hypot(dx, dz); if (d < KEEP) { const k = KEEP / Math.max(d, 1e-3); m.x = dx * k; m.z = -5 + dz * k; } } }
     const p = Math.max(pitch, -89.9 * (Math.PI / 180));
     const D = [-S.back[0] * Math.cos(p), Math.sin(p), -S.back[2] * Math.cos(p)];
+    // Opens on the basketball in the shooter's hands (round-object join out of the golf ball), then pulls back off it
+    // so the shooter is in frame for the release.
+    __fx.join(() => ({ p: b.getWorldPosition(new b.position.constructor()).toArray(), r: S.br }), null, t, 9, 0.5);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.02 });
     if (f % 6 === 0) console.log("[film] r45 " + f + " " + JSON.stringify(pos.map((v) => +v.toFixed(2))) + " pitch " + ((pitch * 180) / Math.PI).toFixed(1) + " ball " + JSON.stringify(b.position.toArray().map((v) => +v.toFixed(2))) + " " + S.B.court.ball.phase);
   },

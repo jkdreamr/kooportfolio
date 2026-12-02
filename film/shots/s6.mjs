@@ -55,8 +55,8 @@ export default {
     if (__mode !== "hits") __film.run(34, 1000 / 60);
     console.log("[film] s6 ready", S.useVs.getState().phase, n, shuttle[1].toFixed(2), shuttle[0].position.toArray().map((v) => +v.toFixed(1)), JSON.stringify(V.qa.state()).slice(0, 160));
   },
-  frame: (t, f) => {
-    const S = __s6, T = 56 / 60;
+  frame: (t, f, fps) => {
+    const S = __s6, T = (+__frames || 56) / 60;
     S.t = t + 1; // the fix's clock: the frame about to be simulated and drawn
     if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
     const s = S.V.qa.state(), k = s.phase + s.lastHit + s.score, p = S.shuttle.position.toArray();
@@ -83,6 +83,10 @@ export default {
       const tr = __fx.track("s6", pos, S.tl ?? t); S.out ??= { t: tr.t, p: tr.p, v: tr.v };
       pos = __fx.add(S.out.p, __fx.mul(S.out.v, t - S.out.t));
     } else { __fx.track("s6", pos, t); S.tl = t; }
+    if (!S.sr) { S.sr = 0.05; S.shuttle.traverse((m) => { if (m.geometry?.type === "SphereGeometry") S.sr = m.geometry.parameters.radius * m.getWorldScale(new m.position.constructor()).x; }); console.log("[film] s6 cork r " + S.sr); }
+    const o = () => ({ p: S.shuttle.position.toArray(), r: S.sr });
+    // Opens on the whole shuttle seen from behind as it leaves the strings (the feather skirt is the ring), ends on its cork head-on.
+    __fx.join(() => ({ p: S.shuttle.position.toArray(), r: S.sr * 2.6 }), o, t, T - 1 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

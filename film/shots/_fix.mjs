@@ -32,9 +32,17 @@ export function installFix() {
     // off smoothly just far enough to clear the spinning board and comes back down onto it as the spin completes.
     skate(rig) {
       const board = rig.children[0], body = rig.children[1];
+      // Half the deck's width: the widest box in the board, its shorter horizontal side.
+      let hw = 0.1;
+      board.traverse((o) => { const g = o.geometry?.parameters; if (g?.width && g?.depth && g.width * g.depth > 0.05) hw = Math.min(g.width, g.depth) / 2; });
+      console.log("[film] skate deck half-width " + hw.toFixed(3));
       __fix.pre(() => {
-        const flip = Math.abs(board.rotation.z) / (Math.PI * 2);
-        if (body.position.y > 0.3) body.position.y = 0.4555 + (flip > 0 && flip < 1 ? 0.12 * Math.sin(Math.PI * flip) : 0);
+        // The game turns the board about an axis at ground level, so mid-flip the deck swings 0.4 m below the shoes.
+        // Film-only: the board turns about its own deck (H above the ground) instead, and the shoes ride whatever is
+        // uppermost: the turning deck's edge (hw * |sin|), and the trucks when it is upside down.
+        const th = board.rotation.z, H = 0.2;
+        board.position.x = H * Math.sin(th); board.position.y = H * (1 - Math.cos(th));
+        if (body.position.y > 0.3) body.position.y = 0.4555 + hw * Math.abs(Math.sin(th)) + 0.06 * (1 - Math.cos(th));
       });
     },
     // Basketball: in the gather the game floats the ball in front of the shooter's face while both hands are raised
