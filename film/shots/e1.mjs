@@ -1,6 +1,6 @@
 // e1 (418 f, 15 beats): out of the real keyhole of the Home kitchen door to all three islands. ONE straight line and
 // ONE fixed lens direction (33 deg off the door's normal, 42 deg down): the camera backs away along a fixed ray, the
-// view width growing at one constant rate (0.06 m to 640 m); nothing pans, tilts or rolls. For the first 10 preview
+// view width growing at one constant rate (0.06 m to 520 m); nothing pans, tilts or rolls. For the first 10 preview
 // frames the keyhole shows the lit Go room (a still of the real room, film-only); then plate, knob, door, house,
 // village, Home island, and at the end Stanford (screen left) and Korea (screen right).
 // The engine draws one island per world, so the other two are separate passes of this same camera, shifted by OFF:
@@ -9,10 +9,10 @@
 import { readFileSync } from "node:fs";
 import { enter, hideAvatarNear, linted } from "./_reveal.mjs";
 const WORLD = process.env.FILM_WORLD || "home", MATTE = !!process.env.FILM_MATTE;
-const N = 418, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.06, W1 = 640, AZ = 0.58, EL = 0.73;
+const N = 418, K0 = [-10.4255, 1.586, -7.7245], C = [0, -14, -16], W0 = 0.06, W1 = 520, AZ = 0.58, EL = 0.73;
 const R = [Math.cos(AZ), 0, -Math.sin(AZ)], BK = [-Math.sin(AZ), 0, -Math.cos(AZ)];   // screen right, and away from the lens
 const place = (r, b, c) => [C[0] + R[0] * r + BK[0] * b - c[0], 0, C[2] + R[2] * r + BK[2] * b - c[1]];
-const OFF = { home: [0, 0, 0], stanford: place(-215, 70, [14, 36]), korea: place(215, 70, [7, 16]) }[WORLD];
+const OFF = { home: [0, 0, 0], stanford: place(-165, 50, [14, 36]), korea: place(165, 50, [7, 16]) }[WORLD];
 const mix = (p, q, u) => p.map((v, i) => v + (q[i] - v) * u);
 const dir = [Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL)];
 const TABLE = linted("e1", Array.from({ length: N + 11 }, (_, f) => {
@@ -29,10 +29,11 @@ export default {
     await home(page);
     await page.evaluate(async (d) => { const im = new Image(); im.src = d; await im.decode(); window.__goImg = im; }, IMG);
   },
-  pageSetup: MATTE ? new Function(`return (${hideAvatarNear.toString()})().then(() => __film.hooks.push(() => { const h = __qa.scene.getObjectByName("hub-root"); if (h) h.visible = false; }))`) : hideAvatarNear,
+  pageSetup: MATTE || WORLD !== "home" ? new Function(`const MATTE_ON = ${MATTE}; return (${hideAvatarNear.toString()})().then(() => __film.hooks.push(() => { const h = __qa.scene.getObjectByName("hub-root"); if (h && MATTE_ON) h.visible = false; const fg = __qa.scene.fog; if (fg) { fg.near = 1e6; fg.far = 2e6; } }))`) : hideAvatarNear,
   frame: function (t) {
     const f = Math.round(t * 60), c = window.__table[f], K0 = [-10.4255, 1.586, -7.7245];
-    if (!window.__knobFix) { __film.hour(c.hour); __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 }; return; }
+    if (!window.__knobFix) { const fg = __qa.scene.fog; if (fg) { fg.near = 1e6; fg.far = 2e6; } // the other islands sit in the same clear air as Home
+      __film.hour(c.hour); __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 }; return; }
     if (!window.__bore) {
       const [knob, , , , hole, slot] = window.__knobFix, V = __qa.camera.position.constructor, v = new V();
       const black = hole.material.clone();
