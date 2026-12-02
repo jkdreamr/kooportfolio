@@ -1,10 +1,21 @@
-// h6: the site's own journey chase camera drops in behind the red carriage roofs as the train runs along the
-// north rim, and the journey's sea-fog veil closes to bright haze (ride progress stays below the 0.50 world swap).
+// h6: chase the real train from behind and above its last carriage as it runs along the rim into the bright
+// sea haze of the journey (progress 0.23 -> 0.485, held there inside the haze, always before the world swap at 0.50); ends on plain haze.
 import { homeShot } from "./_home.mjs";
 const frames = 223;
 export default homeShot({
   id: "h6", frames, hours: [7.7, 8.0],
-  // Hold the ride at the start progress for 4 s so the site's damped chase camera has settled before frame 0.
-  extraSetup: "await home.ride(0.205); window.__film.cam = null; home.skip = true; for (let i = 0; i < 120; i++) { window.__qa.journey.seek = 0.205; window.__film.step(1000 / 30); } home.skip = false; window.__film.run(2, 0.001)",
-  extraFrame: "window.__film.cam = null; window.__qa.journey.seek = Math.min(0.485, 0.205 + t / 14);",
+  extraSetup: "await home.ride(0.23)",
+  extraFrame: `
+    const u = home.smooth(Math.min(1, t / ${frames / 60}));
+    home.seek(0.23 + t / 14);
+    const c = home.cars(), E = c[0], L = c[c.length - 1];
+    let dx = E[0] - L[0], dz = E[2] - L[2];
+    const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+    const side = 4.6 - 2 * u, up = 3.8 + 1.8 * u, back = 6 + 4 * u;
+    window.__film.cam = {
+      pos: [L[0] - dx * back + dz * side, L[1] + up, L[2] - dz * back - dx * side],
+      target: [E[0] + dx * 2, E[1] + 0.8, E[2] + dz * 2],
+      fov: 46,
+    };
+  `,
 });

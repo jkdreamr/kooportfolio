@@ -1,9 +1,13 @@
-// h4: the Town Hall tower and its gardens, a quarter orbit from the south-east round to the south-west.
+// h4: the Town Hall tower from across the north rim, rising in a slow arc as the village opens up behind it.
 import { homeShot, secs } from "./_home.mjs";
 const frames = 223, T = secs(frames);
-const C = [-4, 6.5, -39], keys = [];
-for (let i = 0; i <= 6; i++) {
-  const u = i / 6, a = ((62 - 90 * u) * Math.PI) / 180, r = 27 - 3 * u;
-  keys.push({ t: T * u, pos: [C[0] + r * Math.sin(a), 5 + 3 * u, C[2] + r * Math.cos(a)], target: C, fov: 38 });
-}
-export default homeShot({ id: "h4", frames, hours: [6.7, 7.2], path: { rest: false, keys } });
+const C = [-4, 6.5, -39];
+// Stay 23+ units from the keep: closer than about 18 the site cuts the roof away.
+export default homeShot({
+  id: "h4", frames, hours: [6.7, 7.2],
+  path: { rest: false, keys: [
+    { t: 0, pos: [-13, 6, -61], target: C, fov: 38 },
+    { t: T / 2, pos: [-4, 7.6, -62], target: C, fov: 38 },
+    { t: T, pos: [4, 9.5, -61.5], target: C, fov: 38 },
+  ] },
+});
