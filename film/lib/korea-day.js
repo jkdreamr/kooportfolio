@@ -159,3 +159,19 @@ window.__kd.lantern = async (pos, R = 1.1) => {
   const tassel = new T.Mesh(new T.CylinderGeometry(0.05, 0.02, 0.7, 8), kdFlat(T, "#C4221A")); tassel.position.y = -R * 0.9 - 0.4; g.add(tassel);
   g.position.set(...pos); g.name = "kd-lantern"; window.__qa.scene.add(g);
 };
+
+// Film-only dark cover (a deck's shadow): an axis-aligned block, flat and fog-free. Returns a setter for its opacity.
+window.__kd.cover = async ([x, y, z], color = "#05070b") => {
+  const T = await window.__kd.three(), m = kdFlat(T, color, { side: T.DoubleSide, transparent: true, opacity: 0 });
+  const b = new T.Mesh(new T.BoxGeometry(x[1] - x[0], y[1] - y[0], z[1] - z[0]), m); b.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2); b.renderOrder = 50; b.name = "kd-cover"; window.__qa.scene.add(b);
+  window.__kd.coverSet = (o) => { m.opacity = o; b.visible = o > 0.001; };
+  window.__kd.coverSet(0);
+};
+// Film-only dark passage the lens starts inside and leaves through its open end (the far side of that deck): a box of
+// half-size [w, h] and length L along pos -> target, open at the front, whose front edge is `lead` ahead of pos.
+window.__kd.passage = async (pos, target, { w = 0.9, h = 0.5, L = 6, lead = 2.7, color = "#05070b" } = {}) => {
+  const T = await window.__kd.three(), dark = kdFlat(T, color, { side: T.DoubleSide }), none = kdFlat(T, color, { visible: false });
+  const b = new T.Mesh(new T.BoxGeometry(2 * w, 2 * h, L), [dark, dark, dark, dark, none, dark]);
+  const d = new T.Vector3(target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]).normalize();
+  b.position.set(pos[0] + d.x * (lead - L / 2), pos[1] + d.y * (lead - L / 2), pos[2] + d.z * (lead - L / 2)); b.lookAt(pos[0] + d.x * 50, pos[1] + d.y * 50, pos[2] + d.z * 50); b.name = "kd-passage"; window.__qa.scene.add(b);
+};
