@@ -47,9 +47,14 @@ const popSrc = `{ const F = Math.max(0, Math.round(t * 60)), RR = ${JSON.stringi
   if (!k.state.title) { k.state.title = true; window.__letters.add(P.title); }
   if (F >= P.off) window.__popup.off(); else window.__popup.set({ centre: P.centre, radius: RR[Math.min(RR.length - 1, F)], soft: P.soft, ground: P.ground });
   window.__letters.pop(P.title.id, (t * 60 - P.from) / ${BEAT / 4}); }`;
+// The river and its bed (everything wholly below the flight line) stay the real world: never paper.
+const KEEP = `(() => { const V = new __qa.scene.position.constructor(); __qa.scene.updateMatrixWorld(true);
+  __qa.scene.traverse((o) => { const g = o.isMesh && o.geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox; let top = -1e9;
+    for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) top = Math.max(top, V.set(x, y, z).applyMatrix4(o.matrixWorld).y);
+    if (top < -1.6) o.userData.noPop = true; }); })()`;
 const boot = (code) => "(async () => " + code + ")()";
 
 const shot = koreaFlight({ id: "j6", frames: FRAMES, table, tick: new Function("t", "f", "fps", "k", moonSrc + popSrc),
-  prep: async (page) => { await page.evaluate(boot(POPUP)); await page.evaluate(boot(LETTERS)); } });
+  prep: async (page) => { await page.evaluate(KEEP); await page.evaluate(boot(POPUP)); await page.evaluate(boot(LETTERS)); } });
 shot.preroll = Number(process.env.KN_PRE ?? 1000); // a resumed render replays the whole shot
 export default shot;
