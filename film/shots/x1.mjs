@@ -1,7 +1,7 @@
 // x1: transition #10 (film/POPUP.md), Korea day to night as a time-lapse on one street run. Main street, a straight
 // line due east (+x) at constant speed, lens level and along the line. The sun drops over the first bar (the site's
 // own daylight clock, 16:00 to 21:30), and the district's signs switch on in groups, one group per sixteenth note,
-// each before the camera reaches it; the last frames are the neon street at night.
+// each before the camera reaches it; the hour moves in sixteenth-note steps (16 steps), never as a fade; the last frames are the neon street at night.
 // Film-only, at capture time: the clock is driven per frame, and each sign's own light values (the aLight vertex
 // attribute of the site's sign material) are held dark until its sixteenth.
 // [Ratchet & Clank 0:56-1:36]
@@ -16,7 +16,7 @@ const shot = koreaFlight({
   points: [[X0, RUN.height, Z], [X0 + RUN.speed * T, RUN.height, Z]],
   flight: { fov: RUN.fov, posSmooth: 0, dirSmooth: 0 },
   tick: new Function("t", "f", "fps", "k", `const L = ${JSON.stringify(LAPSE)}, F = Math.max(0, t * 60), st = k.state;
-    const u = Math.min(1, F / L.bar), h = L.h0 + (L.h1 - L.h0) * u; k.hour = h; __film.hour(h);
+    const u = Math.min(1, Math.floor(F / L.step + 1e-6) * L.step / L.bar), h = L.h0 + (L.h1 - L.h0) * u; k.hour = h; __film.hour(h);
     if (!st.signs) { st.signs = []; const V = new __qa.scene.position.constructor();
       __qa.scene.traverse((o) => { const g = o.geometry, a = g && g.attributes.aLight; if (!o.isMesh || !a) return; o.updateWorldMatrix(true, false);
         const P = g.attributes.position, n = P.count, par = Array.from({ length: n }, (_, i) => i), find = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };

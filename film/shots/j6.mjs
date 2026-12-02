@@ -37,7 +37,7 @@ table.endSpeed = J6_SPEED + acc * (T - t1);
 
 // Beats in table frames: the sequence cuts to this shot 3 frames in, on a bar line (sequence frame 223).
 const BEAT = 27.905, B0 = 6, beat = (n) => B0 + BEAT * n, EASE = 10;
-export const POP = { centre: [20.4, 39.8], ground: Number(process.env.J6_GROUND ?? 0), soft: 5,
+export const POP = { centre: [20.4, 39.8], ground: Number(process.env.J6_GROUND ?? 0), soft: 0.4,
   steps: [[0, 50], [beat(5), 60], [beat(6), 70], [beat(7), 80], [beat(9), 100], [beat(10), 400]], off: beat(10) + EASE,
   title: { id: "seoul", text: "SEOUL", at: [Number(process.env.J6_TX ?? -30.3), Number(process.env.J6_TY ?? 0), Number(process.env.J6_TZ ?? -26)], heading: Math.atan2(-ray[0], -ray[2]), height: Number(process.env.J6_TH ?? 14) }, from: beat(8) };
 const easeOut = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
