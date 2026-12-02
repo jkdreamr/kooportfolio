@@ -1,18 +1,15 @@
-// k1: night, the Kappa Sigma house from the lawn across the street; the camera closes on the front door,
-// rising over the STANFORD sign, surging on every kick and still accelerating at the cut (bar 29 is the first frame of k2).
-import { beatTable, frameFn, setupFn, stanfordNight } from "./lib/ksig.mjs";
+// k1 (treatment v2; reference: "Right Up Our Alley" 0.0-7.0, night street to the front door): race just over head height (villagers walk this street; lower clips through them)
+// west along the street past the lit houses, a banked right turn at the Kappa Sigma house, up the steps and
+// into the front door until the door fills the frame. k2 starts inside on the next kick (hidden join on the door).
+import { flyTable, frameFn, setupFn, stanfordNight } from "./lib/ksig.mjs";
 const frames = 224;
-const cam = beatTable({
+const cam = flyTable({
   frames,
   keys: [
-    { u: 0, pos: [27, 1.1, 37], target: [17, 4.6, 15], fov: 38 },
-    { u: 0.4, pos: [22.3, 1.9, 30.5], target: [17, 4.0, 15], fov: 38 },
-    { u: 0.7, pos: [19.0, 2.7, 25.8], target: [17, 3.0, 15], fov: 38 },
-    { u: 0.88, pos: [17.6, 2.6, 23], target: [17, 2.5, 15], fov: 38 },
-    { u: 1, pos: [17.1, 2.45, 20.9], target: [17, 2.2, 15], fov: 38 },
+    [44, 2.5, 21.8], [38.5, 2.5, 21.6], [33, 2.5, 21.4], [27.6, 2.5, 21.7], [22.6, 2.5, 22.4],
+    [18.9, 2.45, 22.9], [17.2, 2.3, 21.6], [17, 2.1, 20.2], [17, 2.0, 19.15], [17, 2.0, 18.9],
   ],
-  base: (x) => (x < 0.55 ? 0.75 : 0.75 + 1.5 * ((x - 0.55) / 0.45) ** 2),
-  kick: 1.1,
+  aim: { from: 140, to: 185, at: [17, 2.0, 17.5] },
 });
 export default {
   id: "k1",

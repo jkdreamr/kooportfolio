@@ -1,21 +1,16 @@
-// k2: inside the house. One low flight on the kick from the front arch, over the pong table and its cups,
-// over the half wall, past the card table and sofas, arriving on the house banner and the fire.
-// The room's own props move on the beat: the wall switch drives the lamps, the balls bounce.
-import { beatTable, frameFn, setupFn, stanfordNight } from "./lib/ksig.mjs";
+// k2 (treatment v2; reference: "Right Up Our Alley" 7.0-25.0, low over the tables, through thresholds):
+// one fast first-person pass. In through the front arch, right through the PONG ROOM doorway, across the pong
+// table and its cups, over the half wall, across the card table, then a banked right turn down the common room
+// toward the house banner, still moving at the out point (the split-flap pass is composited over the last half bar).
+// A key per kick, so every kick is a turn. The room's own props move on the beat.
+import { flyTable, frameFn, setupFn, stanfordNight } from "./lib/ksig.mjs";
 const frames = 223;
-const cam = beatTable({
+const cam = flyTable({
   frames,
-  near: 0.1,
   keys: [
-    { u: 0, pos: [1.8, 3.6, 16.6], target: [6.0, 0.9, 7.5], fov: 48 },
-    { u: 0.3, pos: [4.2, 2.9, 11.5], target: [6.4, 1.5, 4.0], fov: 47 },
-    { u: 0.5, pos: [6.0, 2.6, 5.2], target: [3.0, 1.7, -6.0], fov: 46 },
-    { u: 0.7, pos: [3.2, 2.7, -1.0], target: [0.2, 2.2, -14.0], fov: 44 },
-    { u: 0.86, pos: [0.9, 2.55, -6.5], target: [0.2, 2.5, -19.0], fov: 42 },
-    { u: 1, pos: [0.3, 2.5, -10.6], target: [0.2, 2.5, -19.5], fov: 40 },
+    [0, 1.7, 20.6], [0.2, 1.6, 12.2], [2.5, 1.7, 6.6], [6.2, 2.3, 3.3], [3.2, 2.6, -0.9],
+    [-1.2, 2.5, -3.5], [-3.6, 2.05, -8.6], [-1.6, 2.0, -13.0], [0.2, 2.3, -16.3], [0.4, 2.35, -17.3],
   ],
-  base: (x) => (x < 0.78 ? 1 : Math.max(0.06, 1 - 0.94 * Math.min(1, (x - 0.78) / 0.22) ** 0.7)),
-  kick: 1.2,
 });
 const beats = `
   const K = (window.__ksig ??= { beat: -1, half: -1 });

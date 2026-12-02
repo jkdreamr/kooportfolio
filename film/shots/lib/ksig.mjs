@@ -68,3 +68,30 @@ export function setupFn({ table, near, far }, { before = "", hidden = ["player-l
     await window.__film.grab(); // the first canvas read-back after the freeze is the blank one; spend it here
   `);
 }
+
+// ---- Treatment v2: first-person fly-through (reference: "Right Up Our Alley", one take through thresholds) ----
+// keys: one position per beat (key i is where the camera is on kick i), plus one past the handle.
+// Position is a Catmull-Rom spline through the keys. Inside each beat the time is warped (fast off the kick,
+// slower into the next), so speed snaps up on every kick. The camera looks down its own path (`look` beats
+// ahead), banks into turns and takes a short roll kick on each beat, alternating sides.
+const cr = (p0, p1, p2, p3, t) => p1.map((_, k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t * t * t));
+export function flyTable({ keys, frames, fov = 58, look = 0.55, punch = 1.5, bank = 0.5, kickRoll = 0.07, aim, near = 0.1, far = 3000 }) {
+  const P = (s) => { const n = keys.length - 1, c = Math.max(0, Math.min(n - 1e-6, s)), i = Math.floor(c), g = (j) => keys[Math.max(0, Math.min(n, j))]; const p = cr(g(i - 1), g(i), g(i + 1), g(i + 2), c - i); if (s > n) { const d = cr(g(n - 2), g(n - 1), g(n), g(n), 1).map((v, k) => v - cr(g(n - 2), g(n - 1), g(n), g(n), 0.99)[k]); return p.map((v, k) => v + d[k] * (s - n) * 100); } return p; };
+  const S = (f) => { const b = f / BEAT, i = Math.floor(b), p = b - i; return i + 1 - (1 - p) ** punch; };
+  const n = frames + HANDLE, table = [];
+  for (let f = 0; f < n; f++) {
+    const s = S(f), pos = P(s), ahead = P(s + look), far2 = P(s + look * 2);
+    let target = ahead;
+    if (aim) { const k = Math.max(0, Math.min(1, (f - aim.from) / (aim.to - aim.from))), e = k * k * (3 - 2 * k); target = ahead.map((v, j) => v + (aim.at[j] - v) * e); }
+    // bank: signed turn of the heading over the look-ahead, in the ground plane
+    const a = [ahead[0] - pos[0], ahead[2] - pos[2]], b = [far2[0] - ahead[0], far2[2] - ahead[2]];
+    const turn = Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
+    const into = f - Math.floor(f / BEAT) * BEAT, side = Math.floor(f / BEAT) % 2 ? -1 : 1;
+    const kick = side * kickRoll * Math.min(1, (into + 1) / 2) * Math.exp(-into / 7);
+    const roll = Math.max(-0.45, Math.min(0.45, -bank * turn)) + kick;
+    table.push([...pos, ...target, fov, roll].map((v) => +v.toFixed(5)));
+  }
+  // smooth the bank so it leans in and out instead of stepping
+  for (let pass = 0; pass < 3; pass++) for (let f = 1; f < n - 1; f++) table[f][7] = +(0.25 * table[f - 1][7] + 0.5 * table[f][7] + 0.25 * table[f + 1][7]).toFixed(5);
+  return { table, near, far };
+}
