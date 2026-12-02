@@ -22,9 +22,9 @@ export const sequences = [
 // [id, sequence, session label, in bar, out bar, what]
 const S = [
   // Treatment v2 (see film/TREATMENT.md). Every shot names the reference sequence it is lifted from.
-  ["o1", "open", "paper", 0, 2, "A flat, boring white page with the word Koo. A blue selection box (handles, marching ants) grabs the word; the page tilts back in perspective and is a sheet of paper standing in the sky. [Boring Slide: office, tower portal-in]"],
-  ["o2", "open", "paper", 2, 4, "Rip on the bar 3 hit, outward from the word; page white becomes cloud white; camera inside cloud, no horizon. [Mario Odyssey 0:18, Zelda 0:04-0:11]"],
-  ["h1", "home", "home", 4, 6, "Burst out of the cloud: three islands at three haze depths, train on the viaduct, jet contrail; already diving at Home. [Zelda 0:12-0:23]"],
+  ["o1", "open", "paper", 0, 2, "The page, macro on the word Koo. The real physical tear starts within the first beat: paper lifting, curled edge and fibres close to the lens, sky in the gap. No selection box (owner cut it)."],
+  ["o2", "open", "paper", 2, 4, "The tear breaks wide on the bar 2 downbeat; camera goes through on bar 3 and flies in the real dawn sky toward Home, lip wiping the lens. [Mario Odyssey 0:18]"],
+  ["h1", "home", "home", 4, 6, "Same dawn sky as o2's last frame, already diving: three islands at three haze depths, train on the viaduct, jet contrail. [Zelda 0:12-0:23]"],
   ["h2", "home", "home", 6, 8, "ONE TAKE part 1: whole island down to roof height, past a waterfall and the water wheel, over the rim. [Evil Genius 2 0:00.8-0:47]"],
   ["h3", "home", "home", 8, 10, "ONE TAKE part 2: canopy wipe, then head height down the village street behind a villager, lamps and doors passing close. [Right Up Our Alley]"],
   ["h4", "home", "home", 10, 12, "ONE TAKE part 3: the theater door fills the frame, through it, down the aisle to the screen. [Evil Genius 2, Alley thresholds]"],
@@ -58,8 +58,8 @@ const S = [
   ["r3", "reveal", "reveal", 46, 47, "Part 3: across the Beat Lab pads while they trigger on the beat."],
   ["r4", "reveal", "reveal", 47, 48, "Part 4: low over a Go game in progress, ending macro on one doorknob."],
   ["r5", "reveal", "reveal", 48, 51, "Thirty steps back from the doorknob: each step widens the view 1.5x on a fixed rhythm (door, house, street, village, island, three islands). [Boring Slide: dominoes]"],
-  ["c1", "close", "paper", 51, 53, "The selection box from the opening returns in 3D, snaps round an island, a plain panel types what it really is from the site's own content; the box widens to all three. [Boring Slide: select all]"],
-  ["c2", "close", "paper", 53, 56, "The whole world recedes into a rectangle on the boring white page. Koo, with a caret. Hold. [Boring Slide: portal-out, questions]"],
+  ["c1", "close", "paper", 51, 53, "Home small in the dusk sky is seen through the tear; the torn page closes over the world, the reverse of the opening. No box, no panel."],
+  ["c2", "close", "paper", 53, 56, "The closed page, push to the word Koo. Hold. No caret."],
 ];
 export const shots = S.map(([id, seq, session, a, b, what]) => ({ id, seq, session, inBar: a, outBar: b, in: frameAt(a), out: frameAt(b), frames: frameAt(b) - frameAt(a), seconds: +((b - a) * BAR).toFixed(3), what }));
 export const total = { frames: frameAt(56), seconds: +(56 * BAR).toFixed(3) };
