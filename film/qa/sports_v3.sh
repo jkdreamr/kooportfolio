@@ -10,8 +10,7 @@ cd "$(dirname "$0")/../out"; rm -rf v3/fr; mkdir -p v3/fr; n=0
 put() { cp "$1" v3/fr/f$(printf %06d $n).png; n=$((n+1)); }
 flat() { ffmpeg -y -loglevel error -f lavfi -i "color=c=$1:s=960x540" -frames:v 1 v3/_flat.png; for i in $(seq 1 $2); do put v3/_flat.png; done; }
 seg() { for i in $(seq $2 $(($2+$3-1))); do put takes/$1/f$(printf %06d $i).png; done; }
-n=$(python3 ../qa/split_open.py takes v3/fr 0)   # 0-92: split-screen opener, six live panels one per beat, rowing pushes the rest off (transition #5)
-seg s3J 96 18    # rowing full frame, same take as its panel, uncut; ends on the oar blade swinging across the lens, left to right
+n=$(python3 ../qa/split_open.py takes v3/fr 0 ${UNDER:-0a2e3a})   # 0-110: rowing, one take: waterline IN, five panels hard-cut in on beats over it (28, 42, 56), out on 84; ends on the oar blade across the lens
 seg s5J 28 28    # skate: the last 2 beats (kickflip, landing), opens under the deck as it leaves the lens; ends on the wheel growing
 seg s6J 0 56     # badminton
 seg s9J 0 56     # football, whole kick: opens and ends on the ball

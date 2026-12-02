@@ -43,7 +43,7 @@ export default {
     const D = [-S.back[0] * Math.cos(p), Math.sin(p), -S.back[2] * Math.cos(p)];
     // Opens on the basketball in the shooter's hands (round-object join out of the golf ball), then pulls back off it
     // so the shooter is in frame for the release.
-    __fx.join(() => ({ p: b.getWorldPosition(new b.position.constructor()).toArray(), r: S.br }), null, t, 9, 0.5);
+    __fx.join(() => ({ p: b.getWorldPosition(new b.position.constructor()).toArray(), r: S.br }), null, t, 9, 0.5); // fills the lens on frame 0, like the golf ball before it
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.02 });
     if (f % 6 === 0) console.log("[film] r45 " + f + " " + JSON.stringify(pos.map((v) => +v.toFixed(2))) + " pitch " + ((pitch * 180) / Math.PI).toFixed(1) + " ball " + JSON.stringify(b.position.toArray().map((v) => +v.toFixed(2))) + " " + S.B.court.ball.phase);
   },

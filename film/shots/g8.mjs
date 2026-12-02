@@ -46,8 +46,8 @@ export default {
     const s = __g8, T = 56 / 60, B = s.B;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     // Straight down over the cup. The lens falls after the ball in one accelerating drop and goes into the hole: the
-    // real cup's dark disc covers the whole frame from 25/30 s, so the last 2 frames are its dark (the join into Ksig).
-    const TD = 25 / 30, y = s.pin[1] + 0.036 + 0.844 * (1 - Math.min(1, t / TD) ** 2.4), pos = [s.pin[0], y, s.pin[2]], p = -89.9 * (Math.PI / 180);
+    // drop lasts to the last frame, so no two frames are the same: the real cup's dark closes over the lens on the last 2 (the join into Ksig).
+    const TD = 27 / 30, y = s.pin[1] + 0.88 * (0.074 / 0.88) ** Math.min(1, t / TD) /* one constant-rate push in: the cup grows by the same factor every frame */, pos = [s.pin[0], y, s.pin[2]], p = -89.9 * (Math.PI / 180);
     const D = [s.h[0] * Math.cos(p), Math.sin(p), s.h[2] * Math.cos(p)];
     __fix.look(s.pin, [-s.h[0] * 0.6, 0.35, -s.h[2] * 0.6], 40);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.005 });

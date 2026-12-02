@@ -81,7 +81,7 @@ export default {
     // In: the ball sits at the football's spot and size on frame 0, and the lens stays on the turf just behind it,
     // backing off a little at a constant rate, until the club head has come through it (frame 6); only then does it let go.
     const fo = Math.round(t * fps), o = () => { s.ball.getWorldPosition(__s7skin.position); __s7skin.updateMatrixWorld(true); return { p: __s7skin.position.toArray(), r: br }; };
-    __fx.join(() => ({ ...o(), r: br * (1 + 0.1 * Math.min(6, fo)) }), o, t, T - 1 / fps, 0.4, 0.45, 6 / fps);
+    __fx.join(() => ({ ...o(), r: br * (1 + 0.1 * Math.min(6, fo)) }), () => ({ ...o(), r: br }), t, T - 1 / fps, 0.4, 0.45, 6 / fps); // out: the ball fills the lens, as the basketball does on the next frame
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

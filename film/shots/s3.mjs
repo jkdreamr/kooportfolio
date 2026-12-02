@@ -46,7 +46,7 @@ export default {
     // lens closes on the blade from its right, so the blade crosses the frame at half a frame width per frame: covering the left
     // half on the frame before the last and all of it on the last (frame 113 of the 30 fps take, the cut into the skate deck).
     const END = +(window.__s3end ?? 113), fo = Math.round(t * fps);
-    __fx.join(null, () => { return { p: __fix.blade(pos[0] + D[0] * 3, pos[2] + D[2] * 3), r: 0.1, off: [Math.max(-2.4, -1.0 * (END - fo)), 0.25] }; }, t, (END - 1) / fps, 0.4, 2 / fps);
+    __fx.join(null, () => { return { p: __fix.blade(pos[0] + D[0] * 3, pos[2] + D[2] * 3), r: 0.08, off: [Math.max(-2.1, 0.3 - 0.6 * (END - fo)), 0.25] }; }, t, (END - 1) / fps, 0.4, 3 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 52, near: 0.1 });
     console.log("[film] s3by " + fo + " " + __fix.blade(0, 0).map((v) => +v.toFixed(2)).join(","));
     console.log("[film] s3blade " + JSON.stringify(__fix.rowLog()));

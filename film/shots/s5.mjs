@@ -53,7 +53,7 @@ export default {
       s.rig.children[0].traverse((m) => { if (!m.isMesh) return; m.geometry.boundingBox || m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, ws = m.getWorldScale(new s.V()), e = [(b.max.x - b.min.x) * ws.x, (b.max.y - b.min.y) * ws.y, (b.max.z - b.min.z) * ws.z].sort((x, y) => x - y); if (e[1] * e[2] > best) { best = e[1] * e[2]; s.deck = m; s.dh = e[0] / 2; } });
       console.log("[film] s5 deck " + s.deck.geometry.type + " " + best.toFixed(3) + " h " + s.dh.toFixed(3));
     }
-    const deck = () => { const bb = s.deck.geometry.boundingBox, q = new s.V().addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(s.deck.matrixWorld); return { p: [q.x, q.y - s.dh, q.z], r: 0.012, off: [1.0 * (fo - IN + 1), 0] }; };
+    const deck = () => { const bb = s.deck.geometry.boundingBox, q = new s.V().addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(s.deck.matrixWorld); return { p: [q.x, q.y - s.dh, q.z], r: 0.012, off: [0.3 + 0.6 * (fo - IN + 1), 0] }; };
     __fx.join(deck, o, t - IN / fps, T - 1 / fps - IN / fps, 6 / fps);
     // Forward travel: behind him on his own line down the park, lens fixed along the line and slightly down, closing
     // at a constant rate. The camera stays at one height, so his ollie and kickflip rise within the frame.
