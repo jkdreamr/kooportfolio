@@ -7,7 +7,7 @@
   const paper = (window.__paper = { view: null, holdRest: false });
   const P = () => window.__qa.peephole;
   // Frame the sheet: (cx, cy) CSS px of the page at screen centre, w = CSS px of page across the frame.
-  paper.setView = (cx, cy, w) => { paper.view = { cx, cy, w }; };
+  paper.setView = (cx, cy, w, roll = 0) => { paper.view = { cx, cy, w, roll }; };
   paper.applyView = () => {
     const p = P(), cam = p.sink?.camera, r = p.raster;
     if (!cam || !r) return;
@@ -17,7 +17,7 @@
     cam.position.set(v.cx - r.width / 2, r.height / 2 - v.cy, z);
     cam.near = Math.max(1, z * 0.02);
     cam.far = dist * 3 + z;
-    cam.rotation.set(0, 0, 0);
+    cam.rotation.set(0, 0, v.roll ?? 0);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   };
@@ -43,7 +43,7 @@
   paper.smooth = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * u * (u * (u * 6 - 15) + 10); };
   // Blend two views; width is blended in log space so a push reads as constant-speed travel.
   paper.mix = (a, b, u) => ({ cx: a.cx + (b.cx - a.cx) * u, cy: a.cy + (b.cy - a.cy) * u, w: Math.exp(Math.log(a.w) + (Math.log(b.w) - Math.log(a.w)) * u) });
-  paper.use = (v) => paper.setView(v.cx, v.cy, v.w);
+  paper.use = (v) => paper.setView(v.cx, v.cy, v.w, v.roll ?? 0);
   // Re-rasterise the page for the sheet at a higher texel density than the site's cap of 2
   // (same rasteriser, same DOM), so a macro on the heading is not a blown-up texture.
   paper.sharpen = async (dpr) => {

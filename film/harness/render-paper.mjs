@@ -34,6 +34,9 @@ const dt = 1000 / opt.fps;
 // Pre-roll at rest: the stage switches from on-demand to continuous drawing; first frames can be empty.
 await page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) { __paper.pre(); __film.frame(0, 0, dt); } }, [opt.preroll, dt]);
 console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), ...__paper.state() }))));
+// A reversed shot is filmed forwards and written backwards, so its handle frames (after the
+// out point in film time) are filmed first, at t < 0.
+const lead = shot.reverse ? total - Math.round((shot.frames * opt.fps) / 60) : 0;
 const t0 = Date.now(); let last = "";
 for (let f = 0; f < total; f++) {
   const idx = shot.reverse ? total - 1 - f : f;
@@ -43,7 +46,7 @@ for (let f = 0; f < total; f++) {
     __paper.pre();
     __film.frame(t, f, dt * k);
     return [await __film.grab(), __paper.state()];
-  }, [f / opt.fps, f, opt.fps, dt]);
+  }, [(f - lead) / opt.fps, f, opt.fps, dt]);
   fs.writeFileSync(file, Buffer.from(b64, "base64"));
   const key = `${st.phase}${st.done ? "+paperDone" : ""}${st.flat ? "+FLAT" : ""}`;
   if (key !== last) { console.log(`${shot.id} f${f} phase ${key} tearT ${st.tearT}`); last = key; }
