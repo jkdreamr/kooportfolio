@@ -19,3 +19,8 @@
 - s2 into a Quad arcade toward Memorial Church needs a U-turn: lint() gives yaw 122 deg/s (east arcade) and 210 deg/s (west arcade) at film speed, limit 40. Not used. film/scout/try_arcade.mjs.
 - Vault: the avatar stands at (0, 0, 7.5) on the s10 line; pageSetup hides it. The crate at about (-2.3, 9.4) is removed film-only in vaultFix.
 - 60 fps finals for assembly (not rendered yet): `FILM_GL=swiftshader film/shots/render_stanford.sh 3840 2160 60` -> film/out/s1_3840x2160_60 (231 frames = 223 + 8 handles), s2 (120), s10 (120), s11 (119).
+
+## v8 (supersedes the v7 roof line): s1+s2 back on the v6 alley route
+- s1 drop: 0.45 m off Hoover Tower's door face, 12.6 m down to 6.7 m in 56 frames at a constant 6.3 m/s, then one ease to 9 m/s in the pull-out.
+- `alleyFix` (film/shots/_stanford_fix.mjs) is applied by s1, s2 and s12: west alley wall shifted 2.1 m west, one palm and two lamp posts moved out of the centre. The site replaces the baked mesh's geometry in its own frame update, so a one-off edit is lost; the fix wraps the renderer's render call and re-applies before every draw.
+- 60 fps render command and output frame counts are unchanged from v7 above.
