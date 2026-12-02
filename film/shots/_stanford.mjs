@@ -41,4 +41,7 @@ export const pageSetup = async () => {
   };
   // The first grabbed frame after the freeze comes out blank white (whatever the camera), so spend it here.
   for (let i = 0; i < 2; i++) { __film.frame(0, 0, 1); await __film.grab(); }
+  // About 19 stepped frames after the freeze the sunlit surfaces brighten in one frame (seen at frame 18 of a 60 fps render
+  // and frame 20 of a 30 fps one, so it counts frames, not seconds). Spend those frames here, 1 ms each, before frame 0.
+  for (let i = 0; i < 40; i++) __film.frame(0, 0, 1);
 };
