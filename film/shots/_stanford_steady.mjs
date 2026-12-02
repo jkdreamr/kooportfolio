@@ -30,10 +30,10 @@ const s10a = steady([[4.82, 1.2, 47.7], [4.82, 1.2, 54.45]], { frames: DOOR_FRAM
 const s10b = steady([[0, 1.45, 15.2], [0, 2.6, -0.6]], { frames: 112 - DOOR_FRAMES, fov: 70, smooth: 0, pitch: 0.3, handles: H });
 // s11: one straight run west along the frontage street, over the villagers, then ONE arc down (9.5 m radius, to 35 deg)
 // and a straight dive into the film-only fountain basin at [19.8, 21.7]: the lens is under the water surface (y 0.42) by
-// 60 fps frame 106, so the last two 30 fps frames are flat water colour. Constant 15.1 m/s throughout.
+// 60 fps frame 102, so 30 fps frames 51-55 are flat water colour (a 5-frame fill). Constant 15.1 m/s throughout.
 const S11_V = 28 / 111, DIVE = (35 * Math.PI) / 180, RD = 9.5, SURF = [19.8, 0.42, 21.7];
 const lineX = (2.6 - RD * (1 - Math.cos(DIVE)) - SURF[1]) / Math.tan(DIVE), arcX0 = SURF[0] + lineX + RD * Math.sin(DIVE); // where the arc starts
-const W11 = [[arcX0 + (105 * S11_V - RD * DIVE - lineX / Math.cos(DIVE)), 2.6, 21.7]];
+const W11 = [[arcX0 + (101 * S11_V - RD * DIVE - lineX / Math.cos(DIVE)), 2.6, 21.7]];
 for (let i = 0; i <= 16; i++) { const a = (i / 16) * DIVE; W11.push([arcX0 - RD * Math.sin(a), 2.6 - RD * (1 - Math.cos(a)), 21.7]); }
 W11.push([SURF[0] - 6 * Math.cos(DIVE), SURF[1] - 6 * Math.sin(DIVE), 21.7]);
 const L11 = W11.slice(1).reduce((n, p, i) => n + Math.hypot(...p.map((v, k) => v - W11[i][k])), 0);

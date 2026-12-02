@@ -140,7 +140,7 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
 // leaves: 60 fps frames 0-3 are a full gold cover, then the ring's hole opens from the frame centre until it clears.
 export const GOLD = "#E0B030", WATER = "#2A6F8F";
 export const ringIn = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
-    const m = flat("${GOLD}"); m.depthTest = false; m.depthWrite = false;
+    const m = flat("${GOLD}"); m.depthTest = true; m.depthFunc = 1; m.depthWrite = true;
     const ring = tris(S, annulus(1, 600, 0), m), cover = tris(S, annulus(0, 600, 0), m); ring.renderOrder = cover.renderOrder = 9999; st = { ring, cover }; }
   const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
   for (const o of [st.ring, st.cover]) { o.position.set(q[0], q[1], q[2]); o.lookAt(c.pos[0], c.pos[1], c.pos[2]); o.rotateX(Math.PI / 2); }
@@ -153,8 +153,7 @@ export const basinFix = `(() => { let st = null; return (f) => { const c = __fil
     const G = new seed.parent.constructor(); G.name = "film-basin"; G.position.set(${BASIN[0]}, 0, ${BASIN[1]}); S.add(G);
     const stone = mat("#b9a98a"), lip = mat("#d8cbb0"), water = flat("${WATER}"), R = 1.5, W = 0.28, H = ${BASIN_Y} + 0.1;
     tris(G, [...tube(R + W, -0.3, H), ...tube(R, -0.3, H)], stone); tris(G, annulus(R, R + W, H), lip); tris(G, annulus(0, R, ${BASIN_Y}), water);
-    tris(G, [...tube(0.16, ${BASIN_Y}, 1.1), ...annulus(0, 0.16, 1.1)], stone); tris(G, [...tube(0.5, 1.0, 1.1), ...annulus(0, 0.5, 1.1), ...annulus(0, 0.5, 1.0)], lip);
-    const m = flat("${WATER}"); m.depthTest = false; m.depthWrite = false; const cover = tris(S, annulus(0, 600, 0), m); cover.renderOrder = 9999; st = { cover }; }
+    const m = flat("${WATER}"); m.depthTest = true; m.depthFunc = 1; m.depthWrite = true; const cover = tris(S, annulus(0, 600, 0), m); cover.renderOrder = 9999; st = { cover }; }
   const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
   st.cover.position.set(q[0], q[1], q[2]); st.cover.lookAt(c.pos[0], c.pos[1], c.pos[2]); st.cover.rotateX(Math.PI / 2); st.cover.visible = c.pos[1] < ${BASIN_Y} + 0.05;
 }; })()`;

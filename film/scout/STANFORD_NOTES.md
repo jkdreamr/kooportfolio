@@ -24,3 +24,9 @@
 - s1 drop: 0.45 m off Hoover Tower's door face, 12.6 m down to 6.7 m in 56 frames at a constant 6.3 m/s, then one ease to 9 m/s in the pull-out.
 - `alleyFix` (film/shots/_stanford_fix.mjs) is applied by s1, s2 and s12: west alley wall shifted 2.1 m west, one palm and two lamp posts moved out of the centre. The site replaces the baked mesh's geometry in its own frame update, so a one-off edit is lost; the fix wraps the renderer's render call and re-applies before every draw.
 - 60 fps render command and output frame counts are unchanged from v7 above.
+
+## Ring chain (film/RINGS.md, bars 16-21): film/out/v3/stanford.mp4, 279 frames, 960x540, 30 fps
+- Build: `bash film/shots/ring_stanford.sh s12 s10 s11` (delete film/out/s12_960x540_30, s10_, s11_ first; render.mjs keeps existing frames). Frames 0-166 s1+s2 flight, 167-222 s10, 223-278 s11.
+- IN: frames 0-1 flat #E0B030; a centred round hole opens in a gold cover from frame 2 and clears the corners by about frame 8, over the plumb drop at 6.3 m/s.
+- OUT: s11 runs west at 7.6 m/s and dives 35 degrees into a film-only basin at (19.8, 21.7), water at y 0.42. Frames 274-276 flat cover stepping to #2A6F8F, 277-278 flat #2A6F8F.
+- The football cover on s10 is off. s10 -> s11 is a hard cut from the chest's gold.
