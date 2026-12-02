@@ -29,3 +29,21 @@ Facts found by scouting
 - llvmpipe stalls: single frames sometimes take 5-15 min with one rasteriser thread at 100% (seen in h4, h5, h6 previews
   at different frames). Never run more than two renders at once; a stalled render usually has to be killed and rerun.
 - pkill -f / pgrep -f on "render.mjs"/"still.mjs" kills the calling shell too; kill by pid.
+
+State at treatment v2 rough pass (update when it changes)
+- Modules: h1 (dive), _take.mjs + h2/h3 (one take), h4 (theater interior scene), _rail.mjs + h5/h6 (train), x3 (run).
+  _flight.mjs = waypoint flight with look-ahead and banking; roll in the harness is RADIANS (flightFrames converts).
+- Height grid: the theater front (marquee, top 4.3) starts at z about -19.5..-20, not -21. Red doors fill the lens from take
+  frame ~435.
+- h3 preview hang: a straight-through render stops producing frames (seen at output frame 28 once, at 107 several times;
+  one Chrome process at >100% CPU, memory fine). NOT the view: stills of frames 100-111 take 0.6-3.5 s, and
+  `render.mjs ... --from 104` renders 104-111 normally. Cause unknown. Workaround used for the rough: frames 107-111
+  came from a separate `--from 104` run (world state differs at that join). `[pageerror] ... 'isReady'` shows in some
+  h3 logs; not shown to be related.
+- pv.sh: watchdog limit must exceed the re-step time of a resumed render (it once killed healthy resumes); each try now
+  logs to <id>.try<N>.log. homeShot has preroll 0, so `--from N` starts at frame N without re-stepping.
+- film/scout/h3dbg.mjs: per-frame trace through pageerror (the only page channel render.mjs prints).
+- Unverified: that flying through the tree canopy is what stalled h3 at frame 4 (never timed). Path currently passes beside it.
+- Pending director change: h1 opens on o2's dawn sky (hour/heading/colour to come in the shared phase notes), no white
+  cloud, already diving, islands rising into frame within the first half bar.
+- Kill renders by explicit pid (ps | awk, excluding awk); patterns that match the calling shell kill it.
