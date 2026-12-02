@@ -1,5 +1,5 @@
-// s4: Basketball. From under the rim on the blacktop: the shooter rises over the defender, the three drops through the net.
-// The game's own 1v1; the player is driven by the game's "perfect" bot through the normal input path.
+// s4: Basketball. The camera leaves the shooter's hands with the ball, closes on it along its own arc and goes through
+// the rim and net behind it, then whips right. The game's own 1v1; the player is driven by the game's "perfect" bot.
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "s4",
@@ -27,16 +27,35 @@ export default {
       const g = await round(seed, (g) => g.ball.phase !== "held");
       if (g.ball.phase === "flight" && g.ball.made && g.ball.shooter === 0) { tRel = g.t; break; }
     }
-    await round(seed, (g) => g.t >= tRel - 0.5);
-    window.__s4 = { B };
+    await round(seed, (g) => g.t >= tRel - 0.2);
+    window.__s4 = { B, hist: [] };
     console.log("[film] s4 ready", seed, tRel, B.court.t, B.court.ball.phase);
   },
   frame: (t, f) => {
-    if (!__s4.warm) { __s4.warm = 1; __film.run(1, 0.01); }
-    const b = __s4.B.court.ball, k = b.phase + (b.made ? "+" : "");
-    if (k !== __s4.k) { __s4.k = k; console.log("[film] s4", f, k, __s4.B.court.score.join("-")); }
-    const u = Math.min(1.1, t / (112 / 60)), e = u * u * (3 - 2 * u);
-    // Slow rise and tilt toward the rim as the ball arrives.
-    __film.cam = { pos: [-3.7 + 0.3 * e, 0.45 + 0.2 * e, -5.5 + 0.1 * e], target: [0.25 - 0.25 * e, 2.15 + 0.2 * e, -2.4 - 0.5 * e], fov: 50, near: 0.1 };
+    const S = __s4, T = 112 / 60;
+    if (!S.warm) { S.warm = 1; __film.run(1, 0.01); }
+    const b = S.B.court.ball, k = b.phase + (b.made ? "+" : "");
+    if (k !== S.k) { S.k = k; console.log("[film] s4", f, k, S.B.court.score.join("-")); if (k === "flight+") S.t0 = t; }
+    const p = [b.x, b.y, b.z];
+    S.hist.push([t, p]);
+    // Where the ball was `lag` seconds ago: the camera flies the ball's own path.
+    const at = (tt) => {
+      const h = S.hist; let i = h.length - 1;
+      while (i > 0 && h[i - 1][0] >= tt) i--;
+      if (i === 0) return h[0][1];
+      const a = h[i - 1], c = h[i], u = Math.max(0, Math.min(1, (tt - a[0]) / (c[0] - a[0] || 1)));
+      return __fx.mix(a[1], c[1], u);
+    };
+    const hoop = [0, 3.05, -5];
+    S.back ??= __fx.norm([p[0] - hoop[0], 0, p[2] - hoop[2]]);
+    const u = S.t0 == null ? 0 : __fx.smooth((t - S.t0) / (b.T || 1)), off = 2.1 * (1 - u);
+    const side = [-S.back[2], 0, S.back[0]];
+    // Once through the net, stop following the ball and keep falling on the same line.
+    if (b.phase !== "flight" && S.t0 != null) { S.out ??= { t, p: at(t - 0.09), v: [-S.back[0] * 1.2, -2.6, -S.back[2] * 1.2] }; }
+    const pos = S.out
+      ? __fx.add(S.out.p, __fx.mul(S.out.v, t - S.out.t + 0.09))
+      : __fx.add(__fx.add(at(t - 0.09), __fx.mul(S.back, off)), __fx.add(__fx.mul(side, -0.5 * (1 - u)), [0, 0.35 * (1 - u), 0]));
+    const tgt = S.out ? __fx.add(pos, [-S.back[0], -1.2, -S.back[2]]) : __fx.mix(hoop, p, 0.5 + 0.5 * u);
+    __film.cam = __fx.whip({ pos, target: tgt, fov: 62, near: 0.05 }, t, T, 0.3);
   },
 };
