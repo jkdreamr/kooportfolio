@@ -22,7 +22,7 @@ export function koreaNight({ id, frames, a, b, ease = "linear", hour = 23, prep,
       await page.evaluate(([a, b, D, ease, hour, warm, tick]) => {
         const k = (window.__kn = { a, b, D, ease, hour, warm, state: {} });
         k.tick = tick ? (0, eval)("(" + (/^(async\s+)?(function|\(|\w+\s*=>)/.test(tick) ? tick : "function " + tick) + ")") : null;
-        k.hide = () => { for (const n of ["village-player", "player-location-arrow"]) { const o = __qa.scene.getObjectByName(n); if (o && !o.__hid) { o.__hid = true; Object.defineProperty(o, "visible", { get: () => false, set() {}, configurable: true }); } } };
+        k.hide = () => { __qa.scene.traverse((o) => { if ((o.name === "village-player" || o.name === "player-location-arrow") && !o.__hid) { o.__hid = true; Object.defineProperty(o, "visible", { get: () => false, set: () => {}, configurable: true }); } }); };
         k.cam = (t) => {
           if (!k.a) return null; // the site's own camera (the cruise film)
           let u = t / k.D;
@@ -100,6 +100,32 @@ export function koreaFlight({ id, frames, points, flight = {}, ...rest }) {
         const mix = (p, q) => p.map((v, c) => v + (q[c] - v) * u);
         return { pos: mix(A.pos, B.pos), target: mix(A.target, B.target), fov: A.fov + (B.fov - A.fov) * u, roll: 0, near: A.near };
       };
+      // Film-only correction (owner: "we can do some edits like that for the video"): the walkers are instanced
+      // rigs that stroll across the flight line, and the lens went through their heads. Any rig instance
+      // within LENS of the camera path is not drawn (whole character: parts near a culled part go too).
+      const S = __qa.scene, V = new S.position.constructor(), M = new S.matrix.constructor(), path = tab.map((c) => c.pos);
+      const LENS = 0.85, BODY = 0.6;
+      let rigs = [], age = 0;
+      k.culled = 0;
+      const cull = () => {
+        if (age-- <= 0) { age = 20; rigs = []; S.traverse((o) => { if (o.isInstancedMesh && o.instanceMatrix.usage === 35048 && o.geometry.type !== "BoxGeometry" && o.geometry.type !== "PlaneGeometry") rigs.push(o); }); }
+        const seeds = [], all = [];
+        for (const m of rigs) {
+          if (!m.visible) continue;
+          for (let i = 0; i < m.count; i++) {
+            m.getMatrixAt(i, M); V.setFromMatrixPosition(M).applyMatrix4(m.matrixWorld);
+            if (M.elements[0] === 0 && M.elements[5] === 0) continue;
+            all.push([m, i, V.x, V.z]);
+            for (const q of path) if (V.y < q[1] + 0.6 && V.y > q[1] - 2.2 && Math.hypot(V.x - q[0], V.z - q[2]) < LENS) { seeds.push([V.x, V.z]); break; }
+          }
+        }
+        if (!seeds.length) return;
+        const gone = new Set();
+        for (const [m, i, x, z] of all) if (seeds.some((q) => Math.hypot(x - q[0], z - q[1]) < BODY)) { m.getMatrixAt(i, M); M.elements.fill(0, 0, 11); m.setMatrixAt(i, M); gone.add(m); k.culled++; }
+        for (const m of gone) m.instanceMatrix.needsUpdate = true;
+      };
+      const before = S.onBeforeRender;
+      S.onBeforeRender = function (...a) { before.apply(this, a); cull(); };
     }, [[...tab], RATE]);
   };
   return shot;
