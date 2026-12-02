@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Koo epicycles: the word draws itself, then becomes the three islands</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1020;overflow:hidden;font-family:ui-monospace,Menlo,monospace}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;left:3vw;bottom:4vh;color:#cfe0ff;font-size:1.25vw;letter-spacing:.12em;white-space:pre}
+#labels div{position:fixed;transform:translate(-50%,-50%);color:#fff;font:700 1.5vw ui-sans-serif,system-ui;letter-spacing:.3em;text-shadow:0 2px 12px #0008}
+#scrub{position:fixed;left:3vw;right:3vw;bottom:1vh;width:94vw}
+</style>
+<canvas id="c"></canvas><div id="hud"></div><div id="labels"></div><input id="scrub" type="range" min="0" max="12" step="0.001" value="0">
+<script type="module">
+// Deterministic: the whole frame is a pure function of t (seconds, 0..12).
+// ?t=7.5 renders that frame and hides the scrubber. window.__film.seek(t) for capture.
+// three.js: served from the repo root (/node_modules/...) or ?cdn for jsdelivr.
+const Q = new URLSearchParams(location.search);
+const THREE = await import(Q.has('cdn')
+  ? 'https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js'
+  : '/node_modules/three/build/three.module.js');
+const DUR = 12, N = 256, M = 40;
+const sat = x => Math.min(1, Math.max(0, x));
+const win = (t, a, b) => sat((t - a) / (b - a));
+const ss = x => x * x * (3 - 2 * x);
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const outBack = x => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
+
+// ---- real world data (copied from src/game/core/homeIsland.ts, src/shared/stanford-ground.ts, src/game/core/koreaDistrict.ts)
+const HOME = { cx: -6, cz: -18, rx: 42, rz: 32 };
+const HOME_LOBES = [[112,.18,13],[48,.09,11],[236,.2,15],[16,.16,20],[328,.1,9],[300,-.2,13],[68,-.08,8],[160,-.08,7],[200,-.1,9],[272,-.07,8]];
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const homeShore = Array.from({ length: 256 }, (_, i) => {
+  const phi = i / 256 * Math.PI * 2; let s = 1;
+  for (const [at, amp, w] of HOME_LOBES) { const d = wrap(phi - at * Math.PI / 180) / (w * Math.PI / 180); s += amp * Math.exp(-d * d); }
+  return [HOME.cx + s * HOME.rx * Math.cos(phi), HOME.cz + s * HOME.rz * Math.sin(phi)];
+});
+const STANFORD = [[-28.5,13],[-22,-5.5],[5,-5.5],[12,6],[45,6],[50,11],[50,39],[65,42],[70,50],[70,63],[63,74],[49,75],[-5,75],[-43,77],[-45,67],[-44,48],[-34,35],[-29,28]];
+const KOREA = [[-56,-17.5],[-48.5,-24.5],[-39.5,-34.8],[-28,-45.5],[-21,-46],[-11,-45],[-10,-29.5],[50,-29.5],[53,-25],[53,10],[56,13.7],[65,14.5],[71.5,25],[71.5,62],[66,72.5],[51,72.5],[48,61],[42,57.5],[-12,57.5],[-34,49.5],[-39,44],[-40.2,37.8],[-39.5,35],[-38.5,32.4],[-34,30.5],[-31,26],[-31,19],[-41.5,16.4],[-53.5,15],[-56,14.5]];
+
+// ---- glyph contours (own geometry, no font file): K as one polygon, o as a circle
+const K = [[0,0],[0,100],[20,100],[20,58],[62,100],[88,100],[42,54],[92,0],[66,0],[28,41],[20,33],[20,0]].map(([x, y]) => [x, -y]);
+const O = Array.from({ length: 64 }, (_, i) => { const a = i / 64 * Math.PI * 2; return [34 * Math.cos(a), -34 + 34 * Math.sin(a)]; });
+
+// ---- contour utilities
+const area = p => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+function resample(poly, n) {              // n points, equal arc length, CCW
+  if (area(poly) < 0) poly = poly.slice().reverse();
+  const L = [0]; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; L.push(L[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const out = []; let j = 0;
+  for (let i = 0; i < n; i++) { const d = i / n * L[poly.length]; while (L[j + 1] < d) j++; const a = poly[j], b = poly[(j + 1) % poly.length], u = (d - L[j]) / (L[j + 1] - L[j] || 1); out.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); }
+  return out;
+}
+function fit(poly, cx, cz, size) {        // centre on bbox, scale so the larger side = size
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const s = size / Math.max(x1 - x0, y1 - y0); return poly.map(([x, y]) => [cx + (x - (x0 + x1) / 2) * s, cz + (y - (y0 + y1) / 2) * s]);
+}
+function align(src, dst) {                // rotate dst's start index to minimise travel (after centring)
+  const c = p => { let x = 0, y = 0; for (const q of p) { x += q[0]; y += q[1]; } return [x / p.length, y / p.length]; };
+  const cs = c(src), cd = c(dst); let best = 0, bd = 1e18;
+  for (let o = 0; o < N; o += 2) { let d = 0; for (let i = 0; i < N; i += 4) { const a = src[i], b = dst[(i + o) % N]; d += (a[0] - cs[0] - b[0] + cd[0]) ** 2 + (a[1] - cs[1] - b[1] + cd[1]) ** 2; } if (d < bd) { bd = d; best = o; } }
+  return dst.map((_, i) => dst[(i + best) % N]);
+}
+function dft(pts) {                       // c_k = 1/N sum z_n e^{-2 pi i k n / N}, k = -M..M
+  const out = [];
+  for (let k = -M; k <= M; k++) { let re = 0, im = 0; for (let n = 0; n < N; n++) { const a = -2 * Math.PI * k * n / N, c = Math.cos(a), s = Math.sin(a); re += pts[n][0] * c - pts[n][1] * s; im += pts[n][0] * s + pts[n][1] * c; } out.push({ k, re: re / N, im: im / N }); }
+  return out;
+}
+// the three subjects: letter -> island. Layout x positions are film framing, not world coordinates.
+const SUBJ = [
+  { name: 'HOME', glyph: fit(K, -62, 0, 46), shore: fit(homeShore, -62, 0, 54), col: 0x79c267, h: 5 },
+  { name: 'STANFORD', glyph: fit(O, -4, 6, 32), shore: fit(STANFORD, 0, 0, 54), col: 0xd9a05b, h: 6.5 },
+  { name: 'KOREA', glyph: fit(O, 36, 6, 32), shore: fit(KOREA, 62, 0, 58), col: 0xe2738c, h: 8 },
+].map(s => { const g = resample(s.glyph, N), sh = align(g, resample(s.shore, N)); const A = dft(g), B = dft(sh);
+  const order = A.filter(c => c.k !== 0).sort((a, b) => Math.hypot(b.re, b.im) - Math.hypot(a.re, a.im)); return { ...s, A, B, order }; });
+
+// ---- scene
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+const scene = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(32, 16 / 9, 1, 2000);
+const sun = new THREE.DirectionalLight(0xfff1d6, 2.4); sun.position.set(-60, 90, 40); scene.add(sun, new THREE.HemisphereLight(0xbfd8ff, 0x3a2f4a, 1.1));
+const NC = 14, SEG = 48;                 // epicycles drawn per subject
+for (const s of SUBJ) {
+  s.circ = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array((NC * SEG + NC) * 6), 3)), new THREE.LineBasicMaterial({ color: 0x7fa8ff, transparent: true }));
+  s.rib = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array((N + 1) * 6), 3)), new THREE.MeshBasicMaterial({ color: 0xfff4dc, side: THREE.DoubleSide, transparent: true }));
+  const idx = []; for (let i = 0; i < N; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2); s.rib.geometry.setIndex(idx);
+  s.land = new THREE.Mesh(new THREE.BufferGeometry(), [new THREE.MeshStandardMaterial({ color: s.col, flatShading: true, roughness: .9 }), new THREE.MeshStandardMaterial({ color: 0x6b5a52, flatShading: true, roughness: 1 })]);
+  s.circ.frustumCulled = s.rib.frustumCulled = s.land.frustumCulled = false;
+  scene.add(s.circ, s.rib, s.land);
+  s.label = document.createElement('div'); s.label.textContent = s.name; document.getElementById('labels').append(s.label);
+}
+// curve from coefficients; `mix(k)` returns the 0..1 blend from glyph to shore for harmonic k
+function curve(s, mix) {
+  const pts = new Array(N); const C = s.A.map((a, i) => { const m = mix(Math.abs(a.k)), b = s.B[i]; return { k: a.k, re: a.re + (b.re - a.re) * m, im: a.im + (b.im - a.im) * m }; });
+  for (let n = 0; n < N; n++) { let x = 0, y = 0; for (const c of C) { const a = 2 * Math.PI * c.k * n / N, co = Math.cos(a), si = Math.sin(a); x += c.re * co - c.im * si; y += c.re * si + c.im * co; } pts[n] = [x, y]; }
+  return pts;
+}
+function buildLand(s, pts, h, depth) {    // top cap + tapered underside, rebuilt for the frame
+  const cx = s.A[M].re, cz = s.A[M].im, pos = [], tris = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
+  const top = p => [p[0], h, p[1]], mid = p => [cx + (p[0] - cx) * .72, -depth * .45, cz + (p[1] - cz) * .72], bot = [cx, -depth, cz];
+  for (const [a, b, c] of tris) pos.push(...top(pts[a]), ...top(pts[c]), ...top(pts[b]));
+  const nTop = pos.length / 3;
+  for (let i = 0; i < N; i++) { const a = pts[i], b = pts[(i + 1) % N]; pos.push(...top(a), ...top(b), ...mid(a), ...top(b), ...mid(b), ...mid(a), ...mid(a), ...mid(b), ...bot); }
+  const g = s.land.geometry; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.clearGroups(); g.addGroup(0, nTop, 0); g.addGroup(nTop, pos.length / 3 - nTop, 1); g.computeVertexNormals();
+}
+const bgA = new THREE.Color(0x0b1020), bgB = new THREE.Color(0x8ec5f2), v = new THREE.Vector3();
+function frame(t) {
+  t = sat(t / DUR) * DUR;
+  const draw = io(win(t, .4, 4.2)), circA = 1 - ss(win(t, 4.2, 5)), morph = win(t, 5, 8.2), rise = win(t, 8, 10.6), day = ss(win(t, 7.6, 10.4));
+  const W = canvas.clientWidth, H = canvas.clientHeight; renderer.setPixelRatio(+Q.get('px') || 1); renderer.setSize(W, H, false); cam.aspect = W / H;
+  // camera: straight down (flat graphic) -> three-quarter game view. Graph plane y = 0, +z toward viewer.
+  const tilt = io(win(t, 7.4, 11)), dist = 250 - 60 * tilt, el = (89.9 - 52 * tilt) * Math.PI / 180, az = (-18 * tilt + 6 * win(t, 10, 12)) * Math.PI / 180;
+  cam.position.set(Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 2 * tilt); cam.updateProjectionMatrix();
+  scene.background = bgA.clone().lerp(bgB, day);
+  let hud = '';
+  SUBJ.forEach((s, si) => {
+    // low harmonics travel first, detail arrives last: the island silhouette appears before its coves
+    const pts = curve(s, k => ss(sat(morph * 2.2 - k / M * 1.2)));
+    const sd = sat(draw * 1.25 - si * .125), head = sd * N, w = .55 * (1 - .75 * rise), P = s.rib.geometry.attributes.position;
+    for (let i = 0; i <= N; i++) { const a = pts[i % N], b = pts[(i + 1) % N], c = pts[(i + N - 1) % N]; let nx = -(b[1] - c[1]), ny = b[0] - c[0]; const l = Math.hypot(nx, ny) || 1; nx *= w / l; ny *= w / l;
+      const y = .05 + rise * outBack(sat(rise * 1.3 - si * .1)) * s.h; P.setXYZ(2 * i, a[0] + nx, y, a[1] + ny); P.setXYZ(2 * i + 1, a[0] - nx, y, a[1] - ny); }
+    P.needsUpdate = true; s.rib.geometry.setDrawRange(0, Math.floor(head) * 6);
+    // epicycle chain at parameter n = head: centre c_0, then the NC largest circles
+    const C = s.circ.geometry.attributes.position; let q = 0, x = s.A[M].re, y = s.A[M].im; const ang = 2 * Math.PI * head / N;
+    for (let j = 0; j < NC; j++) { const c = s.order[j], r = Math.hypot(c.re, c.im), a = c.k * ang, co = Math.cos(a), si2 = Math.sin(a), nx = x + c.re * co - c.im * si2, ny = y + c.re * si2 + c.im * co;
+      for (let e = 0; e < SEG; e++) { const a0 = e / SEG * 6.2832, a1 = (e + 1) / SEG * 6.2832; C.setXYZ(q++, x + r * Math.cos(a0), .02, y + r * Math.sin(a0)); C.setXYZ(q++, x + r * Math.cos(a1), .02, y + r * Math.sin(a1)); }
+      C.setXYZ(q++, x, .02, y); C.setXYZ(q++, nx, .02, ny); x = nx; y = ny; }
+    C.needsUpdate = true; s.circ.material.opacity = .55 * circA * (sd > 0 && sd < 1 ? 1 : sd >= 1 ? .35 : 0); s.circ.visible = s.circ.material.opacity > .001;
+    const rs = outBack(sat(rise * 1.3 - si * .1)); s.land.visible = rise > 0; if (rise > 0) buildLand(s, pts, .04 + rs * s.h, .5 + rs * s.h * 3.2);
+    v.set(s.B[M].re, s.h + 9, s.B[M].im).project(cam); const la = ss(win(t, 10.2 + si * .25, 11 + si * .25));
+    s.label.style.cssText = `left:${(v.x * .5 + .5) * 100}%;top:${(-v.y * .5 + .5) * 100}%;opacity:${la};letter-spacing:${.9 - .6 * la}em`;
+  });
+  const stage = t < 4.2 ? `z(s) = Σ c_k e^(2πiks)   |k| ≤ ${M}   s = ${draw.toFixed(3)}` : t < 5 ? 'three closed curves. one word.' : t < 8.2 ? `c_k ← lerp(letter, coastline)   k ≤ ${Math.min(M, Math.floor(morph * 2.2 / 1.2 * M))}` : t < 10.4 ? `extrude  h = ${(rise * 8).toFixed(2)}` : 'the same 81 numbers per island';
+  document.getElementById('hud').textContent = stage; document.getElementById('hud').style.color = day > .5 ? '#10223f' : '#cfe0ff';
+  renderer.render(scene, cam);
+}
+const scrub = document.getElementById('scrub');
+window.__film = { duration: DUR, seek: t => { scrub.value = t; frame(+t); } };
+if (Q.has('t')) scrub.style.display = 'none';
+scrub.oninput = () => frame(+scrub.value); addEventListener('resize', () => frame(+scrub.value));
+window.__film.seek(+Q.get('t') || 0); window.ready = true;
+</script>

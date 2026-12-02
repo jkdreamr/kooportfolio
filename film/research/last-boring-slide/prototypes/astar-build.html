@@ -1,0 +1,117 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>A* builds Home: the search is the construction, the path is the camera</title>
+<style>
+html,body{margin:0;height:100%;background:#0a0d18;overflow:hidden;font-family:ui-monospace,Menlo,monospace}
+canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;left:3vw;top:5vh;color:#dfe8ff;font-size:1.2vw;letter-spacing:.1em;white-space:pre;line-height:1.7}
+#big{position:fixed;right:3vw;bottom:5vh;color:#fff;font:800 9vw ui-sans-serif,system-ui;letter-spacing:-.04em;line-height:.8;text-align:right;font-variant-numeric:tabular-nums}
+#scrub{position:fixed;left:3vw;right:3vw;bottom:1vh;width:94vw}
+</style>
+<canvas id="c"></canvas><div id="hud"></div><div id="big"></div><input id="scrub" type="range" min="0" max="14" step="0.001" value="0">
+<script type="module">
+// Deterministic: the frame is a pure function of t (seconds, 0..14). ?t=9 renders one frame; window.__film.seek(t) for capture.
+// The search is run once at load (no randomness: costs come from an integer hash) and every cell stores the
+// step at which A* opened it, closed it, and the step at which the second flood reached it.
+const Q = new URLSearchParams(location.search);
+const THREE = await import(Q.has('cdn')
+  ? 'https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.js'
+  : '/node_modules/three/build/three.module.js');
+const DUR = 14;
+const sat = x => Math.min(1, Math.max(0, x)), win = (t, a, b) => sat((t - a) / (b - a)), ss = x => x * x * (3 - 2 * x);
+const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const outBack = x => 1 + 2.7 * Math.pow(x - 1, 3) + 1.7 * Math.pow(x - 1, 2);
+const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = ss(x - xi), fy = ss(y - yi); return (hash(xi, yi) * (1 - fx) + hash(xi + 1, yi) * fx) * (1 - fy) + (hash(xi, yi + 1) * (1 - fx) + hash(xi + 1, yi + 1) * fx) * fy; };
+const fbm = (x, y) => .5 * vnoise(x, y) + .3 * vnoise(x * 2.1 + 9, y * 2.1 + 4) + .2 * vnoise(x * 4.3 + 2, y * 4.3 + 7);
+
+// ---- the real Home coastline (src/game/core/homeIsland.ts + coast.ts lobeScale)
+const HOME = { cx: -6, cz: -18, rx: 42, rz: 32 };
+const LOBES = [[112,.18,13],[48,.09,11],[236,.2,15],[16,.16,20],[328,.1,9],[300,-.2,13],[68,-.08,8],[160,-.08,7],[200,-.1,9],[272,-.07,8]];
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const lobe = phi => { let s = 1; for (const [at, amp, w] of LOBES) { const d = wrap(phi - at * Math.PI / 180) / (w * Math.PI / 180); s += amp * Math.exp(-d * d); } return s; };
+// edge(x,z): 1 at the centre, 0 on the shore, <0 outside
+const edge = (x, z) => { const dx = (x - HOME.cx) / HOME.rx, dz = (z - HOME.cz) / HOME.rz; return 1 - Math.hypot(dx, dz) / lobe(Math.atan2(dz, dx)); };
+const onShore = (deg, r) => { const p = deg * Math.PI / 180, s = lobe(p) * r; return [Math.round(HOME.cx + s * HOME.rx * Math.cos(p)), Math.round(HOME.cz + s * HOME.rz * Math.sin(p))]; };
+
+// ---- grid (1 world unit per cell)
+const X0 = -62, Z0 = -62, GW = 116, GH = 90, id = (x, z) => (z - Z0) * GW + (x - X0);
+const cells = []; const at = new Int32Array(GW * GH).fill(-1);
+for (let z = Z0; z < Z0 + GH; z++) for (let x = X0; x < X0 + GW; x++) { const e = edge(x, z); if (e > 0) {
+  const n = fbm(x * .07, z * .07), ridge = Math.abs(vnoise(x * .045 + 30, z * .045 + 11) - .5) * 2;        // ridge ~0 = valley line
+  at[id(x, z)] = cells.length; cells.push({ x, z, e, h: .6 + 5.5 * ss(sat(e * 2.2)) * (.35 + n) + 3 * ss(sat(e * 3)) * (1 - ridge) * 0,
+    cost: 1 + 7 * ss(1 - ridge) * 0 + 9 * ss(sat((n - .42) * 4)), open: -1, close: -1, flood: -1, onPath: -1 }); } }
+const START = at[id(...onShore(16, .86))], GOAL = at[id(...onShore(236, .84))];   // airport spit -> telescope bluff
+const NB = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.4142],[1,-1,1.4142],[-1,1,1.4142],[-1,-1,1.4142]];
+class Heap { constructor() { this.a = []; } push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; } get size() { return this.a.length; } }
+// A*: f = g + h, h = octile distance (admissible because the minimum step cost is 1)
+const g = new Float64Array(cells.length).fill(Infinity), from = new Int32Array(cells.length).fill(-1); let steps = 0;
+{ const H = c => { const dx = Math.abs(c.x - cells[GOAL].x), dz = Math.abs(c.z - cells[GOAL].z); return Math.max(dx, dz) + .4142 * Math.min(dx, dz); };
+  const heap = new Heap(); g[START] = 0; cells[START].open = 0; heap.push(H(cells[START]), START);
+  while (heap.size) { const [, i] = heap.pop(), c = cells[i]; if (c.close >= 0) continue; c.close = steps++; if (i === GOAL) break;
+    for (const [dx, dz, w] of NB) { const j = at[id(c.x + dx, c.z + dz)]; if (j < 0 || cells[j].close >= 0) continue; const ng = g[i] + w * (cells[j].cost + c.cost) / 2;
+      if (ng < g[j]) { g[j] = ng; from[j] = i; if (cells[j].open < 0) cells[j].open = steps; heap.push(ng + H(cells[j]), j); } } } }
+const path = []; for (let i = GOAL; i >= 0; i = from[i]) { cells[i].onPath = path.length; path.push(i); }   // goal -> start, the order backpointers are read
+// second pass: multi-source Dijkstra from the path. Arrival distance = when that cell is built.
+let floodMax = 0; { const d = new Float64Array(cells.length).fill(Infinity), heap = new Heap(); for (const i of path) { d[i] = 0; heap.push(0, i); }
+  while (heap.size) { const [k, i] = heap.pop(), c = cells[i]; if (c.flood >= 0) continue; c.flood = k; floodMax = k;
+    for (const [dx, dz, w] of NB) { const j = at[id(c.x + dx, c.z + dz)]; if (j < 0 || cells[j].flood >= 0) continue; const nd = k + w * (1 + .25 * cells[j].cost); if (nd < d[j]) { d[j] = nd; heap.push(nd, j); } } } }
+// houses: deterministic, only beside the road
+for (const c of cells) { c.house = c.onPath < 0 && c.flood > 1.2 && c.flood < 5 && c.e > .08 && hash(c.x * 3 + 1, c.z * 5 + 2) < .12 ? 1 + 1.4 * hash(c.x, c.z + 99) : 0; }
+
+// ---- scene
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 16 / 9, .5, 1500);
+const sun = new THREE.DirectionalLight(0xfff0d0, 2.6); sun.position.set(-50, 80, 30); scene.add(sun, new THREE.HemisphereLight(0xcfe2ff, 0x4a3a52, 1.2));
+const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, -.5, 0);                       // origin on the top face: scale.y grows downward
+const land = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: .95 }), cells.length);
+const hbox = new THREE.BoxGeometry(1, 1, 1); hbox.translate(0, .5, 0);
+const houses = cells.filter(c => c.house); const town = new THREE.InstancedMesh(hbox, new THREE.MeshStandardMaterial({ roughness: .8 }), houses.length);
+land.frustumCulled = town.frustumCulled = false; scene.add(land, town);
+const pathPts = path.slice().reverse().map(i => new THREE.Vector3(cells[i].x, cells[i].h, cells[i].z));
+const rail = new THREE.CatmullRomCurve3(pathPts.filter((_, i) => i % 5 === 0 || i === pathPts.length - 1), false, 'centripetal');
+const m4 = new THREE.Matrix4(), col = new THREE.Color(), A = new THREE.Color(), B = new THREE.Color(), P = new THREE.Vector3(), S = new THREE.Vector3(), I = new THREE.Quaternion();
+const C = { dot: 0x26304f, open: 0xffd166, closed: 0x4a78ff, path: 0xfff2c4, sand: 0xe8d6a0, grass: 0x78c466, wood: 0x3f9a5a, rock: 0x8a8f9a, dirt: 0x6a5648 };
+const bgA = new THREE.Color(0x0a0d18), bgB = new THREE.Color(0x9bcdf5);
+function frame(t) {
+  t = sat(t / DUR) * DUR;
+  const W = canvas.clientWidth, H = canvas.clientHeight; renderer.setPixelRatio(+Q.get('px') || 1); renderer.setSize(W, H, false); cam.aspect = W / H;
+  const step = Math.pow(win(t, 1, 5.2), 1.6) * steps;               // search accelerates, like the reference's doubling counters
+  const back = win(t, 5.4, 6.8) * path.length;                      // backpointers read goal -> start
+  const flood = io(win(t, 6.8, 10.8)) * (floodMax + 6);
+  const day = ss(win(t, 7.2, 10.5)); scene.background = bgA.clone().lerp(bgB, day);
+  let nOpen = 0, nClosed = 0;
+  cells.forEach((c, i) => {
+    let y = .15, s = .28, depth = .15; col.set(C.dot);
+    const isClosed = c.close >= 0 && c.close < step, isOpen = !isClosed && c.open >= 0 && c.open < step;
+    if (isOpen) { nOpen++; s = .7; y = .6; depth = .6; col.set(C.open); }
+    if (isClosed) { nClosed++; const a = sat((step - c.close) / 40); s = .82; y = .25 + 1.6 * (1 - a) + .5 * g[i] / g[GOAL]; depth = y; A.set(C.open); col.set(C.closed).lerp(A, 1 - a); }
+    if (c.onPath >= 0 && c.onPath < back) { const a = sat((back - c.onPath) / 6); s = 1; y = Math.max(y, 1.2 + 1.5 * (1 - a)); depth = y; col.set(C.path); }
+    const b = sat((flood - c.flood) / 6);                           // 0..1 build of this cell
+    if (b > 0) { const k = outBack(b); A.set(c.e < .07 ? C.sand : c.h > 5.7 ? C.rock : c.cost > 4 ? C.wood : C.grass); if (c.onPath >= 0) A.set(C.path);
+      A.offsetHSL(0, 0, (hash(c.x, c.z) - .5) * .05); col.lerp(A, ss(b)); s = s + (1.001 - s) * ss(b); y = y + (c.h - y) * k; depth = depth + (c.h + 2 + 26 * Math.pow(c.e, .6) * (.6 + .8 * fbm(c.x * .11, c.z * .11)) - depth) * ss(b); }
+    m4.compose(P.set(c.x, y, c.z), I, S.set(s, depth, s)); land.setMatrixAt(i, m4); land.setColorAt(i, col);
+  });
+  houses.forEach((c, i) => { const b = outBack(sat((flood - c.flood - 5) / 5)); m4.compose(P.set(c.x, c.h, c.z), I, S.set(b > 0 ? .9 : 0, Math.max(.001, c.house * b), b > 0 ? .9 : 0)); town.setMatrixAt(i, m4); town.setColorAt(i, col.setHSL(.04 + .08 * hash(c.z, c.x), .55, .62 + .2 * hash(c.x + 7, c.z))); });
+  land.instanceMatrix.needsUpdate = town.instanceMatrix.needsUpdate = true; land.instanceColor.needsUpdate = true; if (town.instanceColor) town.instanceColor.needsUpdate = true;
+  // camera: plan view -> orbit -> ride the solved path (the answer of the search is the dolly track)
+  const ride = io(win(t, 9.6, 14)), blend = io(win(t, 9.2, 11.2)), lift = io(win(t, 5.2, 9.6));
+  const az = -.5 + .9 * lift, el = (88 - 50 * lift) * Math.PI / 180, dist = 150 - 20 * lift;
+  const o = new THREE.Vector3(HOME.cx + Math.sin(az) * Math.cos(el) * dist, Math.sin(el) * dist, HOME.cz + Math.cos(az) * Math.cos(el) * dist), ot = new THREE.Vector3(HOME.cx, 0, HOME.cz);
+  const u = .02 + .8 * ride, p = rail.getPointAt(u), tan = rail.getTangentAt(u), look = rail.getPointAt(Math.min(1, u + .16));
+  const r = p.clone().addScaledVector(tan, -12).add(new THREE.Vector3(0, 9 - 3 * ride, 0));
+  cam.position.lerpVectors(o, r, blend); cam.up.set(0, 1, 0); cam.lookAt(ot.lerp(look, blend)); cam.fov = 38 + 14 * blend; cam.updateProjectionMatrix();
+  const hud = document.getElementById('hud'), big = document.getElementById('big');
+  hud.textContent = t < 1 ? `HOME  ${cells.length} cells\nstart  airport spit\ngoal   telescope bluff` : t < 5.4 ? `A*   f = g + h\nopen   ${String(nOpen).padStart(4)}\nclosed ${String(nClosed).padStart(4)}` : t < 6.8 ? `path found\ncost ${g[GOAL].toFixed(1)}   ${path.length} cells\nreading backpointers` : t < 10.8 ? `flood from the road\nevery cell is built when the wave reaches it` : `camera = path(u)\nu = ${u.toFixed(3)}`;
+  big.textContent = t < 5.4 ? String(nClosed).padStart(4, '0') : t < 6.8 ? g[GOAL].toFixed(1) : t < 12.6 ? '' : 'Koo';
+  hud.style.color = big.style.color = day > .5 ? '#0e2140' : '#dfe8ff'; big.style.opacity = t < 12.6 ? .9 : ss(win(t, 12.6, 13.4));
+  renderer.render(scene, cam);
+}
+const scrub = document.getElementById('scrub');
+window.__film = { duration: DUR, seek: t => { scrub.value = t; frame(+t); } };
+if (Q.has('t')) scrub.style.display = 'none';
+scrub.oninput = () => frame(+scrub.value); addEventListener('resize', () => frame(+scrub.value));
+window.__film.seek(+Q.get('t') || 0); window.ready = true;
+</script>
