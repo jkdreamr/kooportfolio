@@ -23,8 +23,8 @@ const unit = (a, b) => { const v = b.map((x, k) => x - a[k]), n = Math.hypot(...
 const dC = unit(C0, C1), table = [], rig = [];
 const CUP = [C0[0] + 0.2 * dC[0], +(process.env.KSIG_RIM ?? 1.6), C0[2] + 0.2 * dC[2]]; // rim of the cup the lens is in, on the run line (see lib/ksig.mjs)
 // Rise: constant 0.0113 m/frame from 0.45 under the rim (reached at f40), easing to a stop at head height. Forward:
-// none until GO, then one constant acceleration to the run's speed at FULL, which puts the lens where the run always
-// was from there on. Pitch: 90 -> 0 between TILT and LEVEL.
+// none until GO, then one constant acceleration to the run's speed at FULL; from there the lens is 1.25 m behind where
+// the old cut-in run was at the same frame. Pitch: 90 -> 0 between TILT and LEVEL.
 const RISE_V = 0.95 / 84, GO = 60, FULL = 140, TILT = 24, LEVEL = 104, RUN_V = Math.hypot(C1[0] - C0[0], C1[2] - C0[2]) / 362, SLOW = 60, Y_SLOW = CUP[1] - 0.45 + RISE_V * SLOW, STOP = (2 * (EYE - Y_SLOW)) / RISE_V;
 for (let f = 0; f < frames + 8; f++) {
   const k = Math.min(1, Math.max(0, (f - SLOW) / STOP)), y = f < SLOW ? CUP[1] - 0.45 + RISE_V * f : Y_SLOW + RISE_V * STOP * (k - (k * k) / 2);
