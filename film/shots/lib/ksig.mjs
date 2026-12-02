@@ -178,7 +178,7 @@ export const CLOSE_PARTY_ROOM = `
 // of the frame index, so the shot can be rendered in chunks.
 // Runs after CLOSE_PARTY_ROOM in the same page script (uses its THREE and window.__ksig).
 // people: [{ at: [x, z], yaw, style, off, amp }]; cup: [x, rimY, z]; speaker: { at: [x, y, z], dir: [dx, dz] }.
-export const PARTY = ({ people, cup, release, land, speaker }) => `
+export const PARTY = ({ people, cup, release, land, speaker, upTo }) => `
   {
     const rt = await import("/src/game/world/character/sculpt/runtime.ts"), us = await import("/src/game/world/character/sculpt/useSculpt.ts"),
       npcs = await import("/src/game/core/npcs.ts"), sk = await import("/src/game/world/character/skeleton.ts");
@@ -204,9 +204,9 @@ export const PARTY = ({ people, cup, release, land, speaker }) => `
         p.armR = 1.5 + 0.9 * u; p.elbowR = 1.9 - 1.7 * u; p.spreadR = 0.1; p.armL = 0.4; p.elbowL = 0.9; p.chestYaw = 0.25 - 0.4 * u; p.chestRoll = 0; p.headRoll = 0; p.headPitch = 0;
         h = 0.14 + (0.42 * b * c.amp - 0.14) * won;
         if (won > 0) { p.armL = 0.4 + (2.75 + 0.2 * b - 0.4) * won; p.armR = 2.4 + (2.75 + 0.2 * b - 2.4) * won; p.spreadL = p.spreadR = 0.3 * won; p.elbowL = 0.9 + (0.4 - 0.9) * won; p.chestYaw = -0.15 * (1 - won); }
-      } else if (c.style === "lean") { // bent over the cup, looking down into it, hands out over it; legs stay upright under the hips
+      } else if (c.style === "lean") { // bent over the cup, looking down into it, elbows out; legs stay upright under the hips
         const L = (c.lean ?? 0.6) + 0.05 * b; p.lean = L; p.hipL = p.hipR = L; p.headPitch = 0.45 + 0.08 * b; p.chestRoll = p.headRoll = 0; p.chestYaw = 0.08 * sw;
-        p.armL = 1.0 + 0.25 * b; p.armR = 1.15 + 0.25 * (1 - b); p.elbowL = p.elbowR = 0.35; p.spreadL = p.spreadR = 0.12; p.talk = 0.6 * b; return p;
+        p.armL = p.armR = 0.2; p.elbowL = p.elbowR = 0.5 + 0.3 * b; p.spreadL = p.spreadR = 0.45; p.talk = 0.6 * b; return p;
       }
       // feet stay planted: thigh forward h, shin back 2h, foot level, and the body drops by what the bent legs lose
       p.hipL = p.hipR = h; p.kneeL = p.kneeR = 2 * h; p.ankleL = p.ankleR = h; p.bob = -(sk.SK.thigh + sk.SK.shin) * (1 - Math.cos(h));
@@ -215,9 +215,10 @@ export const PARTY = ({ people, cup, release, land, speaker }) => `
     const baseFor = (c) => { at.set(c.at[0], 0, c.at[1]); q.setFromAxisAngle(up, c.yaw); return base.compose(at, q, size); };
 
     // the inside of the red cup, as the camera sees it from the bottom: black deep down, red toward the rim.
-    // Drawn on its inner face only, so nothing of it shows from outside. It hangs just off the end of the pong table,
-    // because under the table's own cups the table top would block the view up.
-    const R = 0.3, DEEP = 1.75, tube = new THREE.CylinderGeometry(R, R * 0.8, DEEP, 48, 24, true), tp = tube.attributes.position, tc = new Float32Array(tp.count * 3), red = new THREE.Color(0xb3261e), cc = new THREE.Color();
+    // Drawn on its inner face only, so nothing of it shows from outside. It hangs just off the end of the pong table and
+    // below its top: under the table's own cups the table would block the view up, and from table height the faces
+    // of people standing round it are too far off the lens axis to be seen.
+    const R = 0.16, DEEP = 0.92, tube = new THREE.CylinderGeometry(R, R * 0.8, DEEP, 48, 24, true), tp = tube.attributes.position, tc = new Float32Array(tp.count * 3), red = new THREE.Color(0xb3261e), cc = new THREE.Color();
     for (let k = 0; k < tp.count; k++) { const u = Math.pow(Math.max(0, tp.getY(k) / DEEP + 0.5), 2.2); cc.setRGB(red.r * u, red.g * u, red.b * u); tc.set([cc.r, cc.g, cc.b], k * 3); }
     tube.setAttribute("color", new THREE.BufferAttribute(tc, 3));
     const inside = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, toneMapped: false, fog: false })); inside.position.set(CUP[0], CUP[1] - DEEP / 2, CUP[2]); inside.name = "film-ksig-cup"; __qa.scene.add(inside);
@@ -226,7 +227,7 @@ export const PARTY = ({ people, cup, release, land, speaker }) => `
     // pong ball: in the thrower's hand, an arc to the rim of the cup landing on a kick, then down the cup past the lens
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6, emissive: 0xf4f1ea, emissiveIntensity: 0.45 }));
     ball.name = "film-ksig-ball"; __qa.scene.add(ball);
-    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.13, CUP[1] + 0.05, CUP[2] + 0.08];
+    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.05, CUP[1] + 0.05, CUP[2] + 0.03];
     const handAt = (i, beat, out) => { const J = sk.solveJoints(poseFor(spec[thrower], i, beat), baseFor(spec[thrower])); return out.set(0, -0.07, 0.05).applyMatrix4(J.handR); };
 
     // speaker stack: the round thing the shot ends in. Cabinet, two cones that kick on the beat, black dust caps;
@@ -251,7 +252,7 @@ export const PARTY = ({ people, cup, release, land, speaker }) => `
     const disc = (c, x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: false })); m.rotation.x = Math.PI / 2; m.position.set(x, H - 0.01, z); __qa.scene.add(m); return m; };
     const discs = [[disc(0xff9a3c, CUP[0], CUP[2], 0.7), AMB, 0], [disc(0xff2d95, CUP[0] - 1.9, CUP[2] + 0.4, 0.45), MAG, 1], [disc(0x3a6bff, CUP[0] + 1.7, CUP[2] - 0.9, 0.45), BLU, 2], [disc(0xff2d95, -3, 8, 0.5), MAG, 1], [disc(0x3a6bff, -8, 11.5, 0.5), BLU, 2], [disc(0xff9a3c, -13, 14, 0.55), AMB, 0], [disc(0xff2d95, 10, 14, 0.45), MAG, 1]];
     const fillDir = new THREE.Vector3(-SPK.dir[0] * 30, 9, -SPK.dir[1] * 30);
-    const P = (window.__party = { batch, spec, i: 0, beat: 27.9, up: ${land} + 60,
+    const P = (window.__party = { batch, spec, i: 0, beat: 27.9, up: ${upTo},
       step(i, beat) { P.i = i; P.beat = beat;
         spec.forEach((c, k) => batch.write(k, poseFor(c, i, beat), baseFor(c)));
         if (i <= RF) handAt(i, beat, ball.position);

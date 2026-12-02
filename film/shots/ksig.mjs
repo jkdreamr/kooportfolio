@@ -1,7 +1,7 @@
 // ksig, ring chain v3 (film/RINGS.md): bars 28-32, 223 frames at 30 fps, IN black, OUT black.
 // IN: black is the bottom of a red pong cup on the pong table. The lens looks straight up and rises at constant speed:
 // the mouth of the cup grows from a dot at frame centre, with faces, hands and party light over it; the ball is thrown
-// and drops in past the lens on the fourth kick. Out of the cup one whip (90 deg of pitch in 7 frames) brings the lens
+// and drops in onto the lens on the second kick. Out of the cup, on the fourth kick, one whip (90 deg of pitch in 7 frames) brings the lens
 // level, and ONE straight head-height line runs at constant speed through the dancing crowd, through the Pong Room
 // doorway and across the lounge to the speaker stack by the record cabinet, into the centre of the cone until black
 // fills the frame.
@@ -10,10 +10,10 @@
 import { check } from "../harness/steady.mjs";
 import { BEAT, frameFn, setupFn, stanfordNight, CLOSE_PARTY_ROOM, PARTY } from "./lib/ksig.mjs";
 const frames = 446, EYE = 2.05; // head height of the crowd (people stand 2.35 tall beside this room's furniture)
-const CUP = [6, 1.86, 2.7], END = [-16.9, EYE, 15.6]; // the cup's rim, just off the end of the pong table; the speaker's head-height cone
-const UP = 132, WHIP = 7, GO = UP + WHIP; // frames looking up; the whip; the level run starts
+const CUP = [6, 1.0, 2.7], END = [-15.4, EYE, 15.0]; // the cup's rim, just off the end of the pong table; the speaker's head-height cone
+const UP = 84, WHIP = 7, GO = UP + WHIP; // the whip starts on the fourth kick // frames looking up; the whip; the level run starts
 const dx = END[0] - CUP[0], dz = END[2] - CUP[2], len = Math.hypot(dx, dz), d = [dx / len, dz / len], r = [-d[1], d[0]];
-const Y0 = CUP[1] - 1.7, vUp = (EYE - Y0) / GO, vGo = (len + 0.55) / (frames - GO); // ends 0.55 past the cap, inside the black
+const Y0 = CUP[1] - 0.88, vUp = (EYE - Y0) / GO, vGo = (len + 0.55) / (frames - GO); // ends 0.55 past the cap, inside the black
 const table = [], rig = [];
 for (let f = 0; f < frames + 8; f++) {
   const sm = (u) => u * u * (3 - 2 * u), w = Math.max(0, Math.min(1, (f - UP) / WHIP)), pitch = (Math.PI / 2 - 0.002) * (1 - sm(w));
@@ -27,10 +27,10 @@ export const whip = { from: UP, to: GO, deg: 90, axis: "pitch" };
 const cam = { table, near: 0.012, far: 3000 };
 const on = (s, o) => [CUP[0] + dx * s + r[0] * o, CUP[2] + dz * s + r[1] * o], back = Math.atan2(-d[0], -d[1]); // back: facing the oncoming lens
 const toCup = (x, z) => Math.atan2(CUP[0] - x, CUP[2] - z);
-const LAND = Math.round(3 * BEAT), RELEASE = LAND - 30;
+const LAND = Math.round(BEAT), RELEASE = 0; // the ball leaves the hand on the first frame and reaches the cup on the second kick
 const people = [
   // round the cup: three bent over it, the thrower and a friend at the far end of the table
-  [[6.0, 1.9], toCup(6.0, 1.9), "lean", 0, 1, 0.62], [[5.05, 2.45], toCup(5.05, 2.45), "lean", 0.5, 1, 0.62], [[6.95, 2.45], toCup(6.95, 2.45), "lean", 0.25, 1, 0.62],
+  [[4.96, 2.1], toCup(4.96, 2.1), "lean", 0, 1, 0.55], [[6.21, 1.52], toCup(6.21, 1.52), "lean", 0.5, 1, 0.55], [[7.18, 2.49], toCup(7.18, 2.49), "lean", 0.25, 1, 0.55],
   [[6.5, 9.6], Math.PI, "throw", 0, 0.7], [[5.1, 9.8], Math.PI - 0.3, "up", 0, 1], [[8.2, 6.6], -1.9, "pump", 0.5, 1],
   // along the run, within about a metre of the lens on both sides
   [on(0.075, -1.0), back + 0.7, "up", 0.5, 1], [on(0.24, 1.0), back - 0.7, "groove", 0, 0.9], [on(0.3, -1.0), back + 0.8, "pump", 0.5, 1], [on(0.37, 1.05), back - 0.6, "up", 0, 1],
@@ -59,6 +59,6 @@ export default {
       m.useDiscoveries.setState({ found });
     });
   },
-  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + PARTY({ people, cup: CUP, release: RELEASE, land: LAND, speaker: { at: END, dir: d } }), hidden: ["player-location-arrow", "village-player"] }),
+  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + PARTY({ people, cup: CUP, release: RELEASE, land: LAND, speaker: { at: END, dir: d }, upTo: GO }), hidden: ["player-location-arrow", "village-player"] }),
   frame: frameFn(cam, live),
 };
