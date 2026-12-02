@@ -24,16 +24,16 @@ export function installFix() {
     // rides the ball this reads as a stutter, so the shared game clock is kept at 1x.
     // Golf: the course's sky dome, sun and self-lit white clouds stay in afternoon light whatever the clock says. The
     // clock is held at the neighbours' hour and the dome, lights and clouds are brought down to that hour's dusk.
-    async golfDusk(hour = 17.5) {
+    async golfDusk(hour = 17.5, dim = 1) { // dim: one constant factor on the lights, sky, clouds and fog for the whole shot
       const { daylightClock } = await import("/src/game/core/timeOfDay.ts");
       const dusk = [];
       let clouds = 0;
       __qa.scene.traverse((o) => {
-        if (o.isLight) dusk.push(() => { o.userData.i0 ??= o.intensity; o.intensity = o.userData.i0 * (o.isDirectionalLight ? 0.75 : 0.5); o.color.set(o.isDirectionalLight ? "#ff9d6e" : "#b79ad0"); if (o.groundColor) o.groundColor.set("#4a3a4a"); });
-        else if (o.isMesh && o.material?.isMeshBasicMaterial && o.material.vertexColors && o.material.fog === false && o.renderOrder === -1) o.material.color.set("#e88f8a");
-        else if (o.isInstancedMesh && o.material?.emissiveIntensity === 0.85 && o.material.fog === false) { o.material.emissive.set("#c98a96"); o.material.emissiveIntensity = 0.5; clouds++; }
+        if (o.isLight) dusk.push(() => { o.userData.i0 ??= o.intensity; o.intensity = o.userData.i0 * (o.isDirectionalLight ? 0.75 : 0.5) * dim; o.color.set(o.isDirectionalLight ? "#ff9d6e" : "#b79ad0"); if (o.groundColor) o.groundColor.set("#4a3a4a"); });
+        else if (o.isMesh && o.material?.isMeshBasicMaterial && o.material.vertexColors && o.material.fog === false && o.renderOrder === -1) o.material.color.set("#e88f8a").multiplyScalar(dim);
+        else if (o.isInstancedMesh && o.material?.emissiveIntensity === 0.85 && o.material.fog === false) { o.material.emissive.set("#c98a96"); o.material.emissiveIntensity = 0.5 * dim; clouds++; }
       });
-      __fix.pre(() => { daylightClock.heldBy = "golf"; daylightClock.hour = hour; for (const f of dusk) f(); if (__qa.scene.fog) __qa.scene.fog.color.set("#d9a08f"); });
+      __fix.pre(() => { daylightClock.heldBy = "golf"; daylightClock.hour = hour; for (const f of dusk) f(); if (__qa.scene.fog) __qa.scene.fog.color.set("#d9a08f").multiplyScalar(dim); });
       return { lights: dusk.length, clouds };
     },
     async noSlowMo() {
@@ -216,6 +216,14 @@ export function installFix() {
         mesh.geometry.boundingBox || mesh.geometry.computeBoundingBox();
         const b = mesh.geometry.boundingBox; mesh.updateWorldMatrix(true, false);
         return new V().addVectors(b.min, b.max).multiplyScalar(0.5).applyMatrix4(mesh.matrixWorld).toArray();
+      };
+      // The point of that blade's box nearest a lens looking along D (the end the lens meets first).
+      __fix.bladeTip = (x, z, D) => {
+        const c = __fix.blade(x, z); let mesh = pick; pick.traverse((o) => { if (o.geometry && mesh === pick && !pick.geometry) mesh = o; });
+        if (!mesh.geometry) return c;
+        const b = mesh.geometry.boundingBox; let h = 0;
+        for (let i = 0; i < 8; i++) { g.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(mesh.matrixWorld); h = Math.max(h, -((g.x - c[0]) * D[0] + (g.y - c[1]) * D[1] + (g.z - c[2]) * D[2])); }
+        return [c[0] - D[0] * h, c[1] - D[1] * h, c[2] - D[2] * h];
       };
       __fix.rowLog = () => shells.map((sh) => { const l = sh.log.splice(0).slice(-4); return [l[0][0], l[0][1], Math.min(...l.map((e) => e[2])), Math.max(...l.map((e) => e[2]))]; });
       __fix.pre(() => {

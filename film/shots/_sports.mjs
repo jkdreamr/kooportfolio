@@ -92,8 +92,8 @@ export function installFx() {
     // have moved everything, so the disc is centred on what is drawn. Only the camera's position moves, along and
     // across the shot's one fixed view direction; its distance to the object closes or opens at a constant zoom rate
     // (geometric), with no ease after or before a join.
-    join(a, b, t, end, ta = 0.4, tb = 0.45) {
-      st.join = { a, b, t, end, ta, tb };
+    join(a, b, t, end, ta = 0.4, tb = 0.45, hold = 0) {
+      st.join = { a, b, t, end, ta, tb, hold }; // hold: seconds the opening object stays fully locked before the lens lets go
       if (st.jh) return; st.jh = 1;
       __fix.pre(() => {
         const j = st.join, cam = st.base, c = __qa.camera; if (!j || !cam || window.__mode === "lock" || (window.__cuOn && __fix.cu)) return;
@@ -101,10 +101,14 @@ export function installFx() {
         let pos = cam.pos, near = cam.near ?? 0.05;
         const pull = (o, w) => {
           if (!o || w <= 0) return; if (typeof o === "function") o = o();
-          const d = o.r / k, at = sub(o.p, mul(D, d)), L = len(sub(o.p, pos));
+          const d = o.r / k, L = len(sub(o.p, pos)), th = Math.tan((cam.fov * Math.PI) / 360);
+          // o.off = [x, y] puts the object off-centre on screen (half-frame units, +x right, +y up) by sliding the lens sideways.
+          const R = norm([-D[2], 0, D[0]]), U = [R[1] * D[2] - R[2] * D[1], R[2] * D[0] - R[0] * D[2], R[0] * D[1] - R[1] * D[0]];
+          const ox = (o.off?.[0] ?? 0) * d * th * (16 / 9), oy = (o.off?.[1] ?? 0) * d * th;
+          const at = sub(sub(sub(o.p, mul(D, d)), mul(R, ox)), mul(U, oy));
           pos = mix(pos, at, L > d * 1.05 ? (L - d ** w * L ** (1 - w)) / (L - d) : w); near = Math.min(near, Math.max(0.004, (len(sub(o.p, pos)) - o.r) / 3));
         };
-        pull(j.a, Math.max(0, 1 - j.t / j.ta));
+        pull(j.a, Math.min(1, Math.max(0, 1 - (j.t - j.hold) / j.ta)));
         pull(j.b, Math.min(1, Math.max(0, (j.t - (j.end - j.tb)) / j.tb)));
         __film.cam = { ...cam, pos, target: add(pos, mul(D, 10)), near, roll: 0 }; // the harness applies it in the draw that follows
         console.log("[film] cam " + JSON.stringify([pos, add(pos, mul(D, 10))].map((v) => v.map((x) => +x.toFixed(4)))));

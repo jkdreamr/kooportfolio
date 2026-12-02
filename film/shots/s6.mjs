@@ -84,9 +84,20 @@ export default {
       pos = __fx.add(S.out.p, __fx.mul(S.out.v, t - S.out.t));
     } else { __fx.track("s6", pos, t); S.tl = t; }
     if (!S.sr) { S.sr = 0.05; S.shuttle.traverse((m) => { if (m.geometry?.type === "SphereGeometry") S.sr = m.geometry.parameters.radius * m.getWorldScale(new m.position.constructor()).x; }); console.log("[film] s6 cork r " + S.sr); }
-    const o = () => ({ p: S.shuttle.position.toArray(), r: S.sr });
-    // Opens on the cork head-on as it leaves the strings; ends on the round feather skirt from behind after the return.
-    __fx.join(o, () => ({ p: S.shuttle.position.toArray(), r: S.sr * 2.6 }), t, T - 1 / fps);
+    // In: the cork is at the skate wheel's spot and size on frame 0 and keeps growing toward the lens for 2 more frames
+    // (the wheel's direction), then the lens lets it go. Out: the whole shuttle (cork and skirt, measured each frame)
+    // centred at the football's spot and size.
+    const fo = Math.round(t * fps), o = () => ({ p: S.shuttle.position.toArray(), r: S.sr * [1, 0.8, 0.66][Math.min(2, fo)] });
+    const whole = () => {
+      const V = S.shuttle.position.constructor, lo = new V(1e9, 1e9, 1e9), hi = new V(-1e9, -1e9, -1e9), v = new V();
+      S.shuttle.updateWorldMatrix(true, true);
+      S.shuttle.traverse((m) => { if (!m.isMesh) return; m.geometry.boundingBox || m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox;
+        for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(m.matrixWorld); lo.min(v); hi.max(v); } });
+      const e = hi.clone().sub(lo);
+      return { p: lo.add(hi).multiplyScalar(0.5).toArray(), r: Math.max(e.x, e.y, e.z) * 0.5 * 0.91, off: [0.08, 0.1] };
+    };
+    if (f === 0 || fo === 55) console.log("[film] s6 whole " + JSON.stringify(whole()));
+    __fx.join(o, whole, t, T - 1 / fps, 0.4, 0.45, 2 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

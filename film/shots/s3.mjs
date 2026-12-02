@@ -20,8 +20,8 @@ export default {
     for (let i = 0; i < 400 && (i < 8 || R.race.boats[0].s < 2); i++) { __film.run(5); await tick(); }
     q.act("speed", 1);
     let n = 0;
-    while (R.race.boats[0].s < 203 && n++ < 3000) __film.run(1, 1000 / 60);
-    if (R.race.boats[0].s < 203) throw new Error("s3: race did not reach the back straight");
+    while (R.race.boats[0].s < 199.4 && n++ < 3000) __film.run(1, 1000 / 60);
+    if (R.race.boats[0].s < 199.4) throw new Error("s3: race did not reach the back straight");
     // The bobbing "next buoy" arrow is a 3D game marker (UI): shrink it away.
     __qa.scene.traverse((o) => { if (o.type === "Group" && o.children.length === 3 && o.children.every((c) => c.material?.color?.getHexString?.() === "ffd97a") && o.position.y > 2 && o.position.y < 3.2) o.scale.setScalar(0); });
     const p = { x: 0, y: 0 };
@@ -42,9 +42,13 @@ export default {
     const pos = [bx + 5.5 - 6.8 * e, 0.45, bz - 2.7 + 1.5 * e];
     __fx.reg(__fix.blade(bx, bz - 3), 0.9, [-1, 0, 0]);
     __fix.look([bx, 0.3, bz], [2.2, 4.6, -5.4], 58);
-    // Ends on the oar blade nearest the lens axis (round-object join into the skate wheel).
-    __fx.join(null, () => ({ p: __fix.blade(pos[0] + D[0] * 3, pos[2] + D[2] * 3), r: 0.42 }), t, T - 1 / fps);
+    // Ends on the oar blade nearest the lens axis swinging across the lens left to right: over the last 3 frames the
+    // lens closes on the blade from its right, so the blade crosses the frame at half a frame width per frame: covering the left
+    // half on the frame before the last and all of it on the last (frame 113 of the 30 fps take, the cut into the skate deck).
+    const END = +(window.__s3end ?? 113), fo = Math.round(t * fps);
+    __fx.join(null, () => { return { p: __fix.blade(pos[0] + D[0] * 3, pos[2] + D[2] * 3), r: 0.1, off: [Math.max(-2.4, -1.0 * (END - fo)), 0.25] }; }, t, (END - 1) / fps, 0.4, 2 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 52, near: 0.1 });
+    console.log("[film] s3by " + fo + " " + __fix.blade(0, 0).map((v) => +v.toFixed(2)).join(","));
     console.log("[film] s3blade " + JSON.stringify(__fix.rowLog()));
   },
 };
