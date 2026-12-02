@@ -14,7 +14,7 @@ const argv = process.argv.slice(2), opt = { w: 1920, h: 1080, fps: 60, url: "htt
 const shotFile = argv.shift();
 for (let i = 0; i < argv.length; i += 2) opt[argv[i].replace(/^--/, "")] = isNaN(+argv[i + 1]) ? argv[i + 1] : +argv[i + 1];
 const shot = (await import(pathToFileURL(path.resolve(shotFile)))).default;
-const total = Math.round(shot.duration * opt.fps), from = opt.from ?? 0, to = opt.to ?? total;
+const total = shot.frames ? Math.round((shot.frames * opt.fps) / 60) : Math.round(shot.duration * opt.fps), from = opt.from ?? 0, to = opt.to ?? total;
 const out = path.resolve(opt.out ?? `film/out/${shot.id}_${opt.w}x${opt.h}_${opt.fps}`);
 fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];

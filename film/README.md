@@ -18,3 +18,8 @@ Rules for every session working here
 - Repeat runs match to about 48 dB PSNR, not bit-exact: the world runs in real time while it loads, so ambient life (clouds, villagers, the plane) starts from a slightly different state. Split renders at cuts, never inside a shot.
 - `still.mjs` + `film/scout/*.mjs`: scout stills from one browser session. World helpers on `__film` (`hour`, `world`, `go`, `journey`, `run`) use the app's QA handles.
 - Gotchas: a world switch or first entry to a scene costs 1.5 to 2.5 min of shader compile under SwiftShader (once per browser). Interiors and games load lazily, so they need real `wait` time as well as stepped frames. The blue "you are here" arrow and the avatar marker are in the 3D scene, not the DOM: hide them per shot via `__qa.scene`.
+
+## Cut
+- `film/timeline.mjs` is the single source of truth: music grid, sequences, every shot with its frame range at 60 fps. `node film/timeline.mjs` prints it.
+- A shot module may give `frames` (count at 60 fps, from the timeline) instead of `duration`; render `frames + HANDLE`.
+- Sequence work lives on `film/s-<label>` branches, shot modules in `film/shots/<shot id>.mjs`.
