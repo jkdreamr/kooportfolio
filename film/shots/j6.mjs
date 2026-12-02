@@ -10,7 +10,7 @@ import { PASS, J6_OUT, J6_SPEED, MOON, moonTick } from "./_rings.mjs";
 const FRAMES = 342, FOV = 66, SMOOTH = 7; // SMOOTH: corner rounding, frames (sigma)
 const D = [-0.839, -0.545], at = (s, y) => [10 + D[0] * s, y, 33 + D[1] * s]; // s = metres past the bridge centre
 const ray = PASS.map((v, i) => v - J6_OUT[i]), rl = Math.hypot(...ray);
-const END = 43; // metres past J6_OUT on the moon line at the out frame: level with the tower deck
+const END = 46; // metres past J6_OUT on the moon line at the out frame: level with the tower deck
 const way = [at(-14, -1.75), at(9, -1.75), J6_OUT, J6_OUT.map((v, i) => v + (ray[i] / rl) * (END + 9))];
 const cum = [0]; for (let i = 1; i < way.length; i++) cum.push(cum[i - 1] + Math.hypot(...way[i].map((v, c) => v - way[i - 1][c])));
 const point = (s) => { let i = 1; while (i < way.length - 1 && cum[i] < s) i++; const u = (s - cum[i - 1]) / (cum[i] - cum[i - 1]); return way[i - 1].map((v, c) => v + (way[i][c] - v) * u); };
