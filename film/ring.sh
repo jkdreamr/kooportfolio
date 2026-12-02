@@ -11,7 +11,7 @@ for try in 1 2 3 4 5 6 7 8 9 10; do
   while kill -0 $pid 2>/dev/null; do
     sleep 4; m=$(ls $out | wc -l)
     if [ "$m" != "$n0" ]; then n0=$m; last=$(date +%s); fi
-    lim=45; [ "$m" = "$n" ] && lim=$((240 + n * 3))
+    lim=45; [ "$m" = "$n" ] && lim=$((420 + n * 3))
     if [ $(( $(date +%s) - last )) -gt $lim ]; then echo "$id stall at $m (try $try)"; kill $pid; sleep 3; break; fi
   done
 done

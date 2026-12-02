@@ -1,24 +1,27 @@
-// Ring chain, Home street: ONE straight line west along the north kerb of the main street at 12.6 units/s (h2's exit speed),
-// constant. It opens behind the red cloth banner (the cover from the descent, see _ring.mjs BANNER), runs up behind the
-// musician walking west on the pavement (ahead of the lens for the first 2.2 s, then passed 0.6 to the side, with the
-// record-shopper and the producer walking ahead of them), and is aimed from frame 0 at a gold disc hung over the street outside
-// the Picture House; the disc's centre is the frame centre for the whole run and its flat gold fills the lens for the last frames.
-// FILM-ONLY PROPS (capture time only): the banner, and the hanging sign (gold 12-sided disc as on the theater's own poster
-// boards, dark board, beam across the street). The theater's real poster discs face across the street, not down it.
+// Ring chain, Home lane run: ONE straight, level line north up the east lane (the descent's heading), close behind ONE walking
+// villager, the reader, on his leg from [17.4, -8.3] to [17.4, -16.1] (1.2 units/s). The camera is tied to him: it starts G0
+// behind the gold disc on his back and closes at a constant CLOSE units/s, so it travels at his pace + CLOSE = 1.8 units/s
+// (1.5x his pace). The disc's centre is the frame centre for the whole run; its flat gold fills the lens on the last frames.
+// The disc is small (radius 0.2, at his back) so he reads as a walking figure for the whole run; the lens is at disc height (0.8).
+// It opens 0.08 short of the red cloth banner (the cover from the descent, _ring.mjs BANNER): flat cloth on frame 0 only.
+// FILM-ONLY PROPS (capture time only): the banner, and the gold 12-sided disc with a dark rim carried on the reader's back.
+// The villagers only walk if the world is pre-run in two parts (20 s by homeShot, then EXTRA s here); EXTRA puts the reader at
+// the start of that leg (film/scout/npcall.mjs). He then stands for about 49 frames (30 fps) once the shot's frames start, so the
+// shot has LEAD frames (60 fps count) ahead of the film frames: render --from 60 --to 156 at 30 fps. preroll makes every resumed
+// render step from frame 0, because the camera is tied to his live position. The banner is placed on the first film frame.
 import { homeShot } from "./_home.mjs";
-import { flightFrames } from "./_flight.mjs";
 import { check } from "../harness/steady.mjs";
-// The villagers only walk if the world is pre-run in two parts (20 s by homeShot, then EXTRA s here); EXTRA times the musician.
 import { GOLD, BANNER } from "./_ring.mjs";
-export const frames = 192, HOLD = 8, V = 12.6, Z = -19.8, EXTRA = 14.5;
-const D = [-21, 2.6, Z], STOP = 0.13, RUN = (V * (frames - HOLD)) / 60, RISE = 1.0, LX = Math.sqrt((RUN + STOP) ** 2 - RISE ** 2), A = [D[0] + LX, D[1] - RISE, Z];
-const L = Math.hypot(D[0] - A[0], D[1] - A[1]), U = [(D[0] - A[0]) / L, (D[1] - A[1]) / L, 0];
-export const TAB = Array.from({ length: frames + 9 }, (_, f) => { const s = (L - STOP) * Math.min(1, f / (frames - HOLD)); const p = [A[0] + U[0] * s, A[1] + U[1] * s, A[2]];
-  return { pos: p, target: [p[0] + U[0] * 8, p[1] + U[1] * 8, p[2]], fov: 55, roll: 0 }; });
+export const frames = 192, LEAD = 120, HOLD = 2, PACE = 1.2, CLOSE = 0.6, V = PACE + CLOSE, EXTRA = 29.8, X = 17.4, Y = 0.8, R = 0.2, BACK = 0.3;
+const G1 = 0.15, G0 = G1 + (CLOSE * (frames - HOLD)) / 60, Z0 = -8.8 + BACK + G0;
+// Nominal table (reader at exactly PACE) for the lint; the render reads his live position.
+export const TAB = Array.from({ length: frames + 9 }, (_, f) => { const z = Z0 - (V * Math.min(f, frames - HOLD)) / 60; return { pos: [X, Y, z], target: [X, Y, z - 8], fov: 55, roll: 0 }; });
 export const LINT = check(TAB, 60, undefined, "rs");
-const SIGN = `{ const T = await import("/node_modules/three/build/three.module.js"); const S = window.__qa.scene, flat = (c) => new T.MeshBasicMaterial({ color: c, toneMapped: false });
-  const add = (g, c, x, y, z) => { const m = new T.Mesh(g, flat(c)); m.position.set(x, y, z); m.name = "film-sign"; S.add(m); return m; };
-  add(new T.CircleGeometry(0.5, 12), "${GOLD}", ${D[0]}, ${D[1]}, ${D[2]}).rotation.y = Math.PI / 2;
-  add(new T.BoxGeometry(0.06, 1.7, 1.7), "#1f3338", ${D[0]} - 0.04, ${D[1]}, ${D[2]}); add(new T.BoxGeometry(0.1, 1.86, 1.86), "#a8813c", ${D[0]} - 0.1, ${D[1]}, ${D[2]});
-  add(new T.BoxGeometry(0.12, 0.12, 4.7), "#3a2a1e", ${D[0]} - 0.08, ${D[1] + 1.25}, ${Z} + 1.3); add(new T.BoxGeometry(0.05, 0.4, 0.05), "#3a2a1e", ${D[0]} - 0.08, ${D[1] + 1.05}, ${D[2]} - 0.6); add(new T.BoxGeometry(0.05, 0.4, 0.05), "#3a2a1e", ${D[0]} - 0.08, ${D[1] + 1.05}, ${D[2]} + 0.6); }`;
-export default homeShot({ id: "rs", frames, hours: [6.3, 6.7], near: 0.05, warm: 20, extraSetup: `home.skip = true; for (let i = 0; i < ${EXTRA} * 30; i++) window.__film.step(1000 / 30); home.skip = false; ` + SIGN + "; " + BANNER(A.map((v, i) => +(v + U[i] * 1.05).toFixed(3)), U), extraFrame: flightFrames((f) => TAB[Math.min(TAB.length - 1, f)], 0, frames, 8) });
+const SETUP = `{ const T = await import("/node_modules/three/build/three.module.js"); const S = window.__qa.scene, flat = (c) => new T.MeshBasicMaterial({ color: c, toneMapped: false });
+  const g = new T.Group(); g.name = "film-back-disc"; const d = new T.Mesh(new T.CircleGeometry(${R}, 12), flat("${GOLD}")); const rim = new T.Mesh(new T.CircleGeometry(${R + 0.03}, 12), flat("#1f3338")); rim.position.z = -0.01; g.add(d, rim); S.add(g);
+  const m = await import("/src/game/core/npcState.ts"); window.__rd = { e: m.activeNpcCrowd("home").find((e) => e.npc.id === "reader"), g }; }`;
+const FRAME = `{ const r = window.__rd, a = r.e.actor, F = t * 60 - ${LEAD}, u = Math.max(0, Math.min(1, F / ${frames - HOLD})), zd = a.z + ${BACK}, z = zd + ${G0} + ${G1 - G0} * u;
+  r.g.position.set(a.x, ${Y}, zd); window.__film.cam = { pos: [a.x, ${Y}, z], target: [a.x, ${Y}, z - 8], fov: 55, roll: 0 };
+  if (!r.b) { r.b = window.__qa.scene.getObjectByName("film-banner"); r.b.visible = false; } if (F >= 0 && !r.b.visible) { r.b.visible = true; r.b.position.set(a.x, ${Y}, z - 0.08); } }`;
+export default homeShot({ id: "rs", frames: frames + LEAD, preroll: 100000, hours: [6.3, 6.7], near: 0.03, warm: 20,
+  extraSetup: `home.skip = true; for (let i = 0; i < ${EXTRA} * 30; i++) window.__film.step(1000 / 30); home.skip = false; ` + SETUP + "; " + BANNER([X, Y, +(Z0 - 0.08).toFixed(3)], [0, 0, -1]), extraFrame: FRAME });

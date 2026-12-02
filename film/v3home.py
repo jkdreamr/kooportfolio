@@ -9,7 +9,7 @@ import os, subprocess, sys
 import numpy as np
 from PIL import Image
 R = os.path.dirname(os.path.abspath(__file__)); O = os.path.join(R, "out")
-PIECES = [("pv/h1", 0, 112, 0), ("v4/h2", 0, 112, 0), ("v4/rs", 0, 96, 1), ("v3/ra2", 0, 56, 1), ("pv/h5", 0, 112, 0), ("pv/h6", 0, 56, 0), ("v4/h6s", 56, 28, 0), ("v4/rb", 0, 98, 1)]
+PIECES = [("pv/h1", 0, 112, 0), ("v5/h2", 0, 112, 0), ("v5/rs", 61, 95, 1), ("v3/ra2", 0, 56, 1), ("pv/h5", 0, 112, 0), ("pv/h6", 0, 56, 0), ("v5/h6s", 56, 24, 0), ("v5/h6f", 80, 3, 0), ("v5/rb0", 0, 1, 0), ("v4/rb", 1, 97, 1)]
 GOLD_IN, GOLD = np.array([220, 187, 51]), np.array([224, 176, 48], np.uint8)
 seq = os.path.join(O, "v3", "seq"); os.makedirs(seq, exist_ok=True)
 for f in os.listdir(seq): os.remove(os.path.join(seq, f))
@@ -21,6 +21,8 @@ for d, first, cnt, gold in PIECES:
         if gold:
             m = (np.abs(a.astype(int) - GOLD_IN).max(axis=2) <= 4); a[m] = GOLD
         Image.fromarray(a).save(os.path.join(seq, "%06d.png" % n)); n += 1
+while n < 670:  # the run and the steam roof are 1 frame shorter each (shorter covers): pad the flat OUT gold
+    Image.fromarray(np.broadcast_to(GOLD, (540, 960, 3)).copy()).save(os.path.join(seq, "%06d.png" % n)); n += 1
 assert n == 670, n
 for k in (668, 669):
     a = np.array(Image.open(os.path.join(seq, "%06d.png" % k))); print("frame", k, "gold share before forcing %.3f" % (np.abs(a.astype(int) - GOLD).max(axis=2) <= 2).mean())
