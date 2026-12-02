@@ -58,7 +58,7 @@ R.init = async (o) => {
       void main(){ vec2 uv = uvOf(P); bool in01 = uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0;
         vec2 um = C + (uv - C) / grow; // the tear spreads: the hole is the counter's own shape, grown
         float px = fwidth(P.x), rag = 0.0035 * (vn(P * 55.0) - 0.5) + 0.0025 * (vn(P * 190.0) - 0.5); // a torn rim, not a cut one
-        float mk = texture2D(mask, um + rag * vec2(1.0, 1.78)).r;
+        float mk = min(texture2D(mask, um).r, texture2D(mask, um + rag * vec2(1.0, 1.78)).r); // ragged inward only: the petals' roots cover the rest, so no slivers of the world show round the rim
         if (open > 0.0 && mk > 0.5) discard;
         vec3 c = grade(in01 ? texture2D(page, uv).rgb : vec3(1.0));
         c *= 1.0 + grain(P, px);
@@ -88,33 +88,36 @@ R.init = async (o) => {
   R.petals = [];
   for (let i = 0; i < n; i++) {
     const a0 = cuts[i], a1 = i + 1 < n ? cuts[i + 1] : cuts[0] + Math.PI * 2, geo = new THREE.BufferGeometry();
-    const pos = new Float32Array((NT + 1) * (NS + 1) * 3), flat = new Float32Array((NT + 1) * (NS + 1) * 2), edge = new Float32Array((NT + 1) * (NS + 1)), idx = [], rays = [];
+    const pos = new Float32Array((NT + 1) * (NS + 1) * 3), flat = new Float32Array((NT + 1) * (NS + 1) * 2), edge = new Float32Array((NT + 1) * (NS + 1)), along = new Float32Array((NT + 1) * (NS + 1)), idx = [], rays = [];
     for (let t = 0; t <= NT; t++) {
       const a = a0 + ((a1 - a0) * t) / NT, r = rim(a); rays.push({ a, r });
-      for (let s = 0; s <= NS; s++) { const q = t * (NS + 1) + s, f = 1 - s / NS; flat[q * 2] = Math.cos(a) * r * f; flat[q * 2 + 1] = Math.sin(a) * r * f; edge[q] = Math.min(t, NT - t) / NT; }
+      for (let s = 0; s <= NS; s++) { const q = t * (NS + 1) + s, f = 1 - s / NS; flat[q * 2] = Math.cos(a) * r * f; flat[q * 2 + 1] = Math.sin(a) * r * f; edge[q] = Math.min(t, NT - t) / NT; along[q] = f; }
     }
     for (let t = 0; t < NT; t++) for (let s = 0; s < NS; s++) { const q = t * (NS + 1) + s; idx.push(q, q + NS + 1, q + 1, q + 1, q + NS + 1, q + NS + 2); }
-    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("flatP", new THREE.BufferAttribute(flat, 2)); geo.setAttribute("edge", new THREE.BufferAttribute(edge, 1)); geo.setIndex(idx);
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("flatP", new THREE.BufferAttribute(flat, 2)); geo.setAttribute("edge", new THREE.BufferAttribute(edge, 1)); geo.setAttribute("along", new THREE.BufferAttribute(along, 1)); geo.setIndex(idx);
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       uniforms: U, side: THREE.DoubleSide, extensions: { derivatives: true },
-      vertexShader: "uniform float grow; attribute vec2 flatP; attribute float edge; varying vec2 F; varying float E; varying vec3 W; void main(){ F = flatP; E = edge; W = position * grow; gl_Position = projectionMatrix * modelViewMatrix * vec4(W, 1.0); }",
-      fragmentShader: `uniform sampler2D page; uniform vec2 C; uniform float open, grow; varying vec2 F; varying float E; varying vec3 W; ${uvOf} ${grade} ${paper}
+      vertexShader: "uniform float grow; attribute vec2 flatP; attribute float edge, along; varying vec2 F; varying float E, A; varying vec3 W; void main(){ F = flatP; E = edge; A = along; W = position * grow; gl_Position = projectionMatrix * modelViewMatrix * vec4(W, 1.0); }",
+      fragmentShader: `uniform sampler2D page; uniform vec2 C; uniform float open, grow; varying vec2 F; varying float E, A; varying vec3 W; ${uvOf} ${grade} ${paper}
         float h(vec2 p){ return h1(p); }
         void main(){ // torn sides: fibres of paper left along each tear
           float rr = length(F), hair = step(0.72, h(vec2(floor(rr * 420.0), 3.0))); // single fibres reach out past the ragged edge
-          float fib = mix(0.02 + 0.05 * vn(F * 60.0) + 0.03 * vn(F * 240.0), 0.004, hair * step(0.3, vn(F * 25.0)));
+          float fib = mix(0.012 + 0.035 * vn(F * 60.0) + 0.02 * vn(F * 240.0), 0.003, hair * step(0.3, vn(F * 25.0))) * (1.0 - smoothstep(0.55, 0.9, A)); // the tears close up toward the root, where the petal is still the page
           if (open > 0.0 && E < fib) discard;
-          vec3 n = normalize(cross(dFdx(W), dFdy(W))); float l = abs(dot(n, normalize(vec3(-0.35, 0.5, 0.8))));
+          vec3 n = normalize(cross(dFdx(W), dFdy(W))), V = normalize(cameraPosition - W); if (dot(n, V) < 0.0) n = -n; // the side we see
+          float l = max(0.0, dot(n, normalize(vec3(-0.45, 0.55, 0.7)))), lift = min(1.0, open * 4.0);
           // the face carries what was printed there (the letter's ink, once the tear has spread into it); the back is bare paper
           float px = fwidth(F.x) * grow;
           vec3 c = gl_FrontFacing ? grade(texture2D(page, uvOf(F * grow)).rgb) * (1.0 + grain(F * grow, px))
             : grade(vec3(1.0)) * vec3(0.87, 0.85, 0.81) * (1.0 + 2.2 * grain(F * grow * 1.7 + 4.0, px) + 0.1 * (vn(F * grow * vec2(9.0, 160.0)) - 0.5) * clamp(0.02 / px - 0.6, 0.0, 1.0)); // the back: darker, raw, fibrous
-          c *= mix(1.0, 0.5 + 0.5 * l, min(1.0, open * 4.0));
+          c *= mix(1.0, 0.42 + 0.72 * l, lift); // one key light, so the bend along the petal shades from root to tip
+          // the backs face the hole: they take the sky's colour (warm from below, cool from above) and a warm glancing edge
+          if (!gl_FrontFacing) c = c * mix(vec3(1.0), mix(vec3(1.14, 0.9, 0.8), vec3(0.82, 0.87, 1.04), 0.5 + 0.5 * n.y), lift) + lift * vec3(1.0, 0.72, 0.55) * 0.3 * pow(1.0 - abs(dot(n, V)), 2.0);
           if (open > 0.0 && E < fib + 0.03) c = mix(c, vec3(0.98, 0.97, 0.95), 0.6 * (1.0 - smoothstep(fib, fib + 0.03, E)));
           gl_FragColor = vec4(c * vig(), 1.0); }`,
     }));
     mesh.frustumCulled = false; scene.add(mesh);
-    R.petals.push({ mesh, rays, NT, NS, max: (120 + 40 * rnd(i + 11)) * (Math.PI / 180), lag: 0.75 + 0.5 * rnd(i + 23), curl: 1.2 + 1.4 * rnd(i + 31), cup: 0.25 * (rnd(i + 41) - 0.3) });
+    R.petals.push({ mesh, rays, NT, NS, max: (100 + 35 * rnd(i + 11)) * (Math.PI / 180), lag: 0.75 + 0.5 * rnd(i + 23), curl: 2.2 + 1.4 * rnd(i + 31), cup: 0.25 * (rnd(i + 41) - 0.3) });
   }
   // loose scraps torn out with the burst: small ragged bits of the same paper
   R.scraps = [];
@@ -146,7 +149,7 @@ const bend = (p, open) => {
     if (d <= 0) { a[q * 3] = x; a[q * 3 + 1] = y; a[q * 3 + 2] = 0.0005; continue; }
     const g = Math.min(K * 2 - 1e-6, (d / L) * K), i = Math.floor(g), w = g - i, u = tab[i][0] + (tab[i + 1][0] - tab[i][0]) * w, z = tab[i][1] + (tab[i + 1][1] - tab[i][1]) * w;
     const sd = (-x * my + y * mx) / H; // across the petal: it cups a little as it lifts
-    a[q * 3] = x + mx * (d - u); a[q * 3 + 1] = y + my * (d - u); a[q * 3 + 2] = z + 0.0005 + p.cup * o * H * sd * sd * Math.min(1, d / L);
+    a[q * 3] = x + mx * (d - u); a[q * 3 + 1] = y + my * (d - u); a[q * 3 + 2] = Math.max(0, z) + 0.0005 + p.cup * o * H * sd * sd * Math.min(1, d / L);
   }
   A.needsUpdate = true;
 };
