@@ -62,7 +62,7 @@ export default {
     // ball 5.24 m/s + 3.96 = 9.2 m/s along the lens, the speed s10 opens at. It ends just off the leather, which covers
     // the lens for the last 2/30 s; on those frames the ball is drawn flat in the cover colour s10 opens on.
     const D = [0, 0, -1], CLOSE = 3.96, u = Math.min(1, t / T), r = s.radius(D);
-    const dist = r + 0.03 + CLOSE * (T - 2 / 30 - t); // last 1/30 s: the lens is inside the ball
+    const dist = 0.24 + CLOSE * (T - 2 / 30 - t); // last 1/30 s: the lens is inside the ball
     const cover = t > T - 2 / 30 - 1e-6;
     for (const m of s.skin) m.mesh.material = cover ? m.flat : m.lit;
     if (u > 0.9 || f === 0) console.log("[film] s9 exit " + JSON.stringify({ f, dist: +dist.toFixed(3), r: +r.toFixed(3), vel: vel.map((v) => +v.toFixed(2)) }));
