@@ -41,13 +41,15 @@ for (let f = 0; f < frames + 8; f++) {
 }
 // The jet (lib/ksig.mjs JET), placed in the lens's own vertical plane: X metres along the line of sight, Y above it,
 // nose TH above the line of sight. It overtakes from behind at 0.26 m/frame with its belly 0.1 m over the lens (nose
-// past the lens as the lens passes the arch, tail past it 14 frames after DAY), nose 24 degrees below the line of sight
+// past the lens as the lens passes the arch, tail past it 11 frames after DAY), nose 24 degrees below the line of sight
 // so the belly lies across the picture; once the tail is clear it noses up past the line of sight and banks, so the
-// lens ends looking at its back.
+// lens ends looking at its back. From 8 frames after DAY it pulls away in one ease to FAR metres ahead and SIDE metres
+// to the right, and from f424 it holds its bank and its place in the picture, still drawing away at AWAY m/frame so no two frames are
+// the same; the last 11 delivered frames are a steady jet.
 const JET0 = 368, sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 15) / 28), DIP = +(process.env.KSIG_DIP ?? 0.42), TH = -DIP + (DIP + 0.35) * q, X = 0.4 + 0.26 * g, Y = ((0.75 - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - sm((g - 15) / 20));
+const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 12) / 20), u = Math.min(1, (g - 8) / 26), FAR = +(process.env.KSIG_FAR ?? 33), AWAY = 0.2, SIDE = +(process.env.KSIG_SIDE ?? 4.2) * q, DIP = +(process.env.KSIG_DIP ?? 0.42), TH = -DIP + (DIP + 0.35) * q, X = g < 8 ? 0.4 + 0.26 * g : 2.48 + (FAR - 2.48) * ((u * u * u - 2 * u * u + u) * ((0.26 * 26) / (FAR - 2.48)) + 3 * u * u - 2 * u * u * u + (u * u * u - u * u) * ((AWAY * 26) / (FAR - 2.48))) + AWAY * Math.max(0, g - 34), Y = ((0.75 - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - q);
   const c = rig[Math.max(JET0, f)].pos, cp = Math.asin((rig[Math.max(JET0, f)].target[1] - c[1]) / 8), h = X * Math.cos(cp) - Y * Math.sin(cp), v = X * Math.sin(cp) + Y * Math.cos(cp);
-  jet.push([c[0] + dC[0] * h, c[1] + v, c[2] + dC[2] * h, cp + TH, (+(process.env.KSIG_JB ?? 0.45)) * q].map((p) => +p.toFixed(4))); }
+  jet.push([c[0] + dC[0] * h - dC[2] * SIDE, c[1] + v, c[2] + dC[2] * h + dC[0] * SIDE, cp + TH, (+(process.env.KSIG_JB ?? 0.45)) * q].map((p) => +p.toFixed(4))); }
 // the director's order is a 90 degree tilt inside this shot, so the pitch limit is raised from 40 to 90 deg/s;
 // (check() counts heading reversals only; the pitch up after the jet is the one ordered change of pitch direction)
 export const lint = { A: check(rig, 60, { pitchRate: 90 }, "ksig") };
