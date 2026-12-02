@@ -5,6 +5,6 @@ import { koreaFlight } from "./_korea_night.mjs";
 export default koreaFlight({
   id: "j6",
   frames: 223,
-  points: [[32, -1.75, Number(process.env.J6_Z0 ?? 33.2)], [5.5, -1.75, 33], [-33, 22, -36]],
-  flight: { fov: 66, posSmooth: 0.16, dirSmooth: 0.75 },
+  points: [[27, -1.75, 40.2], [6.5, -1.75, 31.52], [-33, 22, -36]],
+  flight: { fov: 66, posSmooth: 0.14, dirSmooth: 0.9 },
 });
