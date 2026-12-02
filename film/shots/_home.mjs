@@ -11,8 +11,7 @@ const lib = () => {
     if (home.skip) return;
     if (camera === qa.camera) {
       // Site UI that lives in the 3D scene: the blue "you are here" arrow.
-      const arrow = qa.scene.getObjectByName("player-location-arrow");
-      if (arrow) arrow.visible = false;
+      scene.traverse((o) => { if (o.name === "player-location-arrow") o.visible = false; });
       if (home.hidePlayer && qa.player) qa.player.visible = false;
       if (film.cam) film.cam.near = home.near;
       // The sun and moon discs are pinned to the screen, not the world: hide them when the camera turns.

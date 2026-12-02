@@ -4,8 +4,8 @@ import { homeShot } from "./_home.mjs";
 import { flight, flightFrames } from "./_flight.mjs";
 const frames = 223;
 const fly = flight([
-  { t: 0, p: [0, 1.6, 16.8] },
-  { t: 0.9, p: [0.6, 1.5, 10] },
+  { t: 0, p: [0, 1.5, 10.3] },
+  { t: 0.9, p: [0.9, 1.4, 7.4] },
   { t: 1.6, p: [-1.3, 1.25, 5] },
   { t: 2.3, p: [1.3, 1.25, 0] },
   { t: 3.0, p: [0, 1.9, -4] },
