@@ -27,7 +27,7 @@ export const FAR = `{ const T = await import("/node_modules/three/build/three.mo
       let m; if (o.isInstancedMesh) { m = new T.InstancedMesh(o.geometry.clone(), o.material, o.count); m.instanceMatrix = o.instanceMatrix.clone(); if (o.instanceColor) m.instanceColor = o.instanceColor.clone(); } else m = new T.Mesh(o.geometry.clone(), o.material);
       for (const mat of [].concat(m.material)) if (mat && mat.onBeforeCompile && !mat.__filmSafe) { const fn = mat.onBeforeCompile; mat.__filmSafe = true; mat.onBeforeCompile = function (...a) { try { return fn.apply(this, a); } catch (e) {} }; }
       m.matrixAutoUpdate = false; m.matrix.copy(o.matrixWorld); m.renderOrder = o.renderOrder; m.frustumCulled = false; g.add(m); n++; });
-    g.userData.n = n; return g; };
+    g.userData.n = n; const b = new T.Box3().setFromObject(g); g.userData.box = [b.min.x, b.min.z, b.max.x, b.max.z]; return g; };
   const go = async (w) => { film.world(w); for (let i = 0; i < 80; i++) { await new Promise((r) => setTimeout(r, 250)); film.run(2); if (qa.game.getState().world === w && i > 24) break; } };
   for (const [w, o] of Object.entries(${JSON.stringify(OFFS)})) { await go(w); const g = snap(); g.name = "film-far-" + w; g.position.set(o[0], o[1], o[2]); far[w] = g; }
   await go("home"); for (const g of Object.values(far)) qa.scene.add(g); window.__far = far; }`;
