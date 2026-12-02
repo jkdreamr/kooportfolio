@@ -180,7 +180,7 @@ export const CLOSE_PARTY_ROOM = `
 // strobe: frame from which every beat opens with 4 table frames (2 at 30 fps) of full white room light.
 // pop: { centre: [x, z], radii: [per table frame], from } the pop-up wave (harness/popup.mjs); the crowd stands up with it.
 // out: [from, to] frames over which the party light gives way to the island's own night light.
-export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out, strobe = 1e9, pop = null }) => `
+export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, out, strobe = 1e9, pop = null, key = [1.6, 16, 10] }) => `
   {
     const rt = await import("/src/game/world/character/sculpt/runtime.ts"), us = await import("/src/game/world/character/sculpt/useSculpt.ts"),
       npcs = await import("/src/game/core/npcs.ts"), sk = await import("/src/game/world/character/skeleton.ts");
@@ -267,11 +267,12 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       light() { const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * (ph - b)), odd = b % 2;
         const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.i >= IN_CUP[0] && P.i < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.i - OUT[0]) / (OUT[1] - OUT[0]));
         let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.i >= from) fd = d;
+        const KEY = ${JSON.stringify(key)}; // run: warm key [intensity, height, sideways offset] from the camera side
         const NIGHT = 0.3, mixI = (l, o, v) => (l.intensity = o.i * NIGHT + (v - o.i * NIGHT) * w);
         if (hemi) { mixI(hemi, own["world-hemisphere"], 0.16 + 0.1 * env + cupK * (0.75 + 0.5 * env)); hemi.color.copy(own["world-hemisphere"].c).lerp(wash.setHex(0x7a3cff), w);
           if (hemi.groundColor) hemi.groundColor.copy(own["world-hemisphere"].g).lerp(wash.setHex(0x30102a).lerp(odd ? BLU : MAG, 0.75 * cupK).lerp(AMB, 0.35 * cupK), w); }
         if (amb) mixI(amb, own["world-ambient"], 0.03);
-        if (sun) { mixI(sun, own["world-sun"], 0.55 + 1.2 * env); sun.color.copy(own["world-sun"].c).lerp(AMB, w); if (w > 0.5) sun.position.copy(sun.target.position).add(at.set(18, 60, 26)); else sun.position.copy(own["world-sun"].p); }
+        if (sun) { mixI(sun, own["world-sun"], cupK ? 0.55 + 1.2 * env : KEY[0] * (0.8 + 0.2 * env)); sun.color.copy(own["world-sun"].c).lerp(AMB, w); if (w > 0.5) sun.position.copy(sun.target.position).add(at.set(-fd[0] * 30 + KEY[2] * fd[1], KEY[1], -fd[1] * 30 - KEY[2] * fd[0])); else sun.position.copy(own["world-sun"].p); }
         if (fill) { mixI(fill, own["world-fill"], 0.5 + 1.5 * env); fill.color.copy(own["world-fill"].c).lerp(odd ? BLU : MAG, w); if (w > 0.5) fill.position.copy(fill.target.position).add(dir.set(-fd[0] * 30, 9, -fd[1] * 30)); else fill.position.copy(own["world-fill"].p); }
         if (P.i >= ${strobe} && (P.i - ${strobe}) % P.beat < 4) { for (const l of [hemi, sun, fill]) if (l) l.color.setHex(0xffffff); if (hemi) { hemi.intensity = 3.4; hemi.groundColor?.setHex(0xffffff); } if (amb) amb.intensity = 1.4; if (sun) sun.intensity = 3.2; if (fill) fill.intensity = 2.6; } },
     });

@@ -4,8 +4,9 @@
 //              out between them (one straight line, constant speed).
 //  C  f84-446  One straight head-height line at constant speed through the packed party, from the bar, between the
 //              sofa and the card table, over the half wall and across the front lounge toward the exit arch, still
-//              inside and moving at the out point. The paper letters KAPPA SIGMA stand up on top of the half wall
-//              one per sixteenth, the last landing on the bar-3 downbeat; the lens passes the K at arm's length. Bar 4: the room light strobes to full white for 2 frames on each of the last 4 beats
+//              inside and moving at the out point. The paper letters KAPPA over SIGMA stand up over the
+//              front lounge one per sixteenth, the last landing on the bar-3 downbeat; the lens passes under them.
+//              Bar 4: the room light strobes to full white for 2 frames on each of the last 4 beats
 //              (transition 8).
 // Film-only (lib/ksig.mjs): ceiling and walls on the cut-away sides, the island shown outside the arch, the crowd
 // (the engine's own villager models), the ball, the inside of the cup, the cups in hands, the party light, the letters.
@@ -57,23 +58,27 @@ group(-11.0, -1.2, 0.6, 0.6, ["talk", "talk"]); // far left, at the half wall
 group(0.4, 10.6, 0.85, 0.7, ["pump", "up", "groove"]); // dancing, right, behind the letters
 group(0.6, 4.2, 0.6, 0, ["talk", "talk"]); // a pair on the right
 group(-7.4, 10.4, 0.75, 2.0, ["groove", "talk", "up"]); // left, behind the letters
-group(-8.2, 13.6, 0.8, 0.5, ["pump", "groove", "up"]);
 group(-9.4, 4.2, 0.7, 1.4, ["talk", "talk", "groove"]); // far left of the lounge
 group(1.2, 14.3, 0.6, 0.3, ["talk", "groove"]); // right, near the door
 group(-5.7, 15.6, 0.6, 1.2, ["talk", "talk"]); // left, near the door
 add([-5.52, 6.25], 0, "sit", { tall: 1, seat: 1.2 }); // on the lounge sofa, left
 group(-3.4, 14.6, 0.6, 2.6, ["groove", "talk"]); // left, close
+group(-1.2, 6.8, 0.8, 1.1, ["pump", "groove", "up"]); // dancing, left, past the half wall
+group(-5.6, 3.4, 0.7, 0.4, ["pump", "up", "groove"]); // dancing, close on the right, between the half wall and the lounge sofa
 for (const c of people) { const t = ((c.at[0] - C0[0]) * dC[0] + (c.at[1] - C0[2]) * dC[2]), px = C0[0] + dC[0] * t, pz = C0[2] + dC[2] * t, dist = Math.hypot(c.at[0] - px, c.at[1] - pz); if (dist < 0.85 && c.at[1] > -17.5) throw new Error(`ksig: ${c.style} at ${c.at} is ${dist.toFixed(2)} from the run`); }
-// KAPPA SIGMA stands on top of the half wall between the Common Room and the front lounge (z = 1.2, solid from the
-// doorway post at x = -2 leftward), facing the oncoming lens, which crosses the wall at x = -4.2 just past the K. Letter k starts at sixteenth k and
-// takes RISE sixteenths, so the tenth lands on the bar-3 downbeat.
+// The title is two lines of paper letters over the front lounge, KAPPA above SIGMA, centred on the run line and turned
+// to face the oncoming lens, which passes under it. Each line stands on a paper strip (a pop-up book tab). Letter k of
+// the ten starts at sixteenth k and takes RISE sixteenths, so the last lands on the bar-3 downbeat.
 const T0 = BAR3 - (9 + RISE) * (BEAT / 4);
-const title = `window.__letters.add({ id: "ksig", text: "KAPPASIGMA", at: [${+(process.env.KSIG_TX ?? -6.95)}, ${+(process.env.KSIG_TY ?? 1.62)}, 1.2], heading: Math.PI, height: ${+(process.env.KSIG_TH ?? 0.52)} });`;
-const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [CUT1, CUT2], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], strobe: BAR4 });
+const TZ = +(process.env.KSIG_TZ ?? 5), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 0.95), TY = [3.55, 2.45], THEAD = Math.atan2(-dC[0], -dC[2]);
+const title = `{ const strips = new THREE.Group(); strips.name = "film-ksig-strips"; strips.visible = false; __qa.scene.add(strips);
+  ${JSON.stringify(TY)}.forEach((y, k) => { const W = window.__letters.add({ id: "ksig" + k, text: ["KAPPA", "SIGMA"][k], at: [${TX.toFixed(3)}, y, ${TZ}], heading: ${THEAD.toFixed(4)}, height: ${TH} });
+    const m = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: 0xd8d2c4 })); m.position.set(${TX.toFixed(3)}, y - 0.02, ${TZ}); m.rotation.y = ${THEAD.toFixed(4)}; m.userData.noPop = true; strips.add(m); }); }`;
+const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [CUT1, CUT2], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], strobe: BAR4, key: (process.env.KSIG_KEY ?? "1.6,16,10").split(",").map(Number) });
 const DBG = process.env.KSIG_DEBUG ?? ""; // diagnosis of renderer hangs: nocrowd | nolamp | hideN (crowd member N)
 const dbg = [...DBG.matchAll(/hide(\d+)/g)].map((m) => `__party.batch.hide(${m[1]});`).join("") + (DBG.includes("nocrowd") ? "__party.batch.mesh.visible = false;" : "");
 const live = `{ window.__party?.step(i, beat); ${dbg}
-  window.__letters.pop("ksig", (i - ${T0}) / ${BEAT / 4});
+  { const s = (i - ${T0}) / ${BEAT / 4}; window.__letters.pop("ksig0", s); window.__letters.pop("ksig1", s - 5); const st = __qa.scene.getObjectByName("film-ksig-strips"); if (st) st.visible = s >= 0; }
   const h = Math.floor((i + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
 export default {
   id: "ksig",
