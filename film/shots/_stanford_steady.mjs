@@ -33,23 +33,41 @@ const QV1 = (15.2 / 60), QA = 164, QR = 40, QL = 28.5, QF = 228, QV0 = (QL - QV1
 const qDist = (f) => { if (f <= QA) return QV0 * f; const r = Math.min(1, (f - QA) / QR), ramp = QV0 * r * QR + (QV1 - QV0) * QR * (r * r * r - r * r * r * r / 2); return QV0 * QA + ramp + QV1 * Math.max(0, f - QA - QR); };
 const quad = steady([[20, 2.0, 26], [20, 2.6, 54.5]], { frames: QF, fov: 70, smooth: 0, pitch: -0.14, handles: 2, ease: (u) => qDist(u * QF) / QL });
 // run (202f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
-// past the basketball court, then straight on along the arc's tangent onto the pond (POND -26,42, 12 x 8 m, water y 0.255).
-// Constant 15.2 m/s. Over the last 48 table frames the lens descends in one smoothstep from 3 m to 0.5 m (0.25 m above
-// the water) while the 7 deg down-tilt levels out, so the last frame is level, just past the near bank, skimming the water.
-const RR = 26, RA = (60 * Math.PI) / 180, RX = 4.85, W11 = [[22 - RX, 3.0, 21.7]];
-for (let i = 0; i <= 24; i++) { const a = (i / 24) * RA; W11.push([-2 - RR * Math.sin(a), 3.0, 21.7 + RR * (1 - Math.cos(a))]); }
-W11.push([-2 - RR * Math.sin(RA) - RX * Math.cos(RA), 3.0, 21.7 + RR * (1 - Math.cos(RA)) + RX * Math.sin(RA)]);
-const RUN = 202, RD = 48, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 }).map((c, f) => {
-  const u = Math.max(0, (f - (RUN - 1 - RD)) / RD), k = u * u * (3 - 2 * u), y = 3.0 - 2.5 * k;
+// past the basketball court, then straight on along the arc's tangent through the centre of the pond (POND -26,42,
+// 12 x 8 m, water y 0.255), ending 1.8 m past the centre. Constant 15.2 m/s. Over the last 60 table frames the lens
+// first rises from 3 m to 4.2 m (table frames 60-110, clearing the cafe parasol, stall roofs and a lamp head), then
+// descends in one accelerating move (u^2) from 4.2 m to 0.6 m BELOW the water while the 7 deg down-tilt levels out; it
+// crosses the near bank 24 table frames before the end and the surface about 6 before the end.
+const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+const RR = 26, RA = (60 * Math.PI) / 180, RX0 = 0.73, RXT = 10.23, RXS = 13.8, WATER_Y = 0.255, W11 = [[RX0 + RXS, 3.0, 21.7]];
+for (let i = 0; i <= 24; i++) { const a = (i / 24) * RA; W11.push([RX0 - RR * Math.sin(a), 3.0, 21.7 + RR * (1 - Math.cos(a))]); }
+W11.push([RX0 - RR * Math.sin(RA) - RXT * Math.cos(RA), 3.0, 21.7 + RR * (1 - Math.cos(RA)) + RXT * Math.sin(RA)]);
+const RUN = 202, RD = 60, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06, pitch: 0.12, handles: 2 }).map((c, f) => {
+  const u = Math.max(0, (f - (RUN - 1 - RD)) / RD), k = u * u, top = 3.0 + 1.2 * sm(60, 110, f), y = top - (top - WATER_Y + 0.6) * k;
   return { ...c, pos: [c.pos[0], y, c.pos[2]], target: [c.target[0], y - Math.tan(0.12 * (1 - k)) * 8, c.target[2]] };
 });
+// ground (224f + handles): the entry. Opens 1.6 m up on the lawn south of Hoover Tower, already moving at 14 m/s, the
+// tower ahead and right of centre; ONE right-hand arc: north past the tower's west side (the lens tilts up its face
+// once and the line climbs to 5.5 m), over the arts building roofs, down across the Oval, where the paper title stands.
+// The heading only ever turns right (8 -> 26 -> 62 deg east of north). Speed 14 m/s, one ramp (frames 120-180) to 9 m/s.
+const D2R = Math.PI / 180;
+const gHead = (d) => (8 + 18 * sm(2, 20, d) + 36 * sm(33, 46, d)) * D2R, gY = (d) => 1.6 + 3.9 * sm(9, 23, d) - 4.0 * sm(33, 47, d);
+const gTilt = (d) => (8 + 22 * sm(3, 17, d) - 34 * sm(17, 37, d) + 4 * sm(39, 47, d)) * D2R; // lens pitch, up positive
+const GP = [[-3.5, 72]], GSTEP = 0.01; for (let d = 0; d < 52; d += GSTEP) { const h = gHead(d), q = GP[GP.length - 1]; GP.push([q[0] + Math.sin(h) * GSTEP, q[1] - Math.cos(h) * GSTEP]); }
+const gDist = (f) => { const v0 = 14 / 60, v1 = 9 / 60, r = Math.max(0, Math.min(1, (f - 120) / 60)); return v0 * Math.min(f, 120) + (f > 120 ? 60 * (v0 * r + (v1 - v0) * (r * r * r - r * r * r * r / 2)) + v1 * Math.max(0, f - 180) : 0); };
+const ground = Array.from({ length: 224 + H + 1 }, (_, f) => { const d = gDist(f), [x, z] = GP[Math.round(d / GSTEP)], h = gHead(d), y = gY(d), t = gTilt(d);
+  return { pos: [x, y, z], target: [x + Math.sin(h) * 8, y + Math.tan(t) * 8, z - Math.cos(h) * 8], roll: 0, fov: 70 }; });
 const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
-export const tables = { s12: flight, s1, s2, quad, s11 };
+// The two picture passes of the exit: the lens port is taken as 0.7 m tall, so while the surface crosses it the upper
+// part of the frame is the above pass (lens held 0.08 m above the water) and the lower part the under pass (held 0.12 m below).
+export const WATER = { y: WATER_Y, port: 0.35 };
+const clampY = (T, lo, hi) => T.map((c) => { const y = Math.max(lo, Math.min(hi, c.pos[1])), d = y - c.pos[1]; return { ...c, pos: [c.pos[0], y, c.pos[2]], target: [c.target[0], c.target[1] + d, c.target[2]] }; });
+export const tables = { s12: ground, fall: flight, s1, s2, quad, s11, s11a: clampY(s11, WATER_Y + 0.08, 99), s11u: clampY(s11, -99, WATER_Y - 0.12) };
 const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
 if (process.env.DBG) console.log(dbg(flight).filter((_, i) => i % 10 == 0).map((v, i) => i * 10 + ":" + v.map((x) => x.toFixed(0))).join(" "));
 export const metrics = {
   s1: check(s1, 60, { pitchRate: S1_PITCH }, "s1"), s2: check(s2, 60, {}, "s2"),
-  quad: check(quad, 60, {}, "quad"), s11: check(s11, 60, {}, "s11"),
+  quad: check(quad, 60, {}, "quad"), s11: check(s11, 60, {}, "s11"), ground: check(ground, 60, {}, "ground"),
 };
 const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; })`;
 // Frame function for render.mjs: the table is baked into page source; t is seconds, tables are 60 fps.

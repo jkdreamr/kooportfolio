@@ -93,3 +93,41 @@ export const tunnelIn = `(() => { let st = null; return (f) => { const c = __fil
   const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, D = 12 * (1 - f / 16), G = st.G;
   G.visible = f < 16; G.position.set(c.pos[0], c.pos[1], c.pos[2]); G.lookAt(c.target[0], c.target[1], c.target[2]); G.position.set(c.pos[0] + (d[0] / l) * D, c.pos[1] + (d[1] / l) * D, c.pos[2] + (d[2] / l) * D);
 }; })()`;
+// ---- Entry and exit joins (train-wall wipe in, under the pond out). Film-only; each has a page-side setup (run once,
+// inside an async function) and a per-frame function. THREE comes from the page's own module (window.__T).
+const three = `const T = window.__T || (window.__T = await import("/node_modules/three/build/three.module.js"));`;
+// ENTRY: the site's own train coach (a clone of the baked "rail-coach" mesh, lit by the scene) rides across the lens
+// left to right 1.5 m away, filling the frame's width on frame 0 with the campus seen through its open sides; its
+// trailing end crosses the frame at 120 px per 60 fps frame (240 px per delivered frame at 960 wide) and is gone by
+// delivered frame 5. The clone is held to the camera (which is moving at 14 m/s) and squashed to 15% in depth so its
+// end face clears with the side. The site's coach is open-sided: it has no solid end wall, door or glazing, and
+// cannot cover the whole frame (0.24 m from the lens it does, as a featureless dark slab; tried and dropped).
+export const CAR = { d: 1.5, y: 1.8, half: 1.175, squash: 0.15, tail: -2.2, px: 120, lead: -90, until: 40 };
+export const carSetup = `${three} let src = null; __qa.scene.traverse((o) => { if (!src && o.name === "rail-coach-baked") src = o; });
+  src.geometry.computeBoundingBox(); window.__carLog = [src.geometry.boundingBox.min.toArray(), src.geometry.boundingBox.max.toArray()];
+  const car = src.clone(); car.name = "film-car"; car.matrixAutoUpdate = false; car.frustumCulled = false; car.visible = false; __qa.scene.add(car); window.__car = car;`;
+export const carFx = `(f) => { const car = window.__car, C = ${JSON.stringify(CAR)}; if (!car) return; if (f >= C.until || ${process.env.FILM_CAR === "0"}) { car.visible = false; return; }
+  const T = __T, c = __film.cam, p = new T.Vector3(...c.pos), fw = new T.Vector3(...c.target).sub(p).normalize(), rt = new T.Vector3().crossVectors(fw, new T.Vector3(0, 1, 0)).normalize(), up = new T.Vector3().crossVectors(rt, fw);
+  const w = C.d * Math.tan(35 * Math.PI / 180) * 16 / 9, lat = ((C.px * f + C.lead - 480) / 480) * w;
+  const o = p.clone().addScaledVector(fw, C.d + C.half * C.squash).addScaledVector(up, -C.y).addScaledVector(rt, lat - C.tail);
+  car.matrix.makeBasis(fw.clone().multiplyScalar(C.squash), up, rt).setPosition(o); car.matrixWorldNeedsUpdate = true; car.visible = true; }`;
+// EXIT, underwater pass (shot s11u): every site object is hidden; what is drawn is what is under the surface:
+// a bowl (the pond's bed, 2.4 m deep), stones on it, the surface seen from below, a few thin streaks of bubbles rising,
+// all in dense fog of the water colour (the fog is in these
+// materials' own shader: the site resets scene.fog to its night blue every frame). UW.col is tuned so the delivered frame comes out near RGB (11, 56, 64).
+export const UW = { col: process.env.UW_COL || "#344e4d", density: 0.55, surface: 0.255 };
+export const underSetup = `${three} { const S = __qa.scene; S.updateMatrixWorld(true); const hide = [];
+  S.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld), s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
+    if (Math.abs(c.x + 26) < 0.5 && Math.abs(c.z - 42) < 0.5 && s.x > 11.5 && s.x < 13.2 && s.y < 0.3) hide.push(o); });
+  const U = new T.Group(); U.name = "film-under"; U.visible = false; S.add(U); const col = new T.Color("${UW.col}");
+  const mk = (g, hex, side) => { const m = new T.Mesh(g, new T.ShaderMaterial({ side: side ?? T.FrontSide, uniforms: { c: { value: new T.Color(hex) }, fc: { value: col }, k: { value: ${UW.density} } },
+    vertexShader: "varying float vd; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vd = length(mv.xyz); gl_Position = projectionMatrix * mv; }",
+    fragmentShader: "uniform vec3 c; uniform vec3 fc; uniform float k; varying float vd; void main(){ float t = 1.0 - exp(-k * k * vd * vd); gl_FragColor = vec4(mix(c, fc, t), 1.0);\\n#include <tonemapping_fragment>\\n#include <colorspace_fragment>\\n}" })); m.frustumCulled = false; U.add(m); return m; };
+  const bowl = mk(new T.SphereGeometry(1, 40, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), "#12443f", T.BackSide); bowl.scale.set(6.4, 2.4, 4.4); bowl.position.set(-26, ${UW.surface}, 42);
+  const top = mk(new T.PlaneGeometry(13, 9), "#1c5560", T.DoubleSide); top.rotation.x = Math.PI / 2; top.position.set(-26, ${UW.surface}, 42);
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 22; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * 0.8, x = Math.cos(a) * q, z = Math.sin(a) * q, s = 0.18 + rnd() * 0.35; const st = mk(new T.DodecahedronGeometry(s, 0), i % 3 ? "#16302c" : "#2a3a34"); st.position.set(-26 + x * 6.4, ${UW.surface} - 2.4 * Math.sqrt(Math.max(0, 1 - q * q)) + s * 0.4, 42 + z * 4.4); st.rotation.set(rnd() * 3, rnd() * 3, 0); }
+  const streaks = []; for (let i = 0; i < 6; i++) { const b = mk(new T.BoxGeometry(0.008, 0.12 + rnd() * 0.15, 0.008), "#cfeee8"); const along = (i / 6) * 2.2, side = (i % 2 ? 1 : -1) * (0.7 + rnd() * 0.8); b.userData = { x: -26.2 - 0.5 * along + 0.866 * side, z: 42.3 + 0.866 * along + 0.5 * side, y: -1.4 * rnd(), v: 1.2 + rnd() }; streaks.push(b); }
+  window.__under = { U, hide, col, streaks }; }`;
+export const underFx = `(f) => { const u = window.__under, S = __qa.scene; S.background = u.col; u.U.visible = true; for (const o of S.children) if (o !== u.U) o.visible = false;
+  for (const b of u.streaks) { const d = b.userData; b.position.set(d.x, ${UW.surface} - 0.05 - ((((0.3 - d.y) - d.v * f / 60) % 1.6) + 1.6) % 1.6, d.z); } }`;
