@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
-"""Assemble film/out/v3/home.mp4 for the ring chain cut (film/RINGS.md): 670 frames, 960x540, 30 fps, crf 12.
-Pieces: fall (h1, h2 previews), street run into the hanging gold disc (rs), boiler-disc pull-back (ra2), train ride
-(h5, h6 previews), in on the wheel hub (rb). The flat film-only gold renders as (220,187,51) after the engine's output
-grade; those pixels are set to exactly #E0B030, and the last 2 frames are forced to the full-frame OUT colour."""
+"""Assemble film/out/v3/home.mp4 for the ring chain cut (film/RINGS.md): 670 frames, 960x540, 30 fps, crf 12, yuv420p, no audio.
+Pieces: fall (h1), descent onto the red cloth banner (h2), street run from behind the cloth into the hanging gold disc (rs),
+boiler-disc pull-back (ra2), train ride (h5, h6 mounts, then h6s: roof mount into chimney steam), out of the steam and in on
+the wheel hub (rb). Flat film-only colours come out of the engine's output grade shifted: gold (220,187,51) is set to exactly
+#E0B030; the cloth (198,51,44) is left as rendered, identical on both sides of its join. The last 2 frames are forced to the
+full-frame OUT colour. Each piece is (folder, first frame, count, gold)."""
 import os, subprocess, sys
 import numpy as np
 from PIL import Image
 R = os.path.dirname(os.path.abspath(__file__)); O = os.path.join(R, "out")
-PIECES = [("pv/h1", 112, 0), ("pv/h2", 112, 0), ("v3/rs", 96, 1), ("v3/ra2", 56, 1), ("pv/h5", 112, 0), ("pv/h6", 112, 0), ("v3/rb", 70, 1)]
+PIECES = [("pv/h1", 0, 112, 0), ("v4/h2", 0, 112, 0), ("v4/rs", 0, 96, 1), ("v3/ra2", 0, 56, 1), ("pv/h5", 0, 112, 0), ("pv/h6", 0, 56, 0), ("v4/h6s", 56, 28, 0), ("v4/rb", 0, 98, 1)]
 GOLD_IN, GOLD = np.array([220, 187, 51]), np.array([224, 176, 48], np.uint8)
 seq = os.path.join(O, "v3", "seq"); os.makedirs(seq, exist_ok=True)
 for f in os.listdir(seq): os.remove(os.path.join(seq, f))
 n = 0
-for d, cnt, gold in PIECES:
-    for i in range(cnt):
+for d, first, cnt, gold in PIECES:
+    print(d, "starts at film frame", n)
+    for i in range(first, first + cnt):
         a = np.array(Image.open(os.path.join(O, d, "f%06d.png" % i)).convert("RGB"))
         if gold:
             m = (np.abs(a.astype(int) - GOLD_IN).max(axis=2) <= 4); a[m] = GOLD

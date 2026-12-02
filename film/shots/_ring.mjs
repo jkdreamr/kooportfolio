@@ -2,7 +2,28 @@
 // train and returns them in world space each frame, so a camera can be held rigid to the train on a straight line through
 // the ring's centre. disc(): the gold disc on the locomotive's boiler front. hub(): the gold hub of an engine wheel.
 // Film-only grade: both are given a flat, unlit #E0B030 so the join frames are that exact colour.
-export const GOLD = "#E0B030";
+export const GOLD = "#E0B030", CLOTH = "#B8402E", STEAM = "#F4F1EA";
+// FILM-ONLY PROP: a flat red cloth banner (2.6 x 1.6) hung square across the camera's line at point c, facing along d (both [x,y,z]),
+// under a beam on two ropes. It covers the descent-to-street join: the lens ends on it in h2 and starts behind it in rs.
+export const BANNER = (c, d) => `{ const T = await import("/node_modules/three/build/three.module.js"); const S = window.__qa.scene, g = new T.Group(); g.name = "film-banner";
+  const add = (geo, col, x, y, z) => { const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: col, toneMapped: false, side: T.DoubleSide, fog: false })); m.position.set(x, y, z); g.add(m); };
+  add(new T.PlaneGeometry(2.6, 1.6), "${CLOTH}", 0, 0, 0); add(new T.BoxGeometry(5.2, 0.1, 0.1), "#3a2a1e", 0, 1.25, 0);
+  add(new T.BoxGeometry(0.03, 0.45, 0.03), "#3a2a1e", -1.2, 1.02, 0); add(new T.BoxGeometry(0.03, 0.45, 0.03), "#3a2a1e", 1.2, 1.02, 0);
+  g.position.set(${c.join(", ")}); g.lookAt(${c.map((v, i) => v - d[i]).join(", ")}); S.add(g); }`;
+// FILM-ONLY EFFECT: chimney steam, flat unlit puffs. steamOut(f0, f1): puffs leave the locomotive chimney from frame f0 and blow back
+// to the lens, the first reaching it at frame f1; after f1 one small puff encloses the lens (flat steam colour, full frame). steamIn(): one puff left behind in the air encloses the lens on
+// the first frames and the train carries the camera out of it.
+const PUFF = `const T = window.__T; const S = window.__qa.scene;
+  if (!window.__puffs) { window.__puffs = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.IcosahedronGeometry(1, 2), new T.MeshBasicMaterial({ color: "${STEAM}", toneMapped: false, side: T.DoubleSide, fog: false })); m.name = "film-steam"; m.frustumCulled = false; S.add(m); return m; }); }
+  const P = window.__puffs; P.forEach((m) => (m.visible = false));`;
+export const STEAM_SETUP = `window.__T = await import("/node_modules/three/build/three.module.js")`;
+export const steamOut = (f0, f1) => `{ ${PUFF} const F = t * 60; if (F >= ${f0}) { const c = window.__home.cars(), e = c[0], n = c[1], l = Math.hypot(e[0] - n[0], e[2] - n[2]), fx = (e[0] - n[0]) / l, fz = (e[2] - n[2]) / l;
+    const ch = [e[0] + fx * 1.1, 4.3, e[2] + fz * 1.1], cam = window.__film.cam.pos;
+    P.forEach((m, k) => { const s = (F - ${f0} - k * 5) / ${f1 - f0}; if (s <= 0) return; const u = Math.min(1, s), w = Math.sin(Math.PI * u), j = ((k * 7) % 5 - 2) * 0.35 * w;
+      m.visible = true; m.position.set(ch[0] + (cam[0] - ch[0]) * u - fz * j, ch[1] + (cam[1] - ch[1]) * u + 1.4 * w, ch[2] + (cam[2] - ch[2]) * u + fx * j); m.scale.setScalar(0.35 + 2.4 * u); });
+    if (F > ${f1}) { P.forEach((m) => (m.visible = false)); P[0].visible = true; P[0].position.set(cam[0], cam[1], cam[2]); P[0].scale.setScalar(0.25); } } }`;
+export const steamIn = () => `{ ${PUFF} const cam = window.__film.cam.pos; if (!window.__puff0 || t === 0) { const c = window.__home.cars(), e = c[0], n = c[1], l = Math.hypot(e[0] - n[0], e[2] - n[2]); window.__puff0 = [cam[0] - (e[0] - n[0]) / l * 0.3, cam[1], cam[2] - (e[2] - n[2]) / l * 0.3]; }
+    P[0].visible = true; P[0].position.set(...window.__puff0); P[0].scale.setScalar(1.0); }`;
 export const RING = `{ const qa = window.__qa, V = qa.camera.position.constructor; const T = await import("/node_modules/three/build/three.module.js");
   const flat = (c) => new T.MeshBasicMaterial({ color: c, toneMapped: false });
   const cars = () => { const root = qa.scene.getObjectByName("in-world-journey"); let best = null;

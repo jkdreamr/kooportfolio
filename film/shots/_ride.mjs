@@ -14,6 +14,8 @@ export const M6 = [
   { from: beat(4), rel: -15.5, lat: 0, y: 4.75, pitch: -8, fov: 60 }, // roofs
   { from: beat(6), close: [-19, -13.0], lat: 0, y: 1.95, pitch: 0, fov: 60 }, // behind the last carriage, closing until its body covers the lens
 ];
+// RW: the wheel-hub ring move (rb) rides a later, open stretch of the same track (no rock between lens and wheel).
+export const FW = 300, RW = mountCam(P0, FW, M5, 200);
 export const R5 = mountCam(P0, 0, M5, H5, { whipIn: 0 }), R6 = mountCam(P0, H5, M6, H6);
 // Lint each mount separately (a reframe is a cut). Device 10: the whip is only the last 4 frames of h4; h5 opens square on the nose.
 const parts = (tab, ms, n, skip = 0) => ms.map((m, i) => lint(tab.slice(Math.max(m.from, skip), ms[i + 1] ? ms[i + 1].from : n + 1)));
