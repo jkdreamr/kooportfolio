@@ -143,23 +143,33 @@ window.__kd.fan = async (local) => {
 };
 // Red paper lantern (film-only prop) hung at `pos`: glowing paper body (#FF7A1A at the waist, red toward the caps), ribs,
 // dark caps, cord and tassel. Unlit and fog-free so the glow is the same colour from outside and inside.
-window.__kd.lantern = async (pos, R = 1.1) => {
+window.__kd.lantern = async (pos, R = 0.85, side = [0, 0, 1], ground = 0.17) => {
   const T = await window.__kd.three(), g = new T.Group(), geo = new T.SphereGeometry(R, 40, 28), P = geo.attributes.position, col = [];
   const glow = new T.Color("#FF7A1A"), red = new T.Color("#C4221A"), c = new T.Color();
   for (let i = 0; i < P.count; i++) { const k = Math.min(1, Math.max(0, (Math.abs(P.getY(i)) / R - 0.72) / 0.26)); c.copy(glow).lerp(red, k * k * (3 - 2 * k)); col.push(c.r, c.g, c.b); }
   geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
-  const body = new T.Mesh(geo, kdFlat(T, "#ffffff", { vertexColors: true, })); body.scale.y = 0.9; g.add(body);
+  const body = new T.Mesh(geo, kdFlat(T, "#ffffff", { vertexColors: true })); body.scale.y = 0.9; g.add(body);
   const inside = new T.Mesh(new T.SphereGeometry(R * 0.998, 40, 28), kdFlat(T, "#FF7A1A", { side: T.BackSide })); inside.scale.y = 0.9; g.add(inside); // from inside: one flat glow
-  for (const a of [-0.55, -0.28, 0, 0.28, 0.55]) { const r = new T.Mesh(new T.TorusGeometry(R * Math.cos(a) * 1.012, 0.012, 6, 48), kdFlat(T, "#E0560F")); r.rotation.x = Math.PI / 2; r.position.y = R * 0.9 * Math.sin(a); g.add(r); }
-  for (const s of [-1, 1]) { const cap = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.14, 24), kdFlat(T, "#1c1410")); cap.position.y = s * R * 0.9; g.add(cap); }
-  const top = R * 0.9 + 0.9, wood = new T.MeshLambertMaterial({ color: "#4a2f22" }); // hung from a film-only wooden post and arm beside the line of flight
-  const cord = new T.Mesh(new T.CylinderGeometry(0.015, 0.015, 0.9, 6), kdFlat(T, "#1c1410")); cord.position.y = R * 0.9 + 0.45; g.add(cord);
-  const post = new T.Mesh(new T.BoxGeometry(0.24, pos[1] + top + 0.5, 0.24), wood); post.position.set(0, (top + 0.5 - pos[1]) / 2, 2.9); g.add(post);
-  const arm = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 3.6), wood); arm.position.set(0, top, 1.4); g.add(arm);
-  const tassel = new T.Mesh(new T.CylinderGeometry(0.05, 0.02, 0.7, 8), kdFlat(T, "#C4221A")); tassel.position.y = -R * 0.9 - 0.4; g.add(tassel);
+  for (const a of [-0.55, 0.55]) { const r = new T.Mesh(new T.TorusGeometry(R * Math.cos(a) * 1.012, 0.01, 6, 48), kdFlat(T, "#E0560F")); r.rotation.x = Math.PI / 2; r.position.y = R * 0.9 * Math.sin(a); g.add(r); }
+  for (const s of [-1, 1]) { const cap = new T.Mesh(new T.CylinderGeometry(R * 0.36, R * 0.36, 0.1, 24), kdFlat(T, "#1c1410")); cap.position.y = s * R * 0.9; g.add(cap); }
+  const top = R * 0.9 + 0.5, wood = new T.MeshLambertMaterial({ color: "#4a2f22" }), at = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); return m; };
+  at(new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.5, 6), kdFlat(T, "#1c1410")), 0, R * 0.9 + 0.25, 0);
+  at(new T.Mesh(new T.CylinderGeometry(0.04, 0.015, 0.4, 8), kdFlat(T, "#C4221A")), 0, -R * 0.9 - 0.25, 0);
+  // hung from a wooden post and arm standing in the street on one side of the line of flight
+  const reach = R + 0.9, h = pos[1] - ground + top + 0.3;
+  at(new T.Mesh(new T.BoxGeometry(0.16, h, 0.16), wood), -side[0] * reach, top + 0.3 - h / 2, -side[2] * reach);
+  const arm = at(new T.Mesh(new T.BoxGeometry(0.1, 0.1, reach + 0.3), wood), -side[0] * (reach - 0.3) / 2, top, -side[2] * (reach - 0.3) / 2); arm.rotation.y = Math.atan2(side[0], side[2]);
+  // a figure on the other side looking up at it: skirt, jacket, head, hair, one arm raised toward the lantern
+  const p = new T.Group(), lam = (c) => new T.MeshLambertMaterial({ color: c }), add = (m, x, y, z) => { m.position.set(x, y, z); p.add(m); return m; };
+  add(new T.Mesh(new T.CylinderGeometry(0.12, 0.3, 0.62, 10), lam("#b8324a")), 0, 0.31, 0);
+  add(new T.Mesh(new T.CylinderGeometry(0.13, 0.15, 0.3, 10), lam("#efe6d2")), 0, 0.76, 0);
+  add(new T.Mesh(new T.SphereGeometry(0.13, 12, 10), lam("#e8b998")), 0, 1.03, 0);
+  add(new T.Mesh(new T.SphereGeometry(0.14, 12, 10, 0, 6.2832, 0, 1.75), lam("#1e1a1c")), 0, 1.05, -0.02);
+  const a1 = add(new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.42, 6), lam("#efe6d2")), 0.2, 0.92, 0.05); a1.rotation.z = -2.5;
+  const a2 = add(new T.Mesh(new T.CylinderGeometry(0.04, 0.04, 0.36, 6), lam("#efe6d2")), -0.17, 0.72, 0); a2.rotation.z = -0.15;
+  p.position.set(side[0] * (R + 0.75), ground - pos[1], side[2] * (R + 0.75)); p.rotation.y = Math.atan2(-side[0], -side[2]); g.add(p);
   g.position.set(...pos); g.name = "kd-lantern"; window.__qa.scene.add(g);
 };
-
 // Film-only dark cover (a deck's shadow): an axis-aligned block, flat and fog-free. Returns a setter for its opacity.
 window.__kd.cover = async ([x, y, z], color = "#05070b") => {
   const T = await window.__kd.three(), m = kdFlat(T, color, { side: T.DoubleSide, transparent: true, opacity: 0 });

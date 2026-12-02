@@ -93,25 +93,19 @@ export const j2 = { frames: 223, table: null, p: null };
   j2.table.forEach((c, f) => { c.cover = kd.smooth((f - j2.cover.fade[0]) / (j2.cover.fade[1] - j2.cover.fade[0])); });
   j2.lint = check(j2.table, 60, undefined, "j2");
 }
-// j3 (Korea): one straight line west along the roof row: red hall, palace, then down onto the first hanok ridge until it fills the lens. Same heading j2 ends on.
-const C = { v: 27, x0: 14, z0: -20.2, z1: -16.9, tilt: -0.55, crab: 0, ...P.C }; // crab (deg): lens held a constant angle off the line
+// j3 (Korea), ring chain close: ONE straight line in 3D at constant speed, the lens along it, from above the halls east of
+// the red hall down across its roof and along the palace hall to the street corner at the head of the Bukchon hanok row,
+// where a film-only red paper lantern hangs on the line (reached on frame C.hit) with a film-only figure beside it. The
+// lantern is therefore at frame centre on every frame. The first frames are inside a film-only dark passage (the far
+// side of the bridge deck j2 ends under) that the lens leaves through its open end.
+const C = { v: 27, hit: 109, y0: 13, lantern: [-32, 1.9, -14.5], z0: -20.2, R: 0.85, lead: 3.6, ...P.C };
 export const j3 = { frames: 112, table: null };
 {
-  const h = Math.atan2(-50, C.z1 - C.z0), yk = P.Cy ?? [[0, 12.5], [10, 11.5], [16, 8.6], [23, 7.8], [32, 8.6], [40, 8.6], [51.5, 6.4], [60, 6.4]];
-  j3.table = table((d) => ({ x: C.x0 + Math.sin(h) * d, z: C.z0 + Math.cos(h) * d, h }), height(yk), { frames: 112, v: C.v, fov: 62, tilt: C.tilt, win: 1.1, crab: C.crab * DEG });
-  // Ring chain close: a film-only red paper lantern hangs on the line at the camera's position on frame RING.lantern. The
-  // lens comes up off the roofs onto it (one pitch move), holds it at frame centre and flies into its glow.
-  {
-    const L = j3.table[RING.lantern].pos.slice(), unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); };
-    j3.lantern = { pos: L, R: RING.R };
-    let hold = null;
-    j3.table.forEach((c, f) => {
-      const to = L.map((v, i) => v - c.pos[i]), dist = Math.hypot(...to), d0 = unit(c.target.map((v, i) => v - c.pos[i]));
-      if (f <= RING.lantern && dist > 0.6) hold = unit(to);
-      const u = kd.smooth((f - 30) / 66), dir = unit(d0.map((v, i) => v + (hold[i] - v) * u));
-      c.target = c.pos.map((v, i) => v + dir[i] * 8);
-    });
-  }
+  const L = C.lantern, run = (C.v * C.hit) / 60, hz = Math.sqrt(run * run - (C.y0 - L[1]) ** 2), x0 = L[0] + Math.sqrt(hz * hz - (L[2] - C.z0) ** 2);
+  const dir = [L[0] - x0, L[1] - C.y0, L[2] - C.z0].map((v) => v / run), side = [-dir[2] / Math.hypot(dir[0], dir[2]), 0, dir[0] / Math.hypot(dir[0], dir[2])];
+  j3.table = Array.from({ length: 112 + 11 }, (_, f) => { const pos = [x0, C.y0, C.z0].map((v, i) => v + (dir[i] * C.v * f) / 60); return { pos, target: pos.map((v, i) => v + dir[i] * 8), fov: 62, roll: 0, near: 0.05 }; });
+  j3.lantern = { pos: L, R: C.R, side, ground: 0.17 };
+  j3.passage = { lead: C.lead };
   j3.lint = check(j3.table, 60, undefined, "j3");
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) {
