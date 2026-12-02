@@ -11,7 +11,7 @@ import { check } from "../harness/steady.mjs";
 import { BEAT, frameFn, setupFn, stanfordNight, CLOSE_PARTY_ROOM, PARTY } from "./lib/ksig.mjs";
 const frames = 446, EYE = 2.05; // head height of the crowd (people stand 2.35 tall beside this room's furniture)
 const CUP = [6, 1.0, 2.7], END = [-15.4, EYE, 15.0]; // the cup's rim, just off the end of the pong table; the speaker's head-height cone
-const UP = 84, WHIP = 7, GO = UP + WHIP; // the whip starts on the fourth kick // frames looking up; the whip; the level run starts
+const UP = +(process.env.KSIG_UP ?? 84), WHIP = 7, GO = UP + WHIP; // the whip starts on the fourth kick (KSIG_UP: a longer rise) // frames looking up; the whip; the level run starts
 const dx = END[0] - CUP[0], dz = END[2] - CUP[2], len = Math.hypot(dx, dz), d = [dx / len, dz / len], r = [-d[1], d[0]];
 const Y0 = CUP[1] - 0.88, vUp = (EYE - Y0) / GO, vGo = (len + 0.55) / (frames - GO); // ends 0.55 past the cap, inside the black
 const table = [], rig = [];
@@ -24,7 +24,7 @@ for (let f = 0; f < frames + 8; f++) {
 // the steady rule holds on each side of the whip: a straight rise, then a straight level line
 export const lint = { up: check(rig.slice(0, UP), 60, undefined, "ksig-up"), run: check(rig.slice(GO + 1), 60, undefined, "ksig-run") };
 export const whip = { from: UP, to: GO, deg: 90, axis: "pitch" };
-const cam = { table, near: 0.012, far: 3000 };
+const cam = { table, near: +(process.env.KSIG_NEAR ?? 0.012), far: 3000 };
 const on = (s, o) => [CUP[0] + dx * s + r[0] * o, CUP[2] + dz * s + r[1] * o], back = Math.atan2(-d[0], -d[1]); // back: facing the oncoming lens
 const toCup = (x, z) => Math.atan2(CUP[0] - x, CUP[2] - z);
 const LAND = Math.round(BEAT), RELEASE = 0; // the ball leaves the hand on the first frame and reaches the cup on the second kick
