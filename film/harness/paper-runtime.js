@@ -93,6 +93,7 @@
   // (same rasteriser, same DOM), so a macro on the heading is not a blown-up texture.
   paper.sharpen = async (dpr) => {
     const p = P();
+    paper.rdpr = dpr;
     const { rasterizePage } = await import("/src/stage/peephole/raster.ts");
     p.button.style.transform = "";
     const r = rasterizePage(p.root, p.button, dpr);
@@ -129,6 +130,26 @@
     tex.type = 1015; // THREE.FloatType
     tex.needsUpdate = true;
     return [r.canvas.width, r.canvas.height];
+  };
+  // The selection tool's edits (o1): text removed from the page as laid out (visibility, so
+  // nothing reflows), then the sheet is re-rasterised from the DOM. what: "first" | "nav".
+  paper.words = () => {
+    const h = P().root.querySelector("h1"), tn = h.querySelector("span").firstChild, r = document.createRange();
+    const box = (a) => [a.left, a.top, a.right, a.bottom];
+    r.setStart(tn, 0); r.setEnd(tn, tn.textContent.lastIndexOf(" ")); const first = box(r.getBoundingClientRect());
+    r.setStart(tn, tn.textContent.length - 1); r.setEnd(tn, tn.textContent.length); const K = r.getBoundingClientRect();
+    const dot = h.querySelector(".name-period").getBoundingClientRect(), nav = P().root.querySelector("nav").getBoundingClientRect();
+    return { first, koo: [K.left, K.top, dot.right, K.bottom], nav: box(nav) };
+  };
+  paper.erase = (what) => {
+    const root = P().root;
+    if (what === "nav") root.querySelector("nav").style.visibility = "hidden";
+    else {
+      const sp = root.querySelector("h1 span"), tn = sp.firstChild, cut = tn.textContent.lastIndexOf(" ") + 1;
+      const rest = tn.splitText(cut), hid = document.createElement("span");
+      hid.style.visibility = "hidden"; sp.insertBefore(hid, rest); hid.appendChild(tn);
+    }
+    paper.wait = paper.sharpen(paper.rdpr);
   };
   // Film state: sheet drawn at rest, the world drawn full-frame behind it (the site
   // scissors it to the letter's screen box, which is wrong once the sheet camera moves),

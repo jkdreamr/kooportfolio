@@ -28,8 +28,8 @@ const rdpr = Math.max(2, Math.min(opt.maxdpr ?? 12, Math.ceil(opt.w / (shot.minV
 console.log("raster", JSON.stringify(await page.evaluate((d) => __paper.sharpen(d), rdpr)), "dpr", rdpr);
 await page.evaluate(([v, hour, cam]) => { __paper.use(v); if (hour != null) __film.hour(hour); __film.cam = cam; }, [shot.view0, shot.hour ?? null, shot.cam]);
 if (!shot.cam) throw new Error("paper shots need a world camera (cam)");
-if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 if (shot.lib) await page.evaluate(`(${shot.lib.toString()})()`);
+if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()}); window.__film.shotMeta = ${shot.meta ? `(${shot.meta.toString()})` : "null"}`);
 const dt = 1000 / opt.fps;
 // Pre-roll at rest: the stage switches from on-demand to continuous drawing; first frames can be empty.
@@ -44,6 +44,7 @@ for (let f = 0; f < total; f++) {
   const file = path.join(out, `f${String(idx).padStart(6, "0")}.png`);
   const [b64, st] = await page.evaluate(async ([t, f, fps, dt]) => {
     const k = __film.shotFrame(t, f, fps) ?? 1;
+    if (__paper.wait) { await __paper.wait; __paper.wait = null; } // a page edit being re-rasterised
     __paper.pre();
     __film.frame(t, f, dt * k);
     return [await __film.grab(), { ...__paper.state(), meta: __film.shotMeta ? __film.shotMeta(t, f) : null }];

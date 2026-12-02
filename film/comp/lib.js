@@ -8,22 +8,33 @@
   C.BLUE = "#2b5cff";
   // The selection box (Boring Slide 2.1): outline, 8 handles, marching ants, drawn round a
   // quad given as 4 corners in px (tl, tr, br, bl), so it can sit in perspective.
-  // k: 0..1 snap progress (out-back from 1.35x); t drives the ants.
-  C.selection = (ctx, quad, k, t, u) => {
+  // k: snap progress (out-back overshoot); drag: 0..1 the box being dragged out from its top
+  // left corner; out: 0..1 the delete snap (collapses onto its centre); t drives the ants.
+  C.selection = (ctx, quad, k, t, u, drag = 1, out = 0) => {
     const cx = quad.reduce((s, p) => s + p[0], 0) / 4, cy = quad.reduce((s, p) => s + p[1], 0) / 4;
-    const g = 1 + 0.35 * (1 - C.outBack(k)), q = quad.map(([x, y]) => [cx + (x - cx) * g, cy + (y - cy) * g]);
+    const d = C.sat(drag), g = (1 + 0.12 * (1 - C.outBack(k))) * (1 - C.sat(out)) ** 2;
+    const q = quad.map(([x, y]) => { const X = quad[0][0] + (x - quad[0][0]) * d, Y = quad[0][1] + (y - quad[0][1]) * d; return d < 1 ? [X, Y] : [cx + (x - cx) * g, cy + (y - cy) * g]; });
     const path = () => { ctx.beginPath(); q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); };
     ctx.save();
-    ctx.globalAlpha = C.sat(k * 4);
-    path(); ctx.fillStyle = "rgba(43,92,255,0.10)"; ctx.fill();
-    ctx.lineJoin = "miter"; ctx.lineWidth = 2 * u; ctx.strokeStyle = C.BLUE; ctx.setLineDash([]); path(); ctx.stroke();
-    ctx.lineWidth = 1 * u; ctx.strokeStyle = "rgba(255,255,255,0.9)"; ctx.setLineDash([5 * u, 5 * u]); ctx.lineDashOffset = -t * 24 * u; path(); ctx.stroke();
+    path(); ctx.fillStyle = "rgba(43,92,255,0.13)"; ctx.fill();
+    ctx.lineJoin = "miter"; ctx.lineWidth = 3.2 * u; ctx.strokeStyle = C.BLUE; ctx.setLineDash([]); path(); ctx.stroke();
+    ctx.lineWidth = 1.6 * u; ctx.strokeStyle = "#fff"; ctx.setLineDash([9 * u, 9 * u]); ctx.lineDashOffset = -t * 40 * u; path(); ctx.stroke();
     ctx.setLineDash([]);
-    const hs = 3.6 * u, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const hs = 6 * u * (out > 0 ? (1 - C.sat(out)) : 1), mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     for (const [x, y] of [q[0], mid(q[0], q[1]), q[1], mid(q[1], q[2]), q[2], mid(q[2], q[3]), q[3], mid(q[3], q[0])]) {
       ctx.fillStyle = "#fff"; ctx.fillRect(x - hs, y - hs, hs * 2, hs * 2);
-      ctx.lineWidth = 1.5 * u; ctx.strokeStyle = C.BLUE; ctx.strokeRect(x - hs, y - hs, hs * 2, hs * 2);
+      ctx.lineWidth = 2.4 * u; ctx.strokeStyle = C.BLUE; ctx.strokeRect(x - hs, y - hs, hs * 2, hs * 2);
     }
+    ctx.restore();
+    return q;
+  };
+  // The tool's cursor: a plain arrow, tip at (x, y).
+  C.cursor = (ctx, x, y, u) => {
+    const s = 1.5 * u, P = [[0, 0], [0, 17], [4, 13.2], [6.8, 19.6], [9.4, 18.5], [6.6, 12.2], [12, 12]];
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    ctx.shadowColor = "rgba(0,0,0,0.3)"; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
+    ctx.beginPath(); P.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.closePath();
+    ctx.fillStyle = "#111"; ctx.fill(); ctx.shadowColor = "transparent"; ctx.lineWidth = 1.3; ctx.strokeStyle = "#fff"; ctx.lineJoin = "round"; ctx.stroke();
     ctx.restore();
   };
 })();
