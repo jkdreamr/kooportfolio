@@ -1,18 +1,19 @@
-// g1 (84 f, 3 beats): plumb drop on the Go board. Lens straight down, no rotation, one vertical line over the centre
+// g1 (140 f: 56 of pre-roll shown on the Beat Lab board, then 84 = 3 beats): plumb drop on the Go board. Lens straight down, no rotation, one vertical line over the centre
 // point, falling at one constant zoom rate (6 m to 0.6 m above the board), already moving on frame 0 and still moving
 // on the last. A film-only hand brings a black stone in from the bottom of frame and sets it on the centre point on
 // beat 2 (f56), then leaves. The game on the board is real (played through the game's buttons); the centre stone and
 // the hand are film-only props.
 import { enter, linted } from "./_reveal.mjs";
-const B = [-1.5, 1.66, -3], N = 84;
+const B = [-1.5, 1.66, -3], P = 56, N = 84 + P, WIDE = +(process.env.FILM_WIDE || 1); // P frames of pre-roll play on the Beat Lab board
+const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 const TABLE = linted("g1", Array.from({ length: N + 11 }, (_, f) => {
-  const y = B[1] + 6 * Math.pow(0.1, f / (N - 1));
-  return { pos: [B[0], y, B[2]], target: [B[0], y - 8, B[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: 50, roll: 0 };
+  const y = B[1] + (f < P ? 6 * Math.pow(1.5, 1 - f / P) : 6 * Math.pow(0.1, (f - P) / 83));
+  return { pos: [B[0], y, B[2]], target: [B[0], y - 8, B[2] - 1e-6], quat: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2], fov: FOV, roll: 0 };
 }));
 const room = enter("home", "go", TABLE);
 export default {
-  id: "g1",
-  frames: 84,
+  id: WIDE > 1 ? "g1_w" : "g1",
+  frames: N,
   setup: async (page) => {
     await room(page);
     await page.evaluate(async () => {
@@ -69,7 +70,7 @@ export default {
     __film.run(40);
   },
   frame: function (t) {
-    const f = Math.round(t * 60), c = window.__table[f];
+    const f0 = Math.round(t * 60), c = window.__table[f0], f = Math.max(0, f0 - 56);
     __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
     const L = 56, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
     const a = 1 - ss(f / L);                       // 1 away, 0 on the point
