@@ -2,14 +2,16 @@
 // game's own board buttons in two-player "Local" mode); two more stones land on beats 2 and 3 inside the shot.
 // The Go room and the island are separate scenes in the app, so r4 is two renders joined at frame 72 (see r4b, _r4.sh).
 import { enter, fly } from "./_reveal.mjs";
+const W = [2.2, 0.98, -4.5]; // the middle stone in the white bowl
 const PATH = fly(72, [
-  { p: [-10.5, 3.4, 1.6], look: [-3, 1.5, -3], roll: 0 },
-  { p: [-7, 3.0, 0.4], look: [-2, 1.5, -3], roll: 4 },
-  { p: [-3.6, 2.7, -0.4], look: [-1.3, 1.5, -3], roll: 2 },
-  { p: [-0.6, 2.7, -0.5], look: [0.6, 1.4, -3.4], roll: -3 },
-  { p: [2.2, 2.9, -0.6], look: [4.5, 1.0, -5], roll: -5 },
-  { p: [5, 3.1, -1.2], look: [7.5, 0.8, -8], roll: -3 },
-]);
+  { p: [-10.5, 3.0, 0.8], look: [-4, 0, -3], roll: 0, pitch: 30 },
+  { p: [-6.6, 2.8, -0.2], look: [-1.5, 0, -3], roll: 3, pitch: 30 },
+  { p: [-3.4, 2.7, -1.0], look: [-1.2, 0, -3], roll: 2, pitch: 32 },
+  { p: [-0.4, 2.6, -1.9], look: W, roll: -2 },
+  { p: [0.9, 1.79, -3.2], look: W, roll: -1 },
+  { p: [1.94, 1.142, -4.24], look: W, roll: 0 },
+  { p: [2.148, 1.012, -4.448], look: W, roll: 0 },
+], { fov: 36, tail: { p: [2.169, 0.999, -4.469], look: W } });
 const room = enter("home", "go", PATH.keys[0]);
 export default {
   id: "r4a",
@@ -36,13 +38,15 @@ export default {
     while (!__film.rafs.size) await new Promise((r) => setTimeout(r, 50));
     __film.hooks.push(() => {
       __qa.scene.traverse((o) => { if (o.name === "village-player") o.visible = false; });
-      if (__film.cam) { __film.cam.near = 0.5; __film.cam.far = 4000; }
+      const c = __film.cam;
+      if (c && c.pos) { c.near = Math.max(0.01, Math.min(0.25, 0.3 * Math.hypot(c.pos[0] - 2.2, c.pos[1] - 0.98, c.pos[2] + 4.5))); c.far = 4000; }
     });
     if (window.__cam0) __film.cam = window.__cam0;
     __film.run(40);
     window.__r4 = 0;
   },
   frame: function (t) {
+    __noVoid();
     const moves = [[7, 4], [7, 3], [5, 4]], beat = 27.9 / 60, i = window.__r4;
     // Clicked one 60 fps frame ahead of the beat: React commits the stone before the next frame is drawn.
     if (i < moves.length && t >= (i + 1) * beat - 1.5 / 60) {
