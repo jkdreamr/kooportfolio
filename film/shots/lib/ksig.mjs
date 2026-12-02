@@ -159,6 +159,9 @@ export const CLOSE_PARTY_ROOM = `
     box(-19.4, -19.05, -0.5, H, -21.4, Z, wall); // behind the left wall, shows only above it
     box(-19.4, 18, -0.5, H, -21.4, -21.05, wall); // behind the back wall, shows only above it
     
+    // Outside the arch is the island itself: the hub world stays mounted while a room is shown, so it is switched back on
+    // and dropped below the room, which puts the party a few floors up over the campus at night.
+    const hub = __qa.scene.getObjectByName("hub-root"); if (hub) { hub.visible = true; hub.position.y = -10; hub.updateMatrixWorld(true); }
     window.__ksig = Object.assign(window.__ksig ?? {}, { H });
     // the party light is applied at the render call itself, after the app has set its own light levels for the frame
     const gl = __qa.gl, draw = gl.render.bind(gl);
