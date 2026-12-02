@@ -20,7 +20,7 @@ export function ringTable(id, a, b, target, { frames = 56, fov = 60, along = (u)
 // It sits on the line that continues j6's last lens axis: from j6's out position past the east side of the deck.
 export const J6_OUT = [-21.88, 9.5, 12.29], PASS = [-31.2, 19.0, -30.6];
 const ray = PASS.map((v, i) => v - J6_OUT[i]), rl = Math.hypot(...ray);
-export const MOON = { centre: J6_OUT.map((v, i) => +(v + (ray[i] / rl) * (rl + 36)).toFixed(2)), radius: 4, hex: "#F4F1EA" };
+export const MOON = { centre: J6_OUT.map((v, i) => +(v + (ray[i] / rl) * (rl + 16)).toFixed(2)), radius: 4, hex: "#F4F1EA" };
 export const LANTERN = { centre: [8.3, 1.7, -14.4], radius: 0.45, hex: "#FF7A1A" };
 export const moonTick = new Function("t", "f", "fps", "k", `if (f !== -1 || k.state.moon) return; k.state.moon = true;
   const S = __qa.scene; let Mesh, Sphere, base;
