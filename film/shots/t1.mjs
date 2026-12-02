@@ -3,10 +3,11 @@
 // hammered on letter by letter while the lens backs straight away along the sheet's normal to the typewriter and room.
 // One straight line, fixed direction. FILM_WIDE=k renders a k-times wider view (same centre) for the screen inset.
 import { enter, hideAvatar, linted } from "./_reveal.mjs";
-const N = 196, S = [0, 2.536, -4.38], TILT = 0.15, WIDE = +(process.env.FILM_WIDE || 1);
+const N = 196, TILT = 0.15, UP = 0.115, S = [0, 2.536 + UP * Math.cos(TILT), -4.38 - UP * Math.sin(TILT)], // the sheet's visible part, above the platen
+   WIDE = +(process.env.FILM_WIDE || 1);
 const n = [0, Math.sin(TILT), Math.cos(TILT)], fov = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 export const TABLE = linted("t1", Array.from({ length: N + 11 }, (_, f) => {
-  const u = f / 139, d = 0.55 + 0.4 * u + 3.0 * u * u;
+  const u = f / 139, d = 0.42 + 0.45 * u + 3.1 * u * u;
   return { pos: S.map((v, i) => v + n[i] * d), target: S, fov, roll: 0 };
 }));
 export default {
@@ -40,7 +41,7 @@ export default {
     lines.forEach((ln, i) => {
       if (n <= 0) return;
       const px = i ? 64 : 104; g.font = (i ? "500 " : "700 ") + px + "px 'Courier New', 'Liberation Mono', monospace";
-      const w = g.measureText(ln).width, x0 = 1024 - w / 2, y = i ? 520 + (i - 1) * 96 : 380, shown = ln.slice(0, n);
+      const w = g.measureText(ln).width, x0 = 1024 - w / 2, y = i ? 400 + (i - 1) * 96 : 260, shown = ln.slice(0, n);
       g.fillStyle = "#231c14"; g.fillText(shown, x0, y);
       if (n <= ln.length && shown.trim()) { // the letter just struck: heavier, a hair low, as the type bar hits
         const last = shown.slice(-1), xl = x0 + g.measureText(shown.slice(0, -1)).width;
