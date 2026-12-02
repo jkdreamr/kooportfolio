@@ -18,7 +18,14 @@ const kit = `
     q(v(-1,1,1), v(1,1,1), v(1,1,-1), v(-1,1,-1)); q(v(-1,-1,-1), v(1,-1,-1), v(1,-1,1), v(-1,-1,1));
     const g = seed.geometry.clone(); g.setIndex(null); for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.morphAttributes = {}; g.groups = [];
     g.setAttribute("position", new F32(new Float32Array(P), 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
-    const o = new Mesh(g, m); o.position.set(...c); o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.name = "film-fix"; parent.add(o); return o; };
+    const o = new Mesh(g, m); o.position.set(...c); o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.name = "film-fix"; parent.add(o); return o; };  const tris = (parent, P, m) => { const g = seed.geometry.clone(); g.setIndex(null); for (const k of Object.keys(g.attributes)) g.deleteAttribute(k); g.morphAttributes = {}; g.groups = [];
+    g.setAttribute("position", new F32(new Float32Array(P), 3)); g.computeVertexNormals(); g.computeBoundingSphere(); g.computeBoundingBox();
+    const o = new Mesh(g, m); o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; o.name = "film-fix"; parent.add(o); return o; };
+  const flat = (hex) => { const m = mat(hex, true); m.toneMapped = false; m.fog = false; return m; };                 // unlit, exact colour
+  const annulus = (r0, r1, y, n = 64) => { const P = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283185307, b = ((i + 1) / n) * 6.283185307, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    P.push(r0 * ca, y, r0 * sa, r1 * ca, y, r1 * sa, r1 * cb, y, r1 * sb, r0 * ca, y, r0 * sa, r1 * cb, y, r1 * sb, r0 * cb, y, r0 * sb); } return P; };
+  const tube = (r, y0, y1, n = 64) => { const P = []; for (let i = 0; i < n; i++) { const a = (i / n) * 6.283185307, b = ((i + 1) / n) * 6.283185307, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    P.push(r * ca, y0, r * sa, r * cb, y0, r * sb, r * cb, y1, r * sb, r * ca, y0, r * sa, r * cb, y1, r * sb, r * ca, y1, r * sa); } return P; };
 `;
 // s10 island half: the tower door really opens. The site's door is a fixed slab on a solid block; here the slab, its
 // bars, handle and lock are re-parented to a hinge and swung outward, and the opening behind them is dark with a
@@ -41,7 +48,7 @@ export const doorFix = `(() => { let st = null; return (f) => {
     box(S, [4.82, 1.234, 54.588], [0.039, 0.039, 0.002], mat("${GLOW}", true));
     st = { hinge, n: leaf.length, cover: box(S, [0, 0, 0], [0.8, 0.4, 0.01], mat("${COVER}", true)) }; window.__filmDoor = st.n;
   }
-  const cp = __film.cam && __film.cam.pos, k = Math.max(0, f - 1) / 6; st.cover.visible = !!cp && f < 8;
+  const cp = __film.cam && __film.cam.pos, k = Math.max(0, f - 1) / 6; st.cover.visible = false; // ring chain: the football wipe into s10 is dropped
   if (cp) st.cover.position.set(cp[0], cp[1] + 0.36 * k, cp[2] + 0.2);
   const u = Math.max(0, Math.min(1, (f - 2) / 30)); st.hinge.rotation.y = u * u * (3 - 2 * u) * 1.75; st.hinge.updateMatrixWorld(true);
 }; })()`;
@@ -128,3 +135,27 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
   moveProp(10.8, 39.5, [1.45, 0.9]); moveProp(12.34, 35.63, [-1.15, -1.1]); moveProp(27.66, 29.07, [0.25, 1.6]);
   for (const [o, p0] of touched) { const g = o.geometry, q = g.attributes.position; q.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); recs.push({ o, g, q, p0 }); }
 }; return fx; })()`;
+
+// Ring chain IN (film/RINGS.md): the sequence opens on flat gold, which is a gold ring around the lens that the camera
+// leaves: 60 fps frames 0-3 are a full gold cover, then the ring's hole opens from the frame centre until it clears.
+export const GOLD = "#E0B030", WATER = "#2A6F8F";
+export const ringIn = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
+    const m = flat("${GOLD}"); m.depthTest = false; m.depthWrite = false;
+    const ring = tris(S, annulus(1, 600, 0), m), cover = tris(S, annulus(0, 600, 0), m); ring.renderOrder = cover.renderOrder = 9999; st = { ring, cover }; }
+  const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
+  for (const o of [st.ring, st.cover]) { o.position.set(q[0], q[1], q[2]); o.lookAt(c.pos[0], c.pos[1], c.pos[2]); o.rotateX(Math.PI / 2); }
+  st.cover.visible = f < 4; st.ring.visible = f >= 4 && f < 20; const u = (f - 3) / 14; st.ring.scale.setScalar(0.004 + 0.5 * Math.pow(Math.max(0, u), 1.7));
+}; })()`;
+// Ring chain OUT: a film-only round fountain basin on the s11 line. The camera dives into its water; once the lens is
+// under the surface a flat water-colour cover fills the frame (the next sequence opens on the same colour).
+export const BASIN = [19.8, 21.7], BASIN_Y = 0.42;
+export const basinFix = `(() => { let st = null; return (f) => { const c = __film.cam; if (!c) return; if (!st) { ${kit}
+    const G = new seed.parent.constructor(); G.name = "film-basin"; G.position.set(${BASIN[0]}, 0, ${BASIN[1]}); S.add(G);
+    const stone = mat("#b9a98a"), lip = mat("#d8cbb0"), water = flat("${WATER}"), R = 1.5, W = 0.28, H = ${BASIN_Y} + 0.1;
+    tris(G, [...tube(R + W, -0.3, H), ...tube(R, -0.3, H)], stone); tris(G, annulus(R, R + W, H), lip); tris(G, annulus(0, R, ${BASIN_Y}), water);
+    tris(G, [...tube(0.16, ${BASIN_Y}, 1.1), ...annulus(0, 0.16, 1.1)], stone); tris(G, [...tube(0.5, 1.0, 1.1), ...annulus(0, 0.5, 1.1), ...annulus(0, 0.5, 1.0)], lip);
+    const m = flat("${WATER}"); m.depthTest = false; m.depthWrite = false; const cover = tris(S, annulus(0, 600, 0), m); cover.renderOrder = 9999; st = { cover }; }
+  const d = [c.target[0] - c.pos[0], c.target[1] - c.pos[1], c.target[2] - c.pos[2]], l = Math.hypot(...d) || 1, q = c.pos.map((v, i) => v + (d[i] / l) * 0.3);
+  st.cover.position.set(q[0], q[1], q[2]); st.cover.lookAt(c.pos[0], c.pos[1], c.pos[2]); st.cover.rotateX(Math.PI / 2); st.cover.visible = c.pos[1] < ${BASIN_Y} + 0.05;
+}; })()`;
+export const both = (a, b) => `((A, B) => (f) => { A(f); B(f); })(${a}, ${b})`;

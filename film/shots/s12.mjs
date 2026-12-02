@@ -3,5 +3,5 @@
 // the cut; render_stanford.sh splits the frames at 223 into the s1 and s2 folders (s1's handles are s2's first frames).
 import { enterStanford, pageSetup } from "./_stanford.mjs";
 import { tables, tableFrame } from "./_stanford_steady.mjs";
-import { alleyFix } from "./_stanford_fix.mjs";
-export default { id: "s12", frames: 335, pageSetup, setup: enterStanford(17.6), frame: tableFrame(tables.s12, { fx: alleyFix }) };
+import { alleyFix, ringIn, both } from "./_stanford_fix.mjs";
+export default { id: "s12", frames: 335, pageSetup, setup: enterStanford(17.6), frame: tableFrame(tables.s12, { fx: both(alleyFix, ringIn) }) };

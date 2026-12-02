@@ -28,15 +28,23 @@ const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
 export const DOOR_FRAMES = 44;
 const s10a = steady([[4.82, 1.2, 47.7], [4.82, 1.2, 54.45]], { frames: DOOR_FRAMES, fov: 70, smooth: 0, handles: 2 }); // ends with the dark doorway filling most of the frame; the vault half starts in the dark passage 5 frames from its mouth
 const s10b = steady([[0, 1.45, 15.2], [0, 2.6, -0.6]], { frames: 112 - DOOR_FRAMES, fov: 70, smooth: 0, pitch: 0.3, handles: H });
-// s11: one straight run west along the frontage street, over the villagers.
-const s11 = steady([[46, 2.6, 21.7], [18, 2.6, 21.7]], { frames: 111, fov: 70, smooth: 0, pitch: 0.1, handles: H });
+// s11: one straight run west along the frontage street, over the villagers, then ONE arc down (9.5 m radius, to 35 deg)
+// and a straight dive into the film-only fountain basin at [19.8, 21.7]: the lens is under the water surface (y 0.42) by
+// 60 fps frame 106, so the last two 30 fps frames are flat water colour. Constant 15.1 m/s throughout.
+const S11_V = 28 / 111, DIVE = (35 * Math.PI) / 180, RD = 9.5, SURF = [19.8, 0.42, 21.7];
+const lineX = (2.6 - RD * (1 - Math.cos(DIVE)) - SURF[1]) / Math.tan(DIVE), arcX0 = SURF[0] + lineX + RD * Math.sin(DIVE); // where the arc starts
+const W11 = [[arcX0 + (105 * S11_V - RD * DIVE - lineX / Math.cos(DIVE)), 2.6, 21.7]];
+for (let i = 0; i <= 16; i++) { const a = (i / 16) * DIVE; W11.push([arcX0 - RD * Math.sin(a), 2.6 - RD * (1 - Math.cos(a)), 21.7]); }
+W11.push([SURF[0] - 6 * Math.cos(DIVE), SURF[1] - 6 * Math.sin(DIVE), 21.7]);
+const L11 = W11.slice(1).reduce((n, p, i) => n + Math.hypot(...p.map((v, k) => v - W11[i][k])), 0);
+const s11 = steady(W11, { frames: Math.round(L11 / S11_V), fov: 70, smooth: 0.06, pitch: 0, handles: 0 }).slice(0, 111 + H + 1);
 const S1_PITCH = 90; // the pull-out out of a vertical fall cannot stay under 40 deg/s without leaving the tower face
 export const tables = { s12: flight, s1, s2, s10a, s10b, s11 };
 const dbg = (T) => T.map((c) => [Math.atan2(c.target[0] - c.pos[0], c.target[2] - c.pos[2]) * 57.3, Math.atan2(c.target[1] - c.pos[1], Math.hypot(c.target[0] - c.pos[0], c.target[2] - c.pos[2])) * 57.3]);
 if (process.env.DBG) console.log(dbg(flight).filter((_, i) => i % 10 == 0).map((v, i) => i * 10 + ":" + v.map((x) => x.toFixed(0))).join(" "));
 export const metrics = {
   s1: check(s1, 60, { pitchRate: S1_PITCH }, "s1"), s2: check(s2, 60, {}, "s2"),
-  s10a: check(s10a, 60, {}, "s10a"), s10b: check(s10b, 60, {}, "s10b"), s11: check(s11, 60, {}, "s11"),
+  s10a: check(s10a, 60, {}, "s10a"), s10b: check(s10b, 60, {}, "s10b"), s11: check(s11, 60, { pitchRate: S1_PITCH }, "s11"),
 };
 const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; })`;
 // Frame function for render.mjs: the table is baked into page source; t is seconds, tables are 60 fps.
