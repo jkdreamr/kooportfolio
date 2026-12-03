@@ -4,11 +4,12 @@
 // beat 2 (f56), then leaves. The game on the board is real (played through the game's buttons); the centre stone and
 // the hand are film-only props.
 import { enter, linted } from "./_reveal.mjs";
+import { STONE_GLSL } from "./br.mjs";
 const OUT = !!process.env.FILM_OUT, B = [-1.5, 1.66, -3], P = 140, N = OUT ? 96 : 84 + P, // 24 more play inside the keyhole
    WIDE = +(process.env.FILM_WIDE || 1); // P frames of pre-roll play on the Beat Lab board (through the run-up on the Cognition monitor too)
 const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 // over the last beat the lens also closes in (ease-in only), so the black stone covers the whole frame by f P+82
-const zoom = (f) => { const u = Math.max(0, Math.min(1, (f - P - 50) / 33)); return (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360) * Math.pow(0.31, u * u)) * 180) / Math.PI; };
+const zoom = (f) => { const u = Math.max(0, Math.min(1, (f - P - 50) / 33)); return (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360) * Math.pow(0.26, u * u)) * 180) / Math.PI; };
 // pre-roll: a slow sink that speeds up over its last 36 frames to the drop's own rate, so nothing changes speed at f P
 const R1 = Math.log(10) / 83, R0 = 0.0015, RL = 36, pre = (f) => { const q = P - f; return q <= RL ? R1 * q - ((R1 - R0) * q * q) / (2 * RL) : R1 * RL - ((R1 - R0) * RL) / 2 + R0 * (q - RL); };
 // FILM_OUT: the same room seen back along the keyhole pull-back's own lens direction (e1.mjs: 33 deg round, 42 deg down),
@@ -26,7 +27,9 @@ export default {
   id: OUT ? "g1o" : WIDE > 1 ? "g1_w" : "g1",
   frames: N,
   setup: async (page) => {
+    page.on("console", (m) => { const x = m.text(); if (x.startsWith("g1stone")) console.log(x); });
     await room(page);
+    await page.evaluate((g) => { window.__stoneGlsl = g; }, STONE_GLSL);
     await page.evaluate(async () => {
       const nap = (ms) => new Promise((r) => setTimeout(r, ms));
       const all = () => [...document.querySelectorAll("button")];
@@ -56,9 +59,9 @@ export default {
     if (!src || !Box) throw new Error("g1: no real black stone found");
     const Mesh = src.constructor, Group = src.parent.constructor;
     const black = src.material.clone();
-    black.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n#include <dithering_fragment>"); };
-    black.customProgramCacheKey = () => "film-flat-black";
-    const Sph = src.geometry.constructor, stone = new Mesh(new Sph(src.geometry.parameters.radius, 64, 32), black); stone.scale.setFromMatrixScale(src.matrixWorld); stone.name = "film-stone";
+    black.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", window.__stoneGlsl + "\n#include <dithering_fragment>"); };
+    black.customProgramCacheKey = () => "film-stone-gloss";
+    const Sph = src.geometry.constructor, stone = new Mesh(new Sph(src.geometry.parameters.radius, 64, 32), black); stone.scale.setFromMatrixScale(src.matrixWorld); stone.name = "film-stone"; window.__stoneR = src.geometry.parameters.radius * stone.scale.x; console.log("g1stone " + JSON.stringify({ r: src.geometry.parameters.radius, s: stone.scale.toArray() }));
     const skin = src.material.clone(); skin.color.set("#e2b48f"); skin.roughness = 0.8;
     const cuff = src.material.clone(); cuff.color.set("#34495e"); cuff.roughness = 0.9;
     const hand = new Group(); hand.name = "film-hand";
@@ -87,11 +90,15 @@ export default {
     if (c.quat == null) { window.__hand.visible = false; window.__stone.position.set(-1.5, 1.54, -3); for (const o of window.__shell) o.visible = false; __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 }; return; }
     __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
     const L = 56, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
-    // the hand slides in from the bottom edge over the whole first beat and a half, easing to rest on the point, and
-    // draws back the same way, starting from rest: it never crosses the frame edge fast
-    const u = Math.min(1, f / L), a = (1 - u) * (1 - u), o = Math.max(0, Math.min(1, (f - L) / 28)), out = o * o;
-    const sx = -1.5, sy = 1.54 + 0.9 * a, sz = -3 + 3 * a + 2 * Math.max(0, 1 - f0 / 140); // further off during the pre-roll, when the lens is higher
-    window.__stone.position.set(sx, f < L ? sy : 1.54, f < L ? sz : -3);
-    window.__hand.position.set(sx, (f < L ? sy : 1.54) + 0.3 * out, (f < L ? sz : -3) + 2.5 * out);
+    // f0 156-196 (frames 78-98 of the shot, the part the edit uses): the stone starts close under the lens, where it
+    // covers about 75 % of the frame (as Banner Rush's Go Stone leaves it), and falls away, from rest, into the fingers,
+    // which slide in from the bottom edge behind it and set it on the point at f0 196 (beat). Then the hand draws back.
+    const v = Math.max(0, Math.min(1, (f0 - 156) / 40)), a = (1 - v) * (1 - v), o = Math.max(0, Math.min(1, (f - L) / 28)), out = o * o;
+    const hx = -1.5, hy = 1.54 + 0.9 * a, hz = -3 + 3 * a, set = f0 >= 196;
+    const w = Math.min(1, v / 0.7), fall = w * w * (3 - 2 * w), d0 = (270 / Math.tan((25 * Math.PI) / 180)) * window.__stoneR / 352;
+    // the fall is even in screen size (1 / distance), and the stone's place in the frame slides from the centre to the fingers
+    const dh = c.pos[1] - hy, d = 1 / ((1 - fall) / d0 + fall / dh), k = (fall * d) / dh;
+    window.__stone.position.set(set ? -1.5 : c.pos[0] + (hx - c.pos[0]) * k, set ? 1.54 : c.pos[1] - d, set ? -3 : c.pos[2] + (hz - c.pos[2]) * k);
+    window.__hand.position.set(hx, (set ? 1.54 : hy) + 0.3 * out, (set ? -3 : hz) + 2.5 * out);
   },
 };

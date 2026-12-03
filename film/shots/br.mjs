@@ -6,19 +6,25 @@
 // s 89-96, which drops a black stone on the lane. The right enemy lookout is toppled through the game's topple() at
 // s TOPPLE if the troops have not finished it. The DOM hand tray is not in the WebGL grab, so `after` saves it per
 // frame against black and white (hud/k*, hud/w*) for _v5.py to lay over the frame with its own alpha.
-// Camera: the game's fitted pose until s 49, then one arc in the arena's centre plane: closing in and tipping from
-// 56 deg to plumb, the closing rate rising to about 3 % a frame, ending (s 104) with the falling stone where a
-// black stone of the same size lies in the Go drop's frame (g1 frame 77: 633, 269, radius 33 px). The sim runs at
-// 2x until the stone is released, then 1x.
+// Camera (fov 30 throughout, which keeps the edge of the game's ground out of the corner): the game's fitted pose
+// until s 49, then one forward move: down off the high view onto the right lane behind the player's troops
+// (pitch 56 -> about 20 deg, one way), creeping on toward the enemy lookout, which is toppled at s TOPPLE.
+// The Go Stone: the game's spell stone lands at about s 96. A film-only copy (same size, a 64-segment flattened
+// sphere, black with a view-space highlight and rim: STONE_GLSL, shared with g1.mjs) lifts off it toward the lens
+// over s 96-104.5, turning to face the lens, slowing as it arrives, so that it covers about 75 % of the frame on
+// the last frame; g1 starts with the same stone at the same place and size.
 import fs from "node:fs";
 import { enter } from "./_reveal.mjs";
 export const PRE = +(process.env.BR_PRE || 60), LEN = 107, TOPPLE = 82;
+// black with a soft highlight and a faint rim, computed from the view-space normal, so it is the same in any scene's light
+export const STONE_GLSL = "{ vec3 n_ = normalize(normal); float h_ = max(dot(n_, normalize(vec3(-0.512, 0.162, 0.843))), 0.0); gl_FragColor = vec4(vec3(0.82, 0.86, 0.95) * (pow(h_, 120.0) * 0.8 + pow(h_, 40.0) * 0.05) + vec3(0.05, 0.055, 0.07) * pow(1.0 - abs(n_.z), 2.0), 1.0); }";
 const TABLE = Array.from({ length: 12 }, () => ({ pos: [0, 6, 6], target: [0, 1, -5], fov: 50, roll: 0 }));
 const room = enter("home", "townhall", TABLE);
+const STONE_TILE = [13.3, 7.5]; // on the fallen lookout, ahead of the troops
 const DRAGS = [                               // [from s, to s, card or null (slot 0), tile]
   [6, 20, null, [12.5, 15.6]],
-  [54, 66, null, [11.6, 15.6]],
-  [89, 96, "gostone", [12.5, 9]],
+  [50, 61, null, [11.6, 15.6]],
+  [85, 91, "gostone", STONE_TILE],
 ];
 let cur = null;
 export default {
@@ -34,11 +40,23 @@ export default {
     await page.evaluate(() => { __qa.bannerRush.speed(0); });
     await page.waitForTimeout(8000);
     await page.addStyleTag({ content: ".br-top,.br-emote-wrap,.br-pause,.br-info,.br-drag-chip{display:none!important} *{cursor:none!important} body .br-root .br-tray, body .br-root .br-tray *:not(canvas){visibility:visible!important}" });
-    await page.evaluate(([PRE, TOPPLE]) => { window.__br = { PRE, TOPPLE, DE: 20.9, GX: -1.2, GZ: -2.79 }; }, [PRE, TOPPLE]);
+    await page.evaluate(({ PRE, TOPPLE, GLSL, TILE }) => { window.__br = { PRE, TOPPLE, GLSL, TILE }; }, { PRE, TOPPLE, GLSL: STONE_GLSL, TILE: STONE_TILE });
     console.log('brstate sky ' + JSON.stringify(await page.evaluate(() => ({ bg: __qa.scene.background && (__qa.scene.background.getHexString ? __qa.scene.background.getHexString() : 'tex'), fog: !!__qa.scene.fog }))));
   },
   pageSetup: async function () {
     while (!__film.rafs.size) await new Promise((r) => setTimeout(r, 50));
+    // film-only stone
+    let Sph = null, std = null, Mesh = null;
+    __qa.scene.traverse((o) => { if (!o.isMesh) return;
+      if (!Mesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isBatchedMesh) Mesh = o.constructor;
+      if (!Sph && o.geometry.type === "SphereGeometry") Sph = o.geometry.constructor;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!std && (m.type === "MeshStandardMaterial" || m.type === "MeshLambertMaterial") && !m.map && !o.isInstancedMesh) std = m; });
+    if (!Sph || !std || !Mesh) throw new Error("br stone: " + [!!Sph, !!std, !!Mesh]);
+    const black = std.clone(); black.vertexColors = false; black.transparent = false; black.opacity = 1; black.side = 0; black.depthTest = true; black.depthWrite = true; black.visible = true;
+    black.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", window.__br.GLSL + "\n#include <dithering_fragment>"); };
+    black.customProgramCacheKey = () => "film-stone-gloss"; black.needsUpdate = true;
+    const stone = new Mesh(new Sph(1, 64, 32), black); stone.name = "film-stone"; stone.visible = false; stone.frustumCulled = false; stone.castShadow = false; __qa.scene.add(stone);
+    window.__stone = stone; window.__V = __qa.camera.position.constructor;
     __film.cam = null; __film.run(10);
   },
   node: async (page, f) => {
@@ -72,13 +90,24 @@ export default {
     if (first && f === 12) { q.setGlow(0, 10); console.log("brstate pre1 " + q.deploy(q.state().hand.indexOf("skater"), 12.5, 15.6)); }
     if (first && f === B.PRE) { q.speed(2); q.setGlow(0, 10); }
     if (first && f === B.PRE + 40) q.setGlow(0, 10);
-    if (first && f === B.PRE + 96) q.speed(1);
     if (first && f === B.PRE + B.TOPPLE) console.log("brstate topple " + st() + " " + q.topple(3));
-    if (first && (f % 10 === 0 || f === B.PRE)) console.log("brstate f" + f + " s" + (f - B.PRE) + " " + st());
-    if (s < 0) { __film.cam = null; return; }
+    if (first && (f % 6 === 0 || f === B.PRE)) console.log("brstate f" + f + " s" + (f - B.PRE) + " " + st());
     // camera
-    const N = 55, u = Math.max(0, Math.min(1, (s - 49) / N)), sm = u * u * (3 - 2 * u), w = Math.max(0, Math.min(1, (u - 0.45) / 0.55)), tip = w * w * (3 - 2 * w), e = 0.45 * u + 0.55 * Math.pow(u, 4);
-    const D0 = 37.44, DE = +(window.__br.DE), th = ((56 + 34 * tip) * Math.PI) / 180, gz = 2.0 + (window.__br.GZ - 2.0) * sm, gx = window.__br.GX * sm, d = D0 * Math.pow(DE / D0, e);
-    __film.cam = { pos: [gx, Y + d * Math.sin(th), gz + d * Math.cos(th)], target: [gx, Y, gz], quat: [Math.sin(-th / 2), 0, 0, Math.cos(th / 2)], fov: 32, roll: 0, near: 0.5, far: 200 };
+    const ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, L = (a, b, u) => a.map((v, n) => v + (b[n] - v) * u), Wd = (x, y, h) => [(x - 8) / 2, Y + h / 2, (y - 14) / 2];
+    const P0 = [0, 1031.0402, 22.9369], T0 = [0, 1000, 2.0], C = window.__brCam || { p1: [14.6, 18.4, 5.6], t1: [12.8, 9.5, 0.6], p2: [14.2, 15.5, 4.7], t2: [12.56, 7.8, 0.6] };
+    const P1 = Wd(...C.p1), T1 = Wd(...C.t1), P2 = Wd(...C.p2), T2 = Wd(...C.t2);
+    const A = ss((s - 49) / 29), At = ss((s - 49) / 24), Bc = 2 * ss((0.5 * (s - 62)) / 42.5);
+    const pos = L(P0, P1, A).map((v, n) => v + (P2[n] - P1[n]) * Bc), target = L(T0, T1, At).map((v, n) => v + (T2[n] - T1[n]) * Bc);
+    __film.cam = { pos, target, fov: 30, roll: 0, near: 0.2, far: 200 };
+    // the film stone lifts off the landed spell stone toward the lens
+    const st0 = 96, x = Math.max(0, Math.min(1, (s - st0) / 8.5)), w = 1 - (1 - x) * (1 - x), R = 0.8, stone = window.__stone, V = window.__V;
+    stone.visible = s >= st0;
+    if (stone.visible) {
+      const S0 = Wd(B.TILE[0], B.TILE[1], 0.25), fw = new V(target[0] - pos[0], target[1] - pos[1], target[2] - pos[2]).normalize(), dEnd = (270 / Math.tan((15 * Math.PI) / 180)) * R / 352;
+      const E = [pos[0] + fw.x * dEnd, pos[1] + fw.y * dEnd, pos[2] + fw.z * dEnd], p = L(S0, E, w);
+      stone.position.set(p[0], p[1], p[2]); stone.scale.set(R * 1.02, R * 1.02 * 0.48, R * 1.02);
+      const q = stone.quaternion.clone().setFromUnitVectors(new V(0, 1, 0), fw.clone().multiplyScalar(-1));
+      stone.quaternion.set(0, 0, 0, 1).slerp(q, w);
+    }
   },
 };

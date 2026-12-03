@@ -1,4 +1,4 @@
-# Banner Rush frames for the edit and for the cinema screen (run from film/out after br.mjs is rendered with --subframes 8).
+# Banner Rush frames for the edit and for the cinema screen (run from film/out after br.mjs is rendered with --subframes 16).
 #  br_comp/sNNN.png  (NNN = s + 1): the arena render with the game's own card tray laid over it. The tray is DOM, so
 #    br.mjs screenshots it over black (k) and over white (w); alpha = 1 - (w - k) / 255. From s 97 the tray leaves by
 #    the bottom edge (16 sub-steps a frame, so it is blurred like the render).
@@ -8,7 +8,7 @@
 import sys, os, json
 import numpy as np
 from PIL import Image
-D = 'br_960x540_30_mb8'
+D = 'br_960x540_30_mb16'
 def comp():
     os.makedirs('br_comp', exist_ok=True)
     for S in range(59, 167):
@@ -17,10 +17,10 @@ def comp():
         k = np.asarray(Image.open(D + '/hud/k%06d.png' % S).convert('RGB')).astype(float)
         w = np.asarray(Image.open(D + '/hud/w%06d.png' % S).convert('RGB')).astype(float)
         al = 1 - (w - k).mean(2, keepdims=True) / 255
-        if s >= 97:
+        if s >= 62:  # the card is out of the hand (s 61): the tray leaves by the bottom edge over 8 frames
             acc = np.zeros_like(a); n = 16
             for j in range(n):
-                u = min(1, (s - 97 + 0.5 * j / n) / 7.5); dy = int(round(170 * u * u))
+                u = min(1, (s - 62 + 0.5 * j / n) / 8.0); dy = int(round(175 * u * u * (3 - 2 * u)))
                 k2 = np.zeros_like(k); a2 = np.zeros_like(al)
                 if dy < 540: k2[dy:] = k[:540 - dy]; a2[dy:] = al[:540 - dy]
                 acc += a * (1 - a2) + k2

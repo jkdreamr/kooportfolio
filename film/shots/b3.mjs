@@ -10,8 +10,13 @@ const FOV = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.
 // 4 % a frame at the end, close to the Go drop's own rate) instead of bursting to full frame in the last two frames
 const push = (u) => { const a = Z0, b = SCREEN.c[2] + D1, m0 = b - a, m1 = -0.04 * D1 * 82, u2 = u * u, u3 = u2 * u;
   return (2 * u3 - 3 * u2 + 1) * a + (u3 - 2 * u2 + u) * m0 + (-2 * u3 + 3 * u2) * b + (u3 - u2) * m1; };
+// From table frame 88 (30-fps frame 44) the push is retimed for the 447-frame cut: slow over the pads for the first two
+// ball landings (30-fps frames 49 and 63), then faster down the room, easing onto the board, which fills the frame at
+// table frame 194 (30-fps frame 97) and is still closing at about 2 % a frame.
+const zOld = (f) => (f < X ? Z0 + 2.2 + 0.2 * Math.pow(1 - f / X, 2) : Z0 + 2.2 * (1 - Math.pow((f - X) / 56, 3.52)));
+const S3 = (x) => x * x * (3 - 2 * x), G = (u) => 0.08 * u + 0.92 * S3(Math.pow(u, 1.6));
 export const TABLE = linted("b3", Array.from({ length: N + 11 }, (_, f) => {
-  const z = f < X ? Z0 + 2.2 + 0.2 * Math.pow(1 - f / X, 2) : f < P ? Z0 + 2.2 * (1 - Math.pow((f - X) / 56, 3.52)) : push((f - P) / 82); // X frames of slow drift first: one more beat on the monitor
+  const z = f < 88 ? zOld(f) : zOld(88) + (SCREEN.c[2] + D1 - zOld(88)) * G(Math.min(1, (f - 88) / 106));
   return { pos: [0, SCREEN.c[1], z], target: [0, SCREEN.c[1], z - 8], fov: FOV, roll: 0 };
 }));
 const room = enter("home", "music", TABLE);

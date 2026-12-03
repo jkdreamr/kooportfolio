@@ -3,10 +3,10 @@
   c2 42  opens on the moon's cream (244,241,234) filling the frame; straight back (the film's one pull-back): it is the
          picture on a Cognition monitor. On beat 1 the picture becomes the Writing room
   t1 98  that picture is the frame: forward to the typewriter, the essay line typed as the lens arrives and held
-  b3 42  Beat Lab: level push over the pads into the display board, where the cinema is playing
-  ci 50  the Home cinema: up the aisle to the screen, where Banner Rush is playing; the screen becomes the frame
-  br 56  Banner Rush (real match): cards dragged from the hand, troops down the lane, a lookout falls, the Go Stone spell drops
-  g1 34  Go: that stone is a stone on the board; plumb drop, the hand sets the next one on beat 22 and it covers the lens
+  b3 50  Beat Lab: level push over the pads into the display board, where the cinema is playing
+  ci 42  the Home cinema: up the aisle to the screen, where Banner Rush is playing; the screen becomes the frame
+  br 56  Banner Rush (real match): a card dragged from the hand, down onto the lane behind the troops, a lookout falls, the Go Stone spell lands and comes up to the lens
+  g1 34  Go: that stone falls away from the lens into the fingers, which set it on the board on beat 22; it covers the lens
   kh 139 that black is the inside of the Home door's keyhole: out through it, forward, and one rise over Home onto
          paper_close's first frame (site flight table index 95, hour 19.2)
 Film-only work done here, on the flat picture: the monitor's picture in c2 (an axis-aligned inset placed from the camera table)."""
@@ -97,23 +97,26 @@ for k in range(70):
     put(sum(arr(inset(img("c2", k), pic, cam_at(T["c2"], 2 * k + j / 8), CS["c"], CS["w"], CS["h"])) for j in range(8)) / 8)
 cuts.append(i)  # beat 5: the lens has pushed back in until the monitor's picture is the frame; on to the typewriter, the line typed as the lens arrives
 SWEEP = [0.06, 0.26, 0.6, 0.94]  # the carriage return: the page is thrown to the right over the last 4 frames and the Beat Lab is behind it
-b3f = lambda k: inset(img("b3", k), img("cip", max(0, k - 62)), T["b3"][2 * k], BS["c"], BS["w"], BS["h"])  # the board shows the cinema, 42 frames before its frame 0
+def b3f(k):
+    """Beat Lab frame k with the cinema playing on its board: the cinema's 42 run-up frames (cip), then its first 8 (ci)"""
+    pic = img("cip", max(0, k - 48)) if k < 90 else img("ci", k - 90)
+    return inset(img("b3", k), pic, T["b3"][2 * k], BS["c"], BS["w"], BS["h"])
 for k in range(56, 126):
     j = k - 122
     if j < 0: put(img("t1", k)); continue
-    acc = np.zeros((H, W, 3)); page = arr(img("t1", k)); back = arr(b3f(58 + j)); prev = SWEEP[j - 1] if j else 0.0
+    acc = np.zeros((H, W, 3)); page = arr(img("t1", k)); back = arr(b3f(44 + j)); prev = SWEEP[j - 1] if j else 0.0
     for s in range(48):  # half the frame's travel (shutter 0.5), sampled finely so the page edge smears instead of stepping
         e = SWEEP[j] + (SWEEP[j] - prev) * 0.5 * s / 48; x = min(W, round(e * W)); fr = back.copy()
         fr[:, max(0, x - 14):x] *= np.linspace(1, 0.45, 14)[-(x - max(0, x - 14)):, None] if x else 1  # the page's shadow on what is behind it
         fr[:, x:] = page[:, :W - x]; acc += fr
     put(acc / 48)
-cuts.append(i)  # beat 10 (f140): a ball lands on a Beat Lab pad; level push over the pads into the display board, where the cinema is playing
-for k in range(62, 104): put(b3f(k))
-cuts.append(i)  # beat 13 (f182): the board's picture is the frame: the Home cinema, up the aisle to the screen, where Banner Rush is playing
-for k in range(50): put(img("ci", k))
+cuts.append(i)  # beat 10 (f140): a ball lands on a Beat Lab pad (f141, f155); level push over the pads into the display board, where the cinema is playing
+for k in range(48, 98): put(b3f(k))
+cuts.append(i)  # f190: the board's picture is the frame: the Home cinema, up the aisle to the screen, where Banner Rush is playing
+for k in range(8, 50): put(img("ci", k))
 cuts.append(i)  # f232: the screen is the frame: Banner Rush itself (br.mjs s 49-104 with the game's card tray, _br_comp.py)
 for s_ in range(49, 105): put(Image.open(f"{OUT}/br_comp/s{s_ + 1:03d}.png").convert("RGB"))
-cuts.append(i)  # f288: the game's Go Stone, falling on the lane, is a black stone on the Go board; the hand sets the next one on beat 22 (f308) and it covers the lens
+cuts.append(i)  # f288: the Go Stone has come up to the lens (about 75 % of the frame); the same stone, now over the Go board, falls away into the fingers, which set it on beat 22 (f308); then it covers the lens
 for k in range(78, 112): put(img("g1", k))
 cuts.append(i)  # f322: that black is the inside of the Home door's keyhole: forward, out through it, one rise to paper_close's first frame
 for k in range(14, 139): put(Image.open(f"{K1}/f{k:06d}.png").convert("RGB"))

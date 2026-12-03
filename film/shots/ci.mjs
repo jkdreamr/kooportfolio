@@ -2,7 +2,8 @@
 // YouTube embed on the screen (DOM, not in the render), so a film-only plane on the screen shows the Banner Rush
 // frames (film/out/br_ci from _br_comp.py, one per frame, sent in by `node`), rendered in the room with the room's perspective and
 // the shot's motion blur. Film-only as well: the house lights are down (room materials at 0.2x, constant for the whole shot; the film-only ceiling is removed), and a
-// faint projector beam with dust runs from the back wall to the screen. Camera: one straight line up the centre
+// faint projector beam with dust runs from the back wall to the screen; three other Home
+// interiors that stand in the same stage space are hidden. Camera: one straight line up the centre
 // aisle from behind the back row to where the screen fills the frame, slowing onto it, the lens on the screen centre.
 import fs from "node:fs";
 import { enter, hideAvatar } from "./_reveal.mjs";
@@ -20,7 +21,7 @@ const room = enter("home", "theater", TABLE);
 const SRC = process.env.CI_SRC || "film/out/br_ci";
 export default {
   id: PRE ? "cip" : "ci", frames: (PRE ? NP : N) * 2,
-  setup: async (page) => { page.on("console", (m) => { const x = m.text(); if (x.startsWith("cidbg")) console.log(x.slice(0, 900)); }); await room(page); },
+  setup: async (page) => { page.on("console", (m) => { const x = m.text(); if (x.startsWith("cidbg")) console.log(x.slice(0, 6000)); }); await room(page); },
   pageSetup: async function () {
     __film.hour(23);
     while (!__film.rafs.size) await new Promise((r) => setTimeout(r, 50));
@@ -41,7 +42,10 @@ export default {
     // sits below the top of the screen, is raised 1.7 m to clear it
     console.log("cidbg shell " + JSON.stringify((window.__shell || []).map((m) => Array.from(m.matrix.elements).map((v) => +v.toFixed(1)))).slice(0, 700));
     if (window.__shell && window.__shell[3]) { window.__shell[3].matrix.elements[13] += 1.7; window.__shell[3].material.emissiveIntensity = 0; }
+    // other Home interiors stand in the same stage space and show through the cutaway walls: out of this shot
+    __qa.scene.traverse((o) => { if (/^(House|HomeBuildingArt|KitchenShell)-baked$/.test(o.name)) o.visible = false; });
     const seen = new Set(); __qa.scene.traverse((o) => { if (!o.isMesh) return; for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m || seen.has(m)) continue; seen.add(m); if (m.color) m.color.multiplyScalar(0.2); if (m.emissive) m.emissiveIntensity *= 0.25; if (m.uniforms) for (const k of Object.keys(m.uniforms)) { const v = m.uniforms[k].value; if (v && v.isColor) v.multiplyScalar(0.2); } } });
+    for (const m of window.__shell || []) m.material.color.multiplyScalar(0.3); // the film-only walls are plain colour, not baked dark like the room: down further
     const cv = document.createElement("canvas"); cv.width = 960; cv.height = 540; const cx = cv.getContext("2d"); cx.fillStyle = "#111"; cx.fillRect(0, 0, 960, 540);
     const tex = map.clone(); tex.image = cv; tex.repeat.set(1, 1); tex.offset.set(0, 0); tex.rotation = 0; tex.flipY = true; tex.wrapS = tex.wrapT = 1001; tex.generateMipmaps = true; tex.minFilter = 1008; tex.magFilter = 1006; tex.anisotropy = 8; tex.needsUpdate = true;
     const mat = basic.clone(); mat.map = tex; mat.color.set("#ffffff"); mat.transparent = false; mat.opacity = 1; mat.toneMapped = false; mat.fog = false; mat.side = 0; mat.depthTest = true; mat.depthWrite = true; mat.blending = 1; mat.alphaTest = 0; mat.visible = true; mat.colorWrite = true; mat.clippingPlanes = null; mat.needsUpdate = true;
