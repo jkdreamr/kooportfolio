@@ -77,6 +77,13 @@ export const LEAF_SRC = `const filmLeaf = (T, L, sd) => { const g = new T.Group(
   box("#111317", 0.024, L.h, 0.082, -sd * (L.half / 2 - 0.012), 0);     // rubber seal at the meeting edge
   return g; };
 `;
+// The shot comes in out of x2's dark street stairwell: the whole picture is multiplied by the stairwell's blue-black
+// and steps to the station's own balance in three hard steps on the sixteenth grid (film 67, 70, 74). Film-only.
+const DARK = `{ const T = window.__T; let q = k.state.dark;
+  if (!q) { q = k.state.dark = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { c: { value: new T.Vector3(1, 1, 1) } }, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }", transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor }));
+    q.frustumCulled = false; q.renderOrder = 100000; q.name = "film-dark"; __qa.scene.add(q); }
+  const film = ${X2F} + Math.floor((f * 30) / fps + 1e-6), s = film < 67 ? [0.3, 0.36, 0.62] : film < 70 ? [0.5, 0.56, 0.76] : film < 74 ? [0.74, 0.78, 0.9] : null;
+  q.visible = !!s; if (s) q.material.uniforms.c.value.set(...s); }`;
 const shot = koreaFlight({
   id: "j5",
   frames: FRAMES,
@@ -87,7 +94,7 @@ const shot = koreaFlight({
     await lapsePrep(page);
     await page.waitForTimeout(12000);
   },
-  tick: dress(STOP, { z: DOOR_Z, x: FAR_X, close: CLOSE, dep: T_DEP, out: T_OUT, ...LEAF }, { grade: GRADE, crowd: CROWD, lane: 5 }),
+  tick: new Function("t", "f", "fps", "k", `(${dress(STOP, { z: DOOR_Z, x: FAR_X, close: CLOSE, dep: T_DEP, out: T_OUT, ...LEAF }, { grade: GRADE, crowd: CROWD, lane: 5 }).toString()})(t, f, fps, k); ${DARK}`),
 });
 shot.preroll = 1000; // a resumed render replays the whole shot
 export default shot;

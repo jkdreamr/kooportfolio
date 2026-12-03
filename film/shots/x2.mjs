@@ -16,7 +16,8 @@ const T_END = (POSE.pos[1] - GROUND - IN.above) / -POSE.vel[1];      // seconds 
 export const FRAMES = 2 * Math.round(T_END * 30);                     // 60 Hz frames
 const END_X = POSE.pos[0] + POSE.vel[0] * (FRAMES / 60);
 export const ENT = { x: +(END_X + IN.back + 1.48).toFixed(3), z: 12, y: GROUND }; // entrance centre; its top step is 1.48 m toward the lens
-const N = FRAMES + HANDLE + 2;
+export const EXT = 8; // 60 Hz frames past the mouth: the line carries on under the lintel into the stairwell (film 61-64)
+const N = FRAMES + EXT + HANDLE + 2;
 const table = Array.from({ length: N + 1 }, (_, f) => { const p = POSE.pos.map((v, c) => v + (POSE.vel[c] * f) / 60);
   return { pos: p, target: p.map((v, c) => v + POSE.look[c] * 8), fov: POSE.fov, roll: 0, near: 0.1 }; });
 table.lint = check(table, 60, undefined, "x2");
@@ -60,46 +61,48 @@ const SET = `if (!k.state.ent) { k.state.ent = true; const T = window.__T, S = _
     const flat = (hex) => new T.MeshBasicMaterial({ color: hex, toneMapped: false, fog: false });
     const pit = (dx, y, dz, [w, h, d], hex) => { const o = add(dx, y, dz, [w, h, d], null, flat(hex)); o.castShadow = o.receiveShadow = false; o.renderOrder = 21; return o; };
     const RUN = 0.36, RISE = 0.2, NS = 16, top = 1.48, sh = (hex, v) => "#" + new T.Color(hex).multiplyScalar(v).getHexString();
-    for (let i = 0; i < NS; i++) { const v = 0.5 + 0.5 * (i / (NS - 1)), y = 0.2 - RISE * (i + 1), dz = top - RUN * (i + 0.5);
-      pit(0, y - 0.5, dz, [1.8, 1.0, RUN], sh("#8f9299", v)); pit(0, y + 0.002, dz + RUN / 2 - 0.03, [1.8, 0.004, 0.06], sh("#d9b23a", v)); pit(0, y + RISE / 2, dz - RUN / 2 + 0.005, [1.8, RISE, 0.01], sh("#5b5e66", v)); }
+    for (let i = 0; i < NS; i++) { const v = 0.5 - 0.36 * (i / (NS - 1)), y = 0.2 - RISE * (i + 1), dz = top - RUN * (i + 0.5);
+      pit(0, y - 0.5, dz, [1.8, 1.0, RUN], sh("#59627a", v)); pit(0, y + 0.002, dz + RUN / 2 - 0.03, [1.8, 0.004, 0.06], sh("#b08f33", v)); pit(0, y + RISE / 2, dz - RUN / 2 + 0.005, [1.8, RISE, 0.01], sh("#39415a", v)); }
     const zb = top - RUN * NS, yb = 0.2 - RISE * NS;
-    pit(0, yb - 0.5, zb - 4, [1.8, 1.0, 8], "#8d9096"); pit(0, yb + 0.003, zb - 0.35, [1.8, 0.006, 0.4], "#e2b93b");            // landing, tactile strip
-    pit(0, yb + 1.6, zb - 8, [1.8, 3.4, 0.1], "#6f7680"); pit(0, yb + 2.2, zb - 7.94, [1.3, 0.36, 0.02], "#7d5bbe");               // end wall, the line's band
-    for (const dx of [-0.95, 0.95]) { pit(dx, -1.5, -3.2, [0.1, 3.6, 10.2], "#59606b"); pit(dx * 0.945, -1.1, -3.2, [0.012, 0.14, 10.2], "#7d5bbe"); // tiled side walls, the line's stripe
-      for (let j = 0; j < 12; j++) pit(dx * 0.945, -1.5, 1.6 - j * 0.85, [0.012, 3.6, 0.02], "#474d57");
-      const rail = pit(dx * 0.86, -0.72, -1.4, [0.04, 0.04, 6.1], "#8f96a0"); rail.rotation.z = -Math.atan(RISE / RUN); }
-    pit(0, 0.0, -5.3, [1.8, 0.3, 7.2], "#2a2d31");                                                                                   // the street above the concourse
-    for (let j = 0; j < 3; j++) pit(0, -0.16, -2.6 - j * 2.2, [0.16, 0.02, 1.3], "#fff1d0"); }
-  // Villagers on their way down: copies of the district's own walkers (moving ones), carried rigidly to the
-  // approach and turned east, so they walk as the site walks them; past the top step they follow the stair down.
-  { const st = k.state, M = new T.Matrix4(), X = new T.Matrix4(), V = new T.Vector3(), C = new T.Color(), SPOTS = [[-0.45, 3.3], [0.5, 4.6], [-0.1, 6.4], [0.55, 8.3]];
-    const before = S.onBeforeRender; let age = 0, rigs = [], n = 0, src = null, first = null;
+    pit(0, yb - 0.5, zb - 4, [1.8, 1.0, 8], "#0d111d"); pit(0, yb + 0.003, zb - 0.35, [1.8, 0.006, 0.4], "#3d3417");            // landing, tactile strip
+    pit(0, yb + 1.6, zb - 8, [1.8, 3.4, 0.1], "#080b14"); pit(0, yb + 2.2, zb - 7.94, [1.3, 0.36, 0.02], "#2a2046");               // end wall, the line's band
+    for (const dx of [-0.95, 0.95]) { pit(dx, -1.5, -3.2, [0.1, 3.6, 10.2], "#141a2a"); pit(dx * 0.945, -1.1, -3.2, [0.012, 0.14, 10.2], "#4a3a78"); // tiled side walls, the line's stripe
+      for (let j = 0; j < 12; j++) pit(dx * 0.945, -1.5, 1.6 - j * 0.85, [0.012, 3.6, 0.02], "#2a3350");
+      const rail = pit(dx * 0.86, -0.72, -1.4, [0.04, 0.04, 6.1], "#6b7488"); rail.rotation.z = -Math.atan(RISE / RUN); }
+    pit(0, 0.0, -5.3, [1.8, 0.3, 7.2], "#0a0d16");                                                                                   // the street above the concourse
+    for (let j = 0; j < 3; j++) pit(0, -0.16, -2.6 - j * 2.2, [0.16, 0.02, 1.3], "#3a3a4a"); }
+  // Villagers on their way down: copies of the district's own walkers (moving ones), each carried from wherever the
+  // site has it now to a place on the approach that depends only on the time, turned east; past the top step they
+  // follow the stair down.
+  { const st = k.state, M = new T.Matrix4(), X = new T.Matrix4(), V = new T.Vector3(), C = new T.Color(), SPOTS = [[-0.5, 4.6], [0.5, 3.4], [-0.45, 2.0], [0.55, 0.9], [-0.5, -0.4], [0.45, -1.5], [0.6, 6.2]];
+    const before = S.onBeforeRender; let age = 0, rigs = [], src = null, first = null, t0 = 0;
     const scan = () => { const pts = []; for (const m of rigs) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[0] === 0 && M.elements[5] === 0) continue; V.setFromMatrixPosition(M).applyMatrix4(m.matrixWorld); pts.push([V.x, V.z, m, i]); } return pts; };
-    S.onBeforeRender = function (...a) { before.apply(this, a);
+    S.onBeforeRender = function (...a) { before.apply(this, a); const now = st.t || 0;
       if (age-- <= 0) { age = 30; rigs = []; S.traverse((o) => { if (o.isInstancedMesh && o.name !== "film-crowd" && o.instanceMatrix.usage === 35048 && o.geometry.type !== "BoxGeometry" && o.geometry.type !== "PlaneGeometry") rigs.push(o); }); }
-      const pts = scan(); n++;
-      if (!first) { first = []; for (const p of pts) if (!first.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.7)) first.push([p[0], p[1]]); return; }
-      if (!src && n >= 30) { // walkers that have moved since the first render, far from the lens' line
-        src = []; const cen = (c) => { const near = pts.filter((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 1.3); return near.length ? [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length] : null; };
-        for (const c of first) { const now = cen(c); if (!now) continue; const d = [now[0] - c[0], now[1] - c[1]], l = Math.hypot(...d); if (l < 0.25 || l > 1.25 || Math.abs(now[1] - E.z) < 5) continue;
-          if (src.some((q) => Math.hypot(q.c[0] - now[0], q.c[1] - now[1]) < 2.5)) continue; src.push({ c: now, c0: now.slice(), turn: Math.atan2(d[1], d[0]) }); if (src.length === SPOTS.length) break; }
+      const pts = scan();
+      if (!first) { first = []; t0 = now; for (const p of pts) if (!first.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.7)) first.push([p[0], p[1]]); return; }
+      if (!src && now - t0 >= 0.15) { // walkers that have moved since the first render, away from the lens' line
+        src = []; const cen = (c) => { const near = pts.filter((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 1.0); return near.length ? [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length] : null; };
+        for (const c of first) { const at = cen(c); if (!at) continue; const d = [at[0] - c[0], at[1] - c[1]], l = Math.hypot(...d); if (l < 0.06 || l > 0.9 || Math.abs(at[1] - E.z) < 5) continue;
+          if (src.some((q) => Math.hypot(q.c[0] - at[0], q.c[1] - at[1]) < 2.5)) continue; src.push({ c: at, turn: Math.atan2(d[1], d[0]) }); if (src.length === SPOTS.length) break; }
         st.villagers = src.length; }
-      if (!src) return;
-      for (const q of src) { const near = pts.filter((p) => Math.hypot(p[0] - q.c[0], p[1] - q.c[1]) < 0.8); if (near.length) q.c = [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length]; q.near = near; }
+      if (!src || !src.length) return;
+      for (const q of src) { const near = pts.filter((p) => Math.hypot(p[0] - q.c[0], p[1] - q.c[1]) < 0.8); if (near.length) q.c = [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length]; q.near = near;
+        if (!q.h) q.h = [now, q.c]; else if (now - q.h[0] >= 0.25) { const d = [q.c[0] - q.h[1][0], q.c[1] - q.h[1][1]]; if (Math.hypot(...d) > 0.05) q.turn = Math.atan2(d[1], d[0]); q.h = [now, q.c]; } } // its heading, as it turns
       const counts = new Map();
-      src.forEach((q, j) => { const [dx, dz] = SPOTS[j], walked = Math.hypot(q.c[0] - q.c0[0], q.c[1] - q.c0[1]), x = E.x - dz + walked, drop = Math.max(0, x - (E.x - 1.48)) * (0.2 / 0.36);
-        // source frame -> spot: back to the walker's own start, turn its heading to +x, out to the spot
-        X.makeTranslation(E.x - dz, -drop, E.z + dx).multiply(new T.Matrix4().makeRotationY(q.turn)).multiply(new T.Matrix4().makeTranslation(-q.c0[0], 0, -q.c0[1]));
-        for (const [, , m, i] of q.near) { let c = m.userData.filmCrowd;
-          if (!c) { c = m.userData.filmCrowd = new T.InstancedMesh(m.geometry, m.material, 64); c.name = "film-crowd"; c.frustumCulled = false; c.castShadow = m.castShadow; c.renderOrder = 22; c.instanceMatrix.setUsage(35044); S.add(c); }
+      SPOTS.forEach(([dx, dz], j) => { const q = src[j % src.length], x = E.x - dz + 1.2 * (now - 2), drop = Math.max(0, x - (E.x - 1.48)) * (0.2 / 0.36);
+        X.makeTranslation(x, -drop, E.z + dx).multiply(new T.Matrix4().makeRotationY(q.turn)).multiply(new T.Matrix4().makeTranslation(-q.c[0], 0, -q.c[1]));
+        for (const [, , m, i] of q.near || []) { let c = m.userData.filmCrowd;
+          if (!c) { c = m.userData.filmCrowd = new T.InstancedMesh(m.geometry, m.material, 128); c.name = "film-crowd"; c.frustumCulled = false; c.castShadow = m.castShadow; c.renderOrder = 22; c.instanceMatrix.setUsage(35044); S.add(c); }
           const k2 = counts.get(c) || 0; m.getMatrixAt(i, M); c.setMatrixAt(k2, new T.Matrix4().multiplyMatrices(X, new T.Matrix4().multiplyMatrices(m.matrixWorld, M))); if (m.instanceColor) { m.getColorAt(i, C); c.setColorAt(k2, C); } counts.set(c, k2 + 1); } });
       for (const m of rigs) { const c = m.userData.filmCrowd; if (!c) continue; c.count = counts.get(c) || 0; c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true; } }; }
   for (const [o] of lights) { o.userData.hex = o.material.color.getHex(); }
 }
+k.state.t = t;
 { const F = Math.max(0, (f * 60) / fps), n = Math.floor(F / ${BEAT / 4} + 1e-6);
   for (const [o, s] of k.state.lights) { const on = n >= s; if (o.geometry.type === "CircleGeometry") o.visible = on; else o.material.color.setHex(o.userData.hex).multiplyScalar(on ? 1 : 0.22); } }
 `;
 const lap = lapse(LAPSE), set = new Function("t", "f", "fps", "k", SET);
-const shot = koreaFlight({ id: "x2", frames: FRAMES, table, hour: 21.5, prep: lapsePrep, tick: new Function("t", "f", "fps", "k", `(${lap.toString()})(t, f, fps, k); (${set.toString()})(t, f, fps, k);`) });
+const shot = koreaFlight({ id: "x2", frames: FRAMES + EXT, table, hour: 21.5, prep: lapsePrep, tick: new Function("t", "f", "fps", "k", `(${lap.toString()})(t, f, fps, k); (${set.toString()})(t, f, fps, k);`) });
 shot.preroll = Number(process.env.KN_PRE ?? 1000); // a resumed render replays the whole shot
 export default shot;
