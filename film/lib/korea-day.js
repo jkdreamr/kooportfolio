@@ -144,3 +144,9 @@ window.__kd.fan = async (local) => {
 // Hold the daylight clock at window.__kd.hourValue (set per frame for a time-lapse).
 window.__kd.clock = (h) => { window.__kd.hourValue = h; Object.defineProperty(__qa.daylightClock, "hour", { get: () => window.__kd.hourValue, set() {}, configurable: true }); };
 
+
+// Sub-frame sampling (motion blur, render.mjs --subframes): the 60 fps tables are read at fractional index x by linear
+// interpolation. mix() handles numbers, arrays and one level of {pos, target, rot, fov, ...} objects.
+window.__kd.mix = (a, b, u) => typeof a === "number" ? a + (b - a) * u : Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * u)
+  : Object.fromEntries(Object.keys(a).map((k) => [k, window.__kd.mix(a[k], b[k], u)]));
+window.__kd.at = (table, x) => { const n = table.length - 1, c = Math.min(n, Math.max(0, x)), i = Math.min(n - 1, Math.floor(c)); return window.__kd.mix(table[i], table[i + 1], c - i); };

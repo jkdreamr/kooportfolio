@@ -39,7 +39,7 @@ export const P = JSON.parse(process.env.KD_P ?? "{}");
 // on a straight line (the jet's own direction at the end of the shot) but slower, looking back with a lens that never turns,
 // so the whole aircraft reads on frame 0, grows, and its right wing passes over the lens on the last frames: the shadowed
 // underside fills the picture. j2 opens under that wing.
-const A = { m1: 86, vj: 16, wing: [3, 0.42, -0.6], yaw: 0, up: -24, fov: 30, nose: 22, D: 78, sx: 4.35, sy: 0, tilt: 27.6, level: 84, lift: 300, ease: 0.6, sky: [[0, 51.7, 73], [58, 72, 86], [101.7, 100.05, 93.05]], ...P.A };
+const A = { m1: 86, vj: 16, wing: [3, 0.42, -0.6], yaw: 0, up: -24, fov: 30, nose: 22, D: 78, sx: 4.35, sy: 0, tilt: 27.6, level: 84, lift: 300, sink: 270, clouds: 1, k: 0.025, sky: [[0, 51.7, 73], [58, 72, 86], [101.7, 100.05, 93.05]], ...P.A };
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
@@ -63,14 +63,15 @@ export const j1 = { frames: 112, table: null, p: null };
   j1.p = []; j1.table = []; j1.jet = [];
   for (let f = 0; f <= N + 10; f++) {
     // One ease in the closing move: the camera's offset from the jet runs along the same straight relative line as a
-    // constant-speed close, but (1 + ease)x as fast on frame 0 and (1 - ease)x on the last, so the jet visibly grows from the first frame.
-    const x = f / (N - 2), g = (N - 2) * (x <= 1 ? (1 + A.ease) * x - A.ease * x * x : 1 + (1 - A.ease) * (x - 1));
-    const [, Jg] = at(g), [, Jf] = at(f), pos = c0.map((v, i) => v + ((end[i] - v) * g) / (N - 2) - [Jg.x, Jg.y, Jg.z][i] + [Jf.x, Jf.y, Jf.z][i]); pos[1] += A.lift;
+    // constant-speed close, but the distance left shrinks by the same fraction every frame (A.k per table frame at the start),
+    // so the jet grows at an even rate on screen from the first frame; in metres the close is fastest on frame 0.
+    const x = f / (N - 2), e1 = Math.exp(-A.k * (N - 2)), g = (N - 2) * (x <= 1 ? (1 - Math.exp(-A.k * f)) / (1 - e1) : 1 + ((A.k * e1) / (1 - e1)) * (f - (N - 2)));
+    const [, Jg] = at(g), [, Jf] = at(f), pos = c0.map((v, i) => v + ((end[i] - v) * g) / (N - 2) - [Jg.x, Jg.y, Jg.z][i] + [Jf.x, Jf.y, Jf.z][i]); const lift = A.lift - A.sink * sm(f / (N - 2)); pos[1] += lift;
     const [p, J] = at(f), roll = J.roll + (A.tilt * DEG - s0.roll) * (1 - sm(f / A.level));
-    j1.p.push(p); j1.jet.push({ pos: [J.x, J.y + A.lift, J.z], rot: [J.pitch + A.nose * DEG * (1 - sm(f / A.level)), J.heading, roll] });
+    j1.p.push(p); j1.jet.push({ pos: [J.x, J.y + lift, J.z], rot: [J.pitch + A.nose * DEG * (1 - sm(f / A.level)), J.heading, roll] });
     j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
   }
-  j1.sky = A.sky;
+  j1.sky = A.sky; j1.hide = ["player-location-arrow", "village-weather", ...(A.clouds ? [] : ["env-clouds"])];
   j1.lint = check(j1.table, 60, undefined, "j1");
 }
 // j2 (Korea, day, 9 beats): ONE straight line east along the promenade (z = 12), lens level and never turning. It opens
@@ -81,7 +82,7 @@ export const j1 = { frames: 112, table: null, p: null };
 // from Sungnyemun in beat steps (the gate behind the letters on beat 1, the ground under the letters on beat 2), then
 // floods the whole district on the next bar line as the camera goes through the arch (tunnel 1.8 wide, crown 1.85).
 // The camera flies through the O-U gap at 3 m and sinks to 1.1 m for the arch without tilting.
-const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]], slow: [150, 100, 14], arc: [72.27, 40, 36.6], crest: { len: 22, c: 0.88, slope: 0.382, fov: 68 },
+const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]], slow: [120, 100, 9], arc: [1e4, 40, 0], crest: { len: 22, c: 0.88, slope: 0.382, fov: 68 }, flock: [-2.5, 5.1],
   jet: { off: [0.7, -0.6, 0], v: 12, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
 export const j2 = { frames: 446, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: -35 }, centre: B.gate };
 {
@@ -120,8 +121,11 @@ export const j2 = { frames: 446, table: null, radii: null, jet: null, title: { x
   }
   j2.lint = check(j2.table, 60, undefined, "j2");
   // Film-only placement of the site's villagers along the north-east line (both sides, facing it): path distances.
-  j2.crowd = Array.from({ length: 14 }, (_, i) => { const a = plan(B.arc[0] + B.arc[1] * B.arc[2] * DEG + 2 + i * 2.3), s = i % 2 ? 1 : -1, off = 1.3 + (i % 3) * 0.2;
+  j2.crowd = Array.from({ length: 14 }, (_, i) => { const a = plan(54 + i * 3.3), s = i % 2 ? 1 : -1, off = 1.7 + (i % 3) * 0.25;
     return [a.x + Math.cos(a.h) * off * s, a.z - Math.sin(a.h) * off * s, a.h + (s > 0 ? -1 : 1) * Math.PI / 2]; });
+  // The pocket park's pigeons (KoreaPlaza FLOCKS) lift when the player is near: the hidden player is put beside them from the
+  // table frame at which the lens is 6 m short of them, so the flock goes up as the camera arrives.
+  j2.flock = { at: B.flock, from: j2.table.findIndex((c) => c.pos[0] > B.flock[0] - 6) };
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
 j1.hour = A.hour;

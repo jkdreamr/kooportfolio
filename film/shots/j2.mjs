@@ -14,7 +14,7 @@ export default {
   frames: 446,
   async setup(page) {
     await enter(page);
-    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j2.table, r: j2.radii, jet: j2.jet, sp: j2.spring, crowd: j2.crowd, title: j2.title, centre: j2.centre });
+    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j2.table, r: j2.radii, jet: j2.jet, sp: j2.spring, crowd: j2.crowd, flock: j2.flock, probe: !!process.env.KD_PROBE, title: j2.title, centre: j2.centre });
     await page.waitForFunction(() => window.__qa.journey?.phase === "ride", null, { timeout: 600000 });
     // Run the ride through the veil and hold it on the approach until Korea has mounted and compiled.
     await page.evaluate(() => { let p = 0.3; window.__kdP = 0.6; window.__kdHold = setInterval(() => { if (__qa.journey?.phase === "ride") __qa.journey.seek = p = Math.min(window.__kdP, p + 0.01); }, 100); });
@@ -63,17 +63,26 @@ export default {
       const h = __letters.all[id].hinges; add(T.z - (h[2].position.x + h[3].position.x) / 2);
     }
     const hold = () => { __qa.journey.seek = 0.6; };
-    for (const k of [80, 130, 190, 250, 320, 390, 440, 0]) { __film.cam = __kdT.t[k]; __kdJet(__kdT.jet[k]); __popup.set({ centre: __kdT.centre, radius: 400 }); __letters.pop("seoul", 9); for (let i = 0; i < 3; i++) { hold(); __film.run(1, 1000 / 60); } } // draw the line once so nothing compiles mid-shot
-    __popup.set({ centre: __kdT.centre, radius: 0, soft: 0.5 }); __letters.pop("seoul", -1); hold(); __film.run(2, 1000 / 60);
+    for (const k of [80, 130, 190, 250, 320, 390, 440, 0]) { __film.cam = __kdT.t[k]; __kdJet(__kdT.jet[k]); __letters.pop("seoul", 9); for (let i = 0; i < 3; i++) { hold(); __film.run(1, 1000 / 60); } } // draw the line once so nothing compiles mid-shot
+    // The island is in full colour from the first frame (no paper ground): the pop-up patch stays off; only the letters are paper.
+    __popup.off(); __letters.pop("seoul", -1); hold(); __film.run(2, 1000 / 60);
+    // Film-only dressing: a copy of the site's own market stalls (korea-food-market) stands along the south side of the
+    // promenade east of the gate, facing it (the real market is 60 m north-east); the north side keeps its real bike dock, kiosk, lamps and subway entrance.
+    { const m = __qa.scene.getObjectByName("korea-food-market"); if (!m) throw new Error("j2: market not found"); for (const [k, ox] of [13, 46].entries()) { const c = m.clone(); c.name = "film-market-copy" + (k || ""); c.position.set(ox - m.position.x, m.position.y, -0.9 - m.position.z); c.rotation.y = m.rotation.y + Math.PI; m.parent.add(c); } }
+    if (__kdT.probe) { const T = await import("/node_modules/three/build/three.module.js"); const rc = new T.Raycaster(); const out = [];
+      const c = __qa.scene.getObjectByName("film-market-copy"); c.updateWorldMatrix(true, true); const b = new T.Box3().setFromObject(c); out.push("copy " + b.min.toArray().map((v) => v.toFixed(1)) + " .. " + b.max.toArray().map((v) => v.toFixed(1)));
+      __qa.scene.updateMatrixWorld(true);
+      for (let x = -34; x <= 34; x += 4) for (const dz of [1, -1]) { rc.set(new T.Vector3(x, 2.5, 12), new T.Vector3(0, 0, dz)); rc.far = 14; const h = rc.intersectObjects(__qa.scene.children, true).find((h) => h.object.visible);
+        if (h) { let n = [], o = h.object; while (o) { if (o.name) n.push(o.name); o = o.parent; } out.push([x, dz, h.distance.toFixed(1), n.slice(0, 3).join("<"), h.object.material?.color?.getHexString?.()].join(" ")); } }
+      throw new Error("PROBE\n" + out.join("\n")); }
   },
-  frame: function (t) {
-    const i = Math.round(t * 60);
-    __qa.journey.seek = 0.6;
-    __popup.set({ centre: __kdT.centre, radius: __kdT.r[Math.min(i, __kdT.r.length - 1)], soft: 0.5 });
-    __letters.pop("seoul", (i - __kdT.title.from) / (27.905 / 4));
-    { const j = __kdT.jet[Math.min(i, __kdT.jet.length - 1)]; __kdJet(i < 7 ? j : { rot: j.rot, pos: [j.pos[0], j.pos[1] + 900, j.pos[2]] }); } // once the wing has left the top of frame the jet is gone (its tail would otherwise cross the left edge)
-    { const sp = __kdT.sp[Math.min(i, __kdT.sp.length - 1)]; __popup.U.uPopPrev.value = sp.prev; __popup.U.uPopK.value = sp.k; }
+  frame: function (t, f) {
+    const x = t * 60, i = Math.round(x); // t is the sub-frame time (motion blur): motion is read at fractional table index x
+    __qa.journey.seek = 0.6; __popup.off();
+    __letters.pop("seoul", (x - __kdT.title.from) / (27.905 / 4));
+    { const j = __kd.at(__kdT.jet, x); __kdJet(i < 7 ? j : { rot: j.rot, pos: [j.pos[0], j.pos[1] - 9000, j.pos[2]] }); } // once the wing has left the top of frame the jet is gone (its tail would otherwise cross the left edge)
+    if (i >= __kdT.flock.from) { __qa.runtime.x = __kdT.flock.at[0] + 0.5; __qa.runtime.z = __kdT.flock.at[1] + 0.5; }
     __kd.hide("player-location-arrow", "village-player");
-    __film.cam = __kdT.t[i];
+    __film.cam = __kd.at(__kdT.t, x);
   },
 };

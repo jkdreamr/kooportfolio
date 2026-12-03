@@ -1,15 +1,15 @@
-"""korea-day delivery: film/out/v15/korea-day.mp4, 279 frames, 960x540, 30 fps, libx264 crf 12, yuv420p, no audio.
+"""korea-day delivery: film/out/v16/korea-day.mp4, 279 frames, 960x540, 30 fps, libx264 crf 12, yuv420p, no audio.
 
 Run from film/out after the two renders listed at the top of film/lib/korea-day-paths.mjs.
 Frames: j1 0..55, j2 0..222, joined by one straight cut. Every frame is the render as it came out:
-nothing is generated, blended, graded, dropped or repeated.
+each is the linear-light average of 8 sub-frames over a 180-degree shutter (--subframes 8 --shutter 0.5); nothing else is generated, graded, dropped or repeated.
 """
 import os, shutil, subprocess
 
-src = [f"p_j1/f{i:06d}.png" for i in range(56)] + [f"p_j2/f{i:06d}.png" for i in range(223)]
+src = [f"f_j1/f{i:06d}.png" for i in range(56)] + [f"f_j2/f{i:06d}.png" for i in range(223)]
 assert len(src) == 279
-shutil.rmtree("v15/seq", ignore_errors=True)
-os.makedirs("v15/seq")
+shutil.rmtree("v16/seq", ignore_errors=True)
+os.makedirs("v16/seq")
 for k, s in enumerate(src):
-    shutil.copy(s, f"v15/seq/f{k:06d}.png")
-subprocess.run("ffmpeg -v error -y -framerate 30 -i v15/seq/f%06d.png -c:v libx264 -crf 12 -pix_fmt yuv420p -an -colorspace bt709 -color_primaries bt709 -color_trc bt709 -vf scale=out_color_matrix=bt709:out_range=tv v15/korea-day.mp4".split(), check=True)
+    shutil.copy(s, f"v16/seq/f{k:06d}.png")
+subprocess.run("ffmpeg -v error -y -framerate 30 -i v16/seq/f%06d.png -c:v libx264 -crf 12 -pix_fmt yuv420p -an -colorspace bt709 -color_primaries bt709 -color_trc bt709 -vf scale=out_color_matrix=bt709:out_range=tv v16/korea-day.mp4".split(), check=True)

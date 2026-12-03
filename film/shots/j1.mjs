@@ -9,7 +9,7 @@ export default {
   frames: 112,
   async setup(page) {
     await enter(page);
-    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p, hour: j1.hour, jet: j1.jet, sky: j1.sky });
+    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p, hour: j1.hour, jet: j1.jet, sky: j1.sky, hide: j1.hide });
     await page.waitForFunction(() => window.__qa.journey?.phase === "ride", null, { timeout: 600000 });
     // Hold the ride at the start of the shot while assets settle in real time.
     await page.evaluate(() => { window.__kdHold = setInterval(() => { if (__qa.journey?.phase === "ride") __qa.journey.seek = __kdT.p[0]; }, 100); });
@@ -18,7 +18,7 @@ export default {
     clearInterval(window.__kdHold);
     await __kd.ready();
     __kd.clock(__kdT.hour ?? 15);
-    __kd.hide("player-location-arrow", "env-clouds", "village-weather");
+    __kd.hide(...__kdT.hide);
     await __kd.veil(0);
     __film.cam = __kdT.t[0];
     __qa.journey.seek = __kdT.p[0]; __film.run(2, 1000 / 60);
@@ -38,6 +38,8 @@ export default {
     { let n = 0; root.traverse((o) => { if (!o.isInstancedMesh || o.instanceMatrix.count !== 16) return; n++; const set = o.setColorAt.bind(o);
         o.setColorAt = (i, c) => { const strobe = c.r > 0.95 && c.r === c.g && c.g === c.b, beacon = c.r > 0 && c.g / c.r < 0.03 && c.b / c.r < 0.015; if (strobe || beacon) c.multiplyScalar(0); set(i, c); }; });
       if (!n) throw new Error("j1: jet glow mesh not found"); }
+    // Film-only: the ride's vapour puffs (contrails, wing vapour) are not in the Ksig frame and popped on two frames in; they are not drawn.
+    root.traverse((o) => { if (o.isInstancedMesh && o.instanceMatrix.count !== 16) Object.defineProperty(o, "count", { get: () => 0, set() {}, configurable: true }); });
     }
     // Film-only: the sky is the last frame of Ksig (its measured top and bottom rows), with no sun, moon or stars.
     {
@@ -50,10 +52,10 @@ export default {
     for (let i = 0; i < 6; i++) { __qa.journey.seek = __kdT.p[0]; __film.run(1, 1000 / 60); }
   },
   frame: function (t, f, fps) {
-    const i = Math.round(t * 60);
-    __qa.journey.seek = __kdT.p[i] - 1 / fps / 18; // the ride advances one frame (dt / 18 s) after the seek
-    __kd.hide("player-location-arrow", "env-clouds", "village-weather");
-    __kdJet(__kdT.jet[i]);
-    __film.cam = __kdT.t[i];
+    const x = t * 60; // t is the sub-frame time (motion blur): everything here is motion, read at fractional table index
+    __qa.journey.seek = __kd.at(__kdT.p, x) - 1 / fps / 18; // the ride advances one frame (dt / 18 s) after the seek
+    __kd.hide(...__kdT.hide);
+    __kdJet(__kd.at(__kdT.jet, x));
+    __film.cam = __kd.at(__kdT.t, x);
   },
 };
