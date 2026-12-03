@@ -51,6 +51,7 @@ export default {
     window.__s6 = { V, shuttle: shuttle[0] };
     __s6.fix = __fix.badminton(shuttle[0], () => V.qa.state().lastHit, () => __s6.t ?? 0, 1.4);
     await __fix.noSlowMo();
+    await __fx.T3(); console.log("[film] s6 sky " + __fx.sky(0.81));
     console.log("[film] s6 dim " + __fix.dim(+(window.__s6dim ?? 0.6))); // the evening's light: one constant factor, between skate and football
     // The 2-beat slide ends on the far player's return: start 34 frames into the shuttle's flight to him.
     if (__mode !== "hits") __film.run(34, 1000 / 60);
@@ -88,7 +89,7 @@ export default {
     // In: the cork is at the skate wheel's spot and size on frame 0 and keeps growing toward the lens for 2 more frames
     // (the wheel's direction), then the lens lets it go. Out: the whole shuttle (cork and skirt, measured each frame)
     // centred at the football's spot and size.
-    const fo = Math.round(t * fps), o = () => ({ p: S.shuttle.position.toArray(), r: S.sr, d: __fx.pass(t * fps, S.sr, 55) }), out = () => ({ p: S.shuttle.position.toArray(), r: S.sr, d: __fx.pass(55 - t * fps, S.sr, 55) }); // IN and OUT: the cork covers the whole frame for 3 frames (pass-through from the skate wheel, and into the football) // 54% of the frame height growing to 70%: the cork never floods the frame
+    const fo = Math.round(t * fps), o = () => ({ p: S.shuttle.position.toArray(), r: S.sr, d: __fx.grow(t * fps, S.sr, 55) }), out = () => ({ p: S.shuttle.position.toArray(), r: S.sr, d: __fx.grow(55 - t * fps, S.sr, 55) }); // IN and OUT: the cork covers the whole frame for 3 frames (pass-through from the skate wheel, and into the football) // 54% of the frame height growing to 70%: the cork never floods the frame
     const whole = () => {
       const V = S.shuttle.position.constructor, lo = new V(1e9, 1e9, 1e9), hi = new V(-1e9, -1e9, -1e9), v = new V();
       S.shuttle.updateWorldMatrix(true, true);
@@ -98,7 +99,9 @@ export default {
       return { p: lo.add(hi).multiplyScalar(0.5).toArray(), r: Math.max(e.x, e.y, e.z) * 0.5 * 0.91, off: [0.08, 0.1] };
     };
     if (f === 0 || fo === 55) console.log("[film] s6 whole " + JSON.stringify(whole()));
-    __fx.join(o, out, t, T - 4 / fps, 0.33, 0.4, 3 / fps);
+    if (!S.csk) { const T = __fx.st3(); S.shuttle.traverse((m) => { if (m.geometry?.type === "SphereGeometry" && !S.csk) { S.csk = new T.Mesh(m.geometry, new T.MeshLambertMaterial({ map: __fx.canvas(1024, 512, __fx.paint.cork, 3) })); S.csk.scale.setScalar(1.03); m.add(S.csk); } }); __fix.pre(() => { S.csk.rotation.y = -22 * (S.tt ?? 0); }); } // film-only cork surface, spinning the wheel's way
+    S.tt = t;
+    __fx.join(o, out, t, 50 / fps, 0.33, 0.33, 5 / fps);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

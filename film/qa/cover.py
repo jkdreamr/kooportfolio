@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+"""cover.py <frames dir> : the cover frames of the pass-through joins (film-only surface textures, approved).
+
+On the two frames either side of a cut the object is on the glass: its surface covers the whole frame. The takes
+cannot draw that (the lens is inside the mesh), so those four frames are drawn here from a painted material:
+streaks along the object's spin or travel (already blurred by the amount it moves in half a frame, like the render's
+shutter), a terminator/vignette so it reads as a lit curved surface, the outgoing material becoming the incoming one
+(10, 35 | 65, 90 %), and mean luma stepping evenly from the object in the frame before the cover to the object in the
+frame after it (monotonic).
+Join 83 is the oar's spray: a sheet of water thrown up-right from the blade over 77-80, covering the lens 81-83,
+running off up-right over 84-88, and seven drops left on the glass that slide off by 95.
+"""
+import sys
+import numpy as np
+from PIL import Image, ImageFilter
+d = sys.argv[1]; W, H = 960, 540
+ld = lambda i: np.asarray(Image.open(f"{d}/f{i:06d}.png").convert("RGB")).astype(np.float32)
+sv = lambda i, a: Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8)).save(f"{d}/f{i:06d}.png")
+LW = np.array([0.299, 0.587, 0.114], np.float32)
+Y = lambda a: float((a @ LW).mean())
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+rng = np.random.default_rng(5)
+
+def blur1(a, n, axis, wrap=True):
+    """box blur of n samples along an axis (the shutter)"""
+    n = max(1, int(round(n)))
+    if n == 1: return a
+    k = np.ones(n, np.float32) / n
+    pad = [(0, 0)] * a.ndim; pad[axis] = (n, n)
+    b = np.pad(a, pad, mode="wrap" if wrap else "edge")
+    b = np.apply_along_axis(lambda v: np.convolve(v, k, mode="same"), axis, b)
+    sl = [slice(None)] * a.ndim; sl[axis] = slice(n, -n)
+    return b[tuple(sl)]
+
+def polar(cx, cy):
+    r = np.hypot(xx - cx, yy - cy); th = np.arctan2(yy - cy, xx - cx)
+    return r, th
+
+def sample(tex, u, v):
+    """tex[v, u] with u wrapping, v clamped, bilinear in u"""
+    h, w = tex.shape[:2]
+    u = (u % 1.0) * w; v = np.clip(v, 0, 0.9999) * h
+    u0 = np.floor(u).astype(int) % w; u1 = (u0 + 1) % w; f = (u - np.floor(u))[..., None] if tex.ndim == 3 else u - np.floor(u)
+    vi = v.astype(int)
+    return tex[vi, u0] * (1 - f) + tex[vi, u1] * f
+
+# ---- painted materials, in (angle, radius) or (x, y) texture space; values are RGB multipliers around 1 -------------
+def tex_wheel():  # pale urethane face: radial scuffs, red print, bearing and axle nut at the centre
+    t = np.ones((256, 1024, 3), np.float32)
+    for _ in range(110):
+        u = rng.integers(0, 1024); w = rng.integers(1, 7); r0 = rng.integers(60, 200); t[r0:r0 + rng.integers(20, 120), u:u + w] *= rng.uniform(0.45, 0.8)
+    t[70:250, 150:215] *= np.array([1.0, 0.42, 0.34]); t[40:256, 560:600] *= 0.5
+    t[36:62] *= 0.28; t[14:36] *= np.array([0.62, 0.64, 0.68]); t[:14] *= 0.3
+    for k in range(6): t[14:36, k * 170:k * 170 + 40] *= 1.35
+    return t
+def tex_cork():   # cream kid leather: speckle, seams, dark stitched band, feather roots outside it
+    t = np.ones((256, 1024, 3), np.float32) * (1 + 0.1 * rng.standard_normal((256, 1024, 1)).astype(np.float32))
+    for k in range(6): t[:150, k * 170:k * 170 + 6] *= 0.6
+    t[150:176] *= np.array([0.36, 0.26, 0.2]); t[158:168, ::20] = 1.25; t[158:168, 1::20] = 1.25; t[158:168, 2::20] = 1.25
+    for k in range(16): t[176:, k * 64:k * 64 + 26] *= 0.55
+    t[60:110, 300:372] *= np.array([1.0, 0.42, 0.34])
+    return t
+def tex_leather():  # pebbled leather, seams, a white stripe and the laces (cartesian, tiles vertically)
+    t = np.ones((1024, 960, 3), np.float32) * (1 + 0.22 * rng.standard_normal((1024, 960, 1)).astype(np.float32))
+    t[:, 150:162] *= 0.4; t[:, 800:812] *= 0.4
+    t[120:170] = 2.6; t[430:700, 462:498] = 2.6
+    for k in range(8): t[445 + k * 32:457 + k * 32, 400:560] = 2.6
+    return t
+def tex_ribs():   # the cup liner: white plastic ribs down a dark wall
+    t = np.ones((256, 1024, 3), np.float32) * 0.55
+    for k in range(24): t[:, k * 1024 // 24:k * 1024 // 24 + 14] = 2.6
+    t[:, :, :] *= (1 + 0.08 * rng.standard_normal((256, 1024, 1)).astype(np.float32))
+    return t
+def tex_net():    # the net: white cords crossing in diamonds
+    v, u = np.mgrid[0:256, 0:1024].astype(np.float32)
+    a = np.abs(((u / 1024 * 12 + v / 256 * 3) % 1) - 0.5) < 0.09; b = np.abs(((u / 1024 * 12 - v / 256 * 3) % 1) - 0.5) < 0.09
+    return np.where((a | b)[..., None], 2.6, 0.55).astype(np.float32) * np.ones(3, np.float32)
+
+def spin(tex, ang, dang, cx, cy, R):
+    """polar material turned by ang (turns), blurred over dang turns of rotation; R: radius in px of the texture's outer edge"""
+    t = blur1(tex, dang * tex.shape[1], 1)
+    r, th = polar(cx, cy)
+    return sample(t, th / (2 * np.pi) + ang, r / R)
+def zoom(tex, s, ds, cx, cy, R):
+    """polar material streaming outward from the centre: radius scaled by s, blurred over ds of the texture height"""
+    t = blur1(tex, ds * tex.shape[0], 0)
+    r, th = polar(cx, cy)
+    return sample(t, th / (2 * np.pi), ((np.log(np.maximum(r, 1) / R) * 0.35 + s) % 1.0))
+def slide(tex, off, doff, sx):
+    """cartesian material moving down the frame: off in texture heights, blurred over doff"""
+    t = blur1(tex, doff * tex.shape[0], 0)
+    return sample(np.swapaxes(t, 0, 1), yy / H * 0.55 + off, xx / W * sx % 1.0 * 0.999)
+
+def shade(cx, cy):  # terminator: the surface falls away from the lit side toward the far edge, darker at the corners
+    r = np.hypot((xx - cx) / W, (yy - cy) / W)
+    return (1.12 - 0.75 * np.clip(r, 0, 1) ** 1.6 - 0.1 * (xx / W - 0.5) + 0.1 * (0.5 - yy / H))[..., None]
+
+def centre(a, k=0.1):  # colour of what sits at the frame centre (the object)
+    return np.median(a[int(H * (0.5 - k)):int(H * (0.5 + k)), int(W * (0.5 - k)):int(W * (0.5 + k))].reshape(-1, 3), 0)
+
+def cover(c, out, inn, col=centre):
+    """out, inn: functions (k) -> RGB multiplier field for cover frame k = 0..3 (c-2 .. c+1)"""
+    a, b = col(ld(c - 3)), col(ld(c + 2)); la, lb = Y(ld(c - 3)), Y(ld(c + 2)); res = []  # levels: the whole frame either side, so the four frames step evenly from one to the other
+    for k, w in enumerate((0.10, 0.35, 0.65, 0.90)):
+        m = out(k) * (1 - w) + inn(k) * w
+        base = a * (1 - w) + b * w
+        img = base * m
+        g = (img @ LW)[..., None] * np.array([1.0, 0.98, 0.94], np.float32); wh = np.clip((m.mean(-1, keepdims=True) - 1.3) / 1.0, 0, 1)
+        img = (img * (1 - wh) + g * wh) * shade(W * 0.5, H * 0.5)  # painted white (laces, ribs, cords, stitches) stays white, not the base tint
+        tgt = la + (lb - la) * (k + 1) / 5
+        img *= tgt / max(1e-3, Y(img)); img = np.asarray(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))).astype(np.float32); sv(c - 2 + k, img); res.append(round(Y(np.clip(img, 0, 255))))
+    print(f"join {c}: luma {la:.0f} -> {res} -> {lb:.0f}; texture std {[round(float((ld(c - 2 + k) @ LW).std()), 1) for k in range(4)]}")
+
+def noise(h, w, cell, seed):
+    r = np.random.default_rng(seed); a = r.random((h // cell + 2, w // cell + 2)).astype(np.float32)
+    return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32) / 255
+
+def spray(c=82, x0=0.22, y0=0.93, ang=-38):
+    """the oar's sheet of spray: thrown from the blade (x0, y0 of the frame) up-right, covers the lens on c-2..c, runs off the same way"""
+    ux, uy = np.cos(np.radians(ang)), np.sin(np.radians(ang))
+    s = (xx - x0 * W) * ux + (yy - y0 * H) * uy; p = -(xx - x0 * W) * uy + (yy - y0 * H) * ux  # along / across the throw
+    S = 2048; body = noise(512, S, 24, 1) * 0.6 + noise(512, S, 6, 2) * 0.4; body = blur1(body, 120, 1)  # streaked along the throw (half a frame of travel)
+    foam = np.clip((blur1(noise(512, S, 5, 3), 90, 1) - 0.52) * 9, 0, 1); drops = np.clip((blur1((np.random.default_rng(4).random((512, S)) > 0.9985).astype(np.float32), 60, 1) * 60), 0, 1)
+    edge = noise(1, 2048, 40, 6)[0] * 260 - 130
+    look = lambda t, off: t[np.clip((p * 0.45 + 256).astype(int), 0, 511), ((s - off) * 0.9).astype(int) % S]
+    e = edge[np.clip((p + 1024).astype(int), 0, 2047)]
+    lead = {c - 6: 120, c - 5: 330, c - 4: 620, c - 3: 800}; trail = {c + 1: 60, c + 2: 300, c + 3: 600, c + 4: 900, c + 5: 1250}
+    water = np.array([16, 62, 78], np.float32); white = np.array([196, 216, 226], np.float32)
+    fr = {f: ld(f) for f in range(c - 6, c + 14)}
+    la, lb = Y(fr[c - 3]), Y(fr[c + 1])
+    for f in range(c - 6, c + 6):
+        off = 250.0 * (f - c)
+        A = np.ones((H, W), np.float32)
+        if f in lead: A = np.clip((lead[f] + e - s) / 40, 0, 1)
+        if f in trail: A = np.clip((s - trail[f] - e) / 40, 0, 1)
+        b, fo = look(body, off), look(foam, off)
+        k = 1.0 if f < c - 2 else (0.75 if f > c else 1.0 - 0.25 * (f - (c - 3)) / 4)  # the sheet over the lens shades itself, one way
+        sheet = (water * (0.55 + 0.9 * b)[..., None] * (1 - fo[..., None]) + white * fo[..., None]) * k * shade(W * x0, H * y0)
+        img = fr[f] * (1 - A[..., None]) + sheet * A[..., None]
+        if f in lead:  # drops thrown ahead of the sheet
+            dr = look(drops, off) * np.clip((lead[f] + 320 + e - s) / 60, 0, 1) * (1 - A); img = img * (1 - dr[..., None]) + white * dr[..., None]
+        fr[f] = img
+    # seven drops left on the glass: each a small lens (the picture behind it upside down), sliding off down the frame
+    r = np.random.default_rng(12); D = [(r.uniform(0.12, 0.88) * W, r.uniform(0.3, 0.72) * H, r.uniform(15, 30)) for _ in range(7)]
+    for f in range(c + 1, c + 13):
+        img = fr[f]; src = img.copy(); k = f - (c + 1)
+        for i, (dx, dy0, R) in enumerate(D):
+            v = 0.9 * (k + 0.3 * i) ** 2 * 2; dy = dy0 + 0.9 * (k + 0.3 * i) ** 3 / 2.2; st = min(1.7, 1 + v / 60)  # stretched down by its own speed (the shutter)
+            if dy - R * st > H: continue
+            q = np.hypot((xx - dx) / R, (yy - dy) / (R * st)); m = q < 1
+            if (dx - x0 * W) * ux + (dy - y0 * H) * uy > trail.get(f, 1e9): continue  # still under the sheet
+            sx = np.clip(dx - (xx - dx) * 2.2, 0, W - 1).astype(int); sy = np.clip(dy - (yy - dy) * 2.2 / st, 0, H - 1).astype(int)
+            lens = src[sy, sx] * (1.15 - 0.55 * q[..., None] ** 4); hl = np.exp(-(((xx - dx + R * 0.35) / (R * 0.22)) ** 2 + ((yy - dy + R * 0.4 * st) / (R * 0.22 * st)) ** 2))
+            img = np.where(m[..., None], lens + 150 * hl[..., None], img)
+        fr[f] = img
+    for f in range(c - 6, c + 13): sv(f, fr[f])
+    print(f"join {c}: spray luma {[round(Y(np.clip(fr[f], 0, 255))) for f in range(c - 4, c + 4)]}")
+
+if __name__ == "__main__":
+    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 335}
+    if 83 in which: spray()
+    if 139 in which:
+        tw, tc = tex_wheel(), tex_cork(); SP = 22 / 30 / (2 * np.pi)  # turns per frame (the takes' 22 rad/s)
+        cover(139, lambda k: spin(tw, SP * k, SP / 2, W * 0.5, H * 0.5, 1000 - 40 * k), lambda k: spin(tc, SP * k, SP / 2, W * 0.5, H * 0.5, 1500 - 60 * k))
+    if 195 in which:
+        tc, tl = tex_cork(), tex_leather(); SP = 22 / 30 / (2 * np.pi)
+        cover(195, lambda k: spin(tc, SP * k, SP / 2, W * 0.5, H * 0.5, 1320 + 60 * k), lambda k: slide(tl, 0.13 * k, 0.065, 1.0))
+    if 335 in which:
+        tr, tn = tex_ribs(), tex_net(); full = lambda a: a.reshape(-1, 3).mean(0)
+        hole = lambda k: np.clip((np.hypot(xx - W / 2, yy - H / 2) - (40 + 22 * k)) / 60, 0.25, 1)[..., None]  # the dark far end of the tunnel
+        soft = lambda m: 0.5 + 0.5 * m / max(1e-3, float(m.mean()))  # ribs and cords at half contrast: streaks on a surface, not a graphic
+        fr = {f: ld(f) for f in range(329, 333)}; l0, l1 = Y(ld(328)), Y(ld(337))
+        for i, f in enumerate(range(329, 333)):  # the liner's ribs come up out of the cup wall as the lens drops in
+            w = (i + 1) / 6; im = fr[f] * (1 - w + w * soft(zoom(tr, 0.2 * (f - 333), 0.1, W / 2, H / 2, 300)) * hole(0)); sv(f, im * (l0 + (l1 - l0) * (i + 1) / 9) / max(1e-3, Y(im)))  # one even fall of level from the cup's mouth to under the hoop
+        cover(335, lambda k: soft(zoom(tr, 0.2 * k, 0.1, W / 2, H / 2, 300)) * hole(k), lambda k: soft(zoom(tn, 0.2 * k, 0.1, W / 2, H / 2, 300)) * hole(k), col=full)

@@ -29,7 +29,6 @@ export default {
     // that cross the lens on the lead shell's catch.
     if (!__s3.spr && !__s3.sprq) { __s3.sprq = 1; __fix.spray({ color: "#d6ecef", size: 0.13, n: 900, opacity: 0.75, floor: -0.12 }).then((S) => { __s3.spr = S; __fix.pre(() => S.update(__s3.tt)); }); }
     __s3.tt = t;
-    if (!__s3.lw) { __s3.lw = 1; __fix.lensWater((((+__frames || 166) / 2) - 8) / fps, () => __s3.tt); } // leaves the water 8 frames before the cut: covers the whole lens on the last 3
     if (__s3.spr && __fix.rowShells) {
       const V = __qa.camera.position.constructor, g = new V(), cam = __film.cam?.pos;
       __fix.rowShells.forEach((sh, si) => sh.oars.forEach((oar, oi) => {

@@ -57,8 +57,11 @@ export default {
       ball.material.visible = false; window.__s7R = W; window.__s7skin = skin; }
     // The take opens at the top of the drive's arc (the football hands over there, against the sky): the swing and the
     // climb are played before the first frame.
-    { let py = B.y, up = 0, i = 0; for (; i < 900; i++) { __film.run(1, 1000 / 60); if (i % 8 === 0) await tick(4); if (q.state().phase === "flight") { if (B.y > py + 1e-4) up = 1; else if (up && B.y < py) break; } py = B.y; } console.log("[film] s7 apex after " + i + " steps y " + B.y.toFixed(1) + " " + q.state().phase); }
-    window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor, t0: -9 };
+    { let py = B.y, up = 0, i = 0; for (; i < +(window.__s7pre ?? 181); i++) { __film.run(1, 1000 / 60); if (i % 8 === 0) await tick(4); if (q.state().phase === "flight") { if (B.y > py + 1e-4) up = 1; else if (up && B.y < py) break; } py = B.y; } console.log("[film] s7 apex after " + i + " steps y " + B.y.toFixed(1) + " " + q.state().phase); }
+    // Film-only: the football that ends the stadium take, flown here for the take's first 12 frames against the course's
+    // own sky and clouds, so that at the swap (take frame 12, the top of the arc) only the ball changes.
+    await __fx.T3(); const fb = __fx.football([0.13, 0.24, 0.135], (__s7R * 1.3) / 0.135), fg = new (__fx.st3().Group)(), fy = new (__fx.st3().Group)(); fg.add(fb); fy.add(fg); fy.rotation.y = Math.atan2(1.2, 8.7); __qa.scene.add(fy); fb.material.fog = false;
+    window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor, t0: -9, fy, fg };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
   frame: (t, f, fps) => {
@@ -73,7 +76,7 @@ export default {
     // ball's own arc, closing in behind it.
     // View down the fairway. It opens tipped up 30 degrees (the ball alone against the sky, as the football left it) and
     // tips down, one way, at a constant rate over the first 26 frames to the fairway and the flag as the ball comes down.
-    const PT = +(window.__s7pt ?? 0.75) + (-0.1 - +(window.__s7pt ?? 0.75)) * Math.min(1, (t * fps) / 26), H = __fx.norm([-1.2, 0, -8.7]), D = [H[0] * Math.cos(PT), Math.sin(PT), H[2] * Math.cos(PT)];
+    const PT = +(window.__s7pt ?? 0.75) + (-0.1 - +(window.__s7pt ?? 0.75)) * Math.min(1, Math.max(0, t * fps - 12) / 26), H = __fx.norm([-1.2, 0, -8.7]), D = [H[0] * Math.cos(PT), Math.sin(PT), H[2] * Math.cos(PT)];
     const pos = __fx.add(__fx.soft("s7p", p, t, 0.04), [0.06, 0.12, 0.5]);
     __fx.reg(p, 0.045, [-1.2, 0, -8.7]);
     __fix.look(s.tee, [0.3, 0.5, 1.7], 42);
@@ -92,7 +95,10 @@ export default {
     // The lens rides the ball for the whole take, on the one fixed axis: the ball is at the football's spot and size on
     // frame 0, the lens is back behind the tee by frame 3 (golfer and club in frame for the strike), then it closes on
     // the ball in flight at a constant zoom rate until the ball fills the lens on the last frame.
-    const KEY = [[0, 0.135], [10, 0.135], [55, 0.75]], ff = t * fps;
+    const KEY = [[0, 0.135], [10, 0.135], [55, 0.75]], ff = Math.max(0, t * fps - 12);
+    // Frames 0-11: the football (same spot, size and tumble as the stadium take's frame 44 on); from 12 the golf ball.
+    if (!s.fbh) { s.fbh = 1; __fix.pre(() => { const pre = (s.tt ?? 0) * 30 < 12; s.fy.visible = pre; if (pre) __s7skin.visible = false; s.fy.position.copy(__s7skin.position); s.fg.rotation.set(Math.PI / 2 + 9 * ((s.tt ?? 0) + (44 - 20) / 30), 10.5 * ((s.tt ?? 0) + 1), 0); }); }
+    if (f < 30) console.log("[film] s7y " + f + " " + B.y.toFixed(2));
     let sz = KEY[KEY.length - 1][1];
     for (let i = 0; i + 1 < KEY.length; i++) if (ff < KEY[i + 1][0]) { const u = Math.max(0, (ff - KEY[i][0]) / (KEY[i + 1][0] - KEY[i][0])); sz = KEY[i][1] * (KEY[i + 1][1] / KEY[i][1]) ** u; break; }
     __fx.join(() => ({ ...o(), r: br * 0.7 / sz }), null, t, 1e9, 0.4, 0.45, 1e9);

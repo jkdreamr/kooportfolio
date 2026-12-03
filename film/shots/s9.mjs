@@ -16,7 +16,7 @@ export default {
     const q = __qa.games.stadium, tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
     await __fix.noSlowMo();
     // One dusk sky family across the six sports: the stadium's own sky shader takes the course's dusk colours (golf follows it).
-    __qa.scene.traverse((o) => { const u = o.material?.uniforms; if (u?.zenith && u?.horizon) { u.zenith.value.set(window.__s9z ?? "#232e66"); u.horizon.value.set(window.__s9h ?? "#3d3470"); console.log("[film] s9 sky"); } });
+    await __fx.T3(); console.log("[film] s9 sky " + __fx.sky(0.72));
     q.act("start", "drive");
     await tick(300); __film.run(30, 1000 / 60); await tick(200);
     let ball = null, trail = null;
@@ -42,6 +42,8 @@ export default {
     inner.traverse((o) => { if (o.isMesh) { o.receiveShadow = false; o.material.needsUpdate = true; } }); // shadow acne on the spinning ball strobes
     const skin = [];
     inner.traverse((o) => { if (!o.isMesh) return; const flat = o.material.clone(); flat.map = null; flat.vertexColors = false; flat.color.set("#000000"); flat.emissive.set(COVER); flat.emissiveIntensity = 1; flat.envMapIntensity = 0; flat.fog = false; flat.side = 2; skin.push({ mesh: o, lit: o.material, flat }); });
+    // Film-only leather (pebble, stripes, laces) on the game's ball, so the tumble reads and the surface is not one flat colour.
+    await __fx.T3(); { const fb = __fx.football([ax.x / ws.x, ax.y / ws.y, ax.z / ws.z], 1.03); inner.add(fb); for (const m of skin) m.lit.visible = false; }
     window.__s9 = { q, ball, radius, acc, v0, skin };
     console.log("[film] s9 v0", JSON.stringify([v0, acc].map((a) => a.map((x) => +x.toFixed(2)))));
     console.log("[film] s9 ready", !!trail, ball.position.toArray().map((v) => +v.toFixed(1)));
@@ -73,10 +75,10 @@ export default {
     for (const m of s.skin) m.mesh.material = cover ? m.flat : m.lit;
     if (u > 0.9 || f === 0) console.log("[film] s9 exit " + JSON.stringify({ f, dist: +dist.toFixed(3), r: +r.toFixed(3), vel: vel.map((v) => +v.toFixed(2)) }));
     __fx.reg(p, 0.28, D);
-    const o = () => ({ p: s.ball.getWorldPosition(new s.ball.position.constructor()).toArray(), r: 0.135, rs: 0.24, d: __fx.pass(t * fps, 0.135, 28, 0.24) }); // IN: the leather covers the whole frame for 3 frames (pass-through from the shuttle's cork), then the lens pulls back to the run-up
+    const o = () => ({ p: s.ball.getWorldPosition(new s.ball.position.constructor()).toArray(), r: 0.135, rs: 0.24, d: __fx.grow(t * fps, 0.135, 28, 0.24) }); // IN: the leather covers the whole frame for 3 frames (pass-through from the shuttle's cork), then the lens pulls back to the run-up
     // A spiral: the ball flies point-first at the lens, turning about its long axis, so it reads as a round disc.
-    if (!s.spiral) { s.spiral = 1; __fix.pre(() => { s.ball.children[0].rotation.set(0, 0, 0); s.ball.rotation.set(Math.PI / 2, (s.spin = 10.5 * Math.max(0, (s.tt ?? 0) - KICK / 30)), 0); }); }
-    __fx.join(o, null, t, 1e9, 0.3, 0.45, 3 / fps);
+    if (!s.spiral) { s.spiral = 1; __fix.pre(() => { s.ball.children[0].rotation.set(0, 0, 0); s.ball.rotation.set(Math.PI / 2 + 9 * Math.max(0, (s.tt ?? 0) - (KICK + 6) / 30), (s.spin = 10.5 * Math.max(0, (s.tt ?? 0) - KICK / 30)), 0); }); }
+    __fx.join(o, null, t, 1e9, 0.3, 0.45, 5 / fps);
     __fx.set({ ...__fx.axis(p, D, dist, 28), near: 0.005 });
   },
 };

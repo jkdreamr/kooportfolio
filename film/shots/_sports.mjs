@@ -110,7 +110,8 @@ export function installFx() {
         };
         pull(j.a, Math.min(1, Math.max(0, 1 - (j.t - j.hold) / j.ta)));
         pull(j.b, Math.min(1, Math.max(0, (j.t - (j.end - j.tb)) / j.tb)));
-        __film.cam = { ...cam, pos, target: add(pos, mul(D, 10)), near, roll: 0 }; // the harness applies it in the draw that follows
+        if (st.floorY != null && pos[1] < st.floorY) pos = [pos[0], st.floorY, pos[2]]; // the lens never dips under the ground between two pulls
+        __film.cam = { ...cam, pos, target: add(pos, mul(D, 10)), near, roll: 0 }; if (window.__jdbg) console.log("[film] jcam " + j.t.toFixed(3) + " " + pos.map((x) => x.toFixed(3)) + " near " + near.toFixed(4) + " base " + cam.pos.map((x) => x.toFixed(3))); // the harness applies it in the draw that follows
         console.log("[film] cam " + JSON.stringify([pos, add(pos, mul(D, 10))].map((v) => v.map((x) => +x.toFixed(4)))));
       });
     },
@@ -121,6 +122,39 @@ export function installFx() {
       const fill = (r / Math.sin(Math.atan(Math.tan((fov * Math.PI) / 360) * 2.04))) * 0.92, touch = rs * 1.12;
       return Math.max(touch, fill) === touch ? touch : touch * (fill / touch) ** Math.min(1, Math.max(0, n) / 3);
     },
+    // Joins, pass 7. The object's height as a fraction of the frame height n frames from the cut (n = 0: the cut frame on
+    // the incoming side, the last frame on the outgoing side): 0.9 at n = 2, x1.5 per frame toward the cut, /1.5 away from
+    // it. Frames n = 0 and 1 are the cover frames (the surface texture is composited there, qa/cover.py).
+    grow(n, r, fov, rs = r, F2 = 0.9) { return Math.max(rs * 1.12, r / (Math.max(0.14, F2 * 1.5 ** (2 - Math.max(0, n))) * Math.tan((fov * Math.PI) / 360))); },
+    // Film-only surface textures (approved): painted once on a canvas, drawn on the game's own object.
+    async T3() { return (st.T3 ??= await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js"))); },
+    floor(y) { st.floorY = y; },
+    st3() { return st.T3; },
+    canvas(w, h, paint, sd = 7) { const c = document.createElement("canvas"); c.width = w; c.height = h; let q = sd; paint(c.getContext("2d"), w, h, () => (q = (q * 1664525 + 1013904223) >>> 0) / 4294967296); const t = new st.T3.CanvasTexture(c); t.colorSpace = st.T3.SRGBColorSpace; t.anisotropy = 8; return t; },
+    paint: {
+      // Skate wheel tread: pale urethane with dirt scuffs across it and one dark flat spot, so the spin reads.
+      tread(x, w, h, r) { x.fillStyle = "#d9d2bd"; x.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(${60 + 60 * r() | 0},${50 + 50 * r() | 0},${40 + 40 * r() | 0},${0.25 + 0.5 * r()})`; x.fillRect(r() * w, 0, 2 + 10 * r() * r(), h); } x.fillStyle = "#5b5148"; x.fillRect(w * 0.1, 0, w * 0.06, h); x.fillStyle = "#b3402c"; x.fillRect(w * 0.55, h * 0.3, w * 0.12, h * 0.4); },
+      // Wheel face: urethane, radial scuffs, the bearing (dark ring, steel shield) and the axle nut.
+      hub(x, w, h, r) { const c = w / 2; x.fillStyle = "#d9d2bd"; x.fillRect(0, 0, w, h); x.translate(c, c); for (let i = 0; i < 70; i++) { const a = r() * 6.283, l = c * (0.5 + 0.5 * r()); x.strokeStyle = `rgba(70,60,50,${0.2 + 0.5 * r()})`; x.lineWidth = 1 + 4 * r(); x.beginPath(); x.moveTo(Math.cos(a) * c * 0.45, Math.sin(a) * c * 0.45); x.lineTo(Math.cos(a) * l, Math.sin(a) * l); x.stroke(); }
+        x.fillStyle = "#b3402c"; x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, c * 0.95, 0.2, 0.75); x.fill();
+        x.fillStyle = "#2a2826"; x.beginPath(); x.arc(0, 0, c * 0.48, 0, 7); x.fill(); x.fillStyle = "#8d9096"; x.beginPath(); x.arc(0, 0, c * 0.38, 0, 7); x.fill();
+        x.fillStyle = "#3a3c40"; x.beginPath(); for (let i = 0; i < 6; i++) x.lineTo(Math.cos(i * 1.047) * c * 0.2, Math.sin(i * 1.047) * c * 0.2); x.fill(); x.fillStyle = "#c9ccd2"; x.beginPath(); x.arc(0, 0, c * 0.08, 0, 7); x.fill(); },
+      // Shuttle cork: cream kid leather, speckled, a dark stitched band where the feathers root, meridian seams.
+      cork(x, w, h, r) { x.fillStyle = "#e9dfc3"; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(120,95,60,${0.08 + 0.2 * r()})`; x.fillRect(r() * w, r() * h, 2 + 3 * r(), 2 + 3 * r()); }
+        for (let i = 0; i < 6; i++) { x.fillStyle = "rgba(96,70,44,0.55)"; x.fillRect((i / 6) * w, h * 0.3, 5, h * 0.7); }
+        x.fillStyle = "#4a2f1c"; x.fillRect(0, h * 0.2, w, h * 0.1); x.fillStyle = "#f4ecd6"; for (let i = 0; i < 48; i++) x.fillRect((i / 48) * w, h * 0.235, w / 110, h * 0.03);
+        x.fillStyle = "#b8a37c"; x.fillRect(0, 0, w, h * 0.2); for (let i = 0; i < 16; i++) { x.fillStyle = "#6d5a3c"; x.fillRect((i / 16) * w, 0, w / 60, h * 0.2); } x.fillStyle = "#b3402c"; x.fillRect(w * 0.3, h * 0.5, w * 0.07, h * 0.12); },
+      // Football: pebbled brown leather, white stripe near each point, white laces along one seam.
+      leather(x, w, h, r) { x.fillStyle = "#6a3a1f"; x.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const d = r() < 0.5; x.fillStyle = d ? `rgba(30,14,6,${0.15 + 0.25 * r()})` : `rgba(170,110,70,${0.1 + 0.2 * r()})`; x.beginPath(); x.arc(r() * w, r() * h, 2 + 2.5 * r(), 0, 7); x.fill(); }
+        x.fillStyle = "rgba(25,10,4,0.7)"; for (let i = 0; i < 4; i++) x.fillRect((i / 4) * w + w / 8, 0, 4, h);
+        x.fillStyle = "#efe9dc"; x.fillRect(0, h * 0.13, w, h * 0.05); x.fillRect(0, h * 0.82, w, h * 0.05);
+        x.fillRect(w * 0.5 - 5, h * 0.33, 10, h * 0.34); for (let i = 0; i < 8; i++) x.fillRect(w * 0.5 - w * 0.035, h * (0.345 + i * 0.044), w * 0.07, h * 0.014); },
+    },
+    // The game's football, re-skinned: an ellipsoid with the leather texture at the ball's own semi-axes (long axis y).
+    football(ax, k = 1) { const T = st.T3, m = new T.Mesh(new T.SphereGeometry(1, 40, 24), new T.MeshLambertMaterial({ map: __fx.canvas(1024, 512, __fx.paint.leather, 11) })); m.scale.set(ax[0] * k, ax[1] * k, ax[2] * k); m.frustumCulled = false; return m; },
+    // One dusk sky family across the six sports: every sky shader in the scene (zenith / mid / horizon uniforms) takes
+    // the course's dusk colours, scaled by k (one step darker on each cut).
+    sky(k = 1) { const T = st.T3, c = (h) => new T.Color(h).multiplyScalar(k); let n = 0; __qa.scene.traverse((o) => { const u = o.material?.uniforms; if (u?.topColor && u?.horizonColor) { const g = (h) => { const q = c(h), l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, w = +(window.__sksat ?? 0.35); return q.lerp(new T.Color(l, l, l), 1 - w); }; u.topColor.value = g("#1c2a6e"); u.midColor.value = g("#2e3072"); u.horizonColor.value = g("#4a3a78"); u.veilColor.value = g("#3f3676"); n++; return; } if (!u?.zenith || !u?.horizon) return; u.zenith.value.copy(c("#1c2a6e")); u.horizon.value.copy(c("#4a3a78")); u.mid?.value.copy(c("#2e3072")); n++; }); if (__qa.scene.background?.isColor) __qa.scene.background.copy(c("#4a3a78")); return n; },
     FRAC: 0.7,
     set(cam) {
       st.base = cam;

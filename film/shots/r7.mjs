@@ -33,6 +33,7 @@ export default {
     const fix = await __fix.basketball(() => B.court, () => __r7.t ?? 0);
     const m = fix.ball.position.toArray(), back = __fx.norm([m[0], 0, m[2] + 5]);
     window.__r7 = { B, fix, back, t: 0 };
+    await __fx.T3(); console.log("[film] r7 sky " + __fx.sky(0.55));
     const { gameClock } = await import("/src/game/scenes/juice/juice.ts");
     const K = +(window.__r7k ?? 0.25); window.__r7.K = K;
     Object.defineProperty(gameClock, "scale", { get: () => K });
