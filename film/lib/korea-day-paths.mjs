@@ -67,8 +67,8 @@ export const j1 = { frames: 112, table: null, p: null };
     // so the jet grows at an even rate on screen from the first frame; in metres the close is fastest on frame 0.
     const x = f / (N - 2), e1 = Math.exp(-A.k * (N - 2)), g = (N - 2) * (x <= 1 ? (1 - Math.exp(-A.k * f)) / (1 - e1) : 1 + ((A.k * e1) / (1 - e1)) * (f - (N - 2)));
     const [, Jg] = at(g), [, Jf] = at(f), pos = c0.map((v, i) => v + ((end[i] - v) * g) / (N - 2) - [Jg.x, Jg.y, Jg.z][i] + [Jf.x, Jf.y, Jf.z][i]); const lift = A.lift - A.sink * sm(f / (N - 2)); pos[1] += lift;
-    const [p, J] = at(f), roll = J.roll + (A.tilt * DEG - s0.roll) * (1 - sm(f / A.level));
-    j1.p.push(p); j1.jet.push({ pos: [J.x, J.y + lift, J.z], rot: [J.pitch + A.nose * DEG * (1 - sm(f / A.level)), J.heading, roll] });
+    const [p, J] = at(f), lv = 1 - (1 - Math.min(1, f / A.level)) ** 2, roll = J.roll + (A.tilt * DEG - s0.roll) * (1 - lv); // levelling starts at full rate on frame 0 and eases out
+    j1.p.push(p); j1.jet.push({ pos: [J.x, J.y + lift, J.z], rot: [J.pitch + A.nose * DEG * (1 - lv), J.heading, roll] });
     j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
   }
   j1.sky = A.sky; j1.hide = ["player-location-arrow", "village-weather", ...(A.clouds ? [] : ["env-clouds"])];

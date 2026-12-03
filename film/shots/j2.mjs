@@ -62,13 +62,55 @@ export default {
       add(T.z);
       const h = __letters.all[id].hinges; add(T.z - (h[2].position.x + h[3].position.x) / 2);
     }
+    // Film-only dressing and light (camera table untouched). Everything is real geometry in the render, so it is motion-blurred with the rest.
+    window.__kdDress = async () => {
+      const T = await import("/node_modules/three/build/three.module.js"), S = __qa.scene, G = new T.Group(); G.name = "film-korea-dressing";
+      const m = S.getObjectByName("korea-food-market"); if (!m) throw new Error("j2: market not found");
+      // Copies of the site's own market stalls (the real market is 60 m north-east): two rows on the south side facing north
+      // (stalls at x -30, -19, -8 and 3, 14, 25) and one on the north side facing south (x -1, 10, 21).
+      for (const [k, [ox, oz, turn]] of [[13, -0.9, 1], [46, -0.9, 1], [-22, 27.2, 0]].entries()) { const c = m.clone(); c.name = "film-market-copy" + k;
+        if (turn) { c.position.set(ox - m.position.x, m.position.y, oz - m.position.z); c.rotation.y = m.rotation.y + Math.PI; } else c.position.set(m.position.x + ox, m.position.y, m.position.z + oz);
+        c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); m.parent.add(c); }
+      // Paving bands across the promenade every 3 m.
+      { const g = new T.PlaneGeometry(0.45, 3.4), mat = new T.MeshLambertMaterial({ color: new T.Color("#6e6355"), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -400 });
+        for (let x = -33; x <= 27; x += 3) { const b = new T.Mesh(g, mat); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.22, 12); b.receiveShadow = true; b.userData.noPop = true; G.add(b); } }
+      // Paper lantern strings: across the street (each passes over the lens), one along the grass mound of the road tunnel, two in the gate.
+      const lg = new T.SphereGeometry(0.2, 12, 8), cap = new T.CylinderGeometry(0.07, 0.07, 0.06, 8), cm = new T.MeshLambertMaterial({ color: 0x2a2622 }), cols = ["#c8402f", "#e8d9b0", "#2f6f8f", "#d9a13a", "#4b8a5a"];
+      const lanterns = (window.__kdLanterns = []);
+      const lantern = (x, y, z, k, at) => { const mat = new T.MeshStandardMaterial({ color: new T.Color(cols[k % 5]), roughness: 0.9, emissive: new T.Color(cols[k % 5]), emissiveIntensity: 0 });
+        const b = new T.Mesh(lg, mat); b.scale.set(1, 1.25, 1); b.position.set(x, y, z); b.castShadow = true; G.add(b);
+        for (const dy of [0.27, -0.27]) { const c = new T.Mesh(cap, cm); c.position.set(x, y + dy, z); G.add(c); } lanterns.push({ mat, at }); };
+      const cable = (a, b) => { const d = new T.Vector3().subVectors(b, a), c = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, d.length(), 5), cm); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()); G.add(c); };
+      const six = 27.905 / 4, when = (x) => Math.ceil(__kdT.t.findIndex((c) => c.pos[0] >= x - 12) / six); // the sixteenth on which a string starts to light: lens 12 m short of it
+      const string = (pts, s0) => pts.forEach((p, k) => { lantern(p.x, p.y - 0.33, p.z, k + s0, s0 + k); if (k) cable(pts[k - 1], p); });
+      for (const x of [-30, -24, -12, -6, 0, 6, 12]) string(Array.from({ length: 7 }, (_, k) => new T.Vector3(x, 3.75 - 0.5 * Math.sin((k / 6) * Math.PI), 8.4 + k * 1.2)), when(x));
+      // The grass mound and portal face of the riverside road tunnel stand 2 m from the line as blank boxes; they are not drawn (a stall row stands there).
+      S.getObjectByName("han-river-life").traverse((q) => { if (!q.isInstancedMesh || q.geometry.attributes.position.count !== 24) return; const M = new T.Matrix4(), P = new T.Vector3(); let n = 0;
+        for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, M); P.setFromMatrixPosition(M); if (P.x > -21 && P.x < -13 && P.z > 13.5 && P.z < 21) { q.setMatrixAt(i, M.makeScale(0, 0, 0)); n++; } } if (n) q.instanceMatrix.needsUpdate = true; });
+      // The island's underside rock is near-white from below and read as white ground under the rim: tinted to shaded stone.
+      { const o = S.getObjectByName("island-underside"); if (!o) throw new Error("j2: island underside not found"); o.traverse((q) => { if (q.isMesh && q.material.color) { q.material = q.material.clone(); q.material.color.set("#6f6a66"); } }); }
+      for (const [x, z] of [[-39.6, 13.2], [-36.4, 10.8]]) { lantern(x, 2.25, z, 3, -99); const l = new T.PointLight(0xffc27a, 24, 10, 2); l.position.set(x, 2.2, z); G.add(l); } // the gate tunnel is lit warm, always on
+      // Steam over three stalls: puffs rise and thin out, driven by the shot time.
+      const sg = new T.SphereGeometry(0.22, 10, 8), puffs = (window.__kdSteam = []);
+      for (const [x, z] of [[3, 17.7], [14, 17.7], [10, 8.6]]) for (let k = 0; k < 7; k++) { const p = new T.Mesh(sg, new T.MeshBasicMaterial({ color: 0xf4f1ea, transparent: true, opacity: 0.3, depthWrite: false })); G.add(p); puffs.push({ p, x: x + ((k * 37) % 10) / 12 - 0.4, z, k }); }
+      window.__kdSteamAt = (t) => { for (const s of puffs) { const u = (t * 0.45 + s.k / 7) % 1; s.p.position.set(s.x + 0.25 * u * Math.sin(s.k * 2.1), 1.25 + 2.3 * u, s.z + 0.2 * u * Math.cos(s.k * 1.3)); s.p.scale.setScalar(0.7 + 2.2 * u); s.p.material.opacity = 0.7 * (1 - u); } };
+      window.__kdLight = (f) => { const n = Math.floor((f * 2) / six); for (const l of lanterns) l.mat.emissiveIntensity = n >= l.at ? 1.6 : 0; }; // one frame each, on the sixteenths, read from the whole frame
+      G.traverse((o) => { o.userData.noPop = true; }); S.add(G);
+      // Under-island sky: the site's sky is a screen gradient whose lower 45% is the pale horizon colour; here it takes the mid blue,
+      // so the space under the island rim reads as sky, not ground. Above 45% of frame height nothing changes.
+      let sky = null; S.traverse((o) => { if (o.material?.uniforms?.topColor && o.material.uniforms.horizonColor) sky = o; }); if (!sky) throw new Error("j2: sky not found");
+      // It holds until the lens is inside the gate (stone fills the frame), then steps back to the site's own sky in one frame, so the shot ends on the site's sky.
+      const u = sky.material.uniforms, site = [u.horizonColor.value, S.fog ? S.fog.color.clone() : null], blue = u.midColor.value.clone().lerp(u.horizonColor.value, 0.25);
+      if (S.fog) S.fog.color.copy = function () { return this; }; // the site copies its haze colour in every frame
+      window.__kdSky = (f) => { const on = f < 53; u.horizonColor.value = on ? blue : site[0]; if (S.fog) S.fog.color.set(on ? blue : site[1]); };
+    };
+    await __kdDress();
     const hold = () => { __qa.journey.seek = 0.6; };
     for (const k of [80, 130, 190, 250, 320, 390, 440, 0]) { __film.cam = __kdT.t[k]; __kdJet(__kdT.jet[k]); __letters.pop("seoul", 9); for (let i = 0; i < 3; i++) { hold(); __film.run(1, 1000 / 60); } } // draw the line once so nothing compiles mid-shot
     // The island is in full colour from the first frame (no paper ground): the pop-up patch stays off; only the letters are paper.
     __popup.off(); __letters.pop("seoul", -1); hold(); __film.run(2, 1000 / 60);
     // Film-only dressing: a copy of the site's own market stalls (korea-food-market) stands along the south side of the
     // promenade east of the gate, facing it (the real market is 60 m north-east); the north side keeps its real bike dock, kiosk, lamps and subway entrance.
-    { const m = __qa.scene.getObjectByName("korea-food-market"); if (!m) throw new Error("j2: market not found"); for (const [k, ox] of [13, 46].entries()) { const c = m.clone(); c.name = "film-market-copy" + (k || ""); c.position.set(ox - m.position.x, m.position.y, -0.9 - m.position.z); c.rotation.y = m.rotation.y + Math.PI; m.parent.add(c); } }
     if (__kdT.probe) { const T = await import("/node_modules/three/build/three.module.js"); const rc = new T.Raycaster(); const out = [];
       const c = __qa.scene.getObjectByName("film-market-copy"); c.updateWorldMatrix(true, true); const b = new T.Box3().setFromObject(c); out.push("copy " + b.min.toArray().map((v) => v.toFixed(1)) + " .. " + b.max.toArray().map((v) => v.toFixed(1)));
       __qa.scene.updateMatrixWorld(true);
@@ -81,7 +123,8 @@ export default {
     __qa.journey.seek = 0.6; __popup.off();
     __letters.pop("seoul", (x - __kdT.title.from) / (27.905 / 4));
     { const j = __kd.at(__kdT.jet, x); __kdJet(i < 7 ? j : { rot: j.rot, pos: [j.pos[0], j.pos[1] - 9000, j.pos[2]] }); } // once the wing has left the top of frame the jet is gone (its tail would otherwise cross the left edge)
-    if (i >= __kdT.flock.from) { __qa.runtime.x = __kdT.flock.at[0] + 0.5; __qa.runtime.z = __kdT.flock.at[1] + 0.5; }
+    { const c = __kd.at(__kdT.t, x); __qa.runtime.x = c.pos[0] + 12; __qa.runtime.z = 11; } // the hidden player rides 12 m ahead of the lens: the site's shadow map and the pigeons follow the player
+    __kdSteamAt(t); __kdLight(f); __kdSky(f);
     __kd.hide("player-location-arrow", "village-player");
     __film.cam = __kd.at(__kdT.t, x);
   },
