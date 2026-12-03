@@ -1,14 +1,12 @@
 // cls (paper session, local): the plate behind paper_close, the mirror of ops. Same three islands, locked dusk hour, flown
-// on the site's own flight path in REVERSE: output frame i (30 fps) shows table pose 45 + g(203 - i), g(u) = u - a u^2,
-// so frames 203-248 are exactly the site poses the reversed rip was filmed with (45..0) and frames 0-202 rise out of the
-// plaza with continuous speed. FILM-ONLY: islands lie folded flat but keep their colour (popup.mjs with the paper mix
-// switched off, radius 0, for Home; the far copies, which sit far below Home, are scaled to the same 0.14 height); on each beat (every 14 frames) one more
-// group of the sky's cloud billboards (instance j at beat j % 14 + 1) lies down in a single frame.
+// on the site's own flight path in REVERSE: output frame i (30 fps) shows table pose 111 - i for i >= 66 (the exact site
+// poses the reversed rip was filmed with; the page is healed on frame 111) and 45 + g(66 - i), g(u) = u - a u^2, before.
+// 112 frames are needed. FILM-ONLY: warm light points that go out group by group (see LIGHTS).
 import fs from "node:fs";
 import { homeShot } from "./_home.mjs";
 import { FAR, OFFS } from "./_open.mjs";
 import { POPUP } from "../harness/popup.mjs";
-const T = JSON.parse(fs.readFileSync(new URL("./_site_table.json", import.meta.url))), HOUR = +(process.env.HOUR || 18.9), FLAT = !process.env.NOFLAT;
+const T = JSON.parse(fs.readFileSync(new URL("./_site_table.json", import.meta.url))), HOUR = +(process.env.HOUR || 19.2), FLAT = !!process.env.FLAT // FLAT=1 squashes the islands to 0.14 height; off by default: it is invisible from this top-down path and makes coplanar surfaces z-fight (flicker);
 const far = FAR.replace(JSON.stringify(OFFS), JSON.stringify(T.offs));
 if (far === FAR) throw new Error("OFFS not found in FAR");
 const pop = POPUP.split("smoothstep(0.55, 1.0, pg)").join("1.0");
@@ -16,8 +14,25 @@ if (pop === POPUP) throw new Error("paper mix not found in POPUP");
 const NOFOG = `; for (const g of Object.values(window.__far)) g.traverse((o) => { for (const m of [].concat(o.material || [])) { m.fog = false; m.needsUpdate = true; } });`;
 const SET = `${far}${NOFOG}; ${FLAT ? "for (const g of Object.values(window.__far)) { g.scale.y = 0.14; g.traverse((o) => { o.userData.noPop = true; }); }" : ""} ${FLAT ? pop : ""}; window.__popc = [[-4, -18]]; window.__popg = [0];` +
   (process.env.NOSH ? " window.__qa.scene.traverse((o) => { if (o.isLight) o.castShadow = false; });" : "");
-const A = 27 / (203 * 203);
-const FR = `{ const TAB = ${JSON.stringify(T.tab)}; const i = Math.round(t * 30), u = Math.max(0, 203 - i), x = i >= 203 ? Math.max(0, 248 - i) : 45 + u - ${A} * u * u, k = Math.min(TAB.length - 2, Math.floor(x)), w = x - k, P = TAB[k], Q = TAB[k + 1], L = (a, b) => a + (b - a) * w; const q = P.quat.map((v, j) => L(v, Q.quat[j])), n = Math.hypot(...q); window.__film.cam = { pos: P.pos.map((v, j) => L(v, Q.pos[j])), quat: q.map((v) => v / n), fov: L(P.fov, Q.fov) };
+
+// FILM-ONLY "the world goes to sleep": small warm light points at the real building centres (homeLayout, stanfordLayout,
+// koreaLandmarks) and along Home's high street. Each group is one THREE.Points that is switched off whole, in one frame,
+// on a beat: Home's four buildings nearest the plaza and the lane lamps on frame 14, the rest of Home 28, Stanford 42,
+// Korea 56. No fades.
+const HOME_B = [[4, -11], [-11, -11], [11.5, -25], [0, -25], [-11, -25], [-24, -11], [-4, -38.5], [-24, -25]].sort((a, b) => Math.hypot(a[0] - 5.4, a[1] - 5.8) - Math.hypot(b[0] - 5.4, b[1] - 5.8));
+const win = (c) => [[-2.4, -1.8], [2.4, -1.8], [-2.4, 1.8], [2.4, 1.8], [0, 0]].map((d) => [c[0] + d[0], c[1] + d[1]]);
+const LAMPS = [], LANE = []; for (let x = -30; x <= 18; x += 6) LAMPS.push([x, -18]); for (let z = -32; z <= 4; z += 6) LANE.push([-4.5, z]);
+const GROUPS = [
+  { w: "home", off: 14, pts: HOME_B.slice(0, 4).flatMap(win).concat(LANE) },
+  { w: "home", off: 28, pts: HOME_B.slice(4).flatMap(win).concat(LAMPS) },
+  { w: "stanford", off: 42, pts: [[5, 14.5], [17, 14.5], [28.5, 14.5], [41, 14.5], [-8, 29], [-8, 42], [-25, 61]].flatMap(win) },
+  { w: "korea", off: 56, pts: [[-8, -19.6], [4.5, -19.65], [12, -17], [21, -19.6], [32, -19.6], [43, -19.6], [-35, -30.6], [-22, -19.6], [-40, -14.4], [-18.8, -2.4]].flatMap(win) },
+].filter((g) => g.pts.length);
+const LIGHTS = `{ const T = await import("/node_modules/three/build/three.module.js"); const cv = document.createElement("canvas"); cv.width = cv.height = 64; const x = cv.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.25, "rgba(255,255,255,0.85)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const tex = new T.CanvasTexture(cv);
+  const mat = new T.PointsMaterial({ size: ${+(process.env.LSIZE || 7)}, map: tex, color: 0xffc56e, transparent: true, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false });
+  window.__lights = []; for (const g of ${JSON.stringify(GROUPS)}) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(g.pts.flatMap((p) => [p[0], g.w === "home" ? 2 : 14, p[1]]), 3)); const P = new T.Points(geo, mat); P.frustumCulled = false; P.renderOrder = 50; P.userData.off = g.off; (g.w === "home" ? window.__qa.scene : window.__far[g.w]).add(P); window.__lights.push(P); } }`;
+const A = 16 / (66 * 66); // frames 0-65 cover site poses 95..45, starting at about half the site's pose rate (fast in the world: the path is steep there) and reaching exactly the site's rate where the rip starts
+const FR = `{ const TAB = ${JSON.stringify(T.tab)}; const i = Math.round(t * 30), u = Math.max(0, 66 - i), x = i >= 66 ? Math.max(0, 111 - i) : 45 + u - ${A} * u * u, k = Math.min(TAB.length - 2, Math.floor(x)), w = x - k, P = TAB[k], Q = TAB[k + 1], L = (a, b) => a + (b - a) * w; const q = P.quat.map((v, j) => L(v, Q.quat[j])), n = Math.hypot(...q); window.__film.cam = { pos: P.pos.map((v, j) => L(v, Q.pos[j])), quat: q.map((v) => v / n), fov: L(P.fov, Q.fov) };
   ${FLAT ? "window.__popup.set({ centres: window.__popc, radii: [0, 0, 0], grounds: window.__popg, soft: 0.5, ink: 1 });" : ""}
-  const cl = window.__qa.scene.getObjectByName("env-clouds"), im = cl && cl.children[0]; if (im && im.isInstancedMesh) { const A = im.instanceMatrix.array; if (!im.userData.m0) im.userData.m0 = A.slice(); const M = im.userData.m0, down = Math.floor(i / 14); A.set(M); for (let j = 0; j < im.count; j++) if (j % 14 < down) for (let e = 4; e < 7; e++) A[j * 16 + e] = M[j * 16 + e] * 0.06; im.instanceMatrix.needsUpdate = true; } }`;
-export default homeShot({ id: "cls", frames: 498, preroll: 100000, hours: [HOUR, HOUR], warm: 20, near: 0.3, extraSetup: SET, extraFrame: FR });
+  for (const P of window.__lights) P.visible = ${process.env.LON ? "true" : "i < P.userData.off"}; }`;
+export default homeShot({ id: "cls", frames: 498, preroll: 100000, hours: [HOUR, HOUR], warm: 20, near: 0.3, extraSetup: SET + LIGHTS, extraFrame: FR });
