@@ -295,7 +295,12 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
 // batch when parked and only mounted during a journey). Gear up. Nose is +Z. The shot poses it every frame.
 export const JET = `
   { const g = new THREE.Group(); g.name = "film-ksig-jet"; g.visible = false; __qa.scene.add(g);
-    const mats = (g.userData.mats = {}), mat = (c) => (mats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, emissive: c, emissiveIntensity: 0 })); // the shot lights it from the house at night (emissive)
+    // faces turned to the jet's underside are drawn darker by userData.ksU.under: its belly is in its own shade once the sky is light
+    const ksU = (g.userData.ksU = { up: { value: new THREE.Vector3(0, 1, 0) }, under: { value: 1 } });
+    const shade = (m) => { m.onBeforeCompile = (sh) => { sh.uniforms.uKsUp = ksU.up; sh.uniforms.uKsUnder = ksU.under;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\\nvarying vec3 vKsN;").replace("#include <defaultnormal_vertex>", "#include <defaultnormal_vertex>\\nvKsN = inverseTransformDirection(transformedNormal, viewMatrix);");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\\nvarying vec3 vKsN;\\nuniform vec3 uKsUp;\\nuniform float uKsUnder;").replace("#include <opaque_fragment>", "outgoingLight *= mix(uKsUnder, 1.0, smoothstep(-0.6, -0.1, dot(normalize(vKsN), uKsUp)));\\n#include <opaque_fragment>"); }; return m; };
+    const mats = (g.userData.mats = {}), mat = (c) => (mats[c] ??= shade(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, emissive: c, emissiveIntensity: 0 }))); // the shot lights it from the house at night (emissive)
     const sph = new THREE.SphereGeometry(1, 24, 16), box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 20);
     const put = (geo, p, s, c, r = [0, 0, 0]) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(...p); m.scale.set(...s); m.rotation.set(...r); m.userData.noPop = true; m.frustumCulled = false; g.add(m); };
     put(sph, [0, 0, 0], [0.65, 0.65, 4], "#ece5cf"); put(sph, [0, 0.28, 2.8], [0.52, 0.32, 0.8], "#527781");
