@@ -12,7 +12,7 @@ cd "$(dirname "$0")/../out" || exit 1
 rm -rf v3/seq; mkdir -p v3/seq
 n=0
 add() { for i in $(seq ${3:-0} $((${3:-0}+$2-1))); do cp "$1/$(printf f%06d.png "$i")" "v3/seq/$(printf s%04d.png "$n")" || exit 1; n=$((n+1)); done; }
-add v13/x2 121
+add v14/x2 121
 add v10/j5 36 4   # comes in out of the stairwell dark, stepping to the station balance
 add v8/j5 180 40
 add v8/j6 110

@@ -142,34 +142,32 @@ const SET = `if (!k.state.ent) { k.state.ent = true; const T = window.__T, S = _
   ${CLEAR}
   ${process.env.X2_PROBE ? PROBE : ""}
   ${BOOTH}
-  // Villagers on their way down: copies of the district's own walkers (moving ones), each carried from wherever the
-  // site has it now to a place on the approach that depends only on the time, turned east; past the top step they
-  // follow the stair down.
-  { const st = k.state, M = new T.Matrix4(), X = new T.Matrix4(), V = new T.Vector3(), C = new T.Color(), SPOTS = [[-0.6, 5.7], [0.55, 5.1], [-0.5, 4.5], [0.65, 3.9], [-0.6, 3.3], [0.55, 2.7], [-0.5, 2.1], [0.6, 1.5]];
-    const before = S.onBeforeRender; let age = 0, rigs = [], src = null, first = null, t0 = 0;
-    const scan = () => { const pts = []; for (const m of rigs) for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); if (M.elements[0] === 0 && M.elements[5] === 0) continue; V.setFromMatrixPosition(M).applyMatrix4(m.matrixWorld); pts.push([V.x, V.z, m, i]); } return pts; };
-    S.onBeforeRender = function (...a) { before.apply(this, a); const now = st.t || 0;
-      if (age-- <= 0) { age = 30; rigs = []; S.traverse((o) => { if (o.isInstancedMesh && o.name !== "film-crowd" && o.instanceMatrix.usage === 35048 && o.geometry.type !== "BoxGeometry" && o.geometry.type !== "PlaneGeometry") rigs.push(o); }); }
-      const pts = scan();
-      if (!first) { first = []; t0 = now; for (const p of pts) if (!first.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.7)) first.push([p[0], p[1]]); return; }
-      if (!src && now - t0 >= 0.15) { // walkers that have moved since the first render, away from the lens' line
-        src = []; const cen = (c) => { const near = pts.filter((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < 1.0); return near.length ? [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length] : null; };
-        for (const c of first) { const at = cen(c); if (!at) continue; const d = [at[0] - c[0], at[1] - c[1]], l = Math.hypot(...d); if (l < 0.06 || l > 0.9 || Math.abs(at[1] - E.z) < 5) continue;
-          if (src.some((q) => Math.hypot(q.c[0] - at[0], q.c[1] - at[1]) < 2.5)) continue; src.push({ c: at, turn: Math.atan2(d[1], d[0]), n: pts.filter((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) < 0.8).length }); }
-        src.sort((a, b) => b.n - a.n); src = src.filter((q) => q.n >= Math.max(3, src[0].n * 0.5)).slice(0, 4); // the ones built of many parts are the villagers
-        st.villagers = src.length; }
-      if (!src || !src.length) return;
-      for (const q of src) { const near = pts.filter((p) => Math.hypot(p[0] - q.c[0], p[1] - q.c[1]) < 0.8); if (near.length) q.c = [near.reduce((s, p) => s + p[0], 0) / near.length, near.reduce((s, p) => s + p[1], 0) / near.length]; q.near = near;
-        if (!q.h) q.h = [now, q.c]; else if (now - q.h[0] >= 0.25) { const d = [q.c[0] - q.h[1][0], q.c[1] - q.h[1][1]]; if (Math.hypot(...d) > 0.05) q.turn = Math.atan2(d[1], d[0]); q.h = [now, q.c]; } } // its heading, as it turns
-      const counts = new Map(), put = (q) => { for (const [, , m, i] of q.near || []) { let c = m.userData.filmCrowd;
-          if (!c) { c = m.userData.filmCrowd = new T.InstancedMesh(m.geometry, m.material, 128); c.name = "film-crowd"; c.frustumCulled = false; c.castShadow = m.castShadow; c.renderOrder = 22; c.instanceMatrix.setUsage(35044); S.add(c); }
-          const k2 = counts.get(c) || 0; m.getMatrixAt(i, M); c.setMatrixAt(k2, new T.Matrix4().multiplyMatrices(X, new T.Matrix4().multiplyMatrices(m.matrixWorld, M))); if (m.instanceColor) { m.getColorAt(i, C); c.setColorAt(k2, C); } counts.set(c, k2 + 1); } };
-      if (st.boothAt) [[-0.42, 0.25], [0.42, 0.1]].forEach(([lx, lz], j) => { const q = src[(j + 1) % src.length], [bx, bz] = st.boothAt(lx, lz);
-        X.makeTranslation(bx, 0.1, bz).multiply(new T.Matrix4().makeRotationY(q.turn - ${Math.atan2(-Math.cos(B.yaw), -Math.sin(B.yaw)).toFixed(3)} + Math.PI)).multiply(new T.Matrix4().makeTranslation(-q.c[0], 0, -q.c[1])); put(q); });
-      SPOTS.forEach(([dx, dz], j) => { const q = src[j % src.length], x = E.x - dz + 1.2 * (now - ${(TOTAL / 60).toFixed(3)}), drop = Math.max(0, x - (E.x - 1.48)) * (0.2 / 0.36);
-        X.makeTranslation(x, -drop, E.z + dx).multiply(new T.Matrix4().makeRotationY(q.turn)).multiply(new T.Matrix4().makeTranslation(-q.c[0], 0, -q.c[1]));
-        put(q); });
-      for (const m of rigs) { const c = m.userData.filmCrowd; if (!c) continue; c.count = counts.get(c) || 0; c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true; } }; }
+  // Villagers on their way down: a film-only draw of the site's own villager rig (character/CharacterRig RigBatch,
+  // the district's own people and outfits), placed and posed from the film time alone, so every render run and every
+  // resumed chunk draws the same people in the same step. Past the top step they follow the stair down.
+  { const st = k.state, R = window.__rig, SPOTS = [[-0.6, 5.7], [0.55, 5.1], [-0.5, 4.5], [0.65, 3.9], [-0.6, 3.3], [0.55, 2.7], [-0.5, 2.1], [0.6, 1.5]], INSIDE = [[-0.42, 0.25], [0.42, 0.1]];
+    const crowd = R.state.activeNpcCrowd("korea"), N = SPOTS.length + INSIDE.length, cast = Array.from({ length: N }, (_, j) => crowd[(3 + j * 7) % crowd.length]);
+    const looks = cast.map((e) => R.wardrobe.lookFor(e.npc)), batch = new R.rig.RigBatch(looks, "high"), geo = R.kit.rigGeometries("high", false);
+    for (const kind of R.kit.KINDS) { if (!(batch.capacity[kind] > 0)) continue; const m = new T.InstancedMesh(geo[kind], R.kit.rigKindMaterial(kind), batch.capacity[kind]);
+      m.name = "film-crowd"; m.frustumCulled = false; m.castShadow = !R.kit.NO_CAST.has(kind); m.receiveShadow = true; m.userData.noBake = true; m.renderOrder = 22; m.count = 0; batch.meshes[kind] = m; S.add(m); }
+    const HZ = 480, PRE = HZ, SP = 1.2, base = new T.Matrix4(), at = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+    let gaits = null, steps = 0, poses = [];
+    const before = S.onBeforeRender;
+    S.onBeforeRender = function (...a) { before.apply(this, a); const now = st.t || 0, want = Math.round(now * HZ) + PRE;
+      if (!st.rebased) { st.rebased = true; // every run starts the site's own clocks and its strolling villagers from the same state, whatever the load took
+        const rs = S.__r3f && S.__r3f.root && S.__r3f.root.getState && S.__r3f.root.getState(); if (rs && rs.clock) rs.clock.elapsedTime = 100 + now; st.clockSet = !!(rs && rs.clock);
+        R.life.lifeSignals.clock = 100 + now; R.env.envUniforms.uEnvTime.value = 100 + now;
+        const fresh = R.npcs.createNpcActors(), all = R.state.npcActors; all.forEach((ac, i) => { const { leader, ...rest } = fresh[i]; Object.assign(ac, rest); });
+        for (let i = 0; i < 1200; i++) for (const e of crowd) R.npcs.stepNpc(e.actor, e.npc, 1 / 60, [1e5, 1e5], false, false, "korea"); }
+      if (!gaits || want < steps) { gaits = cast.map((_, j) => R.gait.createGait(11 + j * 37)); steps = 0; } // the walk is a function of the time: always stepped from the same start in the same steps
+      for (; steps < want || !poses.length; steps++) cast.forEach((e, j) => { const sc = 0.67 * e.actor.scale, walks = j < SPOTS.length;
+        poses[j] = R.gait.stepGait(gaits[j], 1 / HZ, walks ? SP / sc : 0, 0, walks ? Math.PI / 2 : ${B.yaw}, walks ? { forceWalk: true } : {}); });
+      cast.forEach((e, j) => { const sc = 0.67 * e.actor.scale;
+        if (j < SPOTS.length) { const [dx, dz] = SPOTS[j], x = E.x - dz + SP * (now - ${(TOTAL / 60).toFixed(3)}), drop = Math.max(0, x - (E.x - 1.48)) * (0.2 / 0.36);
+          at.set(x, 0.2 - drop, E.z + dx); turn.setFromAxisAngle(up, Math.PI / 2); }
+        else { const [bx, bz] = st.boothAt(...INSIDE[j - SPOTS.length]); at.set(bx, 0.3, bz); turn.setFromAxisAngle(up, ${B.yaw}); }
+        base.compose(at, turn, size.setScalar(sc)); batch.write(j, poses[j], base, looks[j]); });
+      batch.commit(N); }; }
   for (const [o] of lights) { o.userData.hex = o.material.color.getHex(); }
 }
 k.state.t = t;
@@ -178,7 +176,9 @@ ${BOOTH_TICK}
   for (const [o, s] of k.state.lights) { const on = n >= s; if (o.geometry.type === "CircleGeometry") o.visible = on; else o.material.color.setHex(o.userData.hex).multiplyScalar(on ? 1 : 0.22); } }
 `;
 const lap = lapse(LAPSE), set = new Function("t", "f", "fps", "k", SET);
-const shot = koreaFlight({ id: "x2", frames: TOTAL, table, hour: 21.5, prep: lapsePrep, tick: new Function("t", "f", "fps", "k", `(${lap.toString()})(t, f, fps, k); (${set.toString()})(t, f, fps, k);`) });
+const crowdPrep = async (page) => { await lapsePrep(page); // the site's own villager rig modules, loaded before the clock is frozen
+  await page.evaluate(`(async () => { const [rig, kit, gait, wardrobe, state, npcs, life, env] = await Promise.all(["/src/game/world/character/CharacterRig.tsx", "/src/game/world/character/rig.ts", "/src/game/world/character/locomotion.ts", "/src/game/world/character/wardrobe.ts", "/src/game/core/npcState.ts", "/src/game/core/npcs.ts", "/src/game/core/life.ts", "/src/game/world/env/uniforms.ts"].map((u) => import(u))); window.__rig = { rig, kit, gait, wardrobe, state, npcs, life, env }; })()`); };
+const shot = koreaFlight({ id: "x2", frames: TOTAL, table, hour: 21.5, prep: crowdPrep, tick: new Function("t", "f", "fps", "k", `(${lap.toString()})(t, f, fps, k); (${set.toString()})(t, f, fps, k);`) });
 shot.preroll = Number(process.env.KN_PRE ?? 1000); // a resumed render replays the whole shot
 shot.fullPre = (f) => f >= B.flash[0] - 1 && f <= B.flash[3] + 1; // the strip's four pictures are made on these frames
 export default shot;
