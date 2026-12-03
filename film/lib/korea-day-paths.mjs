@@ -1,11 +1,11 @@
 // Camera tables (60 fps) for the korea-day sequence (pop-up cut, film/POPUP.md), 279 delivered frames at 30 fps =
-// j1 56 + j2 126 + j3 97. j1 -> j2 is transition #9 (the jet's wing sweeps across the lens, Korea is behind it); j2 -> j3 and
-// the OUT are straight cuts. Every table is one straight line at constant speed with a level horizon and a lens that never
-// turns (fixed yaw and pitch for the whole shot), and passes harness/steady.mjs check().
+// j1 56 + j2 223. j1 -> j2 is transition #9 (the jet's wing sweeps across the lens, Korea is behind it); the OUT is a
+// straight cut on the crest (korea-night opens on j2's last pose). j1 is one straight line with a lens that never turns; j2
+// is one line, one left arc, one line, with one ease in speed and one pitch-down at the end. Level horizon throughout; both
+// pass harness/steady.mjs check().
 // Render (dev server on :5199; SwiftShader because llvmpipe stalls on Korea), then assemble with film/lib/korea-day-ring.py:
 //   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j1.mjs --w 960 --h 540 --fps 30 --to 56 --out film/out/p_j1
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 30 --to 126 --out film/out/p_j2
-//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j3.mjs --w 960 --h 540 --fps 30 --to 97 --out film/out/p_j3
+//   FILM_GL=swiftshader node film/harness/render.mjs film/shots/j2.mjs --w 960 --h 540 --fps 30 --to 223 --out film/out/p_j2
 globalThis.window ??= globalThis;
 await import("./korea-day.js");
 import { check } from "../harness/steady.mjs";
@@ -81,17 +81,28 @@ export const j1 = { frames: 112, table: null, p: null };
 // from Sungnyemun in beat steps (the gate behind the letters on beat 1, the ground under the letters on beat 2), then
 // floods the whole district on the next bar line as the camera goes through the arch (tunnel 1.8 wide, crown 1.85).
 // The camera flies through the O-U gap at 3 m and sinks to 1.1 m for the arch without tilting.
-const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]], slow: [180, 14],
+const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]], slow: [150, 100, 14], arc: [72.27, 40, 36.6], crest: { len: 22, c: 0.88, slope: 0.382, fov: 68 },
   jet: { off: [0.7, -0.6, 0], v: 12, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
-export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: -35 }, centre: B.gate };
+export const j2 = { frames: 446, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: -35 }, centre: B.gate };
 {
-  const N = 252, y = (x) => B.y[0] + (B.y[1] - B.y[0]) * kd.smooth((x - B.sink[0]) / (B.sink[1] - B.sink[0]));
-  // One ease at the end: from table frame B.slow[0] the run slows evenly to B.slow[1] m/s by the last frame (j3's speed), into the market cloth.
-  const [f0, v1] = B.slow, span = N - 2 - f0, xOf = (f) => { const g = Math.min(Math.max(f - f0, 0), span); return B.x0 + (B.v * Math.min(f, f0) + B.v * g - ((B.v - v1) * g * g) / (2 * span) + v1 * Math.max(0, f - (N - 2))) / 60; };
+  const N = 446, y = (x) => B.y[0] + (B.y[1] - B.y[0]) * kd.smooth((x - B.sink[0]) / (B.sink[1] - B.sink[0]));
+  // One ease: from table frame B.slow[0] the run slows evenly over B.slow[1] frames to B.slow[2] m/s and holds it.
+  const [f0, span, v1] = B.slow, dOf = (f) => { const g = Math.min(Math.max(f - f0, 0), span); return (B.v * Math.min(f, f0) + B.v * g - ((B.v - v1) * g * g) / (2 * span) + v1 * Math.max(0, f - f0 - span)) / 60; };
+  // Plan: east along z = 12 through the letters, the arch and the first of the promenade, then ONE left arc (B.arc: run, radius,
+  // degrees) onto a straight north-east line across the plaza between the DDP hall and the convenience store, into the market
+  // street on the diagonal and over the gap between the second and third stalls.
+  const plan = lineArc(B.x0, B.z, Math.PI / 2, B.arc[0], B.arc[1], B.arc[2] * DEG);
+  // The crest (exit to korea-night): over the last B.crest.len m of the run the path rises out of the market and over the stall
+  // roofs, tops out at u = c and is already dropping at korea-night's slope on the last delivered frame (table frame N - 2);
+  // the lens pitches down once, level to that slope, and the lens opens from 62 to B.crest.fov. Past the last frame it carries on straight.
+  const K = B.crest, D1 = dOf(N - 2), kk = (K.slope * K.len) / (1 - K.c), rise = (u) => (u <= 1 ? kk * ((K.c * u * u) / 2 - (u * u * u) / 3) : kk * (K.c / 2 - 1 / 3) - K.slope * K.len * (u - 1));
+  j2.end = null;
   j2.table = []; j2.radii = []; j2.jet = []; j2.spring = [];
   for (let f = 0; f <= N + 10; f++) {
-    const x = xOf(f), pos = [x, y(x), B.z];
-    j2.table.push({ pos, target: [x + 8, pos[1], B.z], fov: 62, roll: 0, near: 0.05 });
+    const d = dOf(f), a = plan(d), uc = Math.max(0, (d - (D1 - K.len)) / K.len), w = kd.smooth(Math.min(1, uc)), pitch = -Math.atan(K.slope) * w;
+    const x = a.x, pos = [a.x, y(B.x0 + d) + rise(uc), a.z];
+    j2.table.push({ pos, target: [pos[0] + Math.sin(a.h) * Math.cos(pitch) * 8, pos[1] + Math.sin(pitch) * 8, pos[2] + Math.cos(a.h) * Math.cos(pitch) * 8], fov: 62 + (K.fov - 62) * w, roll: 0, near: 0.05 });
+    if (f === N - 2) { const b = plan(d + 0.01), vh = (dOf(f + 1) - dOf(f - 1)) * 30; j2.end = { heading: a.h, vel: [Math.sin(b.h) * vh, -K.slope * vh, Math.cos(b.h) * vh] }; }
     // Ink is a STEP: the radius jumps in one frame on a beat (steps) and then on every eighth (flood); never eased.
     let r = 0; for (const [at, to] of B.steps) if (f >= at) r = to;
     if (f >= B.flood[0]) r = B.flood[1][Math.min(B.flood[1].length - 1, Math.floor((f - B.flood[0]) / (27.905 / 2)))];
@@ -108,26 +119,9 @@ export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x
     j2.jet.push({ pos: [0, 1, 2].map((i) => pos[i] + B.jet.off[i] - wg[i] + n[i] * B.jet.v * t), rot: [J.pitch, J.heading, J.roll] });
   }
   j2.lint = check(j2.table, 60, undefined, "j2");
+  // Film-only placement of the site's villagers along the north-east line (both sides, facing it): path distances.
+  j2.crowd = Array.from({ length: 14 }, (_, i) => { const a = plan(B.arc[0] + B.arc[1] * B.arc[2] * DEG + 2 + i * 2.3), s = i % 2 ? 1 : -1, off = 1.3 + (i % 3) * 0.2;
+    return [a.x + Math.cos(a.h) * off * s, a.z - Math.sin(a.h) * off * s, a.h + (s > 0 ? -1 : 1) * Math.PI / 2]; });
 }
-// j3 (Korea, day): ONE straight line east at 2 m, lens level: down the lane between the hanok roofs (Bukchon), out past the
-// school trip and the shop fronts, and on along the market street with the stalls on the left. Still moving on the last
-// frame (straight cut out; korea-night picks up the time-lapse).
-const C = { v: 14, from: [-10.45, -12.51], to: [30, -12.9], y: 1.1, ...P.C };
-export const j3 = { frames: 194, table: null };
-{
-  const L = Math.hypot(C.to[0] - C.from[0], C.to[1] - C.from[1]), ux = (C.to[0] - C.from[0]) / L, uz = (C.to[1] - C.from[1]) / L;
-  j3.table = table((d) => ({ x: C.from[0] + ux * d, z: C.from[1] + uz * d, h: Math.atan2(ux, uz) }), () => C.y, { frames: 194, v: C.v, fov: 62 });
-  for (const c of j3.table) c.near = 0.05; // as j2: the villager's back is 0.2 m from the lens at the join
-  j3.lint = check(j3.table, 60, undefined, "j3");
-  // The join j2 -> j3: a striped market cloth hangs across the way and runs out over the paving toward the lens (film-only,
-  // lib/korea-day.js cloth(), in the market's two awning colours). j2 ends W.d m short of it at j3's speed; j3 opens one frame's
-  // travel nearer the same cloth, so it fills the frame for 3 delivered frames either side of the cut; then its two halves slide apart ahead of the lens.
-  const W = { d: 2.67, part: [1.48, 0.42], ...P.W }, last = j2.table[250].pos;
-  j2.cloth = { at: [last[0] + W.d, last[2]], dir: [1, 0] };
-  const d3 = W.d - C.v / 30;
-  j3.cloth = { at: [C.from[0] + ux * d3, C.from[1] + uz * d3], dir: [ux, uz] };
-  j3.gap = j3.table.map((_, i) => +(W.part[1] * Math.max(0, W.part[0] - (d3 - (C.v * i) / 60))).toFixed(3));
-  j3.dir = [ux, uz]; j3.from = C.from;
-}
-if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
+if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
 j1.hour = A.hour;
