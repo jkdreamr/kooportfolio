@@ -37,7 +37,7 @@ const YS = Number(process.env.J5_YS ?? 53), yaw = raw.map((_, i) => { let a = 0,
 const pitchAt = (t) => PITCH + (-Math.atan(IN.slope) - PITCH) * Math.exp(-Math.pow(Math.max(0, t) / 0.9, 2));
 const lens = (f) => { const i = Math.min(yaw.length - 1, f + PAD + Math.round(LEAD * 60)); return [yaw[i], pitchAt(f / 60)]; };
 const table = Array.from({ length: N + 1 }, (_, f) => { const p = pos[f + PAD], [y, pt] = lens(f), c = Math.cos(pt);
-  return { pos: p, target: [p[0] + Math.sin(y) * c * 3, p[1] + Math.sin(pt) * 3, p[2] - Math.cos(y) * c * 3], fov: 70, roll: 0, near: f > 230 ? 0.03 : 0.1 }; });
+  return { pos: p, target: [p[0] + Math.sin(y) * c * 3, p[1] + Math.sin(pt) * 3, p[2] - Math.cos(y) * c * 3], fov: 68, roll: 0, near: f > 230 ? 0.03 : 0.1 }; });
 table.lint = check(table, 60, undefined, "j5");
 table.v1 = V1;
 // The far doors as the lens meets them on the frame after the last (j6's first): distance to the leaves and the
