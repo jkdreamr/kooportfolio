@@ -5,7 +5,7 @@ import os, shutil, subprocess, statistics, json
 import numpy as np
 from PIL import Image, ImageDraw
 R = os.path.dirname(os.path.abspath(__file__)); V = R + "/out/v7"; S = V + "/final"; O = V + "/deliver"
-CH = [(0, 47, "b0"), (48, 128, "e1"), (129, 208, "e2"), (209, 287, "e3"), (288, 503, "c2"), (504, 655, "b1"), (656, 669, "b16e")]  # inclusive ranges
+CH = [(0, 47, "b0"), (48, 128, "e1"), (129, 208, "e2"), (209, 287, "e3"), (288, 655, "../v8/h2"), (656, 669, "b16e")]  # inclusive ranges
 src = lambda f: next(f"{V}/{d}/f{f:06d}.png" for a, b, d in CH if a <= f <= b)
 shutil.rmtree(S, ignore_errors=True); os.makedirs(S); os.makedirs(O, exist_ok=True)
 for f in range(670): assert os.path.exists(src(f)), f; os.symlink(src(f), f"{S}/{f:05d}.png")
@@ -16,7 +16,7 @@ def sheet(fs, out, W=320, H=180, cols=8):
         t = Image.open(src(f)).resize((W, H)); ImageDraw.Draw(t).text((4, 4), str(f), fill="yellow"); im.paste(t, ((i % cols) * W, (i // cols) * H))
     im.save(out, quality=88)
 fs = list(range(0, 670, 5)); sheet(fs[:67], O + "/sheet5_000-330.jpg"); sheet(fs[67:], O + "/sheet5_335-665.jpg")
-for j in (48, 129, 209, 288, 504, 656): sheet(list(range(j - 6, j + 6)), O + f"/join_{j}.jpg", cols=6)
+for j in (48, 129, 209, 288, 656): sheet(list(range(j - 6, j + 6)), O + f"/join_{j}.jpg", cols=6)
 sheet(list(range(658, 670)), O + "/last12.jpg", cols=6)
 shutil.copy(src(0), O + "/first_000.png"); shutil.copy(src(669), O + "/last_669.png")
 prev = None; d = []

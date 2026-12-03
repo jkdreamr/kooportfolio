@@ -38,6 +38,7 @@
         if (dirty) camera.updateProjectionMatrix();
         camera.updateMatrixWorld(true);
       }
+      if (film.pre && camera === window.__qa.camera) film.pre(camera); // last word on world state the app sets from the camera in its own frame loop
       if (film.blind && camera === window.__qa.camera) { camera.position.set(0, 9000, 0); camera.lookAt(tmp.set(0, 19000, 1)); camera.updateMatrixWorld(true); } // frames that are stepped but not kept: look at empty sky
       return orig(scene, camera);
     };
