@@ -54,6 +54,7 @@ const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, 
 // (check() counts heading reversals only; the pitch up after the jet is the one ordered change of pitch direction)
 export const lint = { A: check(rig, 60, { pitchRate: 90 }, "ksig") };
 export const cuts = [];
+export const poses = { first: rig[0], last: rig[444] }; // delivered frames 0 and 222 (table is 60 per second)
 const cam = { table, near: +(process.env.KSIG_NEAR ?? 0.012), far: 3000 };
 const toCup = (x, z) => Math.atan2(CUP[0] - x, CUP[2] - z);
 // The crowd is staged as a party: groups of two to four turned to each other, at different distances on both sides of
