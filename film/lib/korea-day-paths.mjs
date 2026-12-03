@@ -39,7 +39,7 @@ export const P = JSON.parse(process.env.KD_P ?? "{}");
 // on a straight line (the jet's own direction at the end of the shot) but slower, looking back with a lens that never turns,
 // so the whole aircraft reads on frame 0, grows, and its right wing passes over the lens on the last frames: the shadowed
 // underside fills the picture. j2 opens under that wing.
-const A = { m1: 86, vj: 16, rs: 51, wing: [3, 0.42, -0.6], yaw: 0, up: -32, fov: 30, ...P.A };
+const A = { m1: 86, vj: 16, wing: [3, 0.42, -0.6], yaw: 0, up: -24, fov: 30, nose: 22, D: 78, sx: 4.35, sy: 0, tilt: 27.6, level: 84, lift: 300, sky: [[0, 51.7, 73], [58, 72, 86], [101.7, 100.05, 93.05]], ...P.A };
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
@@ -53,11 +53,21 @@ export const j1 = { frames: 112, table: null, p: null };
   const unit = (v) => { const n = Math.hypot(...v); return v.map((c) => c / n); }, at = (f) => { const p = inv((A.m1 - (A.vj * (N - f)) / 60) / LEN); return [p, kd.jetPose(p)]; };
   const [, e] = at(N - 2), [, e0] = at(N - 3), d = unit([e.x - e0.x, e.y - e0.y, e.z - e0.z]), w = jetLocal(e, A.wing), end = [e.x + w[0], e.y + w[1], e.z + w[2]];
   const hd = Math.atan2(d[0], d[2]) + A.yaw * DEG, el = A.up * DEG, look = [Math.sin(hd) * Math.cos(el), Math.sin(el), Math.cos(hd) * Math.cos(el)];
-  j1.p = []; j1.table = [];
+  // Frame 0 reproduces the last frame of Ksig (jet from behind, small, just right of centre, right wing low): the camera
+  // starts A.D m behind the jet along the lens axis, A.sx m to its left, and flies one straight line at constant speed to
+  // the wing. The jet is flown film-side on the ride's own track, lifted A.lift m into clear sky (no island in frame), with
+  // extra bank that rolls out in one direction as the camera closes.
+  const right = [-Math.cos(hd), 0, Math.sin(hd)], upv = [-Math.sin(hd) * Math.sin(el), Math.cos(el), -Math.cos(hd) * Math.sin(el)];
+  const [, s0] = at(0), c0 = [s0.x, s0.y, s0.z].map((v, i) => v - look[i] * A.D - right[i] * A.sx - upv[i] * A.sy);
+  const sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  j1.p = []; j1.table = []; j1.jet = [];
   for (let f = 0; f <= N + 10; f++) {
-    const pos = end.map((v, i) => v - ((d[i] * A.vj + look[i] * A.rs) * (N - 2 - f)) / 60); // (the last delivered frame is table frame N - 2) behind and above the jet, closing on its wing at A.rs m/s
-    j1.p.push(at(f)[0]); j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
+    const pos = c0.map((v, i) => v + ((end[i] - v) * f) / (N - 2)); pos[1] += A.lift; // (the last delivered frame is table frame N - 2)
+    const [p, J] = at(f), roll = J.roll + (A.tilt * DEG - s0.roll) * (1 - sm(f / A.level));
+    j1.p.push(p); j1.jet.push({ pos: [J.x, J.y + A.lift, J.z], rot: [J.pitch + A.nose * DEG * (1 - sm(f / A.level)), J.heading, roll] });
+    j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
   }
+  j1.sky = A.sky;
   j1.lint = check(j1.table, 60, undefined, "j1");
 }
 // j2 (Korea, day, 9 beats): ONE straight line east along the promenade (z = 12), lens level and never turning. It opens
@@ -102,10 +112,18 @@ export const j3 = { frames: 194, table: null };
 {
   const L = Math.hypot(C.to[0] - C.from[0], C.to[1] - C.from[1]), ux = (C.to[0] - C.from[0]) / L, uz = (C.to[1] - C.from[1]) / L;
   j3.table = table((d) => ({ x: C.from[0] + ux * d, z: C.from[1] + uz * d, h: Math.atan2(ux, uz) }), () => C.y, { frames: 194, v: C.v, fov: 62 });
+  for (const c of j3.table) c.near = 0.05; // as j2: the villager's back is 0.2 m from the lens at the join
   j3.lint = check(j3.table, 60, undefined, "j3");
-  // The join j2 -> j3: one villager stands on the line 0.27 m beyond j2's last frame, back to the lens, and the same
-  // villager stands 0.27 m beyond j3's first frame (same heading, speed and lens height either side).
-  const e = j2.table[250].pos; j2.walker = [e[0] + 0.27, e[2]];
-  j3.walker = [C.from[0] + ux * 0.27, C.from[1] + uz * 0.27]; j3.dir = [ux, uz]; j3.from = C.from;
+  // The join j2 -> j3: one villager (back to the lens) is carried just ahead of the lens across the cut. j2: the lens
+  // catches her up and her back covers the frame for the last 3 delivered frames (she then keeps the lens's speed); j3 opens
+  // on the same back at the same distance for 3 delivered frames, then she steps off to the left and the lens passes her.
+  // Gaps are metres ahead of the lens per delivered frame (table frames are 2x).
+  const W = { gap: 0.13, gap3: 0.29, close: 0.012, run: 24, out: [[0.29, 0.05], [0.29, 0.11], [0.29, 0.18], [0.29, 0.26], [0.25, 0.36], [0.15, 0.5], [0, 0.68]], ...P.W }, lerp = (a, b, k) => a + (b - a) * k;
+  const g2 = (i) => { const k = (246 - i) / 2; if (k <= 0) return W.gap; if (k >= W.run) return W.gap + W.run * W.run * W.close + ((k - W.run) * C.v) / 30; return W.gap + k * k * W.close; };
+  j2.walk = j2.table.map((c, i) => [c.pos[0] + g2(i), c.pos[2]]);
+  const o3 = (i) => { const k = (i - 4) / 2; if (k <= 0) return [W.gap3, 0]; const c = [[W.gap3, 0], ...W.out], m = W.out.length; if (k >= m) return [c[m][0] - ((k - m) * C.v) / 30, c[m][1]]; const n = Math.floor(k); return [lerp(c[n][0], c[n + 1][0], k - n), lerp(c[n][1], c[n + 1][1], k - n)]; };
+  j3.walk = j3.table.map((c, i) => { const [g, l] = o3(i); return [c.pos[0] + ux * g + uz * l, c.pos[2] + uz * g - ux * l]; });
+  j3.dir = [ux, uz]; j3.from = C.from; j3.v = C.v; j3.close = W.close;
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
+j1.hour = A.hour;

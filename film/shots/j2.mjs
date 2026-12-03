@@ -13,7 +13,7 @@ export default {
   frames: 252,
   async setup(page) {
     await enter(page);
-    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j2.table, r: j2.radii, jet: j2.jet, sp: j2.spring, walker: j2.walker, title: j2.title, centre: j2.centre });
+    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j2.table, r: j2.radii, jet: j2.jet, sp: j2.spring, walk: j2.walk, title: j2.title, centre: j2.centre });
     await page.waitForFunction(() => window.__qa.journey?.phase === "ride", null, { timeout: 600000 });
     // Run the ride through the veil and hold it on the approach until Korea has mounted and compiled.
     await page.evaluate(() => { let p = 0.3; window.__kdP = 0.6; window.__kdHold = setInterval(() => { if (__qa.journey?.phase === "ride") __qa.journey.seek = p = Math.min(window.__kdP, p + 0.01); }, 100); });
@@ -50,9 +50,11 @@ export default {
     {
       const a = (await import("/src/game/core/npcState.ts")).npcActors.find((a) => a.id === "city-wall-walker");
       for (const [k, v] of [["x", -43.6], ["z", 13.6], ["moving", false]]) Object.defineProperty(a, k, { get: () => v, set() {}, configurable: true });
-      // The join to j3: the tower fan (koreaVisitors tower-fan) stands on the line at the end of the shot, back to the lens (see paths: j2.walker).
+      // The join to j3: the tower fan (koreaVisitors tower-fan) is carried ahead of the lens at the end of the shot, back to the lens (see paths: j2.walk).
       const w = (await import("/src/game/core/npcState.ts")).npcActors.find((a) => a.id === "tower-fan");
-      for (const [k, v] of [["x", __kdT.walker[0]], ["z", __kdT.walker[1]], ["moving", false], ["heading", Math.PI / 2]]) Object.defineProperty(w, k, { get: () => v, set() {}, configurable: true });
+      for (const [k, v] of [["x", 0], ["z", 1]]) Object.defineProperty(w, k, { get: () => window.__kdW[v], set() {}, configurable: true });
+      for (const [k, v] of [["moving", false], ["heading", Math.PI / 2]]) Object.defineProperty(w, k, { get: () => v, set() {}, configurable: true });
+      window.__kdW = __kdT.walk[0];
     }
     // SEOUL across the path, facing the camera (west), the O-U opening centred on the line.
     {
@@ -66,6 +68,7 @@ export default {
   },
   frame: function (t) {
     const i = Math.round(t * 60);
+    window.__kdW = __kdT.walk[i];
     __qa.journey.seek = 0.6;
     __popup.set({ centre: __kdT.centre, radius: __kdT.r[Math.min(i, __kdT.r.length - 1)], soft: 0.5 });
     __letters.pop("seoul", (i - __kdT.title.from) / (27.905 / 4));

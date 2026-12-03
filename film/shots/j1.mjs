@@ -9,7 +9,7 @@ export default {
   frames: 112,
   async setup(page) {
     await enter(page);
-    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p });
+    await page.evaluate((T) => { window.__kdT = T; __qa.useTimeOfDay.getState().setMode("sunset"); __qa.runtime.x = 26.6; __qa.runtime.z = -9.8; __film.journey("korea", "plane"); }, { t: j1.table, p: j1.p, hour: j1.hour, jet: j1.jet, sky: j1.sky });
     await page.waitForFunction(() => window.__qa.journey?.phase === "ride", null, { timeout: 600000 });
     // Hold the ride at the start of the shot while assets settle in real time.
     await page.evaluate(() => { window.__kdHold = setInterval(() => { if (__qa.journey?.phase === "ride") __qa.journey.seek = __kdT.p[0]; }, 100); });
@@ -17,16 +17,38 @@ export default {
   pageSetup: async function () {
     clearInterval(window.__kdHold);
     await __kd.ready();
-    __kd.clock(15);
-    __kd.hide("player-location-arrow");
+    __kd.clock(__kdT.hour ?? 15);
+    __kd.hide("player-location-arrow", "env-clouds", "village-weather");
     await __kd.veil(0);
     __film.cam = __kdT.t[0];
+    __qa.journey.seek = __kdT.p[0]; __film.run(2, 1000 / 60);
+    // Film-only: the ride's jet is flown by the shot (same track, lifted into clear sky, with its own bank); the ride keeps
+    // writing position/rotation, the matrix is ours.
+    {
+      const root = __qa.scene.getObjectByName("in-world-journey"), rp = __kd.jetPose(__kdT.p[0]); let jet = null, best = 1e9;
+      for (const c of root.children) { const d = Math.hypot(c.position.x - rp.x, c.position.y - rp.y, c.position.z - rp.z); if (c.isGroup && d < best) { best = d; jet = c; } }
+      if (best > 5) throw new Error("j1: jet not found, nearest group " + best.toFixed(1));
+      jet.traverse((o) => { o.frustumCulled = false; });
+      jet.matrixAutoUpdate = false; jet.updateMatrix = () => {};
+      const q = jet.quaternion.clone(), e = jet.rotation.clone(), p = jet.position.clone(), s = p.clone().set(1, 1, 1);
+      window.__kdJet = (j) => { e.set(j.rot[0], j.rot[1], j.rot[2], "YXZ"); q.setFromEuler(e); p.set(j.pos[0], j.pos[1], j.pos[2]); jet.matrix.compose(p, q, s); jet.matrixWorldNeedsUpdate = true; };
+      __kdJet(__kdT.jet[0]);
+    }
+    // Film-only: the sky is the last frame of Ksig (its measured top and bottom rows), with no sun, moon or stars.
+    {
+      let sky = null; __qa.scene.traverse((o) => { if (o.material?.uniforms?.topColor && o.material.uniforms.horizonColor) sky = o; });
+      if (!sky) throw new Error("j1: sky not found");
+      const u = sky.material.uniforms, col = (c) => u.topColor.value.clone().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, "srgb");
+      u.topColor.value = col(__kdT.sky[0]); u.midColor.value = col(__kdT.sky[1]); u.horizonColor.value = col(__kdT.sky[2]);
+      for (const k of ["sunShown", "night"]) Object.defineProperty(u[k], "value", { get: () => 0, set() {}, configurable: true });
+    }
     for (let i = 0; i < 6; i++) { __qa.journey.seek = __kdT.p[0]; __film.run(1, 1000 / 60); }
   },
   frame: function (t, f, fps) {
     const i = Math.round(t * 60);
     __qa.journey.seek = __kdT.p[i] - 1 / fps / 18; // the ride advances one frame (dt / 18 s) after the seek
-    __kd.hide("player-location-arrow");
+    __kd.hide("player-location-arrow", "env-clouds", "village-weather");
+    __kdJet(__kdT.jet[i]);
     __film.cam = __kdT.t[i];
   },
 };
