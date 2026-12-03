@@ -56,6 +56,15 @@ export default {
     const n = Math.floor(t / film + 1e-6);
     if (n !== window.__r3beat) { window.__r3beat = n; q.act("tap"); }
     __padGlow(t / film);
+    { // hard steps, from the whole frame: the pad under the ball is fully lit for the first two sixteenths of its beat, the
+      // pad opposite flashes on the third and the next one on the fourth; nothing fades. The speaker cones pump on the beat.
+      const bf = (f / fps - 124 / 60 + (5 * 335) / 12 / 60) / film, six = Math.floor(((bf % 1) + 1) % 1 * 4 + 1e-6), lit = ((Math.floor(bf + 1e-6) % 4) + 4) % 4;
+      window.__pads.forEach((p, i) => { const k = (i === lit && six < 2) || (i === (lit + 2) % 4 && six === 2) || (i === (lit + 1) % 4 && six === 3) ? 1 : 0;
+        p.disc.material.opacity = k; p.pool.visible = k > 0; p.pool.material.opacity = 0.75 * k;
+        for (const m of p.cap) m.material.emissiveIntensity = 1.3 * k; for (const m of p.ring) m.material.emissiveIntensity = 2 * k; });
+      if (!window.__cones) { window.__cones = []; __qa.scene.traverse((o) => { if (o.isMesh && o.geometry.type === "CylinderGeometry" && o.material && o.material.color && ["7d8b9a", "273241"].includes(o.material.color.getHexString())) window.__cones.push({ o, s: o.scale.clone() }); }); }
+      const pump = six === 0 ? 1.22 : six === 1 ? 1.1 : 1; for (const c of window.__cones) c.o.scale.set(c.s.x * pump, c.s.y, c.s.z * pump);
+    }
     const T_ = window.__table, X_ = Math.max(0, Math.min(T_.length - 1.001, t0 * 60)), i_ = Math.floor(X_), u_ = X_ - i_, a_ = T_[i_], b_ = T_[i_ + 1], L_ = (p, q) => p.map((v, n) => v + (q[n] - v) * u_);
     const c = { pos: L_(a_.pos, b_.pos), target: L_(a_.target, b_.target), quat: a_.quat && L_(a_.quat, b_.quat), fov: a_.fov + (b_.fov - a_.fov) * u_, hour: a_.hour }; // sub-frame time: the motion blur samples between table entries
     __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };

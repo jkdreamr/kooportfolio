@@ -9,7 +9,7 @@ const n = [0, Math.sin(TILT), Math.cos(TILT)], fov = (2 * Math.atan(WIDE * Math.
 export const TABLE = linted("t1", Array.from({ length: N + 11 }, (_, f) => {
   // FORWARD: in from the room to the sheet, fast then ever slower, never stopping; from about f100 the typed line is
   // large enough to read (cap height over 20 px at 960x540) and stays so to the end
-  const d = 0.58 + 3.0 * Math.exp(-f / 36) + 0.08 * (1 - f / N);
+  const d = 0.58 + 3.0 * Math.exp(-f / 36) + 0.24 * (1 - f / N);
   return { pos: S.map((v, i) => v + n[i] * d), target: S, fov, roll: 0 };
 }));
 export default {
@@ -39,9 +39,11 @@ export default {
     const { cv, tex } = window.__sheet, g = cv.getContext("2d");
     const lines = ["A working paper", "Understanding the importance", "of the idol training process", "in the popularity of global K-Pop."];
     // the title is struck one letter every 2 frames from frame 4, then the lines at 1.6 letters a frame
-    const ft = f - 80, typed = ft < 36 ? Math.floor((ft - 4) / 2) : 16 + Math.floor((ft - 36) * 1.6); // the last key lands as the lens arrives
+    const ft = f - 80, typed = ft < 36 ? Math.floor((ft - 4) / 2) : 16 + Math.floor((ft - 36) * 0.85); // the last key lands as the lens arrives
     g.fillStyle = "#f4f1ea"; g.fillRect(0, 0, 2048, 1024); g.textBaseline = "middle"; g.textAlign = "left";
-    let n = typed;
+    let n = Math.min(typed, lines.reduce((s, l) => s + l.length, 0)); const total = lines.reduce((s, l) => s + l.length, 0) + 1, ff = Math.floor(f / 2);
+    // film-only: the paper jolts a hair with each key (stepped per keystroke), and settles once the line is done
+    { const sh = __qa.scene.getObjectByName("film-typed-sheet"); if (sh) sh.position.y = 2.536 + (typed > 0 && typed < total && typed % 2 ? 0.0025 : 0); }
     lines.forEach((ln, i) => {
       if (n <= 0) return;
       const px = i ? 64 : 104; g.font = (i ? "500 " : "700 ") + px + "px 'Courier New', 'Liberation Mono', monospace";
@@ -51,6 +53,8 @@ export default {
         const last = shown.slice(-1), xl = x0 + g.measureText(shown.slice(0, -1)).width;
         g.fillStyle = "#000000"; g.fillText(last, xl + 1.5, y + 3); g.fillText(last, xl - 1.5, y + 3);
       }
+      if (n >= 0 && n <= ln.length && (typed < total || i === lines.length - 1) && (typed < total || ff % 14 < 7)) { // the caret: at the type head, blinking (whole frames) once the page is done
+        g.fillStyle = "#231c14"; g.fillRect(x0 + g.measureText(shown).width + 6, y - px * 0.42, px * 0.5, px * 0.84); }
       n -= ln.length;
     });
     tex.needsUpdate = true;

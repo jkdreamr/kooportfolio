@@ -71,14 +71,42 @@ def on_screen(cam, sc, x, y):
     x0, y0 = project(cam, [sc["c"][0] - sc["w"] / 2, sc["c"][1] + sc["h"] / 2, sc["c"][2]]); x1, y1 = project(cam, [sc["c"][0] + sc["w"] / 2, sc["c"][1] - sc["h"] / 2, sc["c"][2]])
     cw = 540 * sc["w"] / sc["h"]; return x0 + (x + (cw - 960) / 2) / cw * (x1 - x0), y0 + y / 540 * (y1 - y0)
 K1 = os.environ.get("K1DIR", f"/home/ubuntu/wt-home/film/out/kh_960x540_30{MB}")  # kh.mjs renders in a film/s-home checkout (shots/local/README.md)
-MOON = Image.new("RGB", (round(540 * CS["w"] / CS["h"]), 540), (244, 241, 234))  # Korea night ends on the moon filling the frame: its material colour
+def moon(k):
+    """the monitor's first picture: Korea night's moon (#F4F1EA; flat cap facing the lens, blue-grey maria, craters and a darker
+    limb outside it, as in film/s-korea-night _rings.mjs) on its night sky. The shading is faint on frame 0 and full by frame 8."""
+    Wm, Hm = 2 * round(540 * CS["w"] / CS["h"]), 1080; R = 0.49 * Hm; yy, xx = np.mgrid[0:Hm, 0:Wm]; r = np.hypot(xx - Wm / 2, yy - Hm / 2) / R
+    rng = np.random.default_rng(7); shade = np.zeros((Hm, Wm))
+    for n in range(70):
+        big = n < 12; cr = (0.10 + 0.13 * rng.random()) if big else (0.015 + 0.04 * rng.random()); a = rng.random() * 2 * math.pi; d = 0.42 + 0.5 * rng.random()
+        q = np.hypot(xx - Wm / 2 - R * d * math.cos(a), yy - Hm / 2 - R * d * math.sin(a)) / (R * cr)
+        shade = np.maximum(shade, (0.55 if big else 0.7) * np.clip((1 - q) / 0.35, 0, 1))
+    shade = np.maximum(shade * np.clip((r - 0.3) / 0.25, 0, 1), 0.8 * np.clip((r - 0.55) / 0.45, 0, 1) ** 2)  # the cap stays flat; the limb darkens
+    shade *= 0.3 + 0.7 * ss(k / 8)
+    cream, mare, sky = np.array([244, 241, 234.0]), np.array([120, 128, 150.0]), np.array([9, 13, 30.0])
+    disc = cream + (mare - cream) * shade[..., None]; edge = np.clip((1 - r) * R / 2, 0, 1)[..., None]
+    st = rng.random((Hm, Wm)); stars = (st > 0.9992)[..., None] * 150.0
+    return Image.fromarray(np.clip(disc * edge + (sky + ndimage.maximum_filter(stars, (3, 3, 1))) * (1 - edge), 0, 255).astype(np.uint8))
+def cam_at(tab, x):
+    a, b, u = tab[int(x)], tab[int(x) + 1], x - int(x); return {**a, "pos": [p + (q - p) * u for p, q in zip(a["pos"], b["pos"])], "target": [p + (q - p) * u for p, q in zip(a["target"], b["target"])]}
 for k in range(70):
     # the moon is the picture on the monitor; on beat 1 (f14) that picture becomes the Writing room, already moving in
-    put(inset(img("c2", k), MOON if k < 14 else screen("t1", k - 14), T["c2"][2 * k], CS["c"], CS["w"], CS["h"]))
+    pic = moon(k) if k < 14 else screen("t1", k - 14)
+    # the picture is laid on at the same 8 sub-frame camera positions the render's motion blur used (shutter 0.5)
+    put(sum(arr(inset(img("c2", k), pic, cam_at(T["c2"], 2 * k + j / 8), CS["c"], CS["w"], CS["h"])) for j in range(8)) / 8)
 cuts.append(i)  # beat 5: the lens has pushed back in until the monitor's picture is the frame; on to the typewriter, the line typed as the lens arrives
-for k in range(56, 126): put(img("t1", k))
+SWEEP = [0.06, 0.26, 0.6, 0.94]  # the carriage return: the page is thrown to the right over the last 4 frames and the Beat Lab is behind it
+b3f = lambda k: inset(img("b3", k), img("g1", max(0, round((k - 48) * 41 / 55))), T["b3"][2 * k], BS["c"], BS["w"], BS["h"])
+for k in range(56, 126):
+    j = k - 122
+    if j < 0: put(img("t1", k)); continue
+    acc = np.zeros((H, W, 3)); page = arr(img("t1", k)); back = arr(b3f(44 + j)); prev = SWEEP[j - 1] if j else 0.0
+    for s in range(48):  # half the frame's travel (shutter 0.5), sampled finely so the page edge smears instead of stepping
+        e = SWEEP[j] + (SWEEP[j] - prev) * 0.5 * s / 48; x = min(W, round(e * W)); fr = back.copy()
+        fr[:, max(0, x - 14):x] *= np.linspace(1, 0.45, 14)[-(x - max(0, x - 14)):, None] if x else 1  # the page's shadow on what is behind it
+        fr[:, x:] = page[:, :W - x]; acc += fr
+    put(acc / 48)
 cuts.append(i)  # beat 10: a ball lands on a Beat Lab pad; level push over the pads into the display board, where the Go drop is playing
-for k in range(48, 104): put(inset(img("b3", k), img("g1", round((k - 48) * 41 / 55)), T["b3"][2 * k], BS["c"], BS["w"], BS["h"]))
+for k in range(48, 104): put(b3f(k))
 cuts.append(i)  # beat 14: the board's picture is the frame: plumb drop on the Go board; the hand sets the stone on beat 18 and it covers the lens
 for k in range(42, 112): put(img("g1", k))
 cuts.append(i)  # that black is the inside of the Home door's keyhole: forward, out through it, one rise to paper_close's first frame
