@@ -1,12 +1,13 @@
 // Transition #10 (film/POPUP.md), the day-to-night time-lapse, as a per-frame tick. Film-only, at capture time.
-// The site's own daylight clock moves from h0 to h1 over `bar` frames in sixteenth-note steps (never a fade). Every
+// The site's own daylight clock moves from h0 to h1 over `bar` frames in sixteenth-note steps (never a fade), or
+// continuously with `smooth` (the sky then moves every sub-frame; the lights still switch on in one frame each). Every
 // sign, window and light strip of the district (each connected piece of the site's sign geometry, by its aLight
 // vertex attribute) inside `box` [x0, x1, z0, z1] is held unlit, then switched on in one frame: `groups` groups in
 // the order of `order` (a direction in x, z), one group per sixteenth from frame `on0`. A switched-on piece is
 // over-bright and tinted, and every few pieces throw a pool of colour on the paving in front (`pool`).
 export const BEAT = 27.905;
 export const lapse = (L) => new Function("t", "f", "fps", "k", `const L = ${JSON.stringify(L)}, F = Math.max(0, (f * 60) / fps), st = k.state, S = __qa.scene, T = window.__T;
-    const u = Math.min(1, Math.floor(F / L.step + 1e-6) * L.step / L.bar), h = L.h0 + (L.h1 - L.h0) * u; k.hour = h; __film.hour(h);
+    const u = Math.min(1, (L.smooth ? F : Math.floor(F / L.step + 1e-6) * L.step) / L.bar), h = L.h0 + (L.h1 - L.h0) * u; k.hour = h; __film.hour(h);
     if (!st.signs) { st.signs = []; const V = new S.position.constructor();
       S.traverse((o) => { const g = o.geometry, a = g && g.attributes.aLight; if (!o.isMesh || !a) return; o.updateWorldMatrix(true, false);
         const P = g.attributes.position, n = P.count, par = Array.from({ length: n }, (_, i) => i), find = (i) => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };

@@ -44,7 +44,7 @@ const table = Array.from({ length: N + 1 }, (_, f) => { if (f >= HAND) { const c
   const p = line(f), an = PAN * ss((p[0] - PAN_X[0]) / (PAN_X[1] - PAN_X[0])) * (1 - ss((p[0] - PAN_X[2]) / (PAN_X[3] - PAN_X[2]))), look = [POSE.look[0] * Math.cos(an), POSE.look[1], POSE.look[0] * Math.sin(an)]; return { pos: p, target: p.map((v, c) => v + look[c] * 8), fov: POSE.fov, roll: 0, near: 0.1 }; });
 table.lint = check(table, 60, undefined, "x2");
 
-const LAPSE = { h0: 16, h1: 21.5, bar: 14 * (BEAT / 4), on0: 2 * (BEAT / 4), step: BEAT / 4, groups: 12, box: [20, 80, -14, 38], order: [1, 0],
+const LAPSE = { smooth: true, h0: 16, h1: 21.5, bar: 14 * (BEAT / 4), on0: 2 * (BEAT / 4), step: BEAT / 4, groups: 12, box: [20, 80, -14, 38], order: [1, 0],
   off: [0.35, 0.08, 0], on: [1.5, 1.7, 1.5], tint: 0.6,
   pool: { r: 3, y: GROUND + 0.04, front: [0, 1.6], gain: 0.55, max: 50, hues: ["#ff2d95", "#19e3ff", "#ffb020", "#9d4dff", "#35ff7a", "#ff4a2e"] } };
 
@@ -117,7 +117,7 @@ const SET = `if (!k.state.ent) { k.state.ent = true; const T = window.__T, S = _
   add(-1.9, 1.25, 2.6, [0.1, 2.5, 0.1], "#59606a"); add(-1.9, 2.5, 2.6, [0.95, 0.42, 0.1], "#23314f"); lights.push([face(-1.9, 2.5, 2.66, 0.9, 0.34, sign("\\uC9C0\\uD558\\uCCA0", 0.9, 0.34)), 6]); // Line 5 totem
   { const m = new T.MeshBasicMaterial({ color: "#c9b184", toneMapped: false, fog: false }); const o = add(0, 2.165, 0.3, [0.5, 0.03, 2.4], null, m); lights.push([o, 5]); } // canopy light
   // street lamps either side of the approach, switched on one pair per sixteenth, nearest first
-  [[-3.6, 10.4], [3.6, 10.4], [3.6, 6.2], [-3.6, 2.2], [3.6, 2.2]].forEach(([dx, dz], i) => { add(dx, 1.7, dz, [0.09, 3.4, 0.09], "#3c4047"); add(dx * 0.93, 3.4, dz, [0.6, 0.06, 0.09], "#3c4047");
+  [[-3.6, 10.4], [5.6, 10.4], [5.6, 6.2], [-3.6, 2.2], [3.6, 2.2]].forEach(([dx, dz], i) => { add(dx, 1.7, dz, [0.09, 3.4, 0.09], "#3c4047"); add(dx * 0.93, 3.4, dz, [0.6, 0.06, 0.09], "#3c4047");
     const head = add(dx * 0.86, 3.33, dz, [0.34, 0.08, 0.2], null, new T.MeshBasicMaterial({ color: "#ffe2a8", toneMapped: false, fog: false }));
     const cv = document.createElement("canvas"); cv.width = cv.height = 128; const cx = cv.getContext("2d"), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.55, "rgba(255,255,255,0.4)"); gr.addColorStop(1, "rgba(255,255,255,0)"); cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
     const pool = new T.Mesh(new T.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(cv), color: "#ffc978", transparent: true, opacity: 0.5, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }));

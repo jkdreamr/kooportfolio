@@ -13,7 +13,7 @@ cd "$(dirname "$0")/../out" || exit 1
 rm -rf v4/seq; mkdir -p v4/seq
 n=0
 add() { for i in $(seq ${3:-0} $((${3:-0}+$2-1))); do cp "$1/$(printf f%06d.png "$i")" "v4/seq/$(printf s%04d.png "$n")" || exit 1; n=$((n+1)); done; }
-add v15/x2 $JOIN
+add v16/x2 $JOIN
 add v15/j5b $((149-JOIN)) $((JOIN-117))   # stair frames, with the station's own rail sleeved
 add v15/j5 188 32
 add v15/j6 166
