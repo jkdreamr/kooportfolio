@@ -111,7 +111,8 @@ export function dress(stop, far = null, more = {}) { return new Function("t", "f
     const P = stop === null ? 7 : t < stop ? Math.max(0.4, 5 * (1 - Math.sqrt(Math.min(1, (6 * Math.pow(stop - t, 1.5)) / 46)))) : Math.min(8, 5 + (t - stop) * 1.6);
     if (f === -1) __qa.subway.goto(-6, 13);
     if (more.lane != null && (f === -1 || f % 20 === 0)) __qa.subway.tap(more.lane); // the fare lane the lens goes through stands open
-    __qa.subway.phase(P);
+    // never backwards (a sub-frame step can overshoot the timetable): the site reads a backward phase as the next train
+    __qa.subway.phase(f < 0 ? P : Math.max(P, __qa.subway.state().phase || 0));
     if (k.state.dressed) return; k.state.dressed = true;
     const S = __qa.scene, st = S.getObjectByName("subway-station"), tr = S.getObjectByName("subway-train-baked");
     let Mesh, Box, wall;
