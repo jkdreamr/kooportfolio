@@ -5,6 +5,6 @@
 # Every frame is the render as it came out, in order, with no grade.
 cd "$(dirname "$0")/../../out" || exit 1
 mkdir -p v3
-for n in $(seq 0 222); do [ -s "$(printf "ksig_960x540_30/f%06d.png" $n)" ] || { echo "missing frame $n"; exit 1; }; done
-ffmpeg -y -loglevel error -framerate 30 -i ksig_960x540_30/f%06d.png -frames:v 223 -vf "format=yuv420p" -c:v libx264 -crf 12 -preset medium -pix_fmt yuv420p -r 30 -an -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv v3/ksig.mp4
+for n in $(seq 0 222); do [ -s "$(printf "${KSIG_FRAMES:-ksig_960x540_30_mb8}/f%06d.png" $n)" ] || { echo "missing frame $n"; exit 1; }; done
+ffmpeg -y -loglevel error -framerate 30 -i ${KSIG_FRAMES:-ksig_960x540_30_mb8}/f%06d.png -frames:v 223 -vf "format=yuv420p" -c:v libx264 -crf 12 -preset medium -pix_fmt yuv420p -r 30 -an -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv v3/ksig.mp4
 ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,nb_frames -of csv=p=0 v3/ksig.mp4

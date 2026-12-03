@@ -156,6 +156,9 @@ export const CLOSE_PARTY_ROOM = `
     const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = false; b.receiveShadow = false; b.userData.noPop = true; root.add(b); };
     const wall = mat(0xd9ccb0), Z = 19.5;
     const lid = mat(0xb9a98a); lid.emissiveIntensity = 0.1; box(-19.4, 18, H, H + 0.3, -21.4, Z, lid); // ceiling
+    { const beam = mat(0x4a2f1c), joist = mat(0x6b4a2e); beam.emissiveIntensity = joist.emissiveIntensity = 0.06; // timber beams across the room every 2.4 m, joists along it: the lid is no longer one flat colour
+      for (let z = -20.2; z < Z; z += 2.4) box(-19.4, 18, H - 0.32, H, z - 0.13, z + 0.13, beam);
+      for (let x = -18.2; x < 18; x += 1.2) box(x - 0.05, x + 0.05, H - 0.12, H, -21.4, Z, joist); }
     box(17.45, 17.8, -0.5, H, -21.4, Z, wall); // right side
     box(-19.4, -1.875, -0.5, H, Z - 0.2, Z, wall); box(1.875, 18, -0.5, H, Z - 0.2, Z, wall); box(-1.875, 1.875, 3.39, H, Z - 0.2, Z, wall); // front, open at the exit arch
     box(-19.4, -19.05, -0.5, H, -21.4, Z, wall); // behind the left wall, shows only above it
@@ -163,7 +166,7 @@ export const CLOSE_PARTY_ROOM = `
     
     // Outside the arch is the island itself: the hub world stays mounted while a room is shown, so it is switched back on
     // and dropped below the room, which puts the party a few floors up over the campus at night.
-    const hub = __qa.scene.getObjectByName("hub-root"); if (hub) { hub.visible = true; hub.position.y = -10; hub.updateMatrixWorld(true); }
+    const hub = __qa.scene.getObjectByName("hub-root"); if (hub) { hub.visible = true; hub.position.y = ${+(process.env.KSIG_HUBY ?? -5)}; hub.updateMatrixWorld(true); }
     window.__ksig = Object.assign(window.__ksig ?? {}, { H });
     // the party light is applied at the render call itself, after the app has set its own light levels for the frame
     const gl = __qa.gl, draw = gl.render.bind(gl);
@@ -268,7 +271,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
       // called at the render call, after the app has set its own light levels for the frame. The level is constant;
       // the colours swap in one frame on each beat (P.l is the whole frame's index, so a blurred frame has one light).
       light() { if (P.l >= ${day}) { for (const n of Object.keys(byName)) byName[n].position.copy(own[n].p); return; }
-        const ph = P.l / P.beat, b = Math.floor(ph + 1e-6), env = 0.6, odd = b % 2;
+        const ph = P.l / P.beat, b = Math.floor(ph + 1e-6), env = 0.6, odd = Math.floor(b / 4) % 2; // the wash swaps colour on bar lines only
         const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.l >= IN_CUP[0] && P.l < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.l - OUT[0]) / (OUT[1] - OUT[0]));
         let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.l >= from) fd = d;
         const KEY = ${JSON.stringify(key)}; // run: warm key [intensity, height, sideways offset] from the camera side

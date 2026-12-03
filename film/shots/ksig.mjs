@@ -27,7 +27,7 @@ const CUP = [C0[0] + 0.2 * dC[0], +(process.env.KSIG_RIM ?? 1.6), C0[2] + 0.2 * 
 // Rise: constant 0.0113 m/frame from 0.45 under the rim (reached at f40), easing to a stop at head height. Forward:
 // none until GO, then one constant acceleration to the run's speed at FULL; from there the lens is 1.25 m behind where
 // the old cut-in run was at the same frame. Pitch: 90 -> 0 between TILT and LEVEL.
-const RISE_V = 0.95 / 84, GO = 60, FULL = 140, TILT = 24, LEVEL = 104, RUN_V = 0.137, UP0 = 356, UP1 = 410, UP = (+(process.env.KSIG_UP ?? 45) * Math.PI) / 180, DAY = Math.round(14 * BEAT) + 1, SLOW = 60, Y_SLOW = CUP[1] - 0.45 + RISE_V * SLOW, STOP = (2 * (EYE - Y_SLOW)) / RISE_V;
+const RISE_V = 0.95 / 84, GO = 60, FULL = 140, TILT = 24, LEVEL = 104, RUN_V = 0.137, UP0 = 362, UP1 = 410, UP = (+(process.env.KSIG_UP ?? 45) * Math.PI) / 180, DAY = Math.round(14 * BEAT) + 1, SLOW = 60, Y_SLOW = CUP[1] - 0.45 + RISE_V * SLOW, STOP = (2 * (EYE - Y_SLOW)) / RISE_V;
 for (let f = 0; f < frames + 8; f++) {
   const k = Math.min(1, Math.max(0, (f - SLOW) / STOP)), y = f < SLOW ? CUP[1] - 0.45 + RISE_V * f : Y_SLOW + RISE_V * STOP * (k - (k * k) / 2);
   const s = f < GO ? 0 : f < FULL ? (RUN_V * (f - GO) ** 2) / (2 * (FULL - GO)) : (RUN_V * (FULL - GO)) / 2 + RUN_V * (f - FULL);
@@ -94,17 +94,17 @@ for (const c of people) { const t = ((c.at[0] - C0[0]) * dC[0] + (c.at[1] - C0[2
 // to face the oncoming lens, which passes under it. Each line stands on a paper strip (a pop-up book tab). Letter k of
 // the ten starts at sixteenth k and takes RISE sixteenths, so the last lands on the bar-3 downbeat.
 const T0 = BAR3 - (9 + RISE) * (BEAT / 4);
-const TZ = +(process.env.KSIG_TZ ?? 11), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 0.95), TY = [3.55, 2.45], THEAD = Math.atan2(-dC[0], -dC[2]);
-const title = `{ const strips = new THREE.Group(); strips.name = "film-ksig-strips"; strips.visible = false; __qa.scene.add(strips);
+const TZ = +(process.env.KSIG_TZ ?? 11.55), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 0.95), TY = [3.55, 2.45], THEAD = Math.atan2(-dC[0], -dC[2]);
+const title = `{ const strips = new THREE.Group(); strips.name = "film-ksig-strips"; strips.visible = true; __qa.scene.add(strips);
   ${JSON.stringify(TY)}.forEach((y, k) => { const W = window.__letters.add({ id: "ksig" + k, text: ["KAPPA", "SIGMA"][k], at: [${TX.toFixed(3)}, y, ${TZ}], heading: ${THEAD.toFixed(4)}, height: ${TH} });
-    const m = new THREE.Mesh(new THREE.BoxGeometry(W + 0.3, 0.04, 0.3), new THREE.MeshBasicMaterial({ color: 0xd8d2c4 })); m.position.set(${TX.toFixed(3)}, y - 0.02, ${TZ}); m.rotation.y = ${THEAD.toFixed(4)}; m.userData.noPop = true; strips.add(m); }); }`;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(60, 0.12, 0.3), new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 1, emissive: 0x4a2f1c, emissiveIntensity: 0.06 })); m.position.set(${TX.toFixed(3)}, y - 0.06, ${TZ}); m.rotation.y = ${THEAD.toFixed(4)}; m.userData.noPop = true; strips.add(m); }); }`;
 const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [0, Math.round(2 * BEAT)], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], day: DAY, key: (process.env.KSIG_KEY ?? "1.6,16,10").split(",").map(Number) });
 const DBG = process.env.KSIG_DEBUG ?? ""; // diagnosis of renderer hangs: nocrowd | nolamp | hideN (crowd member N)
 const dbg = [...DBG.matchAll(/hide(\d+)/g)].map((m) => `__party.batch.hide(${m[1]});`).join("") + (DBG.includes("nocrowd") ? "__party.batch.mesh.visible = false;" : "");
 const live = `{ window.__party?.step(i, beat, iF); ${dbg}
   if (iF >= ${DAY}) __film.hour(${+(process.env.KSIG_HOUR ?? 15)});
   { const JT = ${JSON.stringify(jet)}, J = JT[i0].map((v, n) => v + (JT[i1][n] - v) * k), g = __qa.scene.getObjectByName("film-ksig-jet"); g.visible = i >= ${JET0}; for (const m of Object.values(g.userData.mats)) m.emissiveIntensity = iF >= ${DAY} ? 0 : ${+(process.env.KSIG_GLOW ?? 0.2)}; g.position.set(J[0], J[1], J[2]); g.rotation.set(-J[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, J[4], "YXZ"); g.updateMatrixWorld(true); }
-  { const s = (i - ${T0}) / ${BEAT / 4}; window.__letters.pop("ksig0", s); window.__letters.pop("ksig1", s - 5); const st = __qa.scene.getObjectByName("film-ksig-strips"); if (st) st.visible = s >= 0; }
+  { const s = (i - ${T0}) / ${BEAT / 4}; window.__letters.pop("ksig0", s); window.__letters.pop("ksig1", s - 5); const st = __qa.scene.getObjectByName("film-ksig-strips");  }
   const h = Math.floor((iF + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
 export default {
   id: "ksig",
