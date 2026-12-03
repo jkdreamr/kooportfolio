@@ -75,7 +75,9 @@ export const metrics = {
   s1: check(s1, 60, { pitchRate: S1_PITCH }, "s1"), s2: check(s2, 60, {}, "s2"),
   quad: check(quad, 60, {}, "quad"), s11: check(s11, 60, {}, "s11"), ground: check(ground, 60, {}, "ground"),
 };
-const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; })`;
+// The ambient plane (wildlife-plane) is hidden for the whole section: it read as a glitch drifting backwards in the dusk sky.
+// Its own frame update sets the group visible again, so its meshes are hidden too.
+const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; if (o.name === "wildlife-plane") o.traverse((c) => { c.visible = false; }); })`;
 // Frame function for render.mjs: the table is baked into page source; t is seconds, tables are 60 fps.
 export const tableFrame = (table, { hour = "17.6", f0 = 0, fx = null } = {}) => ({
   // t may be a sub-frame time (render.mjs --subframes): the camera is interpolated between table frames and FX gets
