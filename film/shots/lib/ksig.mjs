@@ -34,11 +34,13 @@ export function beatTable({ keys, frames, base, kick = 1, floor = 0.45, decay = 
 const HIDE_ARROW = `__qa.scene.traverse((o) => { if (o.name === "player-location-arrow") o.traverse((m) => { if (m !== o) m.visible = false; }); });`;
 
 // Page-side frame function with the camera table inlined. `extra` is JS source run after the camera is set;
-// it sees t, f, fps, i (60 fps frame index) and beat (frames per beat).
+// it sees t, f, fps, i, iF and beat (frames per beat).
 export function frameFn({ table, near, far }, extra = "") {
   return new Function("t", "f", "fps", `
     const T = ${JSON.stringify(table)};
-    const i = Math.max(0, Math.min(T.length - 1, Math.round(t * 60))), c = T[i], beat = ${BEAT};
+    // i: table position at the (sub-frame) time, fractional under motion blur; iF: the whole delivered frame's index.
+    // Move things from i; step light and colour from iF.
+    const i = Math.max(0, Math.min(T.length - 1, t * 60)), iF = Math.max(0, Math.min(T.length - 1, Math.round((f * 60) / fps))), i0 = Math.floor(i), i1 = Math.min(T.length - 1, i0 + 1), k = i - i0, c = T[i0].map((v, n) => v + (T[i1][n] - v) * k), beat = ${BEAT};
     window.__film.cam = { pos: [c[0], c[1], c[2]], target: [c[3], c[4], c[5]], fov: c[6], roll: c[7], near: ${near}, far: ${far} };
     ${HIDE_ARROW}
     ${extra}
@@ -256,19 +258,19 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
     const own = {}; for (const [n, l] of Object.entries(byName)) own[n] = { i: l.intensity, c: l.color.clone(), g: l.groundColor?.clone(), p: l.position.clone() };
     const MAG = new THREE.Color(0xff2d95), BLU = new THREE.Color(0x3a6bff), AMB = new THREE.Color(0xff9a3c), wash = new THREE.Color(), dir = new THREE.Vector3();
     const P = (window.__party = { batch, spec, i: 0, beat: 27.9,
-      step(i, beat) { P.i = i; P.beat = beat;
+      step(i, beat, l = i) { P.i = i; P.l = l; P.beat = beat;
         spec.forEach((c, k) => { const pose = poseFor(c, i, beat), b0 = baseFor(c, i); batch.write(k, pose, b0); if (cups[k]) cups[k].visible = stand(c, i) > 0.9; if (cups[k]) cups[k].position.set(0, -0.06, 0.09).applyMatrix4(sk.solveJoints(pose, b0).handR); });
         ball.visible = true;
         if (i <= RF) handAt(i, beat, ball.position);
         else if (i <= LF) { const u = (i - RF) / (LF - RF); handAt(RF, beat, rel); ball.position.set(rel.x + (TGT[0] - rel.x) * u, rel.y + (TGT[1] - rel.y) * u + 4 * 0.55 * u * (1 - u), rel.z + (TGT[2] - rel.z) * u); }
         else if (i < DROP) { ball.position.set(TGT[0], TGT[1] - Math.min(0.12, (i - LF) * 0.04), TGT[2]); }
         else { ball.scale.setScalar(0.45); ball.position.set(IN[0], IN[1] - (i - DROP) * 0.07, IN[2]); ball.visible = ball.position.y > CUP[1] - DEEP + 0.1; } },
-      // called at the render call, after the app has set its own light levels for the frame. The kick pulse is stepped:
-      // full on the beat, then one lower level per sixteenth, never a fade.
-      light() { if (P.i >= ${day}) { for (const n of Object.keys(byName)) byName[n].position.copy(own[n].p); return; }
-        const ph = P.i / P.beat, b = Math.floor(ph + 1e-6), env = Math.exp(-3.2 * Math.floor(4 * (ph - b) + 1e-6) / 4), odd = b % 2;
-        const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.i >= IN_CUP[0] && P.i < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.i - OUT[0]) / (OUT[1] - OUT[0]));
-        let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.i >= from) fd = d;
+      // called at the render call, after the app has set its own light levels for the frame. The level is constant;
+      // the colours swap in one frame on each beat (P.l is the whole frame's index, so a blurred frame has one light).
+      light() { if (P.l >= ${day}) { for (const n of Object.keys(byName)) byName[n].position.copy(own[n].p); return; }
+        const ph = P.l / P.beat, b = Math.floor(ph + 1e-6), env = 0.6, odd = b % 2;
+        const hemi = byName["world-hemisphere"], amb = byName["world-ambient"], sun = byName["world-sun"], fill = byName["world-fill"], cupK = P.l >= IN_CUP[0] && P.l < IN_CUP[1] ? 1 : 0, w = 1 - sm((P.l - OUT[0]) / (OUT[1] - OUT[0]));
+        let fd = FILLS[0][1]; for (const [from, d] of FILLS) if (P.l >= from) fd = d;
         const KEY = ${JSON.stringify(key)}; // run: warm key [intensity, height, sideways offset] from the camera side
         const NIGHT = 0.3, mixI = (l, o, v) => (l.intensity = o.i * NIGHT + (v - o.i * NIGHT) * w);
         if (hemi) { mixI(hemi, own["world-hemisphere"], 0.16 + 0.1 * env + cupK * (0.75 + 0.5 * env)); hemi.color.copy(own["world-hemisphere"].c).lerp(wash.setHex(0x7a3cff), w);

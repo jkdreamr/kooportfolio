@@ -47,7 +47,7 @@ for (let f = 0; f < frames + 8; f++) {
 // to the right, and from f424 it holds its bank and its place in the picture, still drawing away at AWAY m/frame so no two frames are
 // the same; the last 11 delivered frames are a steady jet.
 const JET0 = 368, sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 12) / 20), u = Math.min(1, (g - 8) / 26), FAR = +(process.env.KSIG_FAR ?? 33), AWAY = 0.2, SIDE = +(process.env.KSIG_SIDE ?? 4.2) * q, DIP = +(process.env.KSIG_DIP ?? 0.42), TH = -DIP + (DIP + 0.35) * q, X = g < 8 ? 0.4 + 0.26 * g : 2.48 + (FAR - 2.48) * ((u * u * u - 2 * u * u + u) * ((0.26 * 26) / (FAR - 2.48)) + 3 * u * u - 2 * u * u * u + (u * u * u - u * u) * ((AWAY * 26) / (FAR - 2.48))) + AWAY * Math.max(0, g - 34), Y = ((0.75 - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - q);
+const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 12) / 20), u = Math.min(1, (g - 8) / 26), FAR = 36.6 - 18 * 0.6, AWAY = 0.6, /* 36.6 m ahead at the last frame: korea-day opens on that picture */ SIDE = +(process.env.KSIG_SIDE ?? 4.2) * q, DIP = +(process.env.KSIG_DIP ?? 0.42), TH = -DIP + (DIP + 0.35) * q, X = g < 8 ? 0.4 + 0.26 * g : 2.48 + (FAR - 2.48) * ((u * u * u - 2 * u * u + u) * ((0.26 * 26) / (FAR - 2.48)) + 3 * u * u - 2 * u * u * u + (u * u * u - u * u) * ((AWAY * 26) / (FAR - 2.48))) + AWAY * Math.max(0, g - 34), Y = ((0.75 - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - q);
   const c = rig[Math.max(JET0, f)].pos, cp = Math.asin((rig[Math.max(JET0, f)].target[1] - c[1]) / 8), h = X * Math.cos(cp) - Y * Math.sin(cp), v = X * Math.sin(cp) + Y * Math.cos(cp);
   jet.push([c[0] + dC[0] * h - dC[2] * SIDE, c[1] + v, c[2] + dC[2] * h + dC[0] * SIDE, cp + TH, (+(process.env.KSIG_JB ?? 0.45)) * q].map((p) => +p.toFixed(4))); }
 // the director's order is a 90 degree tilt inside this shot, so the pitch limit is raised from 40 to 90 deg/s;
@@ -101,11 +101,11 @@ const title = `{ const strips = new THREE.Group(); strips.name = "film-ksig-stri
 const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [0, Math.round(2 * BEAT)], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], day: DAY, key: (process.env.KSIG_KEY ?? "1.6,16,10").split(",").map(Number) });
 const DBG = process.env.KSIG_DEBUG ?? ""; // diagnosis of renderer hangs: nocrowd | nolamp | hideN (crowd member N)
 const dbg = [...DBG.matchAll(/hide(\d+)/g)].map((m) => `__party.batch.hide(${m[1]});`).join("") + (DBG.includes("nocrowd") ? "__party.batch.mesh.visible = false;" : "");
-const live = `{ window.__party?.step(i, beat); ${dbg}
-  if (i >= ${DAY}) __film.hour(${+(process.env.KSIG_HOUR ?? 15)});
-  { const J = ${JSON.stringify(jet)}[i], g = __qa.scene.getObjectByName("film-ksig-jet"); g.visible = i >= ${JET0}; for (const m of Object.values(g.userData.mats)) m.emissiveIntensity = i >= ${DAY} ? 0 : ${+(process.env.KSIG_GLOW ?? 0.2)}; g.position.set(J[0], J[1], J[2]); g.rotation.set(-J[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, J[4], "YXZ"); g.updateMatrixWorld(true); }
+const live = `{ window.__party?.step(i, beat, iF); ${dbg}
+  if (iF >= ${DAY}) __film.hour(${+(process.env.KSIG_HOUR ?? 15)});
+  { const JT = ${JSON.stringify(jet)}, J = JT[i0].map((v, n) => v + (JT[i1][n] - v) * k), g = __qa.scene.getObjectByName("film-ksig-jet"); g.visible = i >= ${JET0}; for (const m of Object.values(g.userData.mats)) m.emissiveIntensity = iF >= ${DAY} ? 0 : ${+(process.env.KSIG_GLOW ?? 0.2)}; g.position.set(J[0], J[1], J[2]); g.rotation.set(-J[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, J[4], "YXZ"); g.updateMatrixWorld(true); }
   { const s = (i - ${T0}) / ${BEAT / 4}; window.__letters.pop("ksig0", s); window.__letters.pop("ksig1", s - 5); const st = __qa.scene.getObjectByName("film-ksig-strips"); if (st) st.visible = s >= 0; }
-  const h = Math.floor((i + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
+  const h = Math.floor((iF + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
 export default {
   id: "ksig",
   frames,
