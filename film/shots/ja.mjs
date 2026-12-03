@@ -23,7 +23,7 @@ let lo = 0.2, hi = 30; for (let n = 0; n < 60; n++) { const m = (lo + hi) / 2; i
 export const PW = (lo + hi) / 2; const G = run(PW);
 const CLOSE = 0.12; // last 14 delivered frames only: nearer the coach so its side covers the whole frame for the last three (0.2 put the panel through the near plane on the last frame)
 const mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-export const CAM = (f) => { if (f <= F0) return TA_TAB[f]; const g = Math.min(TA_TAB.length - 1.001, G[Math.min(G.length - 1, f - F0)]), i = Math.floor(g), k = g - i, y = LIFT * sm((f - F0) / (N - 1 - F0)), A = TA_TAB[i], B = TA_TAB[i + 1], pos = mix(A.pos, B.pos, k), target = mix(A.target, B.target, k); pos[1] += y; target[1] += y; { const e = CLOSE * sm((f - (N - 29)) / 28), d = target.map((v, n) => v - pos[n]), l = Math.hypot(...d); for (let n = 0; n < 3; n++) { pos[n] += (d[n] / l) * e; target[n] += (d[n] / l) * e; } } return { ...A, pos, target, ...(f >= N - 12 ? { near: 0.02 } : {}) }; }; // near plane pulled in under the coach side so the tilted panel is not clipped
+export const CAM = (f) => { if (f <= F0) return TA_TAB[f]; const g = Math.min(TA_TAB.length - 1.001, G[Math.min(G.length - 1, f - F0)]), i = Math.floor(g), k = g - i, y = LIFT * sm((f - F0) / (N - 1 - F0)), A = TA_TAB[i], B = TA_TAB[i + 1], pos = mix(A.pos, B.pos, k), target = mix(A.target, B.target, k); pos[1] += y; target[1] += y; { const e = CLOSE * sm((f - (N - 29)) / 21), d = target.map((v, n) => v - pos[n]), l = Math.hypot(...d); for (let n = 0; n < 3; n++) { pos[n] += (d[n] / l) * e; target[n] += (d[n] / l) * e; } } return { ...A, pos, target, ...(f >= N - 12 ? { near: 0.02 } : {}) }; }; // near plane pulled in under the coach side so the tilted panel is not clipped
 // ---- Jet (world-space path, table frames). SWAP: the dart becomes the jet. Until LEAVE it flies the camera's own path
 // LEAD(f) table frames ahead of the lens (pulling away, then being caught) with a slow weave; then its own curve onto the
 // site jet's final (x = 31 heading south), wheels down at TD on the apron, rolling out to a stop.
@@ -31,7 +31,8 @@ const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) =>
 export const SCRAP = 80, FOLDED = 128, SWAP = 168, LEAVE = 545, TD = 575, STOP = 640, JEND = 700;
 // distance (m) the jet keeps ahead of the lens along the camera's own path: 16 at the swap, out to 38, back to 30, then away to the runway
 const gap = (f) => 16 + 8 * sm((f - SWAP) / 150) + 26 * sm((f - 440) / 100), weave = (f) => 6 * Math.sin((2 * Math.PI * (f - SWAP)) / 250) * (1 - sm((f - 440) / 100));
-const camPos = (x) => { const i = Math.max(0, Math.min(TA_OLD.length - 2, Math.floor(x))), k = x - i; return mix(TA_OLD[i].pos, TA_OLD[i + 1].pos, k); };
+const camPos = (x) => { const i = Math.max(0, Math.min(TA_TAB.length - 2, Math.floor(x))), k = x - i; return mix(TA_TAB[i].pos, TA_TAB[i + 1].pos, k); };
+const camOld = (x) => { const i = Math.max(0, Math.min(TA_OLD.length - 2, Math.floor(x))), k = x - i; return mix(TA_OLD[i].pos, TA_OLD[i + 1].pos, k); }; // clouds stay where frames 0-47 already show them
 const ahead = (f) => { const p0 = camPos(f), want = gap(f); let lo = f, hi = f + 300; for (let n = 0; n < 40; n++) { const m = (lo + hi) / 2; if (Math.hypot(...sub(camPos(m), p0)) < want) lo = m; else hi = m; } return lo; };
 const flyAt = (f) => { const x = ahead(f), p = camPos(x), d = nrm(sub(camPos(x + 4), camPos(x - 4))), side = nrm(cross(d, [0, 1, 0])); return add(add(p, mul(side, weave(f))), [0, -2.5, 0]); };
 const KEYS = []; for (let f = SWAP - 24; f <= LEAVE; f += 12) KEYS.push([f, flyAt(f)]); if (KEYS[KEYS.length - 1][0] !== LEAVE) KEYS.push([LEAVE, flyAt(LEAVE)]);
@@ -50,7 +51,7 @@ for (let f = J0; f <= JEND; f++) { const p = f < SWAP ? scrapPos(f) : JPOS(f), q
   const side = (g) => { const a = JPOS(g - 10), b = JPOS(g), c = JPOS(g + 10), u = nrm(sub(b, a)), v = nrm(sub(c, b)); return u[0] * v[2] - u[2] * v[0]; };
   JT.push([...p.map((v) => +v.toFixed(3)), ...last.map((v) => +v.toFixed(4)), f < SWAP || f > LEAVE + 20 ? 0 : +Math.max(-0.6, Math.min(0.6, 9 * side(f) * (1 - sm((f - LEAVE + 20) / 40)))).toFixed(3)]); }
 // Clouds: clumps fixed in the world beside the path of the wide push, so they swell and pass the frame edges.
-const CLOUDS = []; for (let k = 0; k < 9; k++) { const f = 110 + k * 44, { rt, up } = basis(Math.min(f, 470)), s = k % 2 ? 1 : -1, r = 4.5 + (k * 5) % 4; CLOUDS.push([...add(add(camPos(f), mul(rt, s * (30 + (k * 7) % 13))), mul(up, k % 3 === 1 ? -14 : 9 + (k * 5) % 9)).map((v) => +v.toFixed(1)), r]); }
+const CLOUDS = []; for (let k = 0; k < 9; k++) { const f = 110 + k * 44, { rt, up } = basis(Math.min(f, 470)), s = k % 2 ? 1 : -1, r = 4.5 + (k * 5) % 4; CLOUDS.push([...add(add(camOld(f), mul(rt, s * (30 + (k * 7) % 13))), mul(up, k % 3 === 1 ? -14 : 9 + (k * 5) % 9)).map((v) => +v.toFixed(1)), r]); }
 // Island labels (hard on, one per beat) and their fold-down as the dive starts; the board's flip; all on beats.
 const beatF = (k) => 2 * Math.round(k * BEAT / 2);
 export const LABEL = { home: beatF(7), stanford: beatF(8), korea: beatF(9) }, LABEL_OFF = beatF(18), FLIP = beatF(42), BOARD = [20.5, 0, -40.5];
