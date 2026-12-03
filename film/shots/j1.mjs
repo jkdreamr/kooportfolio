@@ -33,6 +33,11 @@ export default {
       const q = jet.quaternion.clone(), e = jet.rotation.clone(), p = jet.position.clone(), s = p.clone().set(1, 1, 1);
       window.__kdJet = (j) => { e.set(j.rot[0], j.rot[1], j.rot[2], "YXZ"); q.setFromEuler(e); p.set(j.pos[0], j.pos[1], j.pos[2]); jet.matrix.compose(p, q, s); jet.matrixWorldNeedsUpdate = true; };
       __kdJet(__kdT.jet[0]);
+    // Film-only: the jet's white wingtip strobes and red beacons flash for one or two frames at a time (JetFlight.tsx), which
+    // reads as flicker and is not in the Ksig frame this shot opens on; they are held off. The steady nav lights stay.
+    { let n = 0; root.traverse((o) => { if (!o.isInstancedMesh || o.instanceMatrix.count !== 16) return; n++; const set = o.setColorAt.bind(o);
+        o.setColorAt = (i, c) => { const strobe = c.r > 0.95 && c.r === c.g && c.g === c.b, beacon = c.r > 0 && c.g / c.r < 0.03 && c.b / c.r < 0.015; if (strobe || beacon) c.multiplyScalar(0); set(i, c); }; });
+      if (!n) throw new Error("j1: jet glow mesh not found"); }
     }
     // Film-only: the sky is the last frame of Ksig (its measured top and bottom rows), with no sun, moon or stars.
     {

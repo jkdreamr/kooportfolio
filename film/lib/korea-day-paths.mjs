@@ -39,7 +39,7 @@ export const P = JSON.parse(process.env.KD_P ?? "{}");
 // on a straight line (the jet's own direction at the end of the shot) but slower, looking back with a lens that never turns,
 // so the whole aircraft reads on frame 0, grows, and its right wing passes over the lens on the last frames: the shadowed
 // underside fills the picture. j2 opens under that wing.
-const A = { m1: 86, vj: 16, wing: [3, 0.42, -0.6], yaw: 0, up: -24, fov: 30, nose: 22, D: 78, sx: 4.35, sy: 0, tilt: 27.6, level: 84, lift: 300, sky: [[0, 51.7, 73], [58, 72, 86], [101.7, 100.05, 93.05]], ...P.A };
+const A = { m1: 86, vj: 16, wing: [3, 0.42, -0.6], yaw: 0, up: -24, fov: 30, nose: 22, D: 78, sx: 4.35, sy: 0, tilt: 27.6, level: 84, lift: 300, ease: 0.6, sky: [[0, 51.7, 73], [58, 72, 86], [101.7, 100.05, 93.05]], ...P.A };
 // jet-local -> world, as the ride sets it (rotation order YXZ: heading, pitch, roll)
 const jetLocal = (j, [x, y, z]) => {
   const cr = Math.cos(j.roll), sr = Math.sin(j.roll); [x, y] = [x * cr - y * sr, x * sr + y * cr];
@@ -62,7 +62,10 @@ export const j1 = { frames: 112, table: null, p: null };
   const sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
   j1.p = []; j1.table = []; j1.jet = [];
   for (let f = 0; f <= N + 10; f++) {
-    const pos = c0.map((v, i) => v + ((end[i] - v) * f) / (N - 2)); pos[1] += A.lift; // (the last delivered frame is table frame N - 2)
+    // One ease in the closing move: the camera's offset from the jet runs along the same straight relative line as a
+    // constant-speed close, but (1 + ease)x as fast on frame 0 and (1 - ease)x on the last, so the jet visibly grows from the first frame.
+    const x = f / (N - 2), g = (N - 2) * (x <= 1 ? (1 + A.ease) * x - A.ease * x * x : 1 + (1 - A.ease) * (x - 1));
+    const [, Jg] = at(g), [, Jf] = at(f), pos = c0.map((v, i) => v + ((end[i] - v) * g) / (N - 2) - [Jg.x, Jg.y, Jg.z][i] + [Jf.x, Jf.y, Jf.z][i]); pos[1] += A.lift;
     const [p, J] = at(f), roll = J.roll + (A.tilt * DEG - s0.roll) * (1 - sm(f / A.level));
     j1.p.push(p); j1.jet.push({ pos: [J.x, J.y + A.lift, J.z], rot: [J.pitch + A.nose * DEG * (1 - sm(f / A.level)), J.heading, roll] });
     j1.table.push({ pos, target: pos.map((v, i) => v + look[i] * 8), fov: A.fov, roll: 0, near: 0.05 });
@@ -78,14 +81,16 @@ export const j1 = { frames: 112, table: null, p: null };
 // from Sungnyemun in beat steps (the gate behind the letters on beat 1, the ground under the letters on beat 2), then
 // floods the whole district on the next bar line as the camera goes through the arch (tunnel 1.8 wide, crown 1.85).
 // The camera flies through the O-U gap at 3 m and sinks to 1.1 m for the arch without tilting.
-const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]],
+const B = { v: 26, x0: -86, z: 12, y: [3, 1.1], sink: [-47, -42.3], title: -46, gate: [-38, 12], steps: [[28, 7.5], [56, 11.5]], flood: [112, [26, 50, 110, 260]], slow: [180, 14],
   jet: { off: [0.7, -0.6, 0], v: 12, at: [-2.4, 0, -1.26], pitch: 75, heading: 90 }, ...P.B };
 export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x: B.title, z: B.z, from: -35 }, centre: B.gate };
 {
   const N = 252, y = (x) => B.y[0] + (B.y[1] - B.y[0]) * kd.smooth((x - B.sink[0]) / (B.sink[1] - B.sink[0]));
+  // One ease at the end: from table frame B.slow[0] the run slows evenly to B.slow[1] m/s by the last frame (j3's speed), into the market cloth.
+  const [f0, v1] = B.slow, span = N - 2 - f0, xOf = (f) => { const g = Math.min(Math.max(f - f0, 0), span); return B.x0 + (B.v * Math.min(f, f0) + B.v * g - ((B.v - v1) * g * g) / (2 * span) + v1 * Math.max(0, f - (N - 2))) / 60; };
   j2.table = []; j2.radii = []; j2.jet = []; j2.spring = [];
   for (let f = 0; f <= N + 10; f++) {
-    const x = B.x0 + (B.v * f) / 60, pos = [x, y(x), B.z];
+    const x = xOf(f), pos = [x, y(x), B.z];
     j2.table.push({ pos, target: [x + 8, pos[1], B.z], fov: 62, roll: 0, near: 0.05 });
     // Ink is a STEP: the radius jumps in one frame on a beat (steps) and then on every eighth (flood); never eased.
     let r = 0; for (const [at, to] of B.steps) if (f >= at) r = to;
@@ -107,23 +112,22 @@ export const j2 = { frames: 252, table: null, radii: null, jet: null, title: { x
 // j3 (Korea, day): ONE straight line east at 2 m, lens level: down the lane between the hanok roofs (Bukchon), out past the
 // school trip and the shop fronts, and on along the market street with the stalls on the left. Still moving on the last
 // frame (straight cut out; korea-night picks up the time-lapse).
-const C = { v: 26, from: [-54, -14.7], to: [30, -12.9], y: 1.1, ...P.C };
+const C = { v: 14, from: [-10.45, -12.51], to: [30, -12.9], y: 1.1, ...P.C };
 export const j3 = { frames: 194, table: null };
 {
   const L = Math.hypot(C.to[0] - C.from[0], C.to[1] - C.from[1]), ux = (C.to[0] - C.from[0]) / L, uz = (C.to[1] - C.from[1]) / L;
   j3.table = table((d) => ({ x: C.from[0] + ux * d, z: C.from[1] + uz * d, h: Math.atan2(ux, uz) }), () => C.y, { frames: 194, v: C.v, fov: 62 });
   for (const c of j3.table) c.near = 0.05; // as j2: the villager's back is 0.2 m from the lens at the join
   j3.lint = check(j3.table, 60, undefined, "j3");
-  // The join j2 -> j3: one villager (back to the lens) is carried just ahead of the lens across the cut. j2: the lens
-  // catches her up and her back covers the frame for the last 3 delivered frames (she then keeps the lens's speed); j3 opens
-  // on the same back at the same distance for 3 delivered frames, then she steps off to the left and the lens passes her.
-  // Gaps are metres ahead of the lens per delivered frame (table frames are 2x).
-  const W = { gap: 0.13, gap3: 0.29, close: 0.012, run: 24, out: [[0.29, 0.05], [0.29, 0.11], [0.29, 0.18], [0.29, 0.26], [0.25, 0.36], [0.15, 0.5], [0, 0.68]], ...P.W }, lerp = (a, b, k) => a + (b - a) * k;
-  const g2 = (i) => { const k = (246 - i) / 2; if (k <= 0) return W.gap; if (k >= W.run) return W.gap + W.run * W.run * W.close + ((k - W.run) * C.v) / 30; return W.gap + k * k * W.close; };
-  j2.walk = j2.table.map((c, i) => [c.pos[0] + g2(i), c.pos[2]]);
-  const o3 = (i) => { const k = (i - 4) / 2; if (k <= 0) return [W.gap3, 0]; const c = [[W.gap3, 0], ...W.out], m = W.out.length; if (k >= m) return [c[m][0] - ((k - m) * C.v) / 30, c[m][1]]; const n = Math.floor(k); return [lerp(c[n][0], c[n + 1][0], k - n), lerp(c[n][1], c[n + 1][1], k - n)]; };
-  j3.walk = j3.table.map((c, i) => { const [g, l] = o3(i); return [c.pos[0] + ux * g + uz * l, c.pos[2] + uz * g - ux * l]; });
-  j3.dir = [ux, uz]; j3.from = C.from; j3.v = C.v; j3.close = W.close;
+  // The join j2 -> j3: a striped market cloth hangs across the way and runs out over the paving toward the lens (film-only,
+  // lib/korea-day.js cloth(), in the market's two awning colours). j2 ends W.d m short of it at j3's speed; j3 opens one frame's
+  // travel nearer the same cloth, so it fills the frame for 3 delivered frames either side of the cut; then its two halves slide apart ahead of the lens.
+  const W = { d: 2.67, part: [1.48, 0.42], ...P.W }, last = j2.table[250].pos;
+  j2.cloth = { at: [last[0] + W.d, last[2]], dir: [1, 0] };
+  const d3 = W.d - C.v / 30;
+  j3.cloth = { at: [C.from[0] + ux * d3, C.from[1] + uz * d3], dir: [ux, uz] };
+  j3.gap = j3.table.map((_, i) => +(W.part[1] * Math.max(0, W.part[0] - (d3 - (C.v * i) / 60))).toFixed(3));
+  j3.dir = [ux, uz]; j3.from = C.from;
 }
 if (process.argv[1]?.endsWith("korea-day-paths.mjs")) for (const [n, s] of [["j1", j1], ["j2", j2], ["j3", j3]]) console.log(n, JSON.stringify(s.lint), s.table[0].pos.map((v) => +v.toFixed(1)), s.table[s.frames].pos.map((v) => +v.toFixed(1)));
 j1.hour = A.hour;

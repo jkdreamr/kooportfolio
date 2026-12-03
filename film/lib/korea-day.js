@@ -143,3 +143,22 @@ window.__kd.fan = async (local) => {
 };
 // Hold the daylight clock at window.__kd.hourValue (set per frame for a time-lapse).
 window.__kd.clock = (h) => { window.__kd.hourValue = h; Object.defineProperty(__qa.daylightClock, "hour", { get: () => window.__kd.hourValue, set() {}, configurable: true }); };
+
+// Film-only: a striped market cloth hung across the way at `at` [x, z], facing travel direction `dir` [ux, uz]: a curtain
+// of 0.6 m strips in the market's two awning colours (FoodMarket.tsx), each running on over the paving toward the lens, so
+// the lens is over cloth and looking at cloth for the last metres. Unlit (the same colour in every shot). Returns
+// part(w): slides the two halves w metres apart.
+window.__kd.cloth = async (at, dir, { strip = 0.6, n = 9, h = 4.6, run = 4.8, y = 0.3 } = {}) => {
+  const T = await window.__kd.three(), g = new T.Group(), half = [new T.Group(), new T.Group()];
+  const mats = ["#b76d52", "#bd9861"].map((c) => new T.MeshBasicMaterial({ color: c, toneMapped: false, fog: false }));
+  for (let i = -n; i < n; i++) {
+    const z = (i + 0.5) * strip, m = mats[(i + n) % 2];
+    const up = new T.Mesh(new T.BoxGeometry(0.03, h, strip), m); up.position.set(0, y + h / 2, z);
+    const flat = new T.Mesh(new T.BoxGeometry(run, 0.03, strip), m); flat.position.set(-run / 2, y + 0.015, z);
+    for (const o of [up, flat]) { o.frustumCulled = false; o.userData.noPop = true; half[i < 0 ? 0 : 1].add(o); }
+  }
+  g.add(...half); g.name = "film-market-cloth"; g.userData.noPop = true;
+  g.position.set(at[0], 0, at[1]); g.rotation.y = Math.atan2(-dir[1], dir[0]);
+  window.__qa.scene.add(g);
+  return (w) => { half[0].position.z = -w; half[1].position.z = w; };
+};
