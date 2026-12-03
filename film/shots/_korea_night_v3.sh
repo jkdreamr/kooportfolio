@@ -1,8 +1,8 @@
 #!/bin/bash
 # Assemble film/out/v3/korea-night.mp4: 391 frames, 960x540, 30 fps, three shots.
 # Expects each shot's frames under film/out/v8/ (render.mjs --w 960 --h 540 --fps 30 --subframes 8).
-#   x2 132 (0-131)   the descent from over the Han to the subway entrance, day to night in sixteenth steps
-#   j5 149 (132-280) street stair, concourse, platform stair, platform, train, the car's far doors closing (closed 279-280)
+#   x2 61  (0-60)    korea-day's east pose straight down to the film-only Line 5 entrance, day to night in sixteenth steps
+#   j5 220 (61-280)  street stair, concourse, platform stair, platform, train, in through the doors, far doors close (253-258), tunnel lights
 #   j6 110 (281-390) the same doors (closed 281) opening on the Han under the bridge, the flight to the moon
 # No grading, no flat-colour plates, no held or blended frames. Then prints ffmpeg's scene-change score for every
 # frame above 0.25.
@@ -10,8 +10,8 @@ cd "$(dirname "$0")/../out" || exit 1
 rm -rf v3/seq; mkdir -p v3/seq
 n=0
 add() { for i in $(seq ${3:-0} $((${3:-0}+$2-1))); do cp "$1/$(printf f%06d.png "$i")" "v3/seq/$(printf s%04d.png "$n")" || exit 1; n=$((n+1)); done; }
-add v8/x2 132
-add v8/j5 149
+add v8/x2 61
+add v8/j5 220
 add v8/j6 110
 [ "$n" = 391 ] || { echo "frame count $n"; exit 1; }
 ffmpeg -v error -y -framerate 30 -i v3/seq/s%04d.png -c:v libx264 -crf 12 -preset slow -pix_fmt yuv420p -an v3/korea-night.mp4 || exit 1

@@ -50,6 +50,8 @@ const doorSrc = `{ const D = ${JSON.stringify(D0)}, T = window.__T, st = k.state
   if (!st.door) { const g = (st.door = new T.Group()), wall = new T.MeshBasicMaterial({ color: D.wall, toneMapped: false, fog: false });
     st.pair = [-1, 1].map((sd) => { const o = filmLeaf(T, D, sd); g.add(o); return o; });
     for (const sd of [-1, 1]) { const o = new T.Mesh(new T.BoxGeometry(6, 4, 0.06), wall); o.position.set(sd * (D.half + 3), 0, -0.13); o.frustumCulled = false; o.renderOrder = 998; g.add(o); }
+    // the bench and sill j5's last frames have under the doors
+    for (const [hex, w, h, d, y, z] of [["#001b45", 8, 1, 0.3, -0.38, 0.3], ["#232f3d", 8, 0.12, 0.1, 0.14, 0.05]]) { const o = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ color: hex, toneMapped: false, fog: false })); o.position.set(0, y, z); o.frustumCulled = false; o.renderOrder = 999; g.add(o); }
     g.name = "film-doors"; __qa.scene.add(g); }
   const u = Math.min(1, Math.max(0, (t - 1 / 30) / D.open)), c = k.cam(t), g = st.door;
   g.visible = u < 1;
