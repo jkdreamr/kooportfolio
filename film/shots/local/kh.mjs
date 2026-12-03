@@ -5,7 +5,7 @@
 // outer face; the near plane sits on the plate so nothing inside the house is drawn). Outside, ONE rise: the lens
 // climbs away from the door and turns one way (no roll) onto paper_close's first frame, site flight table index 95
 // moving back along the table at 0.519 index/frame (cls.mjs). Hour 19.2, no cast shadows, no fog on the far islands and
-// cls.mjs's own warm light points, all as in that plate.
+// cls.mjs's own warm light points (film/s-paper 04574be: one round glow per building, far-island lights depth-tested), all as in that plate.
 import fs from "node:fs";
 import { homeShot } from "./_home.mjs";
 import { FAR, OFFS } from "./_open.mjs";
