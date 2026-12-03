@@ -151,14 +151,18 @@ export const CLOSE_PARTY_ROOM = `
   ${FILM_THREE}
   {
     __qa.scene.updateMatrixWorld(true);
-    const H = 4.4, root = new THREE.Group(); root.name = "film-ksig-room"; __qa.scene.add(root);
+    const H = 6.9, root = new THREE.Group(); root.name = "film-ksig-room"; __qa.scene.add(root);
     const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1, metalness: 0, emissive: c, emissiveIntensity: 0.015 });
     const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.castShadow = false; b.receiveShadow = false; b.userData.noPop = true; root.add(b); };
     const wall = mat(0xd9ccb0), Z = 19.5;
     const lid = mat(0xb9a98a); lid.emissiveIntensity = 0.1; box(-19.4, 18, H, H + 0.3, -21.4, Z, lid); // ceiling
     { const beam = mat(0x4a2f1c), joist = mat(0x6b4a2e); beam.emissiveIntensity = joist.emissiveIntensity = 0.06; // timber beams across the room every 2.4 m, joists along it: the lid is no longer one flat colour
       for (let z = -20.2; z < Z; z += 2.4) box(-19.4, 18, H - 0.32, H, z - 0.13, z + 0.13, beam);
-      for (let x = -18.2; x < 18; x += 1.2) box(x - 0.05, x + 0.05, H - 0.12, H, -21.4, Z, joist); }
+      for (let x = -18.2; x < 18; x += 1.2) box(x - 0.05, x + 0.05, H - 0.12, H, -21.4, Z, joist);
+      // the walls above door height are timbered like the lid: a rail at 4.3 m and posts under each beam line
+      box(-19.4, 18, 4.2, 4.45, Z - 0.28, Z - 0.2, beam); box(17.37, 17.45, 4.2, 4.45, -21.4, Z, beam); box(-19.05, -18.97, 4.2, 4.45, -21.4, Z, beam); box(-19.4, 18, 4.2, 4.45, -21.05, -20.97, beam);
+      for (let x = -18.2; x < 18; x += 2.4) { if (Math.abs(x) > 2.2) box(x - 0.1, x + 0.1, -0.5, H, Z - 0.26, Z - 0.2, beam); else box(x - 0.1, x + 0.1, 3.39, H, Z - 0.26, Z - 0.2, beam); box(x - 0.1, x + 0.1, 4.45, H, -21.05, -20.99, beam); }
+      for (let z = -20.2; z < Z; z += 2.4) { box(17.39, 17.45, -0.5, H, z - 0.1, z + 0.1, beam); box(-19.05, -18.99, 4.45, H, z - 0.1, z + 0.1, beam); } }
     box(17.45, 17.8, -0.5, H, -21.4, Z, wall); // right side
     box(-19.4, -1.875, -0.5, H, Z - 0.2, Z, wall); box(1.875, 18, -0.5, H, Z - 0.2, Z, wall); box(-1.875, 1.875, 3.39, H, Z - 0.2, Z, wall); // front, open at the exit arch
     box(-19.4, -19.05, -0.5, H, -21.4, Z, wall); // behind the left wall, shows only above it
@@ -246,7 +250,7 @@ export const PARTY = ({ people, cup, target, release, land, drop, inCup, fills, 
     // the cup it comes down past the lens
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 14), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.6, emissive: 0xf4f1ea, emissiveIntensity: 0.45 }));
     ball.name = "film-ksig-ball"; __qa.scene.add(ball);
-    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.085, CUP[1] + 0.4, CUP[2] + 0.05]; // off the cup's axis, so the ball passes beside the lens and never covers it
+    const thrower = spec.findIndex((c) => c.style === "throw"), rel = new THREE.Vector3(), IN = [CUP[0] + 0.15, CUP[1] + 0.4, CUP[2] + 0.09]; // off the cup's axis, so the ball passes beside the lens and never covers it
     const handAt = (i, beat, out) => { const J = sk.solveJoints(poseFor(spec[thrower], i, beat), baseFor(spec[thrower])); return out.set(0, -0.07, 0.05).applyMatrix4(J.handR); };
 
     // a red cup (the pong table's own cup, smaller) in the right hand of everyone talking or sitting

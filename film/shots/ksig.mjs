@@ -47,13 +47,14 @@ for (let f = 0; f < frames + 8; f++) {
 // to the right, and from f424 it holds its bank and its place in the picture, still drawing away at AWAY m/frame so no two frames are
 // the same; the last 11 delivered frames are a steady jet.
 const JET0 = 368, sm = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 12) / 20), u = Math.min(1, (g - 8) / 26), FAR = 36.6 - 18 * 0.6, AWAY = 0.6, /* 36.6 m ahead at the last frame: korea-day opens on that picture */ SIDE = +(process.env.KSIG_SIDE ?? 4.2) * q, DIP = +(process.env.KSIG_DIP ?? 0.42), TH = -DIP + (DIP + 0.35) * q, X = g < 8 ? 0.4 + 0.26 * g : 2.48 + (FAR - 2.48) * ((u * u * u - 2 * u * u + u) * ((0.26 * 26) / (FAR - 2.48)) + 3 * u * u - 2 * u * u * u + (u * u * u - u * u) * ((AWAY * 26) / (FAR - 2.48))) + AWAY * Math.max(0, g - 34), Y = ((0.75 - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - q);
+const jet = []; for (let f = 0; f < frames + 8; f++) { const g = Math.max(JET0, f) - DAY, q = sm((g - 12) / 20), u = Math.min(1, (g - 8) / 26), FAR = 36.6 - 18 * 0.6, AWAY = 0.6, /* 36.6 m ahead at the last frame: korea-day opens on that picture */ S0 = +(process.env.KSIG_S0 ?? 1.3), SIDE = S0 + (+(process.env.KSIG_SIDE ?? 4.2) - S0) * q, DIP = +(process.env.KSIG_DIP ?? 0.9), TH = -DIP + (DIP + 0.35) * q, X = g < 8 ? 0.4 + +(process.env.KSIG_X0 ?? 0) + 0.26 * g : 2.48 + +(process.env.KSIG_X0 ?? 0) * (1 - u) ** 3 + (FAR - 2.48) * ((u * u * u - 2 * u * u + u) * ((0.26 * 26) / (FAR - 2.48)) + 3 * u * u - 2 * u * u * u + (u * u * u - u * u) * ((AWAY * 26) / (FAR - 2.48))) + AWAY * Math.max(0, g - 34), Y = ((+(process.env.KSIG_P ?? 0.4) - X * Math.sin(DIP)) / Math.cos(DIP)) * (1 - q);
   const c = rig[Math.max(JET0, f)].pos, cp = Math.asin((rig[Math.max(JET0, f)].target[1] - c[1]) / 8), h = X * Math.cos(cp) - Y * Math.sin(cp), v = X * Math.sin(cp) + Y * Math.cos(cp);
   jet.push([c[0] + dC[0] * h - dC[2] * SIDE, c[1] + v, c[2] + dC[2] * h + dC[0] * SIDE, cp + TH, (+(process.env.KSIG_JB ?? 0.45)) * q].map((p) => +p.toFixed(4))); }
 // the director's order is a 90 degree tilt inside this shot, so the pitch limit is raised from 40 to 90 deg/s;
 // (check() counts heading reversals only; the pitch up after the jet is the one ordered change of pitch direction)
 export const lint = { A: check(rig, 60, { pitchRate: 90 }, "ksig") };
 export const cuts = [];
+export const sim = { rig, jet, dC };
 export const poses = { first: rig[0], last: rig[444] }; // delivered frames 0 and 222 (table is 60 per second)
 const cam = { table, near: +(process.env.KSIG_NEAR ?? 0.012), far: 3000 };
 const toCup = (x, z) => Math.atan2(CUP[0] - x, CUP[2] - z);
@@ -95,16 +96,39 @@ for (const c of people) { const t = ((c.at[0] - C0[0]) * dC[0] + (c.at[1] - C0[2
 // to face the oncoming lens, which passes under it. Each line stands on a paper strip (a pop-up book tab). Letter k of
 // the ten starts at sixteenth k and takes RISE sixteenths, so the last lands on the bar-3 downbeat.
 const T0 = BAR3 - (9 + RISE) * (BEAT / 4);
-const TZ = +(process.env.KSIG_TZ ?? 11.55), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 0.95), TY = [3.55, 2.45], THEAD = Math.atan2(-dC[0], -dC[2]);
+const TZ = +(process.env.KSIG_TZ ?? 13.5), TX = C0[0] + ((TZ - C0[2]) / dC[2]) * dC[0], TH = +(process.env.KSIG_TH ?? 1.9), TY = [4.5, 2.5], THEAD = Math.atan2(-dC[0], -dC[2]);
 const title = `{ const strips = new THREE.Group(); strips.name = "film-ksig-strips"; strips.visible = true; __qa.scene.add(strips);
   ${JSON.stringify(TY)}.forEach((y, k) => { const W = window.__letters.add({ id: "ksig" + k, text: ["KAPPA", "SIGMA"][k], at: [${TX.toFixed(3)}, y, ${TZ}], heading: ${THEAD.toFixed(4)}, height: ${TH} });
     const m = new THREE.Mesh(new THREE.BoxGeometry(60, 0.12, 0.3), new THREE.MeshStandardMaterial({ color: 0x4a2f1c, roughness: 1, emissive: 0x4a2f1c, emissiveIntensity: 0.06 })); m.position.set(${TX.toFixed(3)}, y - 0.06, ${TZ}); m.rotation.y = ${THEAD.toFixed(4)}; m.userData.noPop = true; strips.add(m); }); }`;
+// The sky after the day step (film-only, built the way the site builds its own: soft white puffs painted on a canvas,
+// drawn as billboards). Clouds are fixed in the air around the lens's last 20 frames of path, so they slide outward
+// with parallax as the lens climbs after the jet; all but one thin wisp (upper left) are out of frame at the last
+// frame. Contrail: three puffs per table frame from each engine from CON0, left where the engine was, growing and thinning
+// with age. Wing lights: red left, green right, on for every other sixteenth (off at the last frame).
+const CON0 = 414, SIX = BEAT / 4, LAST = rig[444], fw = unit(LAST.pos, LAST.target), rt = [-dC[2], 0, dC[0]], upv = [fw[1] * rt[2] - fw[2] * rt[1], fw[2] * rt[0] - fw[0] * rt[2], fw[0] * rt[1] - fw[1] * rt[0]].map((v) => -v);
+const CLOUDS = [[-6, 1, 2, 5, 0.6], [-3, -5.5, 3, 5, 0.6], [5.5, 5.5, 3.5, 5, 0.6], [8, -3, 3.5, 5, 0.6], [-14, 4, 9, 8, 0.5], [13, -6, 8, 8, 0.5], [-13, -5, 8, 8, 0.5], [13.5, 7, 9, 7, 0.5], [-9, 6.5, 12, 6, 0.3]]
+  .map(([x, y, z, S, o]) => [...LAST.pos.map((p, k) => +(p + rt[k] * x + upv[k] * y + fw[k] * z).toFixed(3)), S, o]);
+const sky = process.env.KSIG_NOSKY ? `window.__ksigSky = { step() {} };` : `{
+  const canvas = (w, h, paint) => { const c = document.createElement("canvas"); c.width = w; c.height = h; paint(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  let seed = 4242; const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const puff = (g, x, y, r, a) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(255,255,255," + a + ")"); gr.addColorStop(0.55, "rgba(255,255,255," + a * 0.75 + ")"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
+  const cum = canvas(256, 128, (g) => { for (let n = 0; n < 16; n++) puff(g, 48 + rnd() * 160, 78 - rnd() * 34, 22 + rnd() * 20, 0.5); for (let n = 0; n < 8; n++) puff(g, 36 + n * 26, 92, 24, 0.4); }), dot = canvas(64, 64, (g) => puff(g, 32, 32, 31, 0.9));
+  const root = new THREE.Group(); root.name = "film-ksig-sky"; root.visible = false; __qa.scene.add(root);
+  const spr = (map, color, opacity) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, opacity, transparent: true, depthWrite: false, fog: false, toneMapped: false })); s.userData.noPop = true; s.frustumCulled = false; root.add(s); return s; };
+  for (const [x, y, z, S, o] of ${JSON.stringify(CLOUDS)}) { const s = spr(cum, 0xd9d4d0, o); s.position.set(x, y, z); s.scale.set(S, S / 2, 1); }
+  const JT = ${JSON.stringify(jet.map((j) => j.map((v) => +v.toFixed(3))))}, o = new THREE.Object3D(), trail = [];
+  for (let j = ${CON0}; j < JT.length - 1; j += 1 / 3) for (const side of [-1, 1]) { const a = Math.floor(j + 1e-6), q = j - a, L = JT[a].map((v, n) => v + (JT[a + 1][n] - v) * q); o.position.set(L[0], L[1], L[2]); o.rotation.set(-L[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, L[4], "YXZ"); o.updateMatrixWorld(true);
+    const s = spr(dot, 0xf4f1ec, 0); s.position.set(side * 2.25, -0.45, -1.1).applyMatrix4(o.matrixWorld); s.userData.j = j; trail.push(s); }
+  const jetG = __qa.scene.getObjectByName("film-ksig-jet"), lamps = [[-3.9, 0xff2a2a], [3.9, 0x2aff6a]].map(([x, c]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: false })); m.position.set(x, 0.1, -0.2); m.userData.noPop = true; jetG.add(m); return m; });
+  window.__ksigSky = { step(i, iF) { root.visible = iF >= ${DAY}; const on = iF >= ${DAY} && Math.floor(iF / ${SIX}) % 2 === 0; for (const l of lamps) l.visible = on;
+    for (const s of trail) { const age = i - s.userData.j; s.visible = age >= 0; if (age < 0) continue; const k = 0.6 + 0.04 * age; s.scale.set(k, k, 1); s.material.opacity = 0.34 * Math.min(1, age) * Math.max(0, 1 - age / 44); } } };
+}`;
 const party = PARTY({ people, cup: CUP, target: TGT, release: -60, land: -30, drop: 6, inCup: [0, Math.round(2 * BEAT)], fills: [[0, [dC[0], dC[2]]]], out: [1e8, 1e8 + 1], day: DAY, key: (process.env.KSIG_KEY ?? "1.6,16,10").split(",").map(Number) });
 const DBG = process.env.KSIG_DEBUG ?? ""; // diagnosis of renderer hangs: nocrowd | nolamp | hideN (crowd member N)
 const dbg = [...DBG.matchAll(/hide(\d+)/g)].map((m) => `__party.batch.hide(${m[1]});`).join("") + (DBG.includes("nocrowd") ? "__party.batch.mesh.visible = false;" : "");
 const live = `{ window.__party?.step(i, beat, iF); ${dbg}
   if (iF >= ${DAY}) __film.hour(${+(process.env.KSIG_HOUR ?? 15)});
-  { const JT = ${JSON.stringify(jet)}, J = JT[i0].map((v, n) => v + (JT[i1][n] - v) * k), g = __qa.scene.getObjectByName("film-ksig-jet"); g.visible = i >= ${JET0}; for (const m of Object.values(g.userData.mats)) m.emissiveIntensity = iF >= ${DAY} ? 0 : ${+(process.env.KSIG_GLOW ?? 0.2)}; g.position.set(J[0], J[1], J[2]); g.rotation.set(-J[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, J[4], "YXZ"); g.updateMatrixWorld(true); }
+  { const JT = ${JSON.stringify(jet)}, J = JT[i0].map((v, n) => v + (JT[i1][n] - v) * k), g = __qa.scene.getObjectByName("film-ksig-jet"); g.visible = i >= ${JET0}; for (const m of Object.values(g.userData.mats)) m.emissiveIntensity = iF >= ${DAY} ? 0 : ${+(process.env.KSIG_GLOW ?? 0.2)}; g.position.set(J[0], J[1], J[2]); g.rotation.set(-J[3], ${Math.atan2(dC[0], dC[2]).toFixed(4)}, J[4], "YXZ"); g.updateMatrixWorld(true); window.__ksigSky.step(i, iF); }
   { const s = (i - ${T0}) / ${BEAT / 4}; window.__letters.pop("ksig0", s); window.__letters.pop("ksig1", s - 5); const st = __qa.scene.getObjectByName("film-ksig-strips");  }
   const h = Math.floor((iF + 0.5) / (beat / 2)); if (${!DBG.includes("nolamp")}) for (const p of __qa.interactables()) if (p.kind === "lamp" && p.on !== (h % 2 === 0)) __qa.roomLife.use(p.id); }`;
 export default {
@@ -125,6 +149,6 @@ export default {
     });
   },
   // village-weather, ambient-wildlife: the island's drifting weather motes and birds would cross the room
-  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + party + LETTERS + title + JET, hidden: ["player-location-arrow", "village-player", "village-weather", "ambient-wildlife"] }),
+  pageSetup: setupFn(cam, { before: CLOSE_PARTY_ROOM + party + LETTERS + title + JET + sky, hidden: ["player-location-arrow", "village-player", "village-weather", "ambient-wildlife"] }),
   frame: frameFn(cam, live),
 };
