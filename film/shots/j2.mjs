@@ -53,7 +53,8 @@ export default {
       for (const [k, v] of [["x", -43.6], ["z", 13.6], ["moving", false]]) Object.defineProperty(a, k, { get: () => v, set() {}, configurable: true });
       // Film-only placement of the site's own Korea villagers: 14 stand along both sides of the north-east line across the plaza
       // into the market, facing it (see paths: j2.crowd).
-      (await import("/src/game/core/npcState.ts")).activeNpcActors("korea").filter((v) => v.id !== "city-wall-walker").slice(0, 14).forEach((v, i) => { const [x, z, h] = __kdT.crowd[i];
+      (await import("/src/game/core/npcState.ts")).activeNpcActors("korea").filter((v) => v.id !== "city-wall-walker").slice(0, 14).forEach((v, i) => { let [x, z, h] = __kdT.crowd[i]; if (x > -6.5 && z < 10.7) z = 10.85; // the north stall row stands here: these three stand at its counter, not inside it
+       
         for (const [k, val] of [["x", x], ["z", z], ["moving", false], ["heading", h]]) Object.defineProperty(v, k, { get: () => val, set() {}, configurable: true }); });
     }
     // SEOUL across the path, facing the camera (west), the O-U opening centred on the line.
@@ -71,9 +72,15 @@ export default {
       for (const [k, [ox, oz, turn]] of [[13, -0.9, 1], [46, -0.9, 1], [-22, 27.2, 0]].entries()) { const c = m.clone(); c.name = "film-market-copy" + k;
         if (turn) { c.position.set(ox - m.position.x, m.position.y, oz - m.position.z); c.rotation.y = m.rotation.y + Math.PI; } else c.position.set(m.position.x + ox, m.position.y, m.position.z + oz);
         c.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); m.parent.add(c); }
-      // Paving bands across the promenade every 3 m.
-      { const g = new T.PlaneGeometry(0.45, 3.4), mat = new T.MeshLambertMaterial({ color: new T.Color("#6e6355"), polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -400 });
-        for (let x = -33; x <= 27; x += 3) { const b = new T.Mesh(g, mat); b.rotation.x = -Math.PI / 2; b.position.set(x, 0.22, 12); b.receiveShadow = true; b.userData.noPop = true; G.add(b); } }
+      // Paving inlays that follow the road surface (sampled by ray): two strips along the whole promenade, and cross bands every 3 m
+      // from x -12 on, where the lens is slow enough (under 15 m/s) that a band takes 6 frames or more to pass, so they stream instead of flashing.
+      { const road = S.getObjectByName("roads-korea-baked"), rc = new T.Raycaster(), dn = new T.Vector3(0, -1, 0); if (!road) throw new Error("j2: road not found"); S.updateMatrixWorld(true);
+        const yAt = (x, z) => { rc.set(new T.Vector3(x, 3, z), dn); const hs = []; T.Mesh.prototype.raycast.call(road, rc, hs); if (!hs.length) throw new Error("j2: no road under " + x + "," + z); return Math.max(...hs.map((h) => h.point.y)) + 0.012; };
+        const mat = new T.MeshLambertMaterial({ color: new T.Color("#6e6355"), side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -400 });
+        const ribbon = (pts, w, ax) => { const v = [], ix = []; pts.forEach(([x, z], k) => { for (const s of [-1, 1]) { const px = x + (ax ? s * w / 2 : 0), pz = z + (ax ? 0 : s * w / 2); v.push(px, yAt(px, pz), pz); } if (k) { const a = 2 * k - 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } });
+          const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const nn = g.attributes.normal; for (let k = 0; k < nn.count; k++) nn.setXYZ(k, 0, ax ? -1 : 1, 0); /* cross bands wind the other way: drawn as back faces, whose normal three flips */ const b = new T.Mesh(g, mat); b.receiveShadow = true; G.add(b); };
+        for (const z of [10.75, 13.25]) ribbon(Array.from({ length: 121 }, (_, k) => [-33 + k * 0.5, z]), 0.2, 0);
+        for (let x = -12; x <= 27; x += 3) ribbon(Array.from({ length: 11 }, (_, k) => [x, 10.75 + k * 0.25]), 0.45, 1); }
       // Paper lantern strings: across the street (each passes over the lens), one along the grass mound of the road tunnel, two in the gate.
       const lg = new T.SphereGeometry(0.2, 12, 8), cap = new T.CylinderGeometry(0.07, 0.07, 0.06, 8), cm = new T.MeshLambertMaterial({ color: 0x2a2622 }), cols = ["#c8402f", "#e8d9b0", "#2f6f8f", "#d9a13a", "#4b8a5a"];
       const lanterns = (window.__kdLanterns = []);
@@ -87,6 +94,19 @@ export default {
       // The grass mound and portal face of the riverside road tunnel stand 2 m from the line as blank boxes; they are not drawn (a stall row stands there).
       S.getObjectByName("han-river-life").traverse((q) => { if (!q.isInstancedMesh || q.geometry.attributes.position.count !== 24) return; const M = new T.Matrix4(), P = new T.Vector3(); let n = 0;
         for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, M); P.setFromMatrixPosition(M); if (P.x > -21 && P.x < -13 && P.z > 13.5 && P.z < 21) { q.setMatrixAt(i, M.makeScale(0, 0, 0)); n++; } } if (n) q.instanceMatrix.needsUpdate = true; });
+      // Three trees stand on or beside the line just before SEOUL and their foliage passed through the lens: they are not drawn.
+      // Trunks and branches are static instances; the leaf cards and understory are repacked by the site as the camera moves, so those are cleared after every repack.
+      { const M = new T.Matrix4(), B = new T.Box3(), C = new T.Vector3(); S.updateMatrixWorld(true); let n = 0;
+        const inZone = (x, z) => x > -62 && x < -50.5 && z > 9 && z < 20.5;
+        S.traverse((q) => { if (!q.isInstancedMesh || !q.visible) return;
+          if (q.name === "env-leaf-shell" || q.name === "env-understory") { const at = q.instanceMatrix, add = at.addUpdateRange.bind(at);
+            const scrub = () => { const a = at.array; for (let i = 0; i < q.count; i++) { const o = i * 16; if (inZone(a[o + 12], a[o + 14])) a.fill(0, o, o + 12); } };
+            at.addUpdateRange = (s, c) => { scrub(); return add(s, c); }; scrub(); at.needsUpdate = true; n++; return; }
+          if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); let k = 0;
+          for (let i = 0; i < q.count; i++) { q.getMatrixAt(i, M); B.copy(q.geometry.boundingBox).applyMatrix4(M.clone().premultiply(q.matrixWorld)); B.getCenter(C);
+            if (inZone(C.x, C.z) && B.max.y > 0.9 && B.max.y < 9 && B.max.x - B.min.x < 4) { q.setMatrixAt(i, M.makeScale(0, 0, 0)); k++; } }
+          if (k) { q.instanceMatrix.needsUpdate = true; n += k; } });
+        if (!n) throw new Error("j2: line trees not found"); window.__kdTreesHidden = n; }
       // The island's underside rock is near-white from below and read as white ground under the rim: tinted to shaded stone.
       { const o = S.getObjectByName("island-underside"); if (!o) throw new Error("j2: island underside not found"); o.traverse((q) => { if (q.isMesh && q.material.color) { q.material = q.material.clone(); q.material.color.set("#6f6a66"); } }); }
       for (const [x, z] of [[-39.6, 13.2], [-36.4, 10.8]]) { lantern(x, 2.25, z, 3, -99); const l = new T.PointLight(0xffc27a, 24, 10, 2); l.position.set(x, 2.2, z); G.add(l); } // the gate tunnel is lit warm, always on
@@ -111,11 +131,12 @@ export default {
     __popup.off(); __letters.pop("seoul", -1); hold(); __film.run(2, 1000 / 60);
     // Film-only dressing: a copy of the site's own market stalls (korea-food-market) stands along the south side of the
     // promenade east of the gate, facing it (the real market is 60 m north-east); the north side keeps its real bike dock, kiosk, lamps and subway entrance.
-    if (__kdT.probe) { const T = await import("/node_modules/three/build/three.module.js"); const rc = new T.Raycaster(); const out = [];
-      const c = __qa.scene.getObjectByName("film-market-copy"); c.updateWorldMatrix(true, true); const b = new T.Box3().setFromObject(c); out.push("copy " + b.min.toArray().map((v) => v.toFixed(1)) + " .. " + b.max.toArray().map((v) => v.toFixed(1)));
-      __qa.scene.updateMatrixWorld(true);
-      for (let x = -34; x <= 34; x += 4) for (const dz of [1, -1]) { rc.set(new T.Vector3(x, 2.5, 12), new T.Vector3(0, 0, dz)); rc.far = 14; const h = rc.intersectObjects(__qa.scene.children, true).find((h) => h.object.visible);
-        if (h) { let n = [], o = h.object; while (o) { if (o.name) n.push(o.name); o = o.parent; } out.push([x, dz, h.distance.toFixed(1), n.slice(0, 3).join("<"), h.object.material?.color?.getHexString?.()].join(" ")); } }
+    if (__kdT.probe) { const T = await import("/node_modules/three/build/three.module.js"); const out = ["hidden " + window.__kdTreesHidden]; __qa.scene.updateMatrixWorld(true);
+      const nm = (o) => { const n = []; while (o) { n.push(o.name || o.type); o = o.parent; } return n.slice(0, 5).join("<"); }, M = new T.Matrix4(), P = new T.Vector3(), B = new T.Box3(), zone = new T.Box3(new T.Vector3(-64, 0.3, 8), new T.Vector3(-52, 9, 19));
+      __qa.scene.traverse((o) => { if (!o.visible || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (o.isInstancedMesh) { let n = 0, U = new T.Box3(), big = 0; for (let k = 0; k < o.count; k++) { o.getMatrixAt(k, M); if (M.elements[0] === 0 && M.elements[5] === 0) continue; M.premultiply(o.matrixWorld); B.copy(o.geometry.boundingBox).applyMatrix4(M); B.getCenter(P); if (zone.containsPoint(P)) { n++; U.union(B); big = Math.max(big, B.max.x - B.min.x); } }
+          if (n) out.push(["I", nm(o), "verts", o.geometry.attributes.position.count, "n", n, "of", o.count, "maxw", big.toFixed(1), U.min.toArray().map((v) => v.toFixed(1)), U.max.toArray().map((v) => v.toFixed(1)), o.material?.type, o.material?.color?.getHexString?.(), o.material?.side].join(" ")); }
+        else if (o.isMesh) { B.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); const s = B.getSize(P); if (B.intersectsBox(zone)) out.push(["M", nm(o), o.geometry.attributes.position.count, B.min.toArray().map((v) => v.toFixed(1)), B.max.toArray().map((v) => v.toFixed(1)), o.material?.type, o.material?.color?.getHexString?.()].join(" ")); } });
       throw new Error("PROBE\n" + out.join("\n")); }
   },
   frame: function (t, f) {
