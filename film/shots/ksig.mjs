@@ -57,8 +57,9 @@ export const cuts = [];
 // The end of the pass is korea-day's frame 0 (origin/film/s-korea-day, film/lib/korea-day-paths.mjs j1.table[0], j1.jet[0]):
 // the jet stands on the same picture point, at the same size, turned the same way to the line of sight. Korea-day's lens
 // is 30 degrees and 78 m behind the jet; this lens is 58 degrees, so the jet is put nearer by the ratio of the two.
-// From MATCH0 to MATCH1 the jet's place and attitude ease from the pass onto that picture point and attitude, further off;
-// from there the lens gains on it at korea-day's own closing rate and reaches its frame-0 size at the last frame.
+// The jet never holds: from MATCH0 to MATCH1 it is handed from the pass to a point that stands on korea-day's picture
+// point and recedes all the way to the last frame (fast at first, 4% a frame at the end), its bank settling as it goes;
+// it is at korea-day's size and attitude on the last frame only.
 const KD = { cam: { pos: [78.43738343468299, 342.8153499421129, 11.759232218190228], target: [72.10815484404004, 339.5614567975065, 15.4134140487607], fov: 30 }, jet: { pos: [14.552404675914214, 311.0898917822005, 43.62029455979004], rot: [0.11023507160990914, -1.0447753869070036, 0.48171087355043496] } };
 const V = { sub: (a, b) => a.map((v, k) => v - b[k]), dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); } };
 const mmul = (A, B) => A.map((r) => [0, 1, 2].map((c) => r[0] * B[0][c] + r[1] * B[1][c] + r[2] * B[2][c])), mT = (A) => [0, 1, 2].map((r) => [0, 1, 2].map((c) => A[c][r])), mv = (A, v) => A.map((r) => V.dot(r, v));
@@ -66,12 +67,12 @@ const eulerYXZ = (x, y, z) => { const a = Math.cos(x), b = Math.sin(x), c = Math
 const camBasis = (pos, target) => { const f = V.norm(V.sub(target, pos)), r = V.norm(V.cross(f, [0, 1, 0])), u = V.cross(r, f); return mT([r, u, f]); }; // columns right, up, forward
 const toRay = (d) => { const z = V.norm(d), x = V.norm(V.cross([0, 1, 0], z)), y = V.cross(z, x); return mT([x, y, z]); }; // a frame whose forward is the ray, level across
 const quat = (m) => { const t = m[0][0] + m[1][1] + m[2][2]; let q; if (t > 0) { const s = Math.sqrt(t + 1) * 2; q = [(m[2][1] - m[1][2]) / s, (m[0][2] - m[2][0]) / s, (m[1][0] - m[0][1]) / s, s / 4]; } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) { const s = Math.sqrt(1 + m[0][0] - m[1][1] - m[2][2]) * 2; q = [s / 4, (m[0][1] + m[1][0]) / s, (m[0][2] + m[2][0]) / s, (m[2][1] - m[1][2]) / s]; } else if (m[1][1] > m[2][2]) { const s = Math.sqrt(1 + m[1][1] - m[0][0] - m[2][2]) * 2; q = [(m[0][1] + m[1][0]) / s, s / 4, (m[1][2] + m[2][1]) / s, (m[0][2] - m[2][0]) / s]; } else { const s = Math.sqrt(1 + m[2][2] - m[0][0] - m[1][1]) * 2; q = [(m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / 4, (m[1][0] - m[0][1]) / s]; } return q; };
-const MATCH0 = +(process.env.KSIG_MATCH0 ?? 404), MATCH1 = +(process.env.KSIG_MATCH1 ?? 424), GROW = +(process.env.KSIG_GROW ?? 0.03) /* korea-day's lens closes on the jet from its first frame (about 5% a frame): the jet is already growing here, at 3% */, jetQ = (() => {
+const MATCH0 = +(process.env.KSIG_MATCH0 ?? 402), MATCH1 = +(process.env.KSIG_MATCH1 ?? 418), K1 = +(process.env.KSIG_K1 ?? 0.04), K2 = +(process.env.KSIG_K2 ?? 0.0032), SETTLE = +(process.env.KSIG_SETTLE ?? 0.3), jetQ = (() => {
   const Ck = camBasis(KD.cam.pos, KD.cam.target), pc = mv(mT(Ck), V.sub(KD.jet.pos, KD.cam.pos)), tk = Math.tan((KD.cam.fov * Math.PI) / 360), tm = Math.tan((58 * Math.PI) / 360);
   const Rr = mmul(mT(toRay(pc)), mmul(mT(Ck), eulerYXZ(...KD.jet.rot))), sx = pc[0] / pc[2] / tk, sy = pc[1] / pc[2] / tk, ray = [sx * tm, sy * tm, 1], depth = (pc[2] * tk) / tm * +(process.env.KSIG_MZ ?? 1);
   const yaw = Math.atan2(dC[0], dC[2]), out = [];
-  for (let f = 0; f < jet.length; f++) { const J = jet[f], r = rig[Math.min(rig.length - 1, Math.max(JET0, f))], C = camBasis(r.pos, r.target), w = sm((f - MATCH0) / (MATCH1 - MATCH0)), dz = depth * Math.pow(1 + GROW, (444 - Math.min(444, f)) / 2);
-    const P1 = mv(C, ray.map((v) => v * dz)).map((v, k) => v + r.pos[k]), q0 = quat(eulerYXZ(-J[3], yaw, J[4])), q1 = quat(mmul(C, mmul(toRay(ray), Rr))); if (V.dot(q0, q1) + q0[3] * q1[3] < 0) for (let k = 0; k < 4; k++) q1[k] = -q1[k];
+  for (let f = 0; f < jet.length; f++) { const J = jet[f], r = rig[Math.min(rig.length - 1, Math.max(JET0, f))], C = camBasis(r.pos, r.target), w = sm((f - MATCH0) / (MATCH1 - MATCH0)), left = (444 - Math.min(444, f)) / 2, dz = depth * Math.exp(-(K1 * left + K2 * left * left)), settle = SETTLE * (left / 21) ** 2;
+    const P1 = mv(C, ray.map((v) => v * dz)).map((v, k) => v + r.pos[k]), q0 = quat(eulerYXZ(-J[3], yaw, J[4])), q1 = quat(mmul(C, mmul(toRay(ray), mmul(Rr, eulerYXZ(0, 0, settle))))); if (V.dot(q0, q1) + q0[3] * q1[3] < 0) for (let k = 0; k < 4; k++) q1[k] = -q1[k];
     const q = q0.map((v, k) => v + (q1[k] - v) * w), l = Math.hypot(...q); out.push([...[0, 1, 2].map((k) => J[k] + (P1[k] - J[k]) * w), ...q.map((v) => v / l)].map((v) => +v.toFixed(5))); }
   return out; })();
 export const sim = { rig, jet, dC, jetQ };
