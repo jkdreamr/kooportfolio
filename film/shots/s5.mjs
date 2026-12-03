@@ -19,6 +19,7 @@ export default {
     __film.run(1, 1000 / 60);
     window.__s5 = { q, rig, i: 0 };
     console.log("[film] s5 dim " + __fix.dim(+(window.__s5dim ?? 0.5))); // the park floor is cream: at the evening's light it is not a white ground
+    await __fix.lensWater(-8 / 30, () => window.__s5.tt ?? 0); // rowing's sheet of water, 8 frames old on the cut: covers the lens for 3 frames, then falls off it by frame 8
     __fix.skate(rig);
     console.log("[film] s5 ready", !!rig, JSON.stringify(q.state()).slice(0, 200));
   },
@@ -50,7 +51,7 @@ export default {
       s.wr = (s.wheel.geometry.parameters.radiusTop || 0.03) * s.wheel.getWorldScale(new V()).x; s.V = V;
       console.log("[film] s5 wheels " + ws.length + " r " + s.wr.toFixed(3));
     }
-    const o = () => ({ p: s.wheel.getWorldPosition(new s.V()).toArray(), r: s.wr });
+    const o = () => ({ p: s.wheel.getWorldPosition(new s.V()).toArray(), r: s.wr, d: __fx.pass(55 - t * fps, s.wr * +(window.__s5wf ?? 0.6), 62, s.wr) }); // OUT: the wheel's tread covers the whole frame on the last 3 frames (pass-through into the shuttle's cork)
     // The cut in (30 fps frame 28 of the take): the lens starts 3 cm under the deck, between the trucks, so the deck's
     // underside covers it, and the deck leaves to the right at 0.9 of a frame width per frame as the lens drops back
     // onto its chase line (the same direction and speed as the oar blade that ends rowing).
@@ -62,7 +63,7 @@ export default {
       console.log("[film] s5 deck " + s.deck.geometry.type + " " + best.toFixed(3) + " h " + s.dh.toFixed(3));
     }
     const deck = () => { const bb = s.deck.geometry.boundingBox, q = new s.V().addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(s.deck.matrixWorld); return { p: [q.x, q.y, q.z], r: +(window.__s5r ?? 0.3) }; }; // the deck, centred, at the spot and size rowing's oar blade ends on
-    __fx.join(deck, o, t - IN / fps, T - 1 / fps - IN / fps, 0.4, 0.45, 2 / fps);
+    __fx.join(deck, o, t - IN / fps, T - 4 / fps - IN / fps, 0.3, 0.4, 5 / fps);
     // Forward travel: behind him on his own line down the park, lens fixed along the line and slightly down, closing
     // at a constant rate. The camera stays at one height, so his ollie and kickflip rise within the frame.
     if (f % 10 === 0) console.log("[film] s5p " + f + " " + JSON.stringify(p.toArray().map((v) => +v.toFixed(2))));

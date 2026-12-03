@@ -14,10 +14,6 @@ export default {
     __qa.daylightClock.heldBy = "golf";
     __qa.daylightClock.hour = 17.5;
     __film.run(60, 1000 / 60); await tick(300);
-    let trail = null;
-    __qa.scene.traverse((o) => { if (o.isInstancedMesh && o.material.color?.getHexString() === "fff6d8") trail = o; });
-    const ball = trail.parent.children.find((o) => o.isMesh && !o.isInstancedMesh && o.material.color?.getHexString() === "f8f8f4");
-    trail.parent.children.forEach((o) => { if (o.isInstancedMesh && o !== trail) o.visible = false; });
     // The bot skips the opening flyover itself, addresses the ball and swings. QA state follows React, so yield every
     // frame or the downswing is missed.
     const G = (await import("/src/game/scenes/golf/store.ts")).useGolf, mp = () => G.getState().meter.phase;
@@ -33,6 +29,11 @@ export default {
       console.log("[film] s7 retry", mp());
     }
     if (mp() !== "down") throw new Error("s7: missed the downswing: " + mp());
+    // Looked up after the swing is under way: a retried start remounts the ball and its trail.
+    let trail = null;
+    __qa.scene.traverse((o) => { if (o.isInstancedMesh && o.material.color?.getHexString() === "fff6d8") trail = o; });
+    const ball = trail.parent.children.find((o) => o.isMesh && !o.isInstancedMesh && o.material.color?.getHexString() === "f8f8f4");
+    trail.parent.children.forEach((o) => { if (o.isInstancedMesh && o !== trail) o.visible = false; });
     // The game sizes the ball and its trail by distance from its own camera so they never vanish; measure from ours.
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
@@ -54,21 +55,26 @@ export default {
       skin.renderOrder = 999; skin.frustumCulled = false; __qa.scene.add(skin);
       __fix.pre(() => { ball.getWorldPosition(skin.position); const hide = !!window.__s7?.hide; ball.visible = false; for (const m of window.__s7?.twins ?? []) m.visible = false; skin.visible = !hide; skin.rotation.x = -6 * (window.__s7?.tt ?? 0); }); // backspin from the film time (sub-frames blur it)
       ball.material.visible = false; window.__s7R = W; window.__s7skin = skin; }
-    window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor };
+    // The take opens at the top of the drive's arc (the football hands over there, against the sky): the swing and the
+    // climb are played before the first frame.
+    { let py = B.y, up = 0, i = 0; for (; i < 900; i++) { __film.run(1, 1000 / 60); if (i % 8 === 0) await tick(4); if (q.state().phase === "flight") { if (B.y > py + 1e-4) up = 1; else if (up && B.y < py) break; } py = B.y; } console.log("[film] s7 apex after " + i + " steps y " + B.y.toFixed(1) + " " + q.state().phase); }
+    window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor, t0: -9 };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
   frame: (t, f, fps) => {
     const s = __s7, T = 112 / 60, B = s.B; s.tt = t;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     const ph = s.q.state().phase, p = [B.x, B.y, B.z];
-    if (ph !== s.ph) { s.ph = ph; if (ph === "flight") s.t0 = t; console.log("[film] s7", f, ph, p.map((v) => +v.toFixed(1))); }
+    if (ph !== s.ph) { s.ph = ph; console.log("[film] s7", f, ph, p.map((v) => +v.toFixed(1))); }
     // The camera flies inside the game's tracer; its newest dot would sit on the lens.
     s.trail.material.visible = false;
     s.tee ??= p;
     // Fixed view axis down the fairway. On the turf behind the teed ball for the strike; then the camera takes the
     // ball's own arc, closing in behind it.
-    const D = __fx.norm([-1.2, 0.65, -8.7]), k = s.t0 == null ? 0 : Math.min(1, (t - s.t0) / 0.7); // constant close on the ball, no ease
-    const pos = __fx.add(__fx.soft("s7p", p, t, 0.04), __fx.mix([0.7, 0.45, 2.7], [0.06, 0.12, 0.5], k));
+    // View down the fairway. It opens tipped up 30 degrees (the ball alone against the sky, as the football left it) and
+    // tips down, one way, at a constant rate over the first 26 frames to the fairway and the flag as the ball comes down.
+    const PT = +(window.__s7pt ?? 0.75) + (-0.1 - +(window.__s7pt ?? 0.75)) * Math.min(1, (t * fps) / 26), H = __fx.norm([-1.2, 0, -8.7]), D = [H[0] * Math.cos(PT), Math.sin(PT), H[2] * Math.cos(PT)];
+    const pos = __fx.add(__fx.soft("s7p", p, t, 0.04), [0.06, 0.12, 0.5]);
     __fx.reg(p, 0.045, [-1.2, 0, -8.7]);
     __fix.look(s.tee, [0.3, 0.5, 1.7], 42);
     // The club head reaches the ball two frames before the game launches it. The teed ball is not drawn on those
@@ -86,7 +92,7 @@ export default {
     // The lens rides the ball for the whole take, on the one fixed axis: the ball is at the football's spot and size on
     // frame 0, the lens is back behind the tee by frame 3 (golfer and club in frame for the strike), then it closes on
     // the ball in flight at a constant zoom rate until the ball fills the lens on the last frame.
-    const KEY = [[0, 0.7], [3, 0.055], [9, 0.055], [55, 0.75]], ff = t * fps;
+    const KEY = [[0, 0.135], [10, 0.135], [55, 0.75]], ff = t * fps;
     let sz = KEY[KEY.length - 1][1];
     for (let i = 0; i + 1 < KEY.length; i++) if (ff < KEY[i + 1][0]) { const u = Math.max(0, (ff - KEY[i][0]) / (KEY[i + 1][0] - KEY[i][0])); sz = KEY[i][1] * (KEY[i + 1][1] / KEY[i][1]) ** u; break; }
     __fx.join(() => ({ ...o(), r: br * 0.7 / sz }), null, t, 1e9, 0.4, 0.45, 1e9);

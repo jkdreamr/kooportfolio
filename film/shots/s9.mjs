@@ -15,6 +15,8 @@ export default {
     const COVER = "#5a3a14"; // emissive; see film/shots/_stanford_fix.mjs on film/s-stanford
     const q = __qa.games.stadium, tick = (ms = 30) => new Promise((r) => setTimeout(r, ms));
     await __fix.noSlowMo();
+    // One dusk sky family across the six sports: the stadium's own sky shader takes the course's dusk colours (golf follows it).
+    __qa.scene.traverse((o) => { const u = o.material?.uniforms; if (u?.zenith && u?.horizon) { u.zenith.value.set(window.__s9z ?? "#232e66"); u.horizon.value.set(window.__s9h ?? "#3d3470"); console.log("[film] s9 sky"); } });
     q.act("start", "drive");
     await tick(300); __film.run(30, 1000 / 60); await tick(200);
     let ball = null, trail = null;
@@ -47,8 +49,8 @@ export default {
   frame: (t, f, fps) => {
     const s = __s9, N = 112, T = N / 60; s.tt = t;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
-    // The kick: fired on take frame KICK (film 202, the half-beat). The flight is the game's own.
-    const KICK = +(window.__s9k ?? 7);
+    // The kick: fired on take frame KICK (film 209, the beat). The flight is the game's own.
+    const KICK = +(window.__s9k ?? 14);
     if (!s.kicked && t * fps >= KICK) { s.kicked = 1; s.q.act("perfect"); console.log("[film] s9 kick " + f); }
     const ph = s.q.state().phase, now = s.ball.position.toArray();
     // The frame hook runs before the world steps: the ball will be drawn one step further along its arc.
@@ -62,16 +64,19 @@ export default {
     // behind the ball, so its path is the ball's own arc, and closes on the ball at a constant CLOSE m/s with no ease:
     // ball 5.24 m/s + 3.96 = 9.2 m/s along the lens, the speed s10 opens at. It ends just off the leather, which covers
     // the lens for the last 2/30 s; on those frames the ball is drawn flat in the cover colour s10 opens on.
-    const D = [0, 0, -1], CLOSE = 1.7, u = Math.min(1, t / T), r = s.radius(D);
-    const BACK = +(window.__s9b ?? 7), dist = 0.24 + (BACK - 0.24) * Math.min(1, (T - 2 / 30 - t) / (T - 2 / 30 - KICK / fps)); // 7 m back until the kick (kicker whole in frame), then closing at a constant rate; the lens is far above his head before it reaches him // last 1/30 s: the lens is inside the ball
+    // The view starts level through the uprights. After the kick it tips up, one way, at a constant rate, to 30 degrees:
+    // the lens stays below and behind the ball, so by the top of the arc the ball is alone against the sky (the cut to
+    // the golf ball is made there, on the same sky).
+    const PT = Math.min(1, Math.max(0, (t * fps - KICK - 2) / 24)) * +(window.__s9pt ?? 0.75), D = [0, Math.sin(PT), -Math.cos(PT)], u = Math.min(1, t / T), r = s.radius(D);
+    const BACK = +(window.__s9b ?? 7), ENDD = +(window.__s9e ?? 2.2), dist = BACK * (ENDD / BACK) ** Math.min(1, Math.max(0, (t * fps - KICK) / (55 - KICK))); // 7 m back until the kick (kicker whole in frame), then closing at a constant zoom rate to 3 m: the ball 18% of the frame height on the last frame
     const cover = false; // ring cut v3: the ball stays leather and hands to the golf ball as a disc
     for (const m of s.skin) m.mesh.material = cover ? m.flat : m.lit;
     if (u > 0.9 || f === 0) console.log("[film] s9 exit " + JSON.stringify({ f, dist: +dist.toFixed(3), r: +r.toFixed(3), vel: vel.map((v) => +v.toFixed(2)) }));
     __fx.reg(p, 0.28, D);
-    const o = () => ({ p: s.ball.getWorldPosition(new s.ball.position.constructor()).toArray(), r: 0.135 });
+    const o = () => ({ p: s.ball.getWorldPosition(new s.ball.position.constructor()).toArray(), r: 0.135, rs: 0.24, d: __fx.pass(t * fps, 0.135, 28, 0.24) }); // IN: the leather covers the whole frame for 3 frames (pass-through from the shuttle's cork), then the lens pulls back to the run-up
     // A spiral: the ball flies point-first at the lens, turning about its long axis, so it reads as a round disc.
-    if (!s.spiral) { s.spiral = 1; __fix.pre(() => { s.ball.children[0].rotation.set(0, 0, 0); s.ball.rotation.set(Math.PI / 2, (s.spin = 10.5 * (s.tt ?? 0)), 0); }); }
-    __fx.join(o, o, t, T - 1 / fps, 0.2);
+    if (!s.spiral) { s.spiral = 1; __fix.pre(() => { s.ball.children[0].rotation.set(0, 0, 0); s.ball.rotation.set(Math.PI / 2, (s.spin = 10.5 * Math.max(0, (s.tt ?? 0) - KICK / 30)), 0); }); }
+    __fx.join(o, null, t, 1e9, 0.3, 0.45, 3 / fps);
     __fx.set({ ...__fx.axis(p, D, dist, 28), near: 0.005 });
   },
 };

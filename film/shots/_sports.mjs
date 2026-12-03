@@ -101,18 +101,25 @@ export function installFx() {
         let pos = cam.pos, near = cam.near ?? 0.05;
         const pull = (o, w) => {
           if (!o || w <= 0) return; if (typeof o === "function") o = o();
-          const d = o.r / k, L = len(sub(o.p, pos)), th = Math.tan((cam.fov * Math.PI) / 360);
+          const d = o.d ?? o.r / k, L = len(sub(o.p, pos)), th = Math.tan((cam.fov * Math.PI) / 360);
           // o.off = [x, y] puts the object off-centre on screen (half-frame units, +x right, +y up) by sliding the lens sideways.
           const R = norm([-D[2], 0, D[0]]), U = [R[1] * D[2] - R[2] * D[1], R[2] * D[0] - R[0] * D[2], R[0] * D[1] - R[1] * D[0]];
           const ox = (o.off?.[0] ?? 0) * d * th * (16 / 9), oy = (o.off?.[1] ?? 0) * d * th;
           const at = sub(sub(sub(o.p, mul(D, d)), mul(R, ox)), mul(U, oy));
-          pos = mix(pos, at, L > d * 1.05 ? (L - d ** w * L ** (1 - w)) / (L - d) : w); near = Math.min(near, Math.max(0.004, (len(sub(o.p, pos)) - o.r) / 3));
+          pos = mix(pos, at, L > d * 1.05 ? (L - d ** w * L ** (1 - w)) / (L - d) : w); near = Math.min(near, Math.max(o.d ? 0.0012 : 0.004, (len(sub(o.p, pos)) - (o.rs ?? o.r)) / 3));
         };
         pull(j.a, Math.min(1, Math.max(0, 1 - (j.t - j.hold) / j.ta)));
         pull(j.b, Math.min(1, Math.max(0, (j.t - (j.end - j.tb)) / j.tb)));
         __film.cam = { ...cam, pos, target: add(pos, mul(D, 10)), near, roll: 0 }; // the harness applies it in the draw that follows
         console.log("[film] cam " + JSON.stringify([pos, add(pos, mul(D, 10))].map((v) => v.map((x) => +x.toFixed(4)))));
       });
+    },
+    // Pass-through joins: the lens's distance from the centre of a round object of radius r (rs: centre to surface
+    // along the view axis), n frames from the cut. On the cut frame the lens is just off the surface; 3 frames from
+    // the cut the object still covers the whole 16:9 frame; the distance changes at a constant zoom rate between.
+    pass(n, r, fov, rs = r) {
+      const fill = (r / Math.sin(Math.atan(Math.tan((fov * Math.PI) / 360) * 2.04))) * 0.92, touch = rs * 1.12;
+      return Math.max(touch, fill) === touch ? touch : touch * (fill / touch) ** Math.min(1, Math.max(0, n) / 3);
     },
     FRAC: 0.7,
     set(cam) {

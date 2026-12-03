@@ -54,14 +54,15 @@ export default {
     const h = __fx.norm([pin[0] - from.x, 0, pin[2] - from.z]);
     // The cup: mouth, shaded wall and bottom, thin liner, grass at the lip.
     const EARTH = (window.__g8earth ?? [0.075, 0.008, 0.006]);
-    const R = 0.073, DEPTH = 0.22, grp = new T3.Group(); grp.position.set(pin[0], pin[1] + 0.004, pin[2]);
+    const R = 0.073, DEPTH = +(window.__g8depth ?? 1.6), grp = new T3.Group(); grp.position.set(pin[0], pin[1] + 0.004, pin[2]);
     const punch = new T3.Mesh(new T3.CircleGeometry(R, 40).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ color: new T3.Color(...EARTH), fog: false, toneMapped: false }));
     punch.renderOrder = 10;
     const sun = [h[2] * 0.9 + h[0] * 0.45, -h[0] * 0.9 + h[2] * 0.45]; // the wall facing the low sun is the lit side
-    const wg = new T3.CylinderGeometry(R, R, DEPTH, 40, 8, true).translate(0, -DEPTH / 2, 0), wp = wg.getAttribute("position"), wc = new Float32Array(wp.count * 3);
+    const wg = new T3.CylinderGeometry(R, R, DEPTH, 40, 48, true).translate(0, -DEPTH / 2, 0), wp = wg.getAttribute("position"), wc = new Float32Array(wp.count * 3);
     for (let i = 0; i < wp.count; i++) {
-      const d = -wp.getY(i) / DEPTH, lit = 0.55 + 0.45 * Math.max(0, -(wp.getX(i) * sun[0] + wp.getZ(i) * sun[1]) / (R * Math.hypot(...sun)));
-      const k = lit * Math.max(0, 1 - d / 0.7) ** 1.6; wc.set([0.085 * k + EARTH[0], 0.06 * k + EARTH[1], 0.04 * k + EARTH[2]], i * 3); // dark earth at the bottom (the stage grade lifts blue in the shadows, so it is red-brown before the grade)
+      const d = -wp.getY(i) / 0.22, lit = 0.55 + 0.45 * Math.max(0, -(wp.getX(i) * sun[0] + wp.getZ(i) * sun[1]) / (R * Math.hypot(...sun)));
+      const a = Math.atan2(wp.getZ(i), wp.getX(i)), yy = -wp.getY(i), soil = 0.5 + 0.5 * Math.sin(a * 7 + Math.sin(yy * 23) * 1.3) * Math.sin(yy * 61 + a * 3); // strata and roots in the earth below the liner: something to see streak past as the lens falls
+      const k = lit * Math.max(0, 1 - d / 0.7) ** 1.6 + (d > 0.5 ? +(window.__g8soil ?? 2.6) * soil * Math.min(1, (d - 0.5) / 1.5) : 0); wc.set([0.085 * k + EARTH[0], 0.06 * k + EARTH[1], 0.04 * k + EARTH[2]], i * 3); // dark earth at the bottom (the stage grade lifts blue in the shadows, so it is red-brown before the grade)
     }
     wg.setAttribute("color", new T3.BufferAttribute(wc, 3));
     const wall = new T3.Mesh(wg, new T3.MeshBasicMaterial({ vertexColors: true, side: T3.BackSide, fog: false, toneMapped: false })); wall.renderOrder = 11;
@@ -109,7 +110,7 @@ export default {
         if (dd - st <= 0.045) S.drop = { t: S.tt, x: S.bp[0], z: S.bp[2] };
       } else { // then falls under gravity, drifting to the middle of the cup, and comes to rest on the bottom
         const tt = S.tt - S.drop.t, u = Math.min(1, tt / 0.12);
-        const g = 1 - 0.1 * u; S.bp = [pin[0] + (S.drop.x - pin[0]) * g, Math.max(pin[1] - DEPTH + BR, pin[1] + BR - 4.9 * tt * tt), pin[2] + (S.drop.z - pin[2]) * g];
+        const g = 1 - 0.1 * u; S.bp = [pin[0] + (S.drop.x - pin[0]) * g, Math.max(pin[1] - DEPTH + BR, pin[1] + BR - 4.9 * tt * tt - 0.6 * tt), pin[2] + (S.drop.z - pin[2]) * g];
       }
       skin.position.set(...S.bp); skin.updateMatrixWorld(true);
       // Camera, set here (after the game has moved the ball) so the ball is centred on what is drawn. Fixed view: down
@@ -124,7 +125,7 @@ export default {
       if (S.drop == null || S.tt <= S.drop.t) { a = along(S.bp) + off[0] * h[0] + off[2] * h[2]; S.v = S.a == null ? 0.028 : (a - S.a) / dtf; S.side = (S.bp[0] - pin[0]) * -h[2] + (S.bp[2] - pin[2]) * h[0]; S.fd = S.tt * 30; S.ad = a; }
       else { const n = 27 - S.fd, i = Math.min(n, S.tt * 30 - S.fd), AE = 0.03, p = Math.max(1, (S.v * n) / (AE - S.ad)); a = S.ad + (AE - S.ad) * (1 - (1 - i / n) ** p); S.side += ((S.side < 0 ? -0.04 : 0.04) - S.side) * (1 - 0.75 ** dtf); }
       S.a = a;
-      const y0 = BR + off[1], yE = -DEPTH + 0.05, w = S.drop == null || S.tt <= S.drop.t ? 0 : Math.min(1, Math.max(0, ((S.tt * 30 - S.fd) / (27 - S.fd) - 0.2) / 0.8)); // level over the lip and the dropped ball, then down, arriving on the last frame
+      const y0 = BR + off[1], yE = -(+(window.__g8ye ?? 1.0)), w = S.drop == null || S.tt <= S.drop.t ? 0 : Math.min(1, Math.max(0, ((S.tt * 30 - S.fd) / (27 - S.fd) - 0.2) / 0.8)); // level over the lip and the dropped ball, then down, arriving on the last frame
       const cy = pin[1] + y0 + (yE - y0) * w * w;
       const pos = [pin[0] + h[0] * a - h[2] * S.side, cy, pin[2] + h[2] * a + h[0] * S.side];
       S.cam = { pos, target: [pos[0] + Dv[0] * 10, pos[1] + Dv[1] * 10, pos[2] + Dv[2] * 10], fov, near: 0.004 };

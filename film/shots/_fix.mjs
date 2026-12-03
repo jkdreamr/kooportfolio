@@ -2,14 +2,14 @@
 // the page at capture time and adjusts the live three.js scene graph after the app's own animation has run and before
 // the frame is drawn. Nothing under src/ changes and the app imports none of this.
 export function installFix() {
-  const fns = [];
+  const fns = [], late = [];
   let wrapped = null;
   const hook = () => {
     const gl = __qa.gl;
     if (wrapped === gl.render) return;
     const inner = gl.render;
     wrapped = gl.render = function (scene, camera) {
-      if (camera === __qa.camera) for (const f of fns) f();
+      if (camera === __qa.camera) { for (const f of fns) f(); for (const f of late) f(); }
       return inner.call(this, scene, camera);
     };
   };
@@ -20,20 +20,29 @@ export function installFix() {
     look(subject, offset, fov = 45) { __fix.cu = { pos: subject.map((v, i) => v + offset[i]), target: subject, fov }; },
     // fn runs every frame after the app's useFrame callbacks, just before the draw.
     pre(fn) { __film.install?.(); hook(); fns.push(fn); },
+    late(fn) { __film.install?.(); hook(); late.push(fn); }, // after every pre(): sees the camera the joins have just set
     // Film-only particles (water thrown by an oar blade, grind sparks): ballistic points, positions computed from the
     // sub-frame time so they motion-blur with the rest of the render. Deterministic (seeded), nothing depends on wall time.
-    async spray({ color = "#dff1f4", size = 0.05, n = 600, floor = -0.1, additive = false, g = 9.8, opacity = 0.9 } = {}) {
+    async spray({ color = "#dff1f4", size = 0.05, n = 600, floor = -0.1, additive = false, g = 9.8, opacity = 0.9, depthTest = true } = {}) {
       const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js"));
       const geo = new T3.BufferGeometry(), arr = new Float32Array(n * 3).fill(-999); geo.setAttribute("position", new T3.BufferAttribute(arr, 3));
       const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
       gr.addColorStop(0, "#fff"); gr.addColorStop(0.6, "#fff"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
-      const mat = new T3.PointsMaterial({ color, size, map: new T3.CanvasTexture(c), transparent: true, opacity, depthWrite: false, fog: false, sizeAttenuation: true, blending: additive ? T3.AdditiveBlending : T3.NormalBlending });
+      const mat = new T3.PointsMaterial({ color, size, map: new T3.CanvasTexture(c), transparent: true, opacity, depthWrite: false, depthTest, fog: false, sizeAttenuation: true, blending: additive ? T3.AdditiveBlending : T3.NormalBlending });
       const pts = new T3.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 50; __qa.scene.add(pts);
       const P = []; let k = 0, seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
       const S = { count: 0,
         emit(o, v, m, spread, life, t0) { for (let i = 0; i < m; i++) { P[k++ % n] = { o: [...o], v: [v[0] + (rnd() - 0.5) * spread, v[1] + (rnd() - 0.5) * spread, v[2] + (rnd() - 0.5) * spread], t0, life: life * (0.6 + 0.4 * rnd()) }; S.count++; } },
-        update(t) { for (let i = 0; i < n; i++) { const q = P[i], d = q ? t - q.t0 : -1; let y = -999, X = 0, Z = 0;
-          if (q && d >= 0 && d <= q.life) { X = q.o[0] + q.v[0] * d; y = q.o[1] + q.v[1] * d - 0.5 * g * d * d; Z = q.o[2] + q.v[2] * d; if (y < floor) y = -999; }
+        // Water on the lens: particles kept in lens space. x, y in half-frame-heights (y up; the frame is -1..1 high,
+         // -1.78..1.78 wide), z metres ahead; vy and gy in the same units per second. Own seed: the same sheet in two takes.
+         lens(m, box, vy, gy, z, t0, life, sd = 777) { let q = sd; const r = () => (q = (q * 1664525 + 1013904223) >>> 0) / 4294967296;
+           for (let i = 0; i < m; i++) { P[k++ % n] = { lens: 1, o: [box[0] + (box[1] - box[0]) * r(), box[2] + (box[3] - box[2]) * r(), z * (0.85 + 0.3 * r())], v: [(r() - 0.5) * 0.6, vy * (0.9 + 0.2 * r()), 0], gy, t0, life }; } },
+         update(t, cam = __film.cam) { let R, U, D, th;
+           if (cam) { D = cam.target.map((v, i) => v - cam.pos[i]); const l = Math.hypot(...D); D = D.map((v) => v / l); const h = Math.hypot(D[0], D[2]) || 1e-9; R = [-D[2] / h, 0, D[0] / h]; U = [R[1] * D[2] - R[2] * D[1], R[2] * D[0] - R[0] * D[2], R[0] * D[1] - R[1] * D[0]]; th = Math.tan((cam.fov * Math.PI) / 360); }
+            for (let i = 0; i < n; i++) { const q = P[i], d = q ? t - q.t0 : -1; let y = -999, X = 0, Z = 0;
+          if (q && q.lens) { if (cam && d >= 0 && d <= q.life) { const lx = (q.o[0] + q.v[0] * d) * th * q.o[2], ly = (q.o[1] + q.v[1] * d - 0.5 * q.gy * d * d) * th * q.o[2], lz = q.o[2];
+               X = cam.pos[0] + R[0] * lx + U[0] * ly + D[0] * lz; y = cam.pos[1] + R[1] * lx + U[1] * ly + D[1] * lz; Z = cam.pos[2] + R[2] * lx + U[2] * ly + D[2] * lz; } }
+             else if (q && d >= 0 && d <= q.life) { X = q.o[0] + q.v[0] * d; y = q.o[1] + q.v[1] * d - 0.5 * g * d * d; Z = q.o[2] + q.v[2] * d; if (y < floor) y = -999; }
           arr[i * 3] = X; arr[i * 3 + 1] = y; arr[i * 3 + 2] = Z; } geo.attributes.position.needsUpdate = true; } };
       return S;
     },
@@ -54,6 +63,30 @@ export function installFix() {
       });
       __fix.pre(() => { daylightClock.heldBy = "golf"; daylightClock.hour = hour; for (const f of dusk) f(); if (__qa.scene.fog) __qa.scene.fog.color.set("#d9a08f").multiplyScalar(dim); });
       return { lights: dusk.length, clouds };
+    },
+    // Join 83: the sheet of water the oar throws over the lens at the end of rowing, still running off the lens at the
+    // start of skate (the same particles, same clock: t0 is the film time the sheet left the water), and four drops
+    // that stay on the glass after it. Film-only; drawn in the render so it carries the take's motion blur.
+    async lensWater(t0, clock) {
+      const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js"));
+      const c = document.createElement("canvas"); c.width = 256; c.height = 512; const x = c.getContext("2d"); let q = 99; const r = () => (q = (q * 1664525 + 1013904223) >>> 0) / 4294967296;
+      // Dusk lake water, not white: dark teal body with paler aerated streaks, soft-edged; foam only along the ragged leading edge.
+      const tmp = document.createElement("canvas"); tmp.width = 256; tmp.height = 512; const y = tmp.getContext("2d");
+      for (let i = 0; i < 256; i += 4) { const v = r() * r(), top = 14 + 70 * r() * r(); y.fillStyle = `rgb(${(10 + 50 * v) | 0},${(50 + 70 * v) | 0},${(62 + 72 * v) | 0})`; y.fillRect(i, top, 4, 512 - top); y.fillStyle = "rgba(150,196,204,0.8)"; y.fillRect(i, top, 4, 10 + 30 * r()); }
+      for (let i = 0; i < 40; i++) { y.fillStyle = `rgba(170,210,218,${0.15 + 0.25 * r()})`; y.fillRect(256 * r(), 512 * r(), 2 + 3 * r(), 40 + 120 * r()); }
+      x.filter = "blur(2.5px)"; x.drawImage(tmp, 0, 0); x.filter = "none";
+      const H = 6, W = 4.2, sheet = new T3.Mesh(new T3.PlaneGeometry(W, H), new T3.MeshBasicMaterial({ map: Object.assign(new T3.CanvasTexture(c), { colorSpace: "srgb" }), transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+      sheet.frustumCulled = false; sheet.renderOrder = 60; __qa.scene.add(sheet);
+      const drops = await __fix.spray({ color: "#d6ecef", size: 0.03, n: 8, opacity: 0.85, depthTest: false, floor: -1e9 });
+      drops.lens(5, [-1.3, 1.3, -0.5, 0.6], -3.2, 8, 0.3, t0 + 0.15, 0.42, 4242); // left on the glass when the sheet hits it; they run down and off the bottom of the lens
+      let last = null;
+      __fix.late(() => { const t = clock(), d = t - t0, qc = __qa.camera, wd = qc.getWorldDirection(new qc.position.constructor()), wp = qc.getWorldPosition(new qc.position.constructor());
+        const cam = (last = __film.cam ?? last ?? { pos: wp.toArray(), target: [wp.x + wd.x, wp.y + wd.y, wp.z + wd.z], fov: qc.fov }); drops.update(t, cam);
+        // Leading edge: thrown up from below the frame, over the top, and back down under gravity (lens units: frame is -1..1 high).
+        const top = -1.5 + 27.5 * d - 51.5 * d * d; sheet.visible = !!cam && d >= 0 && top > -1.9; if (!sheet.visible) return;
+        let D = cam.target.map((v, i) => v - cam.pos[i]); const l = Math.hypot(...D); D = D.map((v) => v / l); const h = Math.hypot(D[0], D[2]) || 1e-9, R = [-D[2] / h, 0, D[0] / h], U = [R[1] * D[2] - R[2] * D[1], R[2] * D[0] - R[0] * D[2], R[0] * D[1] - R[1] * D[0]];
+        const z = 0.3, k = Math.tan(((cam.fov ?? 50) * Math.PI) / 360) * z, y = (top - H / 2) * k;
+        sheet.scale.setScalar(k); sheet.position.set(cam.pos[0] + U[0] * y + D[0] * z, cam.pos[1] + U[1] * y + D[1] * z, cam.pos[2] + U[2] * y + D[2] * z); sheet.lookAt(cam.pos[0] + U[0] * y, cam.pos[1] + U[1] * y, cam.pos[2] + U[2] * y); });
     },
     async noSlowMo() {
       const { gameClock } = await import("/src/game/scenes/juice/juice.ts");
