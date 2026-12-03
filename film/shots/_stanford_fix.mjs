@@ -31,7 +31,7 @@ const kit = `
 // 1.3 m up and close to things without anything crossing the centre of frame as a solid bar.
 //  - the arts building on the alley's west side (x 1.3..8.3, z 42..47.5) slides 1.3 m west, widening the alley from
 //    1.7 m to 3 m, so its corner stays in the outer third at the entry;
-//  - the palm at the alley mouth (10.8, 39.5) moves 1.7 m to the right of the line;
+//  - the palm at the alley mouth (10.8, 39.5) moves 3.5 m to the right of the line (its fronds crossed the lens at 1.7 m), and the palm at (10.7, 34.3) moves 4 m west, off the left edge of the descent to the title;
 //  - the Oval lamps at (12.34, 35.63) and (27.66, 29.07) move 1.6 m further off the line, to the side they were already on.
 // The island is one baked mesh, so a prop is found as the set of vertices connected (by shared position) to the ones
 // inside a 0.35 m column at its foot, and those vertices are translated. The result is left in window.__fixLog.
@@ -69,7 +69,7 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
       moveVerts(o, pick, d); verts += pick.length; }
     log.push({ prop: [ax, az], d, verts, inst, top: +top.toFixed(2), wide: +wide.toFixed(2) }); };
   shiftBox(1.3, 8.3, 41.98, 47.48, [-2.1, 0]);
-  moveProp(10.8, 39.5, [1.45, 0.9]); moveProp(12.34, 35.63, [-1.15, -1.1]); moveProp(27.66, 29.07, [0.25, 1.6]);
+  moveProp(10.8, 39.5, [2.9, 1.9]); moveProp(10.72, 34.3, [-4, -0.5]); moveProp(12.34, 35.63, [-1.15, -1.1]); moveProp(27.66, 29.07, [0.25, 1.6]);
   for (const [o, p0] of touched) { const g = o.geometry, q = g.attributes.position; q.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); recs.push({ o, g, q, p0 }); }
 }; return fx; })()`;
 
@@ -129,5 +129,30 @@ export const underSetup = `${three} { const S = __qa.scene; S.updateMatrixWorld(
   for (let i = 0; i < 22; i++) { const a = rnd() * 6.283, q = Math.sqrt(rnd()) * 0.8, x = Math.cos(a) * q, z = Math.sin(a) * q, s = 0.18 + rnd() * 0.35; const st = mk(new T.DodecahedronGeometry(s, 0), i % 3 ? "#16302c" : "#2a3a34"); st.position.set(-26 + x * 6.4, ${UW.surface} - 2.4 * Math.sqrt(Math.max(0, 1 - q * q)) + s * 0.4, 42 + z * 4.4); st.rotation.set(rnd() * 3, rnd() * 3, 0); }
   const streaks = []; for (let i = 0; i < 6; i++) { const b = mk(new T.BoxGeometry(0.008, 0.12 + rnd() * 0.15, 0.008), "#cfeee8"); const along = (i / 6) * 2.2, side = (i % 2 ? 1 : -1) * (0.7 + rnd() * 0.8); b.userData = { x: -26.2 - 0.5 * along + 0.866 * side, z: 42.3 + 0.866 * along + 0.5 * side, y: -1.4 * rnd(), v: 1.2 + rnd() }; streaks.push(b); }
   window.__under = { U, hide, col, streaks }; }`;
-export const underFx = `(f) => { const u = window.__under, S = __qa.scene; S.background = u.col; u.U.visible = true; for (const o of S.children) if (o !== u.U) o.visible = false;
+export const underFx = `(whole, f = whole) => { const u = window.__under, S = __qa.scene; S.background = u.col; u.U.visible = true; for (const o of S.children) if (o !== u.U) o.visible = false;
   for (const b of u.streaks) { const d = b.userData; b.position.set(d.x, ${UW.surface} - 0.05 - ((((0.3 - d.y) - d.v * f / 60) % 1.6) + 1.6) % 1.6, d.z); } }`;
+
+// The eight globe lamps round the Oval (src/game/world/CampusOvalArt.ts) switch on one per sixteenth, each in one
+// frame, as the eight letters of the paper title stand up: lamp k lights on the sixteenth letter k starts to rise,
+// in the same left-to-right order as seen from the flight line. Film-only: a lit globe and an additive glow are put
+// on each real post (its top is measured from the baked mesh); the posts themselves are the site's.
+// lampSetup(moved): page code, needs T (three) in scope. moved = the two posts alleyFix shifts (s12 only).
+import { tables as TB } from "./_stanford_steady.mjs";
+const OV = [30, 75, 105, 150, 210, 255, 285, 330].map((d) => [20 - 0.66 * 13.4 * Math.cos((d * Math.PI) / 180), 32.35 - 0.65 * 10.1 * Math.sin((d * Math.PI) / 180)]);
+const cE = TB.s12[223], rE = [-(cE.target[2] - cE.pos[2]), cE.target[0] - cE.pos[0]];
+export const LAMPS = OV.slice().sort((a, b) => a[0] * rE[0] + a[1] * rE[1] - (b[0] * rE[0] + b[1] * rE[1]));
+export const LAMP_ON = (k) => 112 + (k * 27.905) / 4; // 60 fps frame on s12's clock
+export const lampSetup = (moved) => `{ const S = __qa.scene; S.updateMatrixWorld(true); const P = ${JSON.stringify(LAMPS)}, V = __qa.camera.position.constructor, v = new V(), top = P.map(() => 0);
+  S.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.visible || !o.geometry?.attributes.position) return; const p = o.geometry.attributes.position; if (p.count < 20000) return;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < 1 || v.y > 4) continue; for (let k = 0; k < P.length; k++) if (Math.abs(v.x - P[k][0]) < 0.25 && Math.abs(v.z - P[k][1]) < 0.25) top[k] = Math.max(top[k], v.y); } });
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,236,180,1)"); gr.addColorStop(0.25, "rgba(255,214,130,0.5)"); gr.addColorStop(1, "rgba(255,190,90,0)"); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+  const MV = ${JSON.stringify(moved ? { "12.34,35.63": [-1.15, -1.1], "27.66,29.07": [0.25, 1.6] } : {})};
+  window.__lamps = P.map((p, k) => { const d = MV[p[0].toFixed(2) + "," + p[1].toFixed(2)] || [0, 0], grp = new T.Group(), y = (top[k] || 2.0) * (2.82 / 3.045);
+    const m = new T.Mesh(new T.SphereGeometry(0.115, 20, 14), new T.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false, fog: false })); m.scale.y = 1.3;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, transparent: true, opacity: 0.7 })); sp.scale.set(1.7, 1.7, 1);
+    grp.add(m, sp); grp.position.set(p[0] + d[0], y, p[1] + d[1]); grp.visible = false; m.frustumCulled = sp.frustumCulled = false; S.add(grp); return grp; });
+  window.__lampLog = { top, P }; }`;
+// (f) page code: f = whole 60 fps frame on s12's clock (s13 adds its offset).
+export const lampFx = (off = 0) => `(f) => { (window.__lamps || []).forEach((g, k) => { g.visible = f + ${off} >= ${LAMP_ON(0)} + k * ${27.905 / 4} - 1e-6; }); }`;

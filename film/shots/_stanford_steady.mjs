@@ -3,6 +3,7 @@
 // fails the build. s1 is a plumb drop (lens straight down, no roll) with one pull-out, so its pitch limit is relaxed.
 import { steady, check, lint } from "../harness/steady.mjs";
 const H = 8; // handle frames
+const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 // s1+s2 are ONE flight (335 frames, one table, split at the cut frame 223, so position, heading and speed match):
 // a plumb drop for 2 beats (56 frames) 0.45 m off Hoover Tower's door face (face at z 55.03), lens straight down. The
 // face is 12.3 m tall with one slit window and the tree emblem, so the drop starts just above its ledge (12.6 m) and
@@ -29,16 +30,20 @@ const s1 = flight.slice(0, S1 + H + 1), s2 = flight.slice(S1);
 // 8 deg up so the church's round emblem (20, 4.7, 57.9) sits in the upper middle of the frame at the end.
 // Speed: 5.7 m/s to frame 164, one ramp (smoothstep, 40 frames) to the run's 15.2 m/s, held from frame 204 so both
 // sides of the emblem join (frames 204-226) travel at the same speed.
-const QV1 = (15.2 / 60), QA = 164, QR = 40, QL = 28.5, QF = 228, QV0 = (QL - QV1 * (QF - QA - QR) - QV1 * QR / 2) / (QA + QR / 2);
+const QV1 = (15.2 / 60), QA = 150, QR = 40, QL = 31.68, QF = 210, QV0 = (QL - QV1 * (QF - QA - QR) - QV1 * QR / 2) / (QA + QR / 2);
 const qDist = (f) => { if (f <= QA) return QV0 * f; const r = Math.min(1, (f - QA) / QR), ramp = QV0 * r * QR + (QV1 - QV0) * QR * (r * r * r - r * r * r * r / 2); return QV0 * QA + ramp + QV1 * Math.max(0, f - QA - QR); };
-const quad = steady([[20, 2.0, 26], [20, 2.6, 54.5]], { frames: QF, fov: 70, smooth: 0, pitch: -0.14, handles: 2, ease: (u) => qDist(u * QF) / QL });
+// Finishing pass: the push now carries on to Memorial Church's dark slatted door (x 20, z about 58): past the fountain
+// the line comes down from 2.6 m to 1.05 m and the 8 deg up-tilt levels out, so the door fills the lens on table
+// frame 210 (z 57.68) at the run's 15.2 m/s. Speed 7.6 m/s to frame 150, one 40-frame ramp, held for the last 20.
+const quad0 = steady([[20, 2.0, 26], [20, 2.0, 26 + QL]], { frames: QF, fov: 70, smooth: 0, pitch: 0, handles: 2, ease: (u) => qDist(u * QF) / QL });
+const quad = quad0.map((c) => { const z = c.pos[2], y = 2.0 + 0.6 * sm(26, 50, z) - 1.55 * sm(51.5, 57, z), p = 0.14 * (1 - sm(51.5, 57, z));
+  return { ...c, pos: [20, y, z], target: [20, y + Math.tan(p) * 8, z + 8] }; });
 // run (202f): west along the frontage street over the villagers' heads at 3 m, then ONE arc left (26 m radius, 60 deg)
 // past the basketball court, then straight on along the arc's tangent through the centre of the pond (POND -26,42,
 // 12 x 8 m, water y 0.255), ending 1.8 m past the centre. Constant 15.2 m/s. Over the last 60 table frames the lens
 // first rises from 3 m to 4.2 m (table frames 60-110, clearing the cafe parasol, stall roofs and a lamp head), then
 // descends in one accelerating move (u^2) from 4.2 m to 0.6 m BELOW the water while the 7 deg down-tilt levels out; it
 // crosses the near bank 24 table frames before the end and the surface about 6 before the end.
-const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 const RR = 26, RA = (60 * Math.PI) / 180, RX0 = 0.73, RXT = 10.23, RXS = 13.8, WATER_Y = 0.255, W11 = [[RX0 + RXS, 3.0, 21.7]];
 for (let i = 0; i <= 24; i++) { const a = (i / 24) * RA; W11.push([RX0 - RR * Math.sin(a), 3.0, 21.7 + RR * (1 - Math.cos(a))]); }
 W11.push([RX0 - RR * Math.sin(RA) - RXT * Math.cos(RA), 3.0, 21.7 + RR * (1 - Math.cos(RA)) + RXT * Math.sin(RA)]);
@@ -52,7 +57,7 @@ const RUN = 202, RD = 60, s11 = steady(W11, { frames: RUN, fov: 70, smooth: 0.06
 // The heading only ever turns right (8 -> 26 -> 62 deg east of north). Speed 14 m/s, one ramp (frames 120-180) to 9 m/s.
 const D2R = Math.PI / 180;
 const gHead = (d) => (8 + 18 * sm(2, 20, d) + 36 * sm(33, 46, d)) * D2R, gY = (d) => 1.6 + 3.9 * sm(9, 23, d) - 4.0 * sm(33, 47, d);
-const gTilt = (d) => (8 + 22 * sm(3, 17, d) - 34 * sm(17, 37, d) + 4 * sm(39, 47, d)) * D2R; // lens pitch, up positive
+const gTilt = (d) => (8 + 9 * sm(3, 17, d) - 21 * sm(17, 37, d) + 4 * sm(39, 47, d)) * D2R; // lens pitch, up positive
 const GP = [[-3.5, 72]], GSTEP = 0.01; for (let d = 0; d < 52; d += GSTEP) { const h = gHead(d), q = GP[GP.length - 1]; GP.push([q[0] + Math.sin(h) * GSTEP, q[1] - Math.cos(h) * GSTEP]); }
 const gDist = (f) => { const v0 = 14 / 60, v1 = 9 / 60, r = Math.max(0, Math.min(1, (f - 120) / 60)); return v0 * Math.min(f, 120) + (f > 120 ? 60 * (v0 * r + (v1 - v0) * (r * r * r - r * r * r * r / 2)) + v1 * Math.max(0, f - 180) : 0); };
 const ground = Array.from({ length: 224 + H + 1 }, (_, f) => { const d = gDist(f), [x, z] = GP[Math.round(d / GSTEP)], h = gHead(d), y = gY(d), t = gTilt(d);

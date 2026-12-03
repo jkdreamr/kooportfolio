@@ -1,9 +1,9 @@
 #!/bin/bash
 # Delivery for stanford (bars 16-21): ONE file film/out/v3/stanford.mp4, 960x540, 30 fps, 279 frames.
-# Four rendered passes (s12 tower drop + title, s13 Main Quad push, s11 run by day, s11n run by night) are composited by
-# comp_stanford.py: the O of the title is a doorway to the Quad, the church emblem opens onto the run, night sweeps in.
+# Four passes rendered with sub-frame motion blur (s12 coach + lawn run + title, s13 Main Quad push to the church door,
+# s11n run by night, s11u underwater) are composited by comp_stanford.py.
 # render.mjs keeps frames that already exist: delete the part folders under film/out before re-rendering a changed shot.
-# Usage: ring_stanford.sh [s12 s13 s11 s11n]   (renders the named parts, then assembles; no names = assemble only)
+# Usage: ring_stanford.sh [s12 s13 s11n s11u]   (renders the named parts, then assembles; no names = assemble only)
 cd "$(dirname "$0")/../.." && export FILM_GL=swiftshader
 [ $# -gt 0 ] && bash film/shots/render_stanford.sh 960 540 30 "$@"
 T=film/out/v3/_stanford_frames; rm -rf $T; mkdir -p $T
