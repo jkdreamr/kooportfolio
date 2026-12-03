@@ -8,7 +8,8 @@
 import { check } from "../harness/steady.mjs";
 import { koreaFlight, HANDLE } from "./_korea_night.mjs";
 import { lapse, lapsePrep, BEAT } from "./_lapse.mjs";
-import { IN } from "./j5.mjs";
+import j5, { IN, VH } from "./j5.mjs";
+import { STAIR_SRC, hubMatrix, toHub } from "./_stairwell.mjs";
 
 export const POSE = { pos: [28.767, 8.57, 12], look: [0.934, -0.357, 0], vel: [9, -3.33, 0], fov: 68 };
 export const GROUND = Number(process.env.X2_GROUND ?? 0.2);
@@ -22,16 +23,25 @@ export const EXT = 8; // 60 Hz frames past the mouth: the line carries on under 
 // frames before the end (60 Hz frames). The street is MORE metres longer than the locked line allows, so between
 // x = 41 and 50 the descent is spread over that much more ground (it never stops or rises); the entrance stands
 // MORE further east and the lens enters its stair on the locked slope and speed, as before.
-export const BAR = 112, TOTAL = FRAMES + EXT + BAR, BOOTH_BAR = [56, 111], MORE = 4.9;
-const EASE = 40, HOLD0 = 60, RUNIN = 12, LINE = FRAMES + EXT + (MORE / POSE.vel[0]) * 60; // LINE: the way in 60 Hz frames at the locked speed
-const SLOW = (LINE - HOLD0 - RUNIN - EASE) / (TOTAL - HOLD0 - RUNIN - EASE);
-const speed = (f) => { const e = (u) => SLOW + (1 - SLOW) * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, u))));
-  return f < HOLD0 ? 1 : f < HOLD0 + EASE ? e((f - HOLD0) / EASE) : f > TOTAL - RUNIN ? 1 : f > TOTAL - RUNIN - EASE ? e((TOTAL - RUNIN - f) / EASE) : SLOW; };
-const N = TOTAL + HANDLE + 2, along = [0];
-for (let f = 1; f <= N; f++) along.push(along[f - 1] + (speed(f - 1) + speed(f)) / 2);
-const eased = (x) => { const u = Math.min(1, Math.max(0, (x - 41) / 9)); return x - MORE * u * u * (3 - 2 * u); };
-const table = Array.from({ length: N + 1 }, (_, f) => { const x = POSE.pos[0] + (POSE.vel[0] * along[f]) / 60, p = [x, POSE.pos[1] + (POSE.vel[1] / POSE.vel[0]) * (eased(x) - POSE.pos[0]), POSE.pos[2]];
-  return { pos: p, target: p.map((v, c) => v + POSE.look[c] * 8), fov: POSE.fov, roll: 0, near: 0.1 }; });
+export const BAR = 112, EXT2 = 24, TOTAL = FRAMES + BAR + EXT2, BOOTH_BAR = [56, 111], MORE = 4.9, HAND = FRAMES + BAR;
+// From HAND (film 117, the station shot's in pose) the lens is on the station shot's own table, carried into the
+// hub: the same line, speed and lens down the stairwell, so any frame after it can be the join.
+const EASE = 40, HOLD0 = 60, RUNIN = 12, VR = VH / Math.hypot(...POSE.vel), M2 = MORE - 0.5, LINE = FRAMES + (M2 / POSE.vel[0]) * 60; // LINE: the way to the in pose in 60 Hz frames at the locked speed
+const LAT = Number(process.env.X2_LAT ?? 3), LAT_X = [POSE.pos[0], 37, 42, 48.5], PAN = (Number(process.env.X2_PAN ?? 0) * Math.PI) / 180, PAN_X = [30, 36, 40, 46]; // PAN: the lens also turns this far right (south) over the roof and back // metres the line steps south around the pavilion roof: out by LAT_X[1], back between LAT_X[2] and LAT_X[3]
+const speedFor = (SLOW) => (f) => { const e = (u, to) => SLOW + (to - SLOW) * (0.5 + 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, u))));
+  return f < HOLD0 ? 1 : f < HOLD0 + EASE ? e((f - HOLD0) / EASE, 1) : f > HAND - RUNIN ? VR : f > HAND - RUNIN - EASE ? e((HAND - RUNIN - f) / EASE, VR) : SLOW; };
+const run = (sp, n) => { const a = [0]; for (let f = 1; f <= n; f++) a.push(a[f - 1] + (sp(f - 1) + sp(f)) / 2); return a; };
+let sLo = 0.05, sHi = 1; for (let i = 0; i < 60; i++) { const m = (sLo + sHi) / 2; if (run(speedFor(m), HAND)[HAND] < LINE) sLo = m; else sHi = m; }
+export const SLOW = (sLo + sHi) / 2;
+const N = TOTAL + HANDLE + 2, along = run(speedFor(SLOW), HAND);
+const eased = (x) => { const u = Math.min(1, Math.max(0, (x - 41) / 9)); return x - M2 * u * u * (3 - 2 * u); };
+const ss = (u) => { const v = Math.min(1, Math.max(0, u)); return v * v * v * (v * (6 * v - 15) + 10); };
+const lat = (x) => LAT * ss((x - LAT_X[0]) / (LAT_X[1] - LAT_X[0])) * (1 - ss((x - LAT_X[2]) / (LAT_X[3] - LAT_X[2])));
+const line = (f) => { const x = POSE.pos[0] + (POSE.vel[0] * along[f]) / 60; return [x, POSE.pos[1] + (POSE.vel[1] / POSE.vel[0]) * (eased(x) - POSE.pos[0]), POSE.pos[2] + lat(x)]; };
+const J0 = j5.table[0].pos, PIN = line(HAND), TOP_X = PIN[0] - (20.9 - J0[2]), STREET = PIN[1] - J0[1] + 6.4; // where the well's top edge and street level stand in the hub
+export const WELL_M = hubMatrix(TOP_X, STREET, POSE.pos[2]);
+const table = Array.from({ length: N + 1 }, (_, f) => { if (f >= HAND) { const c = j5.table[Math.min(j5.table.length - 1, f - HAND)]; return { pos: toHub(c.pos, TOP_X, STREET, POSE.pos[2]), target: toHub(c.target, TOP_X, STREET, POSE.pos[2]), fov: POSE.fov, roll: 0, near: 0.1 }; }
+  const p = line(f), an = PAN * ss((p[0] - PAN_X[0]) / (PAN_X[1] - PAN_X[0])) * (1 - ss((p[0] - PAN_X[2]) / (PAN_X[3] - PAN_X[2]))), look = [POSE.look[0] * Math.cos(an), POSE.look[1], POSE.look[0] * Math.sin(an)]; return { pos: p, target: p.map((v, c) => v + look[c] * 8), fov: POSE.fov, roll: 0, near: 0.1 }; });
 table.lint = check(table, 60, undefined, "x2");
 
 const LAPSE = { h0: 16, h1: 21.5, bar: 14 * (BEAT / 4), on0: 2 * (BEAT / 4), step: BEAT / 4, groups: 12, box: [20, 80, -14, 38], order: [1, 0],
@@ -44,7 +54,7 @@ const LAPSE = { h0: 16, h1: 21.5, bar: 14 * (BEAT / 4), on0: 2 * (BEAT / 4), ste
 const CLEAR = `{ const M = new T.Matrix4(), V = new T.Vector3(), Z = new T.Matrix4().makeScale(0, 0, 0); S.updateMatrixWorld(true); S.traverse((o) => { if (!o.isInstancedMesh || (o.name || o.parent?.name) !== "korea-food-market") return; let n = 0;
     for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); V.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); if (V.x > 38.5 && V.x < 44 && V.z > 10.5 && V.z < 12.9) { o.setMatrixAt(i, Z); n++; } } if (n) o.instanceMatrix.needsUpdate = true; }); }
 `;
-const PROBE = `{ const out = [], B = new T.Box3(), M = new T.Matrix4(), box = new T.Box3(new T.Vector3(42, 0.4, 6), new T.Vector3(57, 9, 15)); S.updateMatrixWorld(true);
+const PROBE = `{ const out = [], B = new T.Box3(), M = new T.Matrix4(), box = new T.Box3(new T.Vector3(...${process.env.X2_PBOX || "[42, 0.4, 6, 57, 9, 15]"}.slice(0, 3)), new T.Vector3(...${process.env.X2_PBOX || "[42, 0.4, 6, 57, 9, 15]"}.slice(3))); S.updateMatrixWorld(true);
   S.traverse((o) => { if (!o.isMesh || !o.visible) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const one = (i) => { B.copy(o.geometry.boundingBox); if (i != null) { o.getMatrixAt(i, M); B.applyMatrix4(M); } B.applyMatrix4(o.matrixWorld); const sz = B.getSize(new T.Vector3()); if (sz.x > 12 || sz.z > 12 || sz.y < 0.5 || !B.intersectsBox(box)) return; const c = B.getCenter(new T.Vector3()), key = (o.name || o.parent?.name || o.type) + (i != null ? "#" : ""); const e = out.find((q) => q[0] === key && Math.hypot(q[1] - c.x, q[2] - c.z) < 2.5); if (e) e[4]++; else out.push([key, +c.x.toFixed(1), +c.z.toFixed(1), +B.max.y.toFixed(1), 1]); };
     if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) one(i); else one(); });
@@ -119,26 +129,15 @@ const SET = `if (!k.state.ent) { k.state.ent = true; const T = window.__T, S = _
   { const hole = new T.Mesh(new T.PlaneGeometry(3.08, 1.78).rotateX(-Math.PI / 2), new T.ShaderMaterial({ vertexShader: "void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "void main(){ gl_FragColor = vec4(0.0); gl_FragDepth = " + (__qa.gl.capabilities.reversedDepthBuffer || __qa.gl.capabilities.reverseDepthBuffer ? "0.0" : "1.0") + "; }", colorWrite: false }));
     hole.material.depthFunc = T.AlwaysDepth; hole.position.set(E.x + 0.06, E.y + 0.012, E.z); hole.renderOrder = 20; hole.frustumCulled = false; g.add(hole);
     const flat = (hex) => new T.MeshBasicMaterial({ color: hex, toneMapped: false, fog: false });
-    const pit = (dx, y, dz, [w, h, d], hex) => { const o = add(dx, y, dz, [w, h, d], null, flat(hex)); o.castShadow = o.receiveShadow = false; o.renderOrder = 21; return o; };
-    const RUN = 0.36, RISE = 0.2, NS = 16, top = 1.48, sh = (hex, v) => "#" + new T.Color(hex).multiplyScalar(v).getHexString();
-    for (let i = 0; i < NS; i++) { const v = 0.36 - 0.26 * (i / (NS - 1)), y = 0.2 - RISE * (i + 1), dz = top - RUN * (i + 0.5);
-      pit(0, y - 0.5, dz, [1.8, 1.0, RUN], sh("#59627a", v)); pit(0, y + 0.002, dz + RUN / 2 - 0.03, [1.8, 0.004, 0.06], sh("#b08f33", v)); pit(0, y + RISE / 2, dz - RUN / 2 + 0.005, [1.8, RISE, 0.01], sh("#39415a", v)); }
-    const zb = top - RUN * NS, yb = 0.2 - RISE * NS;
-    pit(0, yb - 0.5, zb - 4, [1.8, 1.0, 8], "#0d111d"); pit(0, yb + 0.003, zb - 0.35, [1.8, 0.006, 0.4], "#3d3417");            // landing, tactile strip
-    pit(0, yb + 1.6, zb - 8, [1.8, 3.4, 0.1], "#080b14"); pit(0, yb + 2.2, zb - 7.94, [1.3, 0.36, 0.02], "#2a2046");               // end wall, the line's band
-    for (const dx of [-0.95, 0.95]) { pit(dx, -1.5, -3.2, [0.1, 3.6, 10.2], "#141a2a"); pit(dx * 0.945, -1.1, -3.2, [0.012, 0.14, 10.2], "#4a3a78"); // tiled side walls, the line's stripe
-      for (let j = 0; j < 12; j++) pit(dx * 0.945, -1.5, 1.6 - j * 0.85, [0.012, 3.6, 0.02], "#2a3350");
-      const rail = pit(dx * 0.86, -0.72, -1.4, [0.04, 0.04, 6.1], "#6b7488"); rail.rotation.z = -Math.atan(RISE / RUN); }
-    pit(0, 0.0, -5.3, [1.8, 0.3, 7.2], "#0a0d16");                                                                                   // the street above the concourse
-    for (let j = 0; j < 3; j++) pit(0, -0.16, -2.6 - j * 2.2, [0.16, 0.02, 1.3], "#3a3a4a"); }
+    // The stairwell (film-only, _stairwell.mjs): the same lit well the station shot draws over its own street stair,
+    // so the two renders join on a frame that sees nothing else. While the lens is outside, the mouth is the hole
+    // above; once it is over the top step the whole frame's depth is cleared before the well is drawn.
+    ${STAIR_SRC} const well = filmStairwell(T, 21); well.matrixAutoUpdate = false; well.matrix.fromArray(${JSON.stringify(WELL_M)}); well.matrixWorldNeedsUpdate = true; g.add(well);
+    const clear = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: hole.material.fragmentShader, colorWrite: false }));
+    clear.material.depthFunc = T.AlwaysDepth; clear.renderOrder = 20.5; clear.frustumCulled = false; clear.visible = false; g.add(clear); k.state.clear = clear; k.state.hole = hole; }
   // The kiosk is closed in above its parapets and behind (dark glass outside, unlit tile inside), so that once the
   // lens is under the lintel the stairwell is all there is.
-  { const flat = (hex) => new T.MeshBasicMaterial({ color: hex, toneMapped: false, fog: false });
-    for (const dx of [-1.0, 1.0]) { add(dx, 1.52, 0, [0.06, 1.34, 3.6], "#2c3a4c"); const o = add(dx * 0.885, 1.2, 0, [0.02, 2.1, 3.6], null, flat("#0c1120")); o.castShadow = false;
-      for (let j = 0; j < 5; j++) add(dx * 0.872, 1.2, 1.5 - j * 0.75, [0.008, 2.1, 0.02], null, flat("#1c2540")).castShadow = false;
-      add(dx * 0.872, 1.3, 0, [0.008, 0.12, 3.6], null, flat("#3a2e60")).castShadow = false; }
-    add(0, 1.52, -1.7, [2.2, 1.34, 0.06], "#2c3a4c"); add(0, 1.2, -1.585, [1.8, 2.1, 0.02], null, flat("#080b14")).castShadow = false;
-    add(0, 2.17, -0.2, [1.8, 0.02, 3.2], null, flat("#0a0e1a")).castShadow = false; }
+  for (const dx of [-1.0, 1.0]) add(dx, 1.52, 0, [0.06, 1.34, 3.6], "#2c3a4c"); add(0, 1.52, -1.7, [2.2, 1.34, 0.06], "#2c3a4c"); // the kiosk's dark glass outside; inside it is the stairwell's lining
   ${CLEAR}
   ${process.env.X2_PROBE ? PROBE : ""}
   ${BOOTH}
@@ -153,7 +152,7 @@ const SET = `if (!k.state.ent) { k.state.ent = true; const T = window.__T, S = _
     const HZ = 480, PRE = HZ, SP = 1.2, base = new T.Matrix4(), at = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     let gaits = null, steps = 0, poses = [];
     const before = S.onBeforeRender;
-    S.onBeforeRender = function (...a) { before.apply(this, a); const now = st.t || 0, want = Math.round(now * HZ) + PRE;
+    S.onBeforeRender = function (...a) { before.apply(this, a); { const cx = a[2] && a[2].position ? a[2].position.x : 0; st.clear.visible = cx >= ${TOP_X.toFixed(3)}; st.hole.visible = !st.clear.visible; if (!st.grass) { st.grass = []; S.traverse((o) => { if (o.name && o.name.startsWith("env-grass")) st.grass.push(o); }); } for (const o of st.grass) o.visible = !st.clear.visible; } const now = st.t || 0, want = Math.round(now * HZ) + PRE;
       if (!st.rebased) { st.rebased = true; // every run starts the site's own clocks and its strolling villagers from the same state, whatever the load took
         const rs = S.__r3f && S.__r3f.root && S.__r3f.root.getState && S.__r3f.root.getState(); if (rs && rs.clock) rs.clock.elapsedTime = 100 + now; st.clockSet = !!(rs && rs.clock);
         R.life.lifeSignals.clock = 100 + now; R.env.envUniforms.uEnvTime.value = 100 + now;
@@ -163,7 +162,7 @@ const SET = `if (!k.state.ent) { k.state.ent = true; const T = window.__T, S = _
       for (; steps < want || !poses.length; steps++) cast.forEach((e, j) => { const sc = 0.67 * e.actor.scale, walks = j < SPOTS.length;
         poses[j] = R.gait.stepGait(gaits[j], 1 / HZ, walks ? SP / sc : 0, 0, walks ? Math.PI / 2 : ${B.yaw}, walks ? { forceWalk: true } : {}); });
       cast.forEach((e, j) => { const sc = 0.67 * e.actor.scale;
-        if (j < SPOTS.length) { const [dx, dz] = SPOTS[j], x = E.x - dz + SP * (now - ${(TOTAL / 60).toFixed(3)}), drop = Math.max(0, x - (E.x - 1.48)) * (0.2 / 0.36);
+        if (j < SPOTS.length) { const [dx, dz] = SPOTS[j], x = E.x - dz + SP * (now - ${(242 / 60).toFixed(3)}), drop = Math.max(0, x - ${TOP_X.toFixed(3)}) * 0.5926;
           at.set(x, 0.2 - drop, E.z + dx); turn.setFromAxisAngle(up, Math.PI / 2); }
         else { const [bx, bz] = st.boothAt(...INSIDE[j - SPOTS.length]); at.set(bx, 0.3, bz); turn.setFromAxisAngle(up, ${B.yaw}); }
         base.compose(at, turn, size.setScalar(sc)); batch.write(j, poses[j], base, looks[j]); });

@@ -6,6 +6,7 @@
 import { check } from "../harness/steady.mjs";
 import { koreaFlight, HANDLE } from "./_korea_night.mjs";
 import { lapsePrep } from "./_lapse.mjs";
+import { WELL, STAIR_SRC } from "./_stairwell.mjs";
 
 export const X2F = 61, FRAMES = 2 * (281 - X2F), DOOR_Z = -6.7, FAR_X = 8.17, LEAF = { half: 0.63, h: 2.04, y: 1.06, travel: 0.61, wall: "#565d68" };
 export const IN = { above: 1.6, back: 1.1, slope: 0.382 }; // the in pose: metres above the street landing and before the stair's top edge, on the descent's slope
@@ -16,8 +17,12 @@ const at30 = (film) => (film - X2F) / 30;
 const T_END = at30(280), D_END = 0.9;                      // lens 0.4 m from the leaves once it is across the car
 const CLOSE = [at30(253), at30(258)], T_ARR = CLOSE[0], T_DEP = at30(259), T_OUT = at30(279);
 const STOP = Number(process.env.J5_STOP ?? at30(209));     // seconds into the shot at which the train stops and the doors start
-const V0 = Math.hypot(9, 3.33), TAU = Number(process.env.J5_TAU ?? 2.2), K = 0.12, xAt = (z) => K * (25.5 - z); // the line drifts right 7 degrees, through the wide fare lane
-const way = [[xAt(42), 8 + IN.slope * 20, 42], [xAt(20.9 + IN.back), 6.4 + IN.above, 20.9 + IN.back], [xAt(15.2), 4.7, 15.2], [xAt(2.3), 4.7, 2.3], [xAt(-4.3), 1.5, -4.3], [xAt(DOOR_Z), 1.5, DOOR_Z], [FAR_X + 12, 1.4, DOOR_Z]];
+export const VH = Number(process.env.J5_VH ?? 9); // the lens' speed where x2 hands over (x2 eases to it before the entrance)
+const V0 = VH, TAU = Number(process.env.J5_TAU ?? 3), K = 0.12, xAt = (z) => K * (25.5 - z); // past the fare gates the line runs 7 degrees right, through the wide lane
+// In the stairwell (film-only, _stairwell.mjs) the line is straight down its middle: the descent's slope until it is
+// CLEAR above the treads, then parallel to the flight. From the foot it bears right to the wide fare lane.
+const CLEAR = 1.45, SL = (WELL.top[0] - WELL.foot[0]) / (WELL.top[1] - WELL.foot[1]), U1 = (IN.above - IN.slope * IN.back - CLEAR) / (IN.slope - SL), yIn = (u) => WELL.top[0] + IN.above - IN.slope * (u + IN.back);
+const way = [[WELL.xc, yIn(-20), WELL.top[1] + 20], [WELL.xc, yIn(U1), WELL.top[1] - U1], [WELL.xc, WELL.foot[0] + CLEAR, WELL.foot[1]], [2.4, 4.7, 6], [xAt(2.3), 4.7, 2.3], [xAt(-4.3), 1.5, -4.3], [xAt(DOOR_Z), 1.5, DOOR_Z], [FAR_X + 12, 1.4, DOOR_Z]];
 // The path: the way points joined, sampled every 2 cm, corners rounded (sigma 0.5 m).
 const DS = 0.02, SIG = 25, fine = [];
 for (let i = 1; i < way.length; i++) { const l = Math.hypot(...way[i].map((v, c) => v - way[i - 1][c])), n = Math.round(l / DS);
@@ -52,7 +57,7 @@ table.lint = check(table, 60, undefined, "j5");
 table.v1 = V1;
 // Film frames of the shot's events, for the report.
 const filmAt = (test) => { let f = 0; while (f < N && !test(pos[f + PAD])) f++; return X2F + Math.floor(f / 2); };
-export const EVENTS = { stairTop: filmAt((p) => p[2] <= 20.9), stairBottom: filmAt((p) => p[2] <= 15.2), platformStairTop: filmAt((p) => p[2] <= 2.3), platform: filmAt((p) => p[2] <= -4.3),
+export const EVENTS = { stairTop: filmAt((p) => p[2] <= 20.9), stairBottom: filmAt((p) => p[2] <= 15.5), platformStairTop: filmAt((p) => p[2] <= 2.3), platform: filmAt((p) => p[2] <= -4.3),
   trainStops: X2F + Math.round(STOP * 30), doorsOpen: X2F + Math.round(STOP * 30), board: filmAt((p) => p[0] >= 5.2), farDoorsClose: [253, 258], tunnel: [259, 278], out: 280, v1: +V1.toFixed(2) };
 // The far doors as the lens meets them on the frame after the last (j6's first): distance to the leaves and the
 // door plane's yaw to the lens.
@@ -92,9 +97,10 @@ const shot = koreaFlight({
     await page.evaluate(() => __film.go("subway"));
     await page.waitForFunction(() => window.__qa?.subway && __qa.scene.getObjectByName("subway-station"), null, { timeout: 600000 });
     await lapsePrep(page);
+    await page.evaluate(`(async () => { const [rig, kit, gait, wardrobe, state, cast] = await Promise.all(["/src/game/world/character/CharacterRig.tsx", "/src/game/world/character/rig.ts", "/src/game/world/character/locomotion.ts", "/src/game/world/character/wardrobe.ts", "/src/game/core/npcState.ts", "/src/game/world/character/cast.ts"].map((u) => import(u))); window.__rig = { rig, kit, gait, wardrobe, state, cast }; })()`);
     await page.waitForTimeout(12000);
   },
-  tick: new Function("t", "f", "fps", "k", `(${dress(STOP, { z: DOOR_Z, x: FAR_X, close: CLOSE, dep: T_DEP, out: T_OUT, ...LEAF }, { grade: GRADE, crowd: CROWD, lane: 5 }).toString()})(t, f, fps, k); ${DARK}`),
+  tick: new Function("t", "f", "fps", "k", `(${dress(STOP, { z: DOOR_Z, x: FAR_X, close: CLOSE, dep: T_DEP, out: T_OUT, ...LEAF }, { grade: GRADE, crowd: CROWD, lane: 5, well: true }).toString()})(t, f, fps, k); ${process.env.J5_DARK ? DARK : ""}`),
 });
 shot.preroll = 1000; // a resumed render replays the whole shot
 export default shot;
@@ -113,20 +119,27 @@ export default shot;
 //   — `more.lane`: the fare lane kept open. With `more.grade` the concourse ceiling is the underside of the
 //   night street: paving around the stair well, and the well's walls.
 export function dress(stop, far = null, more = {}) { return new Function("t", "f", "fps", "k", `const stop = ${stop}, far = ${JSON.stringify(far)}, more = ${JSON.stringify(more)};
-    if (more.crowd && !k.state.crowd) { k.state.crowd = true; const S0 = __qa.scene, before = S0.onBeforeRender; S0.onBeforeRender = function (...a) { const T = window.__T, st = k.state, M = new T.Matrix4(), X = new T.Matrix4(), V = new T.Vector3(), C = new T.Color();
-      if (!st.rigs || st.age-- <= 0) { st.age = 30; st.rigs = []; __qa.scene.traverse((o) => { if (o.isInstancedMesh && o.name !== "film-crowd" && o.instanceMatrix.usage === 35048 && o.geometry.type !== "BoxGeometry" && o.geometry.type !== "PlaneGeometry") st.rigs.push(o); }); }
-      // the site's two waiters stand by door marks 1 and 3 (core/subway DOOR_MARKS, SubwayStation seatCast)
-      const SRC = [[3.65, -10.1], [3.65, -19.7]];
-      for (const m of st.rigs) { let c = m.userData.filmCrowd;
-        if (!c) { c = m.userData.filmCrowd = new T.InstancedMesh(m.geometry, m.material, 400); c.name = "film-crowd"; c.frustumCulled = false; c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; m.parent.add(c); }
-        let n = 0;
-        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); V.setFromMatrixPosition(M); if (M.elements[0] === 0 && M.elements[5] === 0) continue;
-          const s = SRC.findIndex((q) => Math.hypot(V.x - q[0], V.z - q[1]) < 0.9); if (s < 0 || V.y > 2.4) continue;
-          if (m.instanceColor) m.getColorAt(i, C);
-          more.crowd.forEach(([x, z, turn], j) => { if (j % 2 !== s || n >= 400) return;
-            X.makeTranslation(x, 0, z).multiply(new T.Matrix4().makeRotationY(turn)).multiply(new T.Matrix4().makeTranslation(-SRC[s][0], 0, -SRC[s][1])).multiply(M);
-            c.setMatrixAt(n, X); if (m.instanceColor) c.setColorAt(n, C); n++; }); }
-        c.count = n; c.visible = n > 0; c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true; } before.apply(this, a); }; }
+    // The waiting crowd: a film-only draw of the site's own villager rig (character/CharacterRig RigBatch), one
+    // villager per mark. The cast is picked once, by index, from the Korea villagers so that no two share a hair
+    // (style and colour) or a top colour, and each is given its own height; they stand, posed from the film's time.
+    if (more.crowd && !k.state.crowd && window.__rig) { k.state.crowd = true; const T = window.__T, S0 = __qa.scene, R = window.__rig, st = k.state;
+      const pool = R.state.activeNpcCrowd("korea").map((e) => ({ npc: e.npc, o: R.cast.outfitFor(e.npc) })), seen = { hair: new Set(), top: new Set(), head: new Set() }, picked = [];
+      const keys = (o) => ({ hair: o.hair.style + o.hair.color, top: o.top.color + (o.outer ? o.outer.color : ""), head: o.head ? o.head.kind + o.head.color : "" });
+      for (const strict of [2, 1, 0]) for (const c of pool) { if (picked.length >= more.crowd.length || picked.includes(c)) continue; const q = keys(c.o);
+        if (seen.hair.has(q.hair) || (strict > 0 && seen.top.has(q.top)) || (strict > 1 && q.head && seen.head.has(q.head))) continue; seen.hair.add(q.hair); seen.top.add(q.top); seen.head.add(q.head); picked.push(c); }
+      const H = [1.0, 0.86, 1.12, 0.93, 1.06, 0.8, 1.17, 0.97, 0.89, 1.09], N = picked.length;
+      const looks = picked.map((c, j) => R.wardrobe.compileOutfit({ ...c.o, build: { ...(c.o.build || {}), height: 1 } }, "film-wait:" + c.npc.id));
+      st.crowdIds = picked.map((c) => c.npc.id);
+      const batch = new R.rig.RigBatch(looks, "high"), geo = R.kit.rigGeometries("high", false);
+      for (const kind of R.kit.KINDS) { if (!(batch.capacity[kind] > 0)) continue; const m = new T.InstancedMesh(geo[kind], R.kit.rigKindMaterial(kind), batch.capacity[kind]);
+        m.name = "film-crowd"; m.frustumCulled = false; m.castShadow = !R.kit.NO_CAST.has(kind); m.receiveShadow = true; m.userData.noBake = true; m.count = 0; batch.meshes[kind] = m; S0.add(m); }
+      const HZ = 240, base = new T.Matrix4(), at = new T.Vector3(), turn = new T.Quaternion(), size = new T.Vector3(), up = new T.Vector3(0, 1, 0); let gaits = null, steps = 0, poses = [];
+      const before = S0.onBeforeRender; S0.onBeforeRender = function (...a) { const want = Math.round((st.t || 0) * HZ) + HZ;
+        if (!gaits || want < steps) { gaits = picked.map((_, j) => R.gait.createGait(5 + j * 29)); steps = 0; }
+        for (; steps < want || !poses.length; steps++) picked.forEach((_, j) => { poses[j] = R.gait.stepGait(gaits[j], 1 / HZ, 0, 0, Math.PI / 2 + more.crowd[j][2], {}); });
+        picked.forEach((_, j) => { const [x, z, tn] = more.crowd[j]; at.set(x, 0, z); turn.setFromAxisAngle(up, Math.PI / 2 + tn); base.compose(at, turn, size.setScalar(0.67 * H[j % H.length])); batch.write(j, poses[j], base, looks[j]); });
+        batch.commit(N); before.apply(this, a); }; }
+    k.state.t = t;
     if (far && k.state.leaves) { const u = Math.min(1, Math.max(0, (t - far.close[0]) / (far.close[1] - far.close[0])));
       k.state.leaves.forEach((o, i) => { o.position.z = far.z + (i ? 1 : -1) * (far.half / 2 + (1 - u) * far.travel); });
       // the train pulls out: the tunnel wall and its lamps run past the door glass (in the render, so the blur is the film's); out of the tunnel on far.out, the glass is the night again
@@ -142,6 +155,7 @@ export function dress(stop, far = null, more = {}) { return new Function("t", "f
     // never backwards (a sub-frame step can overshoot the timetable): the site reads a backward phase as the next train
     __qa.subway.phase(f < 0 ? P : Math.max(P, __qa.subway.state().phase || 0));
     if (k.state.dressed) return; k.state.dressed = true;
+    if (more.well) { ${STAIR_SRC} __qa.scene.add(filmStairwell(window.__T, undefined, true)); }
     const S = __qa.scene, st = S.getObjectByName("subway-station"), tr = S.getObjectByName("subway-train-baked");
     let Mesh, Box, wall;
     S.traverse((o) => { if (o.type === "Mesh" && !o.isInstancedMesh && !o.isSkinnedMesh && !Mesh) Mesh = o.constructor; if (o.geometry && o.geometry.type === "BoxGeometry" && !Box) Box = o.geometry.constructor; });
