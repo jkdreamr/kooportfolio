@@ -9,7 +9,7 @@
 import { enterScene } from "./_sports.mjs";
 export default {
   id: "r7",
-  frames: 112,
+  frames: +process.env.FILM_FRAMES || 112,
   preroll: 0,
   setup: async (page) => { await enterScene(page, { scene: "basketball", gameId: "basketball" }); },
   pageSetup: async () => {

@@ -120,19 +120,20 @@ def spray(c=82, x0=0.22, y0=0.93, ang=-38):
     ux, uy = np.cos(np.radians(ang)), np.sin(np.radians(ang))
     s = (xx - x0 * W) * ux + (yy - y0 * H) * uy; p = -(xx - x0 * W) * uy + (yy - y0 * H) * ux  # along / across the throw
     S = 2048; body = noise(512, S, 24, 1) * 0.6 + noise(512, S, 6, 2) * 0.4; body = blur1(body, 120, 1)  # streaked along the throw (half a frame of travel)
-    foam = np.clip((blur1(noise(512, S, 5, 3), 90, 1) - 0.52) * 9, 0, 1); drops = np.clip((blur1((np.random.default_rng(4).random((512, S)) > 0.9985).astype(np.float32), 60, 1) * 60), 0, 1)
-    edge = noise(1, 2048, 40, 6)[0] * 260 - 130
+    foam = np.clip((blur1(noise(512, S, 5, 3), 90, 1) - 0.52) * 9, 0, 1); drops = np.clip((noise(512, S, 7, 4) * 0.6 + noise(512, S, 3, 5) * 0.4 - 0.66) * 14, 0, 1) * (noise(512, S, 60, 8) > 0.5); drops = blur1(drops, 9, 1)  # thrown drops in clumps: short fat blobs, not parallel dashes
+    edge = noise(1, 2048, 40, 6)[0] * 420 - 210 + noise(1, 2048, 9, 7)[0] * 120 - 60  # a ragged front: tongues and gaps, not a straight line
     look = lambda t, off: t[np.clip((p * 0.45 + 256).astype(int), 0, 511), ((s - off) * 0.9).astype(int) % S]
     e = edge[np.clip((p + 1024).astype(int), 0, 2047)]
-    lead = {c - 6: 120, c - 5: 330, c - 4: 620, c - 3: 800}; trail = {c + 1: 60, c + 2: 300, c + 3: 600, c + 4: 900, c + 5: 1250}
+    lead = {c - 6: 50, c - 5: 130, c - 4: 220, c - 3: 320}; trail = {c + 1: 380, c + 2: 820}  # under half the frame while it is thrown (76-79), the lens covered on 80-82, off the lens by 85
     water = np.array([16, 62, 78], np.float32); white = np.array([196, 216, 226], np.float32)
     fr = {f: ld(f) for f in range(c - 6, c + 14)}
     la, lb = Y(fr[c - 3]), Y(fr[c + 1])
     for f in range(c - 6, c + 6):
         off = 250.0 * (f - c)
         A = np.ones((H, W), np.float32)
-        if f in lead: A = np.clip((lead[f] + e - s) / 40, 0, 1)
+        if f in lead: A = np.clip((lead[f] + e - s) / 40, 0, 1) * np.clip((look(noise(512, S, 30, 9), off) - 0.38) * 7, 0.15, 1)  # holes in the thrown sheet: the crew shows through it
         if f in trail: A = np.clip((s - trail[f] - e) / 40, 0, 1)
+        if f > c and f not in trail: A = A * 0
         b, fo = look(body, off), look(foam, off)
         k = 1.0 if f < c - 2 else (0.75 if f > c else 1.0 - 0.25 * (f - (c - 3)) / 4)  # the sheet over the lens shades itself, one way
         sheet = (water * (0.55 + 0.9 * b)[..., None] * (1 - fo[..., None]) + white * fo[..., None]) * k * shade(W * x0, H * y0)
@@ -165,11 +166,13 @@ if __name__ == "__main__":
     if 195 in which:
         tc, tl = tex_cork(), tex_leather(); SP = 22 / 30 / (2 * np.pi)
         cover(195, lambda k: spin(tc, SP * k, SP / 2, W * 0.5, H * 0.5, 1320 + 60 * k), lambda k: slide(tl, 0.13 * k, 0.065, 1.0))
-    if 335 in which:
+    if 335 in which:  # four frames, 331-334: the cup liner's ribs rush past and become the net's cords; the ball under the rim from 335
         tr, tn = tex_ribs(), tex_net(); full = lambda a: a.reshape(-1, 3).mean(0)
-        hole = lambda k: np.clip((np.hypot(xx - W / 2, yy - H / 2) - (40 + 22 * k)) / 60, 0.25, 1)[..., None]  # the dark far end of the tunnel
-        soft = lambda m: 0.5 + 0.5 * m / max(1e-3, float(m.mean()))  # ribs and cords at half contrast: streaks on a surface, not a graphic
-        fr = {f: ld(f) for f in range(329, 333)}; l0, l1 = Y(ld(328)), Y(ld(337))
-        for i, f in enumerate(range(329, 333)):  # the liner's ribs come up out of the cup wall as the lens drops in
-            w = (i + 1) / 6; im = fr[f] * (1 - w + w * soft(zoom(tr, 0.2 * (f - 333), 0.1, W / 2, H / 2, 300)) * hole(0)); sv(f, im * (l0 + (l1 - l0) * (i + 1) / 9) / max(1e-3, Y(im)))  # one even fall of level from the cup's mouth to under the hoop
-        cover(335, lambda k: soft(zoom(tr, 0.2 * k, 0.1, W / 2, H / 2, 300)) * hole(k), lambda k: soft(zoom(tn, 0.2 * k, 0.1, W / 2, H / 2, 300)) * hole(k), col=full)
+        tr = tr * (1 - 0.45 * (noise(256, 1024, 16, 21) > 0.62))[..., None]  # moulding joints and scuffs across the ribs: something for the fall to streak
+        def tube(tex, k):  # looking down a tube we are falling through: the wall streams outward (blurred along the fall) and turns a little as we go
+            cx, cy = W * (0.5 + 0.035 * k), H * (0.6 - 0.04 * k); r, th = polar(cx, cy)
+            t = blur1(blur1(tex, 0.3 * tex.shape[0], 0), 0.012 * tex.shape[1], 1)
+            m = sample(t, th / (2 * np.pi) + 0.03 * k + 0.05 * np.log(np.maximum(r, 1) / 300), (np.log(np.maximum(r, 1) / 300) * 0.35 + 0.45 * k) % 1.0)
+            m = 0.5 + 0.5 * m / max(1e-3, float(m.mean()))  # half contrast: streaks on a surface, not a graphic
+            return m * np.clip((np.hypot(xx - cx, yy - cy) - (50 + 45 * k)) / 90, 0.2, 1)[..., None]  # the dark far end, opening as we come through
+        cover(333, lambda k: tube(tr, k), lambda k: tube(tn, k), col=full)
