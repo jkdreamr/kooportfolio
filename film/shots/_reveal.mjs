@@ -49,7 +49,8 @@ export async function hideAvatarNear() {
 // ---- Cameras. Every shot is a table of { pos, target, fov, roll: 0, hour? } per 60 fps frame, built here in Node,
 // linted with the shared rig's check() (no roll, yaw under 40 deg/s, heading never turns back) and played by tableFrame.
 export function tableFrame(t) {
-  const c = window.__table[Math.min(window.__table.length - 1, Math.round(t * 60))];
+  const T_ = window.__table, X_ = Math.max(0, Math.min(T_.length - 1.001, t * 60)), i_ = Math.floor(X_), u_ = X_ - i_, a_ = T_[i_], b_ = T_[i_ + 1], L_ = (p, q) => p.map((v, n) => v + (q[n] - v) * u_);
+  const c = { pos: L_(a_.pos, b_.pos), target: L_(a_.target, b_.target), quat: a_.quat && L_(a_.quat, b_.quat), fov: a_.fov + (b_.fov - a_.fov) * u_, hour: a_.hour }; // sub-frame time: the motion blur samples between table entries
   __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
   if (c.hour != null) __film.hour(c.hour);
 }

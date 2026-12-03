@@ -3,17 +3,21 @@
 // hammered on letter by letter while the lens backs straight away along the sheet's normal to the typewriter and room.
 // One straight line, fixed direction. FILM_WIDE=k renders a k-times wider view (same centre) for the screen inset.
 import { enter, hideAvatar, linted } from "./_reveal.mjs";
-const N = 196, TILT = 0.15, UP = 0.115, S = [0, 2.536 + UP * Math.cos(TILT), -4.38 - UP * Math.sin(TILT)], // the sheet's visible part, above the platen
+const N = 252, TILT = 0.15, UP = 0.115, S = [0, 2.536 + UP * Math.cos(TILT), -4.38 - UP * Math.sin(TILT)], // the sheet's visible part, above the platen
    WIDE = +(process.env.FILM_WIDE || 1);
 const n = [0, Math.sin(TILT), Math.cos(TILT)], fov = (2 * Math.atan(WIDE * Math.tan((50 * Math.PI) / 360)) * 180) / Math.PI;
 export const TABLE = linted("t1", Array.from({ length: N + 11 }, (_, f) => {
-  const u = f / 139, d = 0.42 + 0.45 * u + 3.1 * u * u;
+  // FORWARD: in from the room to the sheet, fast then ever slower, never stopping; from about f100 the typed line is
+  // large enough to read (cap height over 20 px at 960x540) and stays so to the end
+  const d = 0.58 + 3.0 * Math.exp(-f / 36) + 0.08 * (1 - f / N);
   return { pos: S.map((v, i) => v + n[i] * d), target: S, fov, roll: 0 };
 }));
 export default {
   id: WIDE > 1 ? "t1_w" : "t1", frames: N, setup: enter("home", "writing", TABLE), pageSetup: hideAvatar,
   frame: function (t) {
-    const f = Math.min(window.__table.length - 1, Math.round(t * 60)), c = window.__table[f];
+    const f = Math.min(window.__table.length - 1, Math.round(t * 60));
+    const T_ = window.__table, X_ = Math.max(0, Math.min(T_.length - 1.001, t * 60)), i_ = Math.floor(X_), u_ = X_ - i_, a_ = T_[i_], b_ = T_[i_ + 1], L_ = (p, q) => p.map((v, n) => v + (q[n] - v) * u_);
+    const c = { pos: L_(a_.pos, b_.pos), target: L_(a_.target, b_.target), quat: a_.quat && L_(a_.quat, b_.quat), fov: a_.fov + (b_.fov - a_.fov) * u_, hour: a_.hour }; // sub-frame time: the motion blur samples between table entries
     __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 };
     if (!window.__sheet) {
       let map = null, std = null, Box = null;
@@ -35,7 +39,7 @@ export default {
     const { cv, tex } = window.__sheet, g = cv.getContext("2d");
     const lines = ["A working paper", "Understanding the importance", "of the idol training process", "in the popularity of global K-Pop."];
     // the title is struck one letter every 2 frames from frame 4, then the lines at 1.6 letters a frame
-    const typed = f < 36 ? Math.floor((f - 4) / 2) : 16 + Math.floor((f - 36) * 1.6);
+    const ft = f - 80, typed = ft < 36 ? Math.floor((ft - 4) / 2) : 16 + Math.floor((ft - 36) * 1.6); // the last key lands as the lens arrives
     g.fillStyle = "#f4f1ea"; g.fillRect(0, 0, 2048, 1024); g.textBaseline = "middle"; g.textAlign = "left";
     let n = typed;
     lines.forEach((ln, i) => {

@@ -58,11 +58,11 @@ export default {
     const black = src.material.clone();
     black.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <dithering_fragment>", "gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);\n#include <dithering_fragment>"); };
     black.customProgramCacheKey = () => "film-flat-black";
-    const stone = new Mesh(src.geometry, black); stone.scale.setFromMatrixScale(src.matrixWorld); stone.name = "film-stone";
+    const Sph = src.geometry.constructor, stone = new Mesh(new Sph(src.geometry.parameters.radius, 64, 32), black); stone.scale.setFromMatrixScale(src.matrixWorld); stone.name = "film-stone";
     const skin = src.material.clone(); skin.color.set("#e2b48f"); skin.roughness = 0.8;
     const cuff = src.material.clone(); cuff.color.set("#34495e"); cuff.roughness = 0.9;
     const hand = new Group(); hand.name = "film-hand";
-    const part = (m, size, at, rx) => { const o = new Mesh(new Box(size[0], size[1], size[2]), m); o.position.set(at[0], at[1], at[2]); if (rx) o.rotation.x = rx; o.castShadow = true; hand.add(o); };
+    const round = new Sph(0.5, 32, 16); const part = (m, size, at, rx) => { const o = m === cuff ? new Mesh(new Box(size[0], size[1], size[2]), m) : new Mesh(round, m); if (m !== cuff) o.scale.set(size[0] * 1.2, size[1] * 1.2, size[2] * 1.12); o.position.set(at[0], at[1], at[2]); if (rx) o.rotation.x = rx; o.castShadow = true; hand.add(o); };
     // local frame: the stone at the origin, the arm running back to +z (the bottom of frame)
     part(skin, [0.3, 0.26, 1.5], [-0.17, 0.3, 0.62], 0.12);   // index finger, over the stone
     part(skin, [0.3, 0.26, 1.6], [0.17, 0.32, 0.6], 0.12);    // middle finger
@@ -81,7 +81,9 @@ export default {
     __film.run(40);
   },
   frame: function (t) {
-    const f0 = Math.round(t * 60), c = window.__table[f0], f = Math.max(0, f0 - 140);
+    const f0 = t * 60, f = Math.max(0, f0 - 140);
+    const T_ = window.__table, X_ = Math.max(0, Math.min(T_.length - 1.001, t * 60)), i_ = Math.floor(X_), u_ = X_ - i_, a_ = T_[i_], b_ = T_[i_ + 1], L_ = (p, q) => p.map((v, n) => v + (q[n] - v) * u_);
+    const c = { pos: L_(a_.pos, b_.pos), target: L_(a_.target, b_.target), quat: a_.quat && L_(a_.quat, b_.quat), fov: a_.fov + (b_.fov - a_.fov) * u_, hour: a_.hour }; // sub-frame time: the motion blur samples between table entries
     if (c.quat == null) { window.__hand.visible = false; window.__stone.position.set(-1.5, 1.54, -3); for (const o of window.__shell) o.visible = false; __film.cam = { pos: c.pos, target: c.target, fov: c.fov, roll: 0 }; return; }
     __film.cam = { pos: c.pos, target: c.target, quat: c.quat, fov: c.fov, roll: 0 };
     const L = 56, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
