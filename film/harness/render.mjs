@@ -47,6 +47,7 @@ for (let f = start; f < to; f++) {
   const t = f / opt.fps, file = path.join(out, `f${String(f).padStart(6, "0")}.png`);
   const cam = !camAt ? null : sub > 1 ? Array.from({ length: sub }, (_, k) => camAt(t + (shutter * k) / sub / opt.fps)) : camAt(t);
   const want = f >= from && !(fs.existsSync(file) && !opt.force);
+  if (shot.node) await shot.node(page, f, opt);
   const b64 = await page.evaluate(async ([t, f, fps, dt, cam, want, N, sh]) => {
     if (N <= 1) { if (cam) __film.cam = cam; if (__film.shotFrame) __film.shotFrame(t, f, fps); __film.frame(t, f, dt); return want ? __film.grab() : null; }
     for (let s = 0; s < N; s++) { const ts = t + (sh * s) / N / fps; if (cam) __film.cam = cam[s]; if (__film.shotFrame) __film.shotFrame(ts, f, fps);
@@ -54,6 +55,7 @@ for (let f = start; f < to; f++) {
     return want ? __film.resolve() : null;
   }, [t, f, opt.fps, dt, cam, want, sub, shutter]);
   if (b64) fs.writeFileSync(file, Buffer.from(b64, "base64"));
+  if (shot.after && want) await shot.after(page, f, out);
   if (!want) continue;
   if ((f - from) % 30 === 0) console.log(`${shot.id} f${f}/${to} ${(((Date.now() - t0) / 1000) / (f - start + 1)).toFixed(2)} s/frame`);
 }
