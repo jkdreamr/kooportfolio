@@ -34,14 +34,14 @@ export default {
     const m = fix.ball.position.toArray(), back = __fx.norm([m[0], 0, m[2] + 5]);
     window.__r7 = { B, fix, back, t: 0 };
     const { gameClock } = await import("/src/game/scenes/juice/juice.ts");
-    const K = +(window.__r7k ?? 0.25);
+    const K = +(window.__r7k ?? 0.25); window.__r7.K = K;
     Object.defineProperty(gameClock, "scale", { get: () => K });
     gameClock.scaled = (dt) => dt * K;
     console.log("[film] r7 ready seed " + seed + " tRel " + tRel.toFixed(2) + " ball " + JSON.stringify(m.map((v) => +v.toFixed(2))));
   },
   frame: (t, f, fps) => {
     const S = __r7, TR = 112 / 60, b = S.fix.ball, V = b.position.constructor;
-    S.t = t;
+    S.t = t; S.tt = t; const K = S.K;
     if (!S.br) { S.br = 0.19; b.traverse((m) => { if (m.geometry?.type === "SphereGeometry") S.br = Math.max(S.br, m.geometry.parameters.radius * m.getWorldScale(new V()).x); }); S.p0 = b.getWorldPosition(new V()).toArray(); console.log("[film] r7 ball r " + S.br + " court " + JSON.stringify(S.B.court, (k, v) => (typeof v === "number" ? +v.toFixed(2) : v)).slice(0, 900)); }
     // The game steps at 60 Hz; at quarter speed that is one step every second film frame, so the ball is drawn half a
     // step ahead on the frames between steps (plain render interpolation), and it moves every frame.
@@ -49,18 +49,25 @@ export default {
     if (!S.hook) { S.hook = 1; S.ys = []; __fix.pre(() => {
       const y = S.B.court.ball.y, n = S.ys.length;
       S.k0 ??= b.children.map((c) => c.position.clone());
-      if (S.hf !== S.f) {
-        S.hf = S.f; S.half = 0;
-        if (!n || Math.abs(y - S.ys[n - 1]) > 1e-6) S.ys.push(y);
-        else if (n <= 2) S.half = (S.B.court.ball.vy || 0) / 120;
-        else { const d1 = S.ys[n - 1] - S.ys[n - 2], d2 = d1 - (S.ys[n - 2] - S.ys[n - 3]); S.half = d1 / 2 + d2 * 0.375; }
+      // The game steps at 60 Hz of its own (quarter-speed) clock: one step every P seconds of film. Between steps the
+      // ball is drawn ahead of its last step by its own velocity and acceleration, at the film (sub-frame) time.
+      const P = 1 / (60 * K);
+      if (S.lastT !== S.tt) {
+        S.lastT = S.tt;
+        if (!n || Math.abs(y - S.ys[n - 1]) > 1e-6) { S.ys.push(y); S.t0 = Math.min(S.t0 ?? 1e9, S.tt - S.ys.length * P); }
+        const m = S.ys.length, tau = Math.max(0, Math.min(1.5 / 60, (S.tt - (S.t0 + m * P)) * K));
+        const d1 = m > 1 ? (S.ys[m - 1] - S.ys[m - 2]) * 60 : S.B.court.ball.vy || 0, d2 = m > 2 ? (S.ys[m - 1] - 2 * S.ys[m - 2] + S.ys[m - 3]) * 3600 : 0;
+        S.half = (d1 + d2 / 120) * tau + 0.5 * d2 * tau * tau;
       }
       const q = b.getWorldQuaternion(b.quaternion.clone()).invert(), o = new V(0, S.half / (b.getWorldScale(new V()).y || 1), 0).applyQuaternion(q);
       b.children.forEach((c, i) => c.position.copy(S.k0[i]).add(o)); b.updateMatrixWorld(true);
       const bp = b.getWorldPosition(new V()).toArray(); bp[1] += S.half; const top = bp[1] - S.br - 0.07;
       S.y0 ??= top;
-      const YE = 0.55, u = Math.min(1, Math.max(0, (S.f - 2) / 26));
-      S.y = Math.min(S.y ?? 9, top, YE + (S.y0 - YE) * (1 - u) ** 2);
+      // The lens starts against the underside of the ball and falls with it for 2 frames (the ball covers the lens),
+      // then falls away from it at a constant acceleration, so the rim, net and sky grow in around the ball; it comes
+      // to rest above the blacktop without a step in speed, and the ball falls on through the net onto it.
+      const YE = 0.55, i = Math.max(0, S.tt * 30 - 2), g = top - 0.0019 * i * i - YE, M = 0.25;
+      S.y = Math.min(S.y ?? 9, top, YE + (g > M ? g : M * Math.exp(g / M - 1)));
       const pos = [bp[0], S.y, bp[2]];
       __film.cam = { pos, target: [pos[0], pos[1] + 10, pos[2] - 0.02], fov: 55, near: 0.02, roll: 0 };
       S.log = S.f + " " + S.y.toFixed(3) + " ball " + bp[1].toFixed(3) + " sim " + y.toFixed(4) + " n " + S.ys.length + " t " + S.B.court.t.toFixed(4);

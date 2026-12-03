@@ -52,7 +52,7 @@ export default {
     console.log("[film] s9 ready", n, !!trail, ball.position.toArray().map((v) => +v.toFixed(1)));
   },
   frame: (t, f, fps) => {
-    const s = __s9, N = 112, T = N / 60;
+    const s = __s9, N = 112, T = N / 60; s.tt = t;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     const ph = s.q.state().phase, now = s.ball.position.toArray(), dt = 1 / fps;
     const vel = s.v0.map((v, i) => v + s.acc[i] * t), p = now.map((x, i) => x + vel[i] * dt + 0.5 * s.acc[i] * dt * dt);
@@ -70,7 +70,7 @@ export default {
     __fx.reg(p, 0.28, D);
     const o = () => ({ p: s.ball.getWorldPosition(new s.ball.position.constructor()).toArray(), r: 0.135 });
     // A spiral: the ball flies point-first at the lens, turning about its long axis, so it reads as a round disc.
-    if (!s.spiral) { s.spiral = 1; __fix.pre(() => { s.ball.children[0].rotation.set(0, 0, 0); s.ball.rotation.set(Math.PI / 2, (s.spin = (s.spin ?? 0) + 0.35), 0); }); }
+    if (!s.spiral) { s.spiral = 1; __fix.pre(() => { s.ball.children[0].rotation.set(0, 0, 0); s.ball.rotation.set(Math.PI / 2, (s.spin = 10.5 * (s.tt ?? 0)), 0); }); }
     __fx.join(o, o, t, T - 1 / fps);
     __fx.set({ ...__fx.axis(p, D, dist, 28), near: 0.005 });
   },

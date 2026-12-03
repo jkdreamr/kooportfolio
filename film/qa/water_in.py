@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""water_in.py <take dir> <out dir> <n>: copy the first n frames of the rowing take, with the waterline IN drawn over
+frames 0-7. Stanford ends under its pond in RGB (11,56,64); a render from below the rowing surface comes out as one flat
+fog colour, so below the surface line is a card in that colour with depth (lighter in a band under the line, darker
+toward the bottom); above the line is the take (the lens rising through the surface beside the eight). The line is hard,
+slightly wavy and travelling, and drops down the lens over 5 frames. Motion blur as in the harness: 8 sub-frames over a
+0.5 shutter, averaged in linear light."""
+import sys, numpy as np
+from PIL import Image
+W, H, UNDER, SUB, SHUTTER = 960, 540, (11, 56, 64), 8, 0.5
+LINE = [-0.60, -0.40, -0.18, 0.10, 0.30, 0.52, 0.74, 0.92, 1.10]   # surface line per frame, fraction of frame height from the top
+lin = lambda a: np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+srgb = lambda a: np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
+
+def under(t, w):
+    xs = np.arange(W)
+    line = w * H + 5 * np.sin(xs / 70 + t * 0.9) + 3 * np.sin(xs / 23 - t * 1.4)
+    d = (np.arange(H)[:, None] - line[None, :]) / H
+    yy = np.arange(H)[:, None] / H
+    k = 1.15 - 0.30 * yy + 0.55 * np.clip(1 - d / 0.35, 0, 1) ** 2 + 0.30 * max(0.0, 0.60 + min(w, 0.0))
+    return np.clip(np.array(UNDER)[None, None, :] * k[:, :, None], 0, 255) / 255, (d >= 0)[:, :, None]
+
+take, outd, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
+for f in range(n):
+    im = Image.open("%s/f%06d.png" % (take, f)).convert("RGB")
+    if f < len(LINE) - 1:
+        a = lin(np.asarray(im) / 255.0); acc = np.zeros_like(a)
+        for s in range(SUB):
+            u = SHUTTER * s / SUB; card, m = under(f + u, LINE[f] + (LINE[f + 1] - LINE[f]) * u)
+            acc += np.where(m, lin(card), a)
+        im = Image.fromarray((srgb(acc / SUB) * 255).round().clip(0, 255).astype(np.uint8), "RGB")
+    im.convert("RGBA").save("%s/f%06d.png" % (outd, f))
+print(n)

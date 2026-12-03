@@ -87,7 +87,7 @@ export default {
     // In: the cork is at the skate wheel's spot and size on frame 0 and keeps growing toward the lens for 2 more frames
     // (the wheel's direction), then the lens lets it go. Out: the whole shuttle (cork and skirt, measured each frame)
     // centred at the football's spot and size.
-    const fo = Math.round(t * fps), o = () => ({ p: S.shuttle.position.toArray(), r: S.sr * [1, 0.8, 0.66][Math.min(2, fo)] });
+    const fo = Math.round(t * fps), o = () => ({ p: S.shuttle.position.toArray(), r: S.sr * (1.3 - 0.15 * Math.min(2, t * fps)) }); // 54% of the frame height growing to 70%: the cork never floods the frame
     const whole = () => {
       const V = S.shuttle.position.constructor, lo = new V(1e9, 1e9, 1e9), hi = new V(-1e9, -1e9, -1e9), v = new V();
       S.shuttle.updateWorldMatrix(true, true);

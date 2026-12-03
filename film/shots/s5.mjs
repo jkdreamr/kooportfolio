@@ -46,15 +46,15 @@ export default {
     // The cut in (30 fps frame 28 of the take): the lens starts 3 cm under the deck, between the trucks, so the deck's
     // underside covers it, and the deck leaves to the right at 0.9 of a frame width per frame as the lens drops back
     // onto its chase line (the same direction and speed as the oar blade that ends rowing).
-    const IN = 28, fo = Math.round(t * fps);
+    const IN = 1, fo = Math.round(t * fps);
     if (!s.deck) {
       // The deck: the board mesh with the largest footprint (bounding box, whatever its geometry type).
       let best = 0;
       s.rig.children[0].traverse((m) => { if (!m.isMesh) return; m.geometry.boundingBox || m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox, ws = m.getWorldScale(new s.V()), e = [(b.max.x - b.min.x) * ws.x, (b.max.y - b.min.y) * ws.y, (b.max.z - b.min.z) * ws.z].sort((x, y) => x - y); if (e[1] * e[2] > best) { best = e[1] * e[2]; s.deck = m; s.dh = e[0] / 2; } });
       console.log("[film] s5 deck " + s.deck.geometry.type + " " + best.toFixed(3) + " h " + s.dh.toFixed(3));
     }
-    const deck = () => { const bb = s.deck.geometry.boundingBox, q = new s.V().addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(s.deck.matrixWorld); return { p: [q.x, q.y - s.dh, q.z], r: 0.012, off: [0.3 + 0.6 * (fo - IN + 1), 0] }; };
-    __fx.join(deck, o, t - IN / fps, T - 1 / fps - IN / fps, 6 / fps);
+    const deck = () => { const bb = s.deck.geometry.boundingBox, q = new s.V().addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(s.deck.matrixWorld); return { p: [q.x, q.y, q.z], r: +(window.__s5r ?? 0.3) }; }; // the deck, centred, at the spot and size rowing's oar blade ends on
+    __fx.join(deck, o, t - IN / fps, T - 1 / fps - IN / fps, 0.4, 0.45, 2 / fps);
     // Forward travel: behind him on his own line down the park, lens fixed along the line and slightly down, closing
     // at a constant rate. The camera stays at one height, so his ollie and kickflip rise within the frame.
     if (f % 10 === 0) console.log("[film] s5p " + f + " " + JSON.stringify(p.toArray().map((v) => +v.toFixed(2))));

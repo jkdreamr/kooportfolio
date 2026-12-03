@@ -50,13 +50,13 @@ export default {
       // Drawn in the scene at the ball's place, over the game's own ball (which becomes a 6-sided blob in flight).
       const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#8f8583", fog: false, depthTest: true }));
       skin.renderOrder = 999; skin.frustumCulled = false; __qa.scene.add(skin);
-      __fix.pre(() => { ball.getWorldPosition(skin.position); const hide = !!window.__s7?.hide; ball.visible = false; for (const m of window.__s7?.twins ?? []) m.visible = false; skin.visible = !hide; skin.rotation.x -= 0.2; });
+      __fix.pre(() => { ball.getWorldPosition(skin.position); const hide = !!window.__s7?.hide; ball.visible = false; for (const m of window.__s7?.twins ?? []) m.visible = false; skin.visible = !hide; skin.rotation.x = -6 * (window.__s7?.tt ?? 0); }); // backspin from the film time (sub-frames blur it)
       ball.material.visible = false; window.__s7R = W; window.__s7skin = skin; }
     window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },
   frame: (t, f, fps) => {
-    const s = __s7, T = 112 / 60, B = s.B;
+    const s = __s7, T = 112 / 60, B = s.B; s.tt = t;
     if (!s.warm) { s.warm = 1; __film.run(1, 0.01); }
     const ph = s.q.state().phase, p = [B.x, B.y, B.z];
     if (ph !== s.ph) { s.ph = ph; if (ph === "flight") s.t0 = t; console.log("[film] s7", f, ph, p.map((v) => +v.toFixed(1))); }
