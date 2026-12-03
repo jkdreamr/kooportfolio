@@ -17,8 +17,8 @@ seg s5K 0 56
 seg s6K 0 56
 seg s9K 0 56
 seg s7K 0 56
-seg g8J 0 28
-seg r7J 0 56
+seg g8K 0 28
+seg r7K 0 56
 echo frames $n
 ffmpeg -y -loglevel error -framerate 30 -i v3/fr/f%06d.png -an -c:v libx264 -crf 12 -pix_fmt yuv420p -r 30 v3/sports.mp4
 ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt -of csv=p=0 v3/sports.mp4

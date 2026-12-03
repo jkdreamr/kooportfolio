@@ -38,17 +38,19 @@ export default {
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
     const { meterValue } = await import("/src/game/core/golf/shot.ts");
     // The take starts a fixed way into the downswing, so the club head meets the ball on frame 8 whatever the page load did.
-    for (let i = 0; i < 400 && meterValue(G.getState().meter, performance.now()) > 0.31; i++) { __film.run(1, 1000 / 60); await tick(4); }
+    for (let i = 0; i < 400 && meterValue(G.getState().meter, performance.now()) > +(window.__s7m ?? 0.145); i++) { __film.run(1, 1000 / 60); await tick(4); }
     // Dusk, like the other sports: same hour as its neighbours (17.5).
     console.log("[film] s7 dusk " + JSON.stringify(await __fix.golfDusk(17.5, 0.62)));
     // Film-only: dimples on the ball (a dot bump map), so it reads as a golf ball when it fills the lens.
-    { const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#777";
-      for (let j = 0; j < 12; j++) for (let i = 0; i < 24; i++) { x.beginPath(); x.arc(i * 10.67 + (j % 2) * 5.3 + 4, j * 10.67 + 5, 3.4, 0, 7); x.fill(); }
-      const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js")); const tex = new T3.CanvasTexture(c);
+    { const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 2048, 1024);
+      // About 340 dimples at real scale: 15 rows of latitude, each with a count proportional to its circumference.
+      for (let j = 0; j < 15; j++) { const lat = ((j + 0.5) / 15 - 0.5) * Math.PI, n = Math.max(3, Math.round(36 * Math.cos(lat))), y = (j + 0.5) / 15 * 1024, rx = 15 / Math.cos(lat);
+        for (let i = 0; i < n; i++) for (const w of [-2048, 0, 2048]) { const cx = ((i + (j % 2) / 2) / n) * 2048 + w; const g = x.createRadialGradient(cx, y - 5, 2, cx, y, 17); g.addColorStop(0, "#a9a9a9"); g.addColorStop(0.75, "#d2d2d2"); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.beginPath(); x.ellipse(cx, y, rx, 15, 0, 0, 7); x.fill(); } }
+      const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js")); const tex = new T3.CanvasTexture(c); tex.anisotropy = 8;
       tex.colorSpace = T3.SRGBColorSpace; ball.geometry.computeBoundingSphere();
       const W = Math.abs(ball.geometry.boundingSphere.radius * 1.3 * ball.getWorldScale(new T3.Vector3()).x);
       // Drawn in the scene at the ball's place, over the game's own ball (which becomes a 6-sided blob in flight).
-      const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#8f8583", fog: false, depthTest: true }));
+      const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#b9b0ae", fog: false, depthTest: true }));
       skin.renderOrder = 999; skin.frustumCulled = false; __qa.scene.add(skin);
       __fix.pre(() => { ball.getWorldPosition(skin.position); const hide = !!window.__s7?.hide; ball.visible = false; for (const m of window.__s7?.twins ?? []) m.visible = false; skin.visible = !hide; skin.rotation.x = -6 * (window.__s7?.tt ?? 0); }); // backspin from the film time (sub-frames blur it)
       ball.material.visible = false; window.__s7R = W; window.__s7skin = skin; }
@@ -75,13 +77,19 @@ export default {
     s.hide = done; // applied just before the draw: the game re-shows its ball every frame
 
     // The game draws a second ball mesh at the tee and flies it as a second, undimpled ball: not drawn, the dimpled one is the ball.
-    if (!s.twins) { const bw = s.ball.getWorldPosition(new s.V()); s.twins = []; __qa.scene.traverse((m) => { if (m.isMesh && m !== s.ball && m !== __s7skin && m.geometry.type === "SphereGeometry" && m.material.color?.getHexString() === "f8f8f4" && m.getWorldPosition(new s.V()).distanceTo(bw) < 0.3) s.twins.push(m); }); }
+    s.twins = []; __qa.scene.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && m !== s.ball && m !== __s7skin && m.geometry.type === "SphereGeometry" && m.material.color?.getHexString() === "f8f8f4") s.twins.push(m); });
     const br = __s7R, bp = s.ball.getWorldPosition(new s.V()).toArray();
     if (f < 16) console.log("[film] s7m " + f + " " + ph + " " + m.phase + " " + s.meterValue(m, performance.now()).toFixed(3) + " vis " + s.ball.visible);
     // In: the ball sits at the football's spot and size on frame 0, and the lens stays on the turf just behind it,
     // backing off a little at a constant rate, until the club head has come through it (frame 6); only then does it let go.
     const fo = Math.round(t * fps), o = () => { s.ball.getWorldPosition(__s7skin.position); __s7skin.updateMatrixWorld(true); return { p: __s7skin.position.toArray(), r: br }; };
-    __fx.join(() => ({ ...o(), r: br * (1 + 0.1 * Math.min(6, fo)) }), () => ({ ...o(), r: br }), t, T - 1 / fps, 0.4, 0.45, 6 / fps); // out: the ball fills the lens, as the basketball does on the next frame
+    // The lens rides the ball for the whole take, on the one fixed axis: the ball is at the football's spot and size on
+    // frame 0, the lens is back behind the tee by frame 3 (golfer and club in frame for the strike), then it closes on
+    // the ball in flight at a constant zoom rate until the ball fills the lens on the last frame.
+    const KEY = [[0, 0.7], [3, 0.055], [9, 0.055], [55, 0.75]], ff = t * fps;
+    let sz = KEY[KEY.length - 1][1];
+    for (let i = 0; i + 1 < KEY.length; i++) if (ff < KEY[i + 1][0]) { const u = Math.max(0, (ff - KEY[i][0]) / (KEY[i + 1][0] - KEY[i][0])); sz = KEY[i][1] * (KEY[i + 1][1] / KEY[i][1]) ** u; break; }
+    __fx.join(() => ({ ...o(), r: br * 0.7 / sz }), null, t, 1e9, 0.4, 0.45, 1e9);
     __fx.set({ pos, target: __fx.add(pos, __fx.mul(D, 10)), fov: 55, near: 0.05 });
   },
 };

@@ -20,6 +20,25 @@ export function installFix() {
     look(subject, offset, fov = 45) { __fix.cu = { pos: subject.map((v, i) => v + offset[i]), target: subject, fov }; },
     // fn runs every frame after the app's useFrame callbacks, just before the draw.
     pre(fn) { __film.install?.(); hook(); fns.push(fn); },
+    // Film-only particles (water thrown by an oar blade, grind sparks): ballistic points, positions computed from the
+    // sub-frame time so they motion-blur with the rest of the render. Deterministic (seeded), nothing depends on wall time.
+    async spray({ color = "#dff1f4", size = 0.05, n = 600, floor = -0.1, additive = false, g = 9.8, opacity = 0.9 } = {}) {
+      const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js"));
+      const geo = new T3.BufferGeometry(), arr = new Float32Array(n * 3).fill(-999); geo.setAttribute("position", new T3.BufferAttribute(arr, 3));
+      const c = document.createElement("canvas"); c.width = c.height = 32; const x = c.getContext("2d"), gr = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, "#fff"); gr.addColorStop(0.6, "#fff"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 32, 32);
+      const mat = new T3.PointsMaterial({ color, size, map: new T3.CanvasTexture(c), transparent: true, opacity, depthWrite: false, fog: false, sizeAttenuation: true, blending: additive ? T3.AdditiveBlending : T3.NormalBlending });
+      const pts = new T3.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 50; __qa.scene.add(pts);
+      const P = []; let k = 0, seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const S = { count: 0,
+        emit(o, v, m, spread, life, t0) { for (let i = 0; i < m; i++) { P[k++ % n] = { o: [...o], v: [v[0] + (rnd() - 0.5) * spread, v[1] + (rnd() - 0.5) * spread, v[2] + (rnd() - 0.5) * spread], t0, life: life * (0.6 + 0.4 * rnd()) }; S.count++; } },
+        update(t) { for (let i = 0; i < n; i++) { const q = P[i], d = q ? t - q.t0 : -1; let y = -999, X = 0, Z = 0;
+          if (q && d >= 0 && d <= q.life) { X = q.o[0] + q.v[0] * d; y = q.o[1] + q.v[1] * d - 0.5 * g * d * d; Z = q.o[2] + q.v[2] * d; if (y < floor) y = -999; }
+          arr[i * 3] = X; arr[i * 3 + 1] = y; arr[i * 3 + 2] = Z; } geo.attributes.position.needsUpdate = true; } };
+      return S;
+    },
+    // One constant factor on every light for the whole shot (a later hour of the same evening); nothing drifts within the shot.
+    dim(k) { const L = []; __qa.scene.traverse((o) => { if (o.isLight) { o.userData.i0 ??= o.intensity; L.push(o); } }); __fix.pre(() => { for (const o of L) o.intensity = o.userData.i0 * k; }); return L.length; },
     // The games' "juice" slows the simulation at the big moment (ball near the posts, made basket). In a shot that
     // rides the ball this reads as a stutter, so the shared game clock is kept at 1x.
     // Golf: the course's sky dome, sun and self-lit white clouds stay in afternoon light whatever the clock says. The
@@ -204,6 +223,7 @@ export function installFix() {
         }
       });
       if (!shells.length) throw new Error("fix.rowing: no shells");
+      __fix.rowShells = shells;
       const ex = new V(), ey = new V(), ez = new V(), up = new V(0, 1, 0), inv = new M(), g = new V(), s = new V();
       const seats = [-1.8, -0.6, 0.6, 1.8];
       // World position of one oar blade (the one nearest a point when first asked), for the object-lock take.

@@ -66,13 +66,14 @@ export default {
       // The lens starts against the underside of the ball and falls with it for 2 frames (the ball covers the lens),
       // then falls away from it at a constant acceleration, so the rim, net and sky grow in around the ball; it comes
       // to rest above the blacktop without a step in speed, and the ball falls on through the net onto it.
-      const YE = 0.55, i = Math.max(0, S.tt * 30 - 2), g = top - 0.0019 * i * i - YE, M = 0.25;
+      const YE = +(window.__r7ye ?? 0.40), i = Math.max(0, S.tt * 30 - 1), g = top - 0.04 * i - 0.0019 * i * i - YE, M = 0.25;
       S.y = Math.min(S.y ?? 9, top, YE + (g > M ? g : M * Math.exp(g / M - 1)));
       const pos = [bp[0], S.y, bp[2]];
       __film.cam = { pos, target: [pos[0], pos[1] + 10, pos[2] - 0.02], fov: 55, near: 0.02, roll: 0 };
       S.log = S.f + " " + S.y.toFixed(3) + " ball " + bp[1].toFixed(3) + " sim " + y.toFixed(4) + " n " + S.ys.length + " t " + S.B.court.t.toFixed(4);
     }); }
     __fx.set({ pos: [0, S.y ?? 2.5, -5], target: [0, 12, -5.02], fov: 55, near: 0.02 });
-    console.log("[film] r7 " + S.log);
+    if (!S.net) __qa.scene.traverse((o) => { if (o.isGroup && Math.abs(o.position.y - 3.04) < 1e-3 && Math.abs(o.position.z + 5) < 1e-3 && o.position.x === 0) S.net = o; });
+    console.log("[film] r7 " + S.log + " net " + (S.net ? S.net.scale.y.toFixed(3) : "none"));
   },
 };

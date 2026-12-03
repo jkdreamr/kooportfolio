@@ -18,6 +18,7 @@ export default {
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", bubbles: true }));
     __film.run(1, 1000 / 60);
     window.__s5 = { q, rig, i: 0 };
+    console.log("[film] s5 dim " + __fix.dim(+(window.__s5dim ?? 0.5))); // the park floor is cream: at the evening's light it is not a white ground
     __fix.skate(rig);
     console.log("[film] s5 ready", !!rig, JSON.stringify(q.state()).slice(0, 200));
   },
@@ -26,6 +27,13 @@ export default {
     const s = __s5, fr = Math.round(t * 60); // 60 fps frame index, so the inputs land on the same moment at any fps
     if (fr >= 2 && !s.jumped) { s.jumped = 1; s.q.act("jump"); }
     if (fr >= 70 && !s.flipped) { s.flipped = 1; s.q.act("trick", "kickflip"); }
+    // Film-only: sparks thrown back from the trucks while the board is on the rail (the game's own grind effect is a HUD ring, not in the 3D picture).
+    if (!s.spr && !s.sprq) { s.sprq = 1; __fix.spray({ color: "#ffb347", size: 0.035, n: 700, floor: 0, additive: true, opacity: 1 }).then((S) => { s.spr = S; __fix.pre(() => S.update(s.tt)); }); }
+    s.tt = t;
+    if (s.spr && /grind/i.test(s.q.state().message || "") && s.gp) { const q = s.rig.position, h = Math.max(1e-4, t - s.gt), v = [(q.x - s.gp[0]) / h, 0, (q.z - s.gp[2]) / h];
+      if (!s.g0) { s.g0 = 1; console.log("[film] s5 grind start " + f); }
+      s.spr.emit([q.x, q.y + 0.02, q.z], [v[0] * 0.25, 1.1, v[2] * 0.25], 2, 2.0, 0.16, t); }
+    s.gp = s.rig.position.toArray(); s.gt = t;
     const m = s.q.state().message;
     if (m !== s.m) { s.m = m; console.log("[film] s5", f, m); }
     // Chase beside the board on a fixed view axis across his line. The camera's own track is one straight line: it

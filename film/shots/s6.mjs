@@ -51,6 +51,7 @@ export default {
     window.__s6 = { V, shuttle: shuttle[0] };
     __s6.fix = __fix.badminton(shuttle[0], () => V.qa.state().lastHit, () => __s6.t ?? 0, 1.4);
     await __fix.noSlowMo();
+    console.log("[film] s6 dim " + __fix.dim(+(window.__s6dim ?? 0.6))); // the evening's light: one constant factor, between skate and football
     // The 2-beat slide ends on the far player's return: start 34 frames into the shuttle's flight to him.
     if (__mode !== "hits") __film.run(34, 1000 / 60);
     console.log("[film] s6 ready", S.useVs.getState().phase, n, shuttle[1].toFixed(2), shuttle[0].position.toArray().map((v) => +v.toFixed(1)), JSON.stringify(V.qa.state()).slice(0, 160));
@@ -76,7 +77,7 @@ export default {
     // The slide (GTA VI 0:05.0): a fixed view axis across the net; the camera travels with the shuttle and closes on
     // it at a constant rate. When the far player returns it the camera does not turn round or slow: it carries on
     // along its own line at the speed it had.
-    const D = __fx.norm([3.2, -1.2, 4.6]); // from the far side, looking back up the court: the shuttle comes at the lens cork first
+    const D = __fx.norm(window.__s6d ?? [4.6, -1.0, 2.0]); // across the court from the side line: the hitter is beside the shuttle, never between it and the lens // from the far side, looking back up the court: the shuttle comes at the lens cork first
     if (S.k0 == null) S.k0 = k;
     let pos = __fx.axis(__fx.soft("s6p", p, t, 0.04), D, 3.6 - 1.4 * (t / T), 55).pos;
     if (k !== S.k0) {

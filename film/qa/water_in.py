@@ -8,7 +8,7 @@ slightly wavy and travelling, and drops down the lens over 5 frames. Motion blur
 import sys, numpy as np
 from PIL import Image
 W, H, UNDER, SUB, SHUTTER = 960, 540, (11, 56, 64), 8, 0.5
-LINE = [-0.60, -0.40, -0.18, 0.10, 0.30, 0.52, 0.74, 0.92, 1.10]   # surface line per frame, fraction of frame height from the top
+LINE = [0.50, 0.62, 0.74, 0.86, 0.98, 1.10]   # surface line per frame (fraction of frame height from the top): mid-frame on frame 0, gone by frame 5
 lin = lambda a: np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
 srgb = lambda a: np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
 

@@ -88,10 +88,13 @@ export default {
     grp.add(punch, wall, floor, shadow, liner, blades, stick); __qa.scene.add(grp);
     console.log("[film] g8 depth " + JSON.stringify({ rev: !!__qa.gl?.capabilities?.reversedDepthBuffer, stencil: __qa.gl?.getContextAttributes?.().stencil }));
     // The dimpled ball (as in s7), drawn at the game ball's place while it rolls; once holed it falls into the cup.
-    const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#777";
-    for (let j = 0; j < 12; j++) for (let i = 0; i < 24; i++) { x.beginPath(); x.arc(i * 10.67 + (j % 2) * 5.3 + 4, j * 10.67 + 5, 3.4, 0, 7); x.fill(); }
-    const tex = new T3.CanvasTexture(c); tex.colorSpace = T3.SRGBColorSpace;
-    const BR = 0.02135 * 1.3, skin = new T3.Mesh(new T3.SphereGeometry(BR, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#8f8583", fog: false, transparent: true, depthTest: false, depthWrite: false }));
+    // The same film-only dimple map as the drive (s7): about 340 dimples at real scale, white.
+    const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 2048, 1024);
+      // About 340 dimples at real scale: 15 rows of latitude, each with a count proportional to its circumference.
+      for (let j = 0; j < 15; j++) { const lat = ((j + 0.5) / 15 - 0.5) * Math.PI, n = Math.max(3, Math.round(36 * Math.cos(lat))), y = (j + 0.5) / 15 * 1024, rx = 15 / Math.cos(lat);
+        for (let i = 0; i < n; i++) for (const w of [-2048, 0, 2048]) { const cx = ((i + (j % 2) / 2) / n) * 2048 + w; const g = x.createRadialGradient(cx, y - 5, 2, cx, y, 17); g.addColorStop(0, "#a9a9a9"); g.addColorStop(0.75, "#d2d2d2"); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.beginPath(); x.ellipse(cx, y, rx, 15, 0, 0, 7); x.fill(); } }
+    const tex = new T3.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = T3.SRGBColorSpace;
+    const BR = 0.02135 * 1.3, skin = new T3.Mesh(new T3.SphereGeometry(BR, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#b9b0ae", fog: false, transparent: true, depthTest: false, depthWrite: false }));
     clip(skin.material); skin.renderOrder = 1020; skin.frustumCulled = false; __qa.scene.add(skin);
     const S = (window.__g8 = { q, B, pin, h, dur: res.duration, k, BR, R, DEPTH, skin, bp: [B.x, B.y + BR, B.z], drop: null, f: 0 });
     __fix.pre(() => {
