@@ -124,7 +124,7 @@ def spray(c=82, x0=0.22, y0=0.93, ang=-38):
     edge = noise(1, 2048, 40, 6)[0] * 420 - 210 + noise(1, 2048, 9, 7)[0] * 120 - 60  # a ragged front: tongues and gaps, not a straight line
     look = lambda t, off: t[np.clip((p * 0.45 + 256).astype(int), 0, 511), ((s - off) * 0.9).astype(int) % S]
     e = edge[np.clip((p + 1024).astype(int), 0, 2047)]
-    lead = {c - 6: 50, c - 5: 130, c - 4: 220, c - 3: 320}; trail = {c + 1: 380, c + 2: 820}  # under half the frame while it is thrown (76-79), the lens covered on 80-82, off the lens by 85
+    lead = {c - 6: 50, c - 5: 130, c - 4: 220, c - 3: 320}; trail = {c + 1: 600, c + 2: 1000}  # under half the frame while it is thrown (76-79), the lens covered on 80-82, off the lens by 85
     water = np.array([16, 62, 78], np.float32); white = np.array([196, 216, 226], np.float32)
     fr = {f: ld(f) for f in range(c - 6, c + 14)}
     la, lb = Y(fr[c - 3]), Y(fr[c + 1])
@@ -157,22 +157,37 @@ def spray(c=82, x0=0.22, y0=0.93, ang=-38):
     for f in range(c - 6, c + 13): sv(f, fr[f])
     print(f"join {c}: spray luma {[round(Y(np.clip(fr[f], 0, 255))) for f in range(c - 4, c + 4)]}")
 
+def warp(a, z, cx, cy, rot=0.0):
+    """the frame magnified z times about (cx, cy) (pixels), turned rot radians"""
+    c, n = np.cos(rot) / z, np.sin(rot) / z
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    return np.asarray(im.transform((W, H), Image.AFFINE, (c, -n, cx - c * cx + n * cy, n, c, cy - n * cx - c * cy), Image.BILINEAR)).astype(np.float32)
+def push(a, z, cx, cy, rot=0.0, drot=0.0, sm=1.25, n=9):
+    """the same, smeared over the frame's own travel toward the lens (z/sm .. z*sm) and its turn (drot): the shutter"""
+    return sum(warp(a, z * sm ** (2 * i / (n - 1) - 1), cx, cy, rot + drot * (i / (n - 1) - 0.5)) for i in range(n)) / n
+def through(c0, c1, ca, cb, spin=0.0):
+    """pass-through made of the two renders themselves: frames c0..c1 are the last frame before (c0-1) carried on toward the lens about
+    its object's centre ca, and the first frame after (c1+1) coming off the lens about cb, at one constant rate (x r per frame) both
+    sides; in the middle frames, where both are far inside their object's surface, one surface becomes the other."""
+    n = c1 - c0 + 1; a, b = ld(c0 - 1), ld(c1 + 1); r = 1.5 if n <= 4 else 1.38; la, lb = Y(a), Y(b); res = []
+    for k in range(n):
+        u = (k + 1) / (n + 1); w = np.clip((u - 0.3) / 0.4, 0, 1); w = w * w * (3 - 2 * w)
+        A = push(a, r ** (k + 1), ca[0] * W, ca[1] * H, spin * (k + 1), spin)
+        B = push(b, r ** (n - k), cb[0] * W, cb[1] * H, -spin * (n - k), spin)
+        img = A * (1 - w) + B * w
+        img *= (la + (lb - la) * u) / max(1e-3, Y(img)); sv(c0 + k, img); res.append(round(Y(np.clip(img, 0, 255))))
+    print(f"through {c0}-{c1}: luma {la:.0f} -> {res} -> {lb:.0f}")
+def settle(c=307, n=8):
+    """the ball was growing 4% a frame into the cut and is 9% smaller and still after it: the frames after ease down from the size it had"""
+    box = lambda a: (lambda m: np.nonzero(m.any(0))[0])(a.min(-1) > 150)
+    xs0, xs1 = box(ld(c - 1)), box(ld(c)); k = (xs0.max() - xs0.min()) * 1.02 / (xs1.max() - xs1.min())
+    for i in range(n): sv(c + i, warp(ld(c + i), 1 + (k - 1) * (1 - (i + 1) / (n + 1)) ** 2, W / 2, H / 2))
+    print(f"settle {c}: x{k:.3f}")
+
 if __name__ == "__main__":
-    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 335}
+    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 307, 335}
     if 83 in which: spray()
-    if 139 in which:
-        tw, tc = tex_wheel(), tex_cork(); SP = 22 / 30 / (2 * np.pi)  # turns per frame (the takes' 22 rad/s)
-        cover(139, lambda k: spin(tw, SP * k, SP / 2, W * 0.5, H * 0.5, 1000 - 40 * k), lambda k: spin(tc, SP * k, SP / 2, W * 0.5, H * 0.5, 1500 - 60 * k))
-    if 195 in which:
-        tc, tl = tex_cork(), tex_leather(); SP = 22 / 30 / (2 * np.pi)
-        cover(195, lambda k: spin(tc, SP * k, SP / 2, W * 0.5, H * 0.5, 1320 + 60 * k), lambda k: slide(tl, 0.13 * k, 0.065, 1.0))
-    if 335 in which:  # four frames, 331-334: the cup liner's ribs rush past and become the net's cords; the ball under the rim from 335
-        tr, tn = tex_ribs(), tex_net(); full = lambda a: a.reshape(-1, 3).mean(0)
-        tr = tr * (1 - 0.45 * (noise(256, 1024, 16, 21) > 0.62))[..., None]  # moulding joints and scuffs across the ribs: something for the fall to streak
-        def tube(tex, k):  # looking down a tube we are falling through: the wall streams outward (blurred along the fall) and turns a little as we go
-            cx, cy = W * (0.5 + 0.035 * k), H * (0.6 - 0.04 * k); r, th = polar(cx, cy)
-            t = blur1(blur1(tex, 0.3 * tex.shape[0], 0), 0.012 * tex.shape[1], 1)
-            m = sample(t, th / (2 * np.pi) + 0.03 * k + 0.05 * np.log(np.maximum(r, 1) / 300), (np.log(np.maximum(r, 1) / 300) * 0.35 + 0.45 * k) % 1.0)
-            m = 0.5 + 0.5 * m / max(1e-3, float(m.mean()))  # half contrast: streaks on a surface, not a graphic
-            return m * np.clip((np.hypot(xx - cx, yy - cy) - (50 + 45 * k)) / 90, 0.2, 1)[..., None]  # the dark far end, opening as we come through
-        cover(333, lambda k: tube(tr, k), lambda k: tube(tn, k), col=full)
+    if 139 in which: through(137, 140, (0.55, 0.5), (0.48, 0.5), spin=0.2)   # wheel -> cork, turning the same way throughout
+    if 195 in which: through(193, 196, (0.42, 0.5), (0.5, 0.5))              # the cork's brown band -> the football's leather
+    if 307 in which: settle(307)
+    if 335 in which: through(329, 334, (0.5, 0.8), (0.5, 0.5))               # down into the cup's dark red wall -> the ball's underside, the same red
