@@ -17,9 +17,9 @@ export function ringTable(id, a, b, target, { frames = 56, fov = 60, along = (u)
 // the camera does), so a flight cannot head for it. Film-only: that painted moon is switched off and a moon of
 // the same colour hangs in the world beyond N Seoul Tower, on the line from J6_OUT (where the Han flight tops
 // the north bank) past the east side of the tower deck (PASS).
-export const J6_OUT = [-20.019, 8.639, 13.5], J6_SPEED = 13.94, PASS = [-31.2, 19.0, -30.6];
+export const J6_OUT = [-20.019, 8.639, 13.5], J6_SPEED = 21, PASS = [-31.2, 19.0, -30.6];
 const ray = PASS.map((v, i) => v - J6_OUT[i]), rl = Math.hypot(...ray);
-export const MOON = { centre: J6_OUT.map((v, i) => +(v + (ray[i] / rl) * (rl + 16)).toFixed(2)), radius: 4, hex: "#F4F1EA" };
+export const MOON = { centre: J6_OUT.map((v, i) => +(v + (ray[i] / rl) * (rl + 16)).toFixed(2)), radius: 4, hex: "#F4F1EA", cap: 40, gain: Number(process.env.J6_MOONGAIN ?? 2.2), pole: ray.map((v) => +(-v / rl).toFixed(5)) };
 
 // Page-side helpers for film-only props: plain meshes built from the scene's own classes.
 export const KIT = `const kit = (() => { const S = __qa.scene; let Mesh, Box, Sphere, std;
@@ -39,7 +39,25 @@ export const KIT = `const kit = (() => { const S = __qa.scene; let Mesh, Box, Sp
 export const moonSrc = `if (!k.state.moon) { k.state.moon = true; ${KIT}
   kit.S.traverse((o) => { const m = o.material;
     if (m && m.fragmentShader && m.fragmentShader.includes("moon * night * sunShown")) { m.fragmentShader = m.fragmentShader.replace("moon * night * sunShown", "0.0"); m.needsUpdate = true; } });
-  { const o = kit.add(kit.S, new kit.Sphere(${MOON.radius}, 192, 96), kit.glow("${MOON.hex}"), "film-moon"); o.userData.noPop = true; o.position.set(${MOON.centre.join(", ")}); }
+  { const T = window.__T, c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const g = c.getContext("2d");
+    // Shading, film-only: maria and soft craters and a darker limb, all more than CAP degrees from the point of the
+    // moon that faces the flight line, so the cap the lens sees once the disc overfills the frame is the flat colour.
+    g.fillStyle = "${MOON.hex}"; g.fillRect(0, 0, 2048, 1024);
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const CAP = ${MOON.cap}, y0 = (CAP / 180) * 1024;
+    const limb = g.createLinearGradient(0, y0, 0, 512); limb.addColorStop(0, "rgba(120,128,150,0)"); limb.addColorStop(1, "rgba(70,80,110,0.85)");
+    g.fillStyle = limb; g.fillRect(0, y0, 2048, 1024 - y0);
+    for (let i = 0; i < 90; i++) { const big = i < 14, r = big ? 60 + rnd() * 90 : 8 + rnd() * 26, y = y0 + r + rnd() * (540 - y0 - r), x = rnd() * 2048, sx = 1 / Math.max(0.35, Math.sin((y / 1024) * Math.PI));
+      for (const dx of [-2048, 0, 2048]) { g.save(); g.translate(x + dx, y); g.scale(sx, 1);
+        const gr = g.createRadialGradient(0, 0, 0, 0, 0, r), a = big ? 0.85 : 0.8; gr.addColorStop(0, "rgba(66,74,100," + a + ")"); gr.addColorStop(big ? 0.6 : 0.75, "rgba(66,74,100," + a * 0.8 + ")"); gr.addColorStop(1, "rgba(66,74,100,0)");
+        g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.restore(); } }
+    // terminator: one side of the disc falls into shade, again only outside the cap
+    for (let x = 0; x < 2048; x += 16) { const a = 0.85 * Math.max(0, Math.cos((x / 2048) * 2 * Math.PI - 0.9)), gr = g.createLinearGradient(0, y0, 0, y0 + 220);
+      gr.addColorStop(0, "rgba(40,48,80,0)"); gr.addColorStop(1, "rgba(40,48,80," + a + ")"); g.fillStyle = gr; g.fillRect(x, y0, 16, 1024 - y0); }
+    const tex = new T.CanvasTexture(c); tex.colorSpace = "srgb"; tex.anisotropy = 8;
+    const m = new T.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false }); m.color.setRGB(${MOON.gain} * 0.955, ${MOON.gain}, ${MOON.gain}); // calibrated: the frame reads ${MOON.hex} after the site's tone curve
+    const o = new T.Mesh(new T.SphereGeometry(${MOON.radius}, 192, 96), m); o.name = "film-moon"; o.frustumCulled = false; o.userData.noPop = true; o.position.set(${MOON.centre.join(", ")});
+    o.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(${MOON.pole.join(", ")})); kit.S.add(o); }
 }
 `;
 /** Film-only moon, installed on the first tick. */

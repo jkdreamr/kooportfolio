@@ -8,14 +8,16 @@
 import { check } from "../harness/steady.mjs";
 import { koreaFlight, HANDLE } from "./_korea_night.mjs";
 import { PASS, J6_OUT, J6_SPEED, MOON, moonSrc } from "./_rings.mjs";
+import { LEAF, LEAF_SRC, OUT } from "./j5.mjs";
+import { lapsePrep } from "./_lapse.mjs";
 
-const FRAMES = 342, FOV = 66, SMOOTH = 7; // SMOOTH: corner rounding, frames (sigma)
+const FRAMES = 220, FOV = 66, SMOOTH = 7; // SMOOTH: corner rounding, frames (sigma)
 const D = [-0.839, -0.545], at = (s, y) => [10 + D[0] * s, y, 33 + D[1] * s]; // s = metres past the bridge centre
 const ray = PASS.map((v, i) => v - J6_OUT[i]), rl = Math.hypot(...ray);
 const RHO_END = Number(process.env.J6_RHO ?? 1.4), GROW = Number(process.env.J6_GROW ?? 0.8); // out frame: moon radius / half frame height; seconds of constant growth
 const DM = rl + 16, R = MOON.radius, dOf = (rho) => R * Math.sqrt(1 + 1 / (rho * rho)), rhoOf = (d) => R / Math.sqrt(d * d - R * R);
 const END = DM - dOf(RHO_END); // metres past J6_OUT on the moon line at the out frame: the moon's disc overfills the lens
-const way = [at(-14, -1.75), at(9, -1.75), J6_OUT, J6_OUT.map((v, i) => v + (ray[i] / rl) * (END + 9))];
+const way = [at(0, -1.75), at(9, -1.75), J6_OUT, J6_OUT.map((v, i) => v + (ray[i] / rl) * (END + 9))];
 const cum = [0]; for (let i = 1; i < way.length; i++) cum.push(cum[i - 1] + Math.hypot(...way[i].map((v, c) => v - way[i - 1][c])));
 const point = (s) => { let i = 1; while (i < way.length - 1 && cum[i] < s) i++; const u = (s - cum[i - 1]) / (cum[i] - cum[i - 1]); return way[i - 1].map((v, c) => v + (way[i][c] - v) * u); };
 // Constant J6_SPEED to the top of the bank (t1), constant acceleration to th, then the last GROW seconds close on
@@ -37,10 +39,26 @@ const table = raw.map((_, f) => { const p = [0, 0, 0]; let sum = 0;
   // The lens holds the moon's centre; on the moon line the aim point slides on beyond the centre (same direction
   // from a camera on that line) so the aim never flips as the camera closes on the disc.
   const g = Math.min(1, Math.max(0, (f / 60 - t1) / (T - t1))), far = 400 * g * g * (3 - 2 * g);
-  return { pos: p.map((v) => v / sum), target: MOON.centre.map((v, c) => v + (ray[c] / rl) * far), fov: FOV, roll: 0, near: 0.1 }; });
+  return { pos: p.map((v) => v / sum), target: MOON.centre.map((v, c) => v + (ray[c] / rl) * far), fov: FOV, roll: 0, near: f < 40 ? 0.03 : 0.1 }; });
 table.lint = check(table, 60, undefined, "j6");
 table.hand = { acc, th, speed: J6_SPEED + acc * dt, ...H };
 
-const shot = koreaFlight({ id: "j6", frames: FRAMES, table, tick: new Function("t", "f", "fps", "k", moonSrc) });
-shot.preroll = Number(process.env.KN_PRE ?? 1000); // a resumed render replays the whole shot
+// In (film-only): the car doors j5 closed across the lens ride in front of it, shut on the first frame exactly as
+// j5 left them, then slide open over OPEN seconds as the lens goes through.
+const D0 = { open: 8 / 30, d: OUT.d, yaw: OUT.yaw, dy: LEAF.y - OUT.camY, ...LEAF };
+const doorSrc = `{ const D = ${JSON.stringify(D0)}, T = window.__T, st = k.state; ${LEAF_SRC}
+  if (!st.door) { const g = (st.door = new T.Group()), wall = new T.MeshBasicMaterial({ color: D.wall, toneMapped: false, fog: false });
+    st.pair = [-1, 1].map((sd) => { const o = filmLeaf(T, D, sd); g.add(o); return o; });
+    for (const sd of [-1, 1]) { const o = new T.Mesh(new T.BoxGeometry(6, 4, 0.06), wall); o.position.set(sd * (D.half + 3), 0, -0.13); o.frustumCulled = false; o.renderOrder = 998; g.add(o); }
+    g.name = "film-doors"; __qa.scene.add(g); }
+  const u = Math.min(1, Math.max(0, (t - 1 / 30) / D.open)), c = k.cam(t), g = st.door;
+  g.visible = u < 1;
+  if (g.visible) { const P = new T.Vector3(...c.pos), up = new T.Vector3(0, 1, 0);
+    // the door plane as j5's lens met it: square to the lens but for the yaw j5 ended with, upright in the frame
+    g.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(P, new T.Vector3(...c.target), up)).multiply(new T.Quaternion().setFromAxisAngle(up, D.yaw));
+    g.position.copy(P).addScaledVector(new T.Vector3(0, 0, -1).applyQuaternion(g.quaternion), D.d * (1 - 0.6 * u)).addScaledVector(up.applyQuaternion(g.quaternion), D.dy);
+    st.pair.forEach((o, i) => { o.position.x = (i ? 1 : -1) * (D.half / 2 + u * D.travel); }); } }
+`;
+const shot = koreaFlight({ id: "j6", frames: FRAMES, table, prep: lapsePrep, tick: new Function("t", "f", "fps", "k", moonSrc + doorSrc) });
+shot.preroll = Number(process.env.KN_PRE ?? 2); // nothing in the shot depends on what came before
 export default shot;

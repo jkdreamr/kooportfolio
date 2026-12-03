@@ -5,7 +5,7 @@
 // the order of `order` (a direction in x, z), one group per sixteenth from frame `on0`. A switched-on piece is
 // over-bright and tinted, and every few pieces throw a pool of colour on the paving in front (`pool`).
 export const BEAT = 27.905;
-export const lapse = (L) => new Function("t", "f", "fps", "k", `const L = ${JSON.stringify(L)}, F = Math.max(0, t * 60), st = k.state, S = __qa.scene, T = window.__T;
+export const lapse = (L) => new Function("t", "f", "fps", "k", `const L = ${JSON.stringify(L)}, F = Math.max(0, (f * 60) / fps), st = k.state, S = __qa.scene, T = window.__T;
     const u = Math.min(1, Math.floor(F / L.step + 1e-6) * L.step / L.bar), h = L.h0 + (L.h1 - L.h0) * u; k.hour = h; __film.hour(h);
     if (!st.signs) { st.signs = []; const V = new S.position.constructor();
       S.traverse((o) => { const g = o.geometry, a = g && g.attributes.aLight; if (!o.isMesh || !a) return; o.updateWorldMatrix(true, false);

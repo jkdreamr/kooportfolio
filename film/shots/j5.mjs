@@ -1,20 +1,79 @@
-// j5: straight down the platform stair as the Line 5 train runs in beside it and brakes, then one right arc in
-// through a door as it opens. [Giga Berlin 43-45]
-import { koreaFlight } from "./_korea_night.mjs";
+// j5: the station, one shot, one straight line and one turn. In over the street landing at the descent's speed
+// and pitch (10.5 m/s, easing once), down the real street stair, across the concourse through the wide fare lane,
+// down the platform stair as the Line 5 train runs in and brakes, one right turn in through a door as it
+// opens and straight across the car at the doors on its far side, which close across the lens: closed on the
+// last two frames. j6 opens on the same closed leaves. [Giga Berlin 43-45]
+import { check } from "../harness/steady.mjs";
+import { koreaFlight, HANDLE } from "./_korea_night.mjs";
+import { lapsePrep } from "./_lapse.mjs";
 
-const WINDOW = (process.env.J5_WIN ?? "9.3,1.9,-13.6").split(",").map(Number); // past the car's low far side: the dark track wall fills the lens on the out frame
-const STOP = Number(process.env.J5_STOP ?? 2.1);   // seconds into the shot at which the train stops and the doors start
+export const FRAMES = 298, DOOR_Z = -6.7, FAR_X = 8.17, LEAF = { half: 0.63, h: 2.04, y: 1.06, travel: 0.61, wall: "#3d434c" };
+export const IN = { above: 1.6, back: 1.1, slope: 0.382 }; // the in pose: metres above the street landing and before the stair's top edge, on the descent's slope
+const T_END = 148 / 30, D_END = 0.4;                       // lens 0.4 m from the leaves on the last frame
+const CLOSE = [T_END - 10 / 30, T_END - 1 / 30];           // far doors start closing / meet: closed on timeline frames 147 and 148
+const STOP = Number(process.env.J5_STOP ?? 119 / 30);          // seconds into the shot at which the train stops and the doors start
+const V0 = 10.5, TAU = Number(process.env.J5_TAU ?? 1.5), K = 0.12, xAt = (z) => K * (25.5 - z); // the line drifts right 7 degrees, through the wide fare lane
+const way = [[xAt(42), 8 + IN.slope * 20, 42], [xAt(20.9 + IN.back), 6.4 + IN.above, 20.9 + IN.back], [xAt(15.2), 4.7, 15.2], [xAt(2.3), 4.7, 2.3], [xAt(-4.3), 1.5, -4.3], [xAt(DOOR_Z), 1.5, DOOR_Z], [FAR_X + 12, 1.4, DOOR_Z]];
+// The path: the way points joined, sampled every 2 cm, corners rounded (sigma 0.5 m).
+const DS = 0.02, SIG = 25, fine = [];
+for (let i = 1; i < way.length; i++) { const l = Math.hypot(...way[i].map((v, c) => v - way[i - 1][c])), n = Math.round(l / DS);
+  for (let j = 0; j < n; j++) fine.push(way[i - 1].map((v, c) => v + ((way[i][c] - v) * j) / n)); }
+const gw = []; for (let j = -3 * SIG; j <= 3 * SIG; j++) gw.push(Math.exp(-(j * j) / (2 * SIG * SIG)));
+const path = fine.map((_, f) => { const p = [0, 0, 0]; let sum = 0;
+  gw.forEach((g, j) => { const q = fine[Math.max(0, Math.min(fine.length - 1, f + j - 3 * SIG))]; q.forEach((v, c) => (p[c] += v * g)); sum += g; }); return p.map((v) => v / sum); });
+const cum = [0]; for (let i = 1; i < path.length; i++) cum.push(cum[i - 1] + Math.hypot(...path[i].map((v, c) => v - path[i - 1][c])));
+const P = (s) => { let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; }
+  const u = (s - cum[lo]) / (cum[hi] - cum[lo] || 1); return path[lo].map((v, c) => v + (path[hi][c] - v) * u); };
+const sWhere = (test) => { let i = 0; while (!test(path[i])) i++; return cum[i]; };
+const S0 = sWhere((p) => p[2] <= 20.9 + IN.back), S_END = sWhere((p) => p[0] >= FAR_X - 0.035 - D_END);
+// Speed: V0 at the cut, easing once (time constant TAU) to V1, solved so the lens is D_END from the leaves at T_END.
+const V1 = (S_END - S0 - V0 * TAU * (1 - Math.exp(-T_END / TAU))) / (T_END - TAU * (1 - Math.exp(-T_END / TAU)));
+const sAt = (t) => t < 0 ? S0 + V0 * t : S0 + V1 * t + (V0 - V1) * TAU * (1 - Math.exp(-t / TAU));
+// Lens: yaw along the heading, smoothed in time and LEAD seconds ahead of the path (it looks into the turn);
+// pitch eases once from the descent's to PITCH and holds, whatever the stairs do. Level horizon.
+const N = FRAMES + HANDLE + 2, PAD = 240, LEAD = Number(process.env.J5_LEAD ?? 0), PITCH = -0.09, pos = Array.from({ length: N + 1 + 2 * PAD }, (_, i) => P(sAt((i - PAD) / 60)));
+const raw = pos.map((_, i) => { const a = pos[Math.max(0, i - 1)], b = pos[Math.min(pos.length - 1, i + 1)]; return Math.atan2(b[0] - a[0], -(b[2] - a[2])); });
+const YS = Number(process.env.J5_YS ?? 53), yaw = raw.map((_, i) => { let a = 0, s = 0; for (let j = -3 * YS; j <= 3 * YS; j++) { const g = Math.exp(-(j * j) / (2 * YS * YS)); a += raw[Math.max(0, Math.min(raw.length - 1, i + j))] * g; s += g; } return a / s; });
+const pitchAt = (t) => PITCH + (-Math.atan(IN.slope) - PITCH) * Math.exp(-Math.pow(Math.max(0, t) / 0.9, 2));
+const lens = (f) => { const i = Math.min(yaw.length - 1, f + PAD + Math.round(LEAD * 60)); return [yaw[i], pitchAt(f / 60)]; };
+const table = Array.from({ length: N + 1 }, (_, f) => { const p = pos[f + PAD], [y, pt] = lens(f), c = Math.cos(pt);
+  return { pos: p, target: [p[0] + Math.sin(y) * c * 3, p[1] + Math.sin(pt) * 3, p[2] - Math.cos(y) * c * 3], fov: 70, roll: 0, near: f > 230 ? 0.03 : 0.1 }; });
+table.lint = check(table, 60, undefined, "j5");
+table.v1 = V1;
+// The far doors as the lens meets them on the frame after the last (j6's first): distance to the leaves and the
+// door plane's yaw to the lens.
+export const OUT = (() => { const f = Math.round((T_END + 1 / 30) * 60), p = pos[f + PAD];
+  return { d: FAR_X - 0.035 - p[0], yaw: lens(f)[0] - Math.PI / 2, v: V1, camY: +p[1].toFixed(3) }; })();
+
+// Film-only grade: the site lights its station like a showroom. Every lit surface of the station (floors, walls,
+// ceiling, train) is drawn at GRADE of its colour for the whole shot; lamps, signs, LED boards and people keep theirs.
+const GRADE = Number(process.env.J5_GRADE ?? 0.45);
+// Film-only: more people waiting. The site's two waiting commuters are redrawn at these platform spots (x, z, turn).
+const CROWD = [[2.2, -8.3, 0.3], [4.4, -9.2, -0.2], [2.4, -10.6, 0.5], [4.45, -12.6, 0.1], [2.6, -14.2, -0.4], [4.4, -15.8, 0.25], [2.3, -17.4, 0.6]];
+
+// One door leaf, film-only, the size of the site's (SubwayStation leaf): flat colours so it draws the same in the
+// station and over the Han. Local x is the slide axis, z faces the lens; `sd` is the side it slides to.
+export const LEAF_SRC = `const filmLeaf = (T, L, sd) => { const g = new T.Group(), flat = (hex) => new T.MeshBasicMaterial({ color: hex, toneMapped: false, fog: false });
+  const box = (hex, w, h, d, x, y) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), flat(hex)); o.position.set(x, y, 0); o.frustumCulled = false; o.renderOrder = 999; g.add(o); };
+  box("#59606b", L.half, L.h, 0.07, 0, 0);                              // panel
+  box("#474d57", L.half, 0.3, 0.074, 0, -L.h / 2 + 0.15);               // kick plate
+  box("#6f4fb0", L.half, 0.07, 0.074, 0, -0.2);                         // the line's purple band
+  box("#22262d", L.half - 0.14, 0.78, 0.076, 0, 0.4);                   // window frame
+  box("#0b1222", L.half - 0.2, 0.72, 0.08, 0, 0.4);                     // glass
+  box("#111317", 0.024, L.h, 0.082, -sd * (L.half / 2 - 0.012), 0);     // rubber seal at the meeting edge
+  return g; };
+`;
 const shot = koreaFlight({
   id: "j5",
-  frames: 200,
-  points: [[3.3, 4.75, 3.2], [3.3, 1.55, -5.2], [3.3, 1.5, -10.05], [7.0, 1.4, -12.6], WINDOW],
-  flight: { fov: 70, ahead: 3, posSmooth: 0.14, dirSmooth: Number(process.env.J5_DS ?? 0.7) },
+  frames: FRAMES,
+  table,
   async prep(page) {
     await page.evaluate(() => __film.go("subway"));
     await page.waitForFunction(() => window.__qa?.subway && __qa.scene.getObjectByName("subway-station"), null, { timeout: 600000 });
+    await lapsePrep(page);
     await page.waitForTimeout(12000);
   },
-  tick: dress(STOP),
+  tick: dress(STOP, { z: DOOR_Z, x: FAR_X, close: CLOSE, ...LEAF }, { grade: GRADE, crowd: CROWD, lane: 5 }),
 });
 shot.preroll = 1000; // a resumed render replays the whole shot
 export default shot;
@@ -26,9 +85,32 @@ export default shot;
 // - Timetable: the site's train eases in and crawls for its last second. Here its phase is set every frame so it
 //   is still running at about 9 m/s a second before it stops at `stop` seconds, and the doors open in 0.5 s.
 //   `stop` null = docked with the doors open for the whole shot.
-export function dress(stop) { return new Function("t", "f", "fps", "k", `const stop = ${stop};
-    const P = stop === null ? 7 : t < stop ? 5 * (1 - Math.sqrt(Math.min(1, (6 * Math.pow(stop - t, 1.5)) / 46))) : Math.min(8, 5 + (t - stop) * 1.6);
+// - Far doors (`far`): the car is open on its track side. A dark wall closes it, with one pair of door leaves the
+//   size of the site's (core/subway DOOR_HALF, SubwayStation leaf) opposite the door the lens comes in by. They
+//   stand open on a dim blue panel and slide shut between far.close[0] and far.close[1] seconds.
+// - `more.grade`: renderer exposure, see GRADE. `more.crowd`: see CROWD. `more.park`: where the (unseen) player
+//   — `more.lane`: the fare lane kept open. With `more.grade` the concourse ceiling is the underside of the
+//   night street: paving around the stair well, and the well's walls.
+export function dress(stop, far = null, more = {}) { return new Function("t", "f", "fps", "k", `const stop = ${stop}, far = ${JSON.stringify(far)}, more = ${JSON.stringify(more)};
+    if (more.crowd && !k.state.crowd) { k.state.crowd = true; const S0 = __qa.scene, before = S0.onBeforeRender; S0.onBeforeRender = function (...a) { const T = window.__T, st = k.state, M = new T.Matrix4(), X = new T.Matrix4(), V = new T.Vector3(), C = new T.Color();
+      if (!st.rigs || st.age-- <= 0) { st.age = 30; st.rigs = []; __qa.scene.traverse((o) => { if (o.isInstancedMesh && o.name !== "film-crowd" && o.instanceMatrix.usage === 35048 && o.geometry.type !== "BoxGeometry" && o.geometry.type !== "PlaneGeometry") st.rigs.push(o); }); }
+      // the site's two waiters stand by door marks 1 and 3 (core/subway DOOR_MARKS, SubwayStation seatCast)
+      const SRC = [[3.65, -10.1], [3.65, -19.7]];
+      for (const m of st.rigs) { let c = m.userData.filmCrowd;
+        if (!c) { c = m.userData.filmCrowd = new T.InstancedMesh(m.geometry, m.material, 400); c.name = "film-crowd"; c.frustumCulled = false; c.castShadow = m.castShadow; c.receiveShadow = m.receiveShadow; m.parent.add(c); }
+        let n = 0;
+        for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); V.setFromMatrixPosition(M); if (M.elements[0] === 0 && M.elements[5] === 0) continue;
+          const s = SRC.findIndex((q) => Math.hypot(V.x - q[0], V.z - q[1]) < 0.9); if (s < 0 || V.y > 2.4) continue;
+          if (m.instanceColor) m.getColorAt(i, C);
+          more.crowd.forEach(([x, z, turn], j) => { if (j % 2 !== s || n >= 400) return;
+            X.makeTranslation(x, 0, z).multiply(new T.Matrix4().makeRotationY(turn)).multiply(new T.Matrix4().makeTranslation(-SRC[s][0], 0, -SRC[s][1])).multiply(M);
+            c.setMatrixAt(n, X); if (m.instanceColor) c.setColorAt(n, C); n++; }); }
+        c.count = n; c.visible = n > 0; c.instanceMatrix.needsUpdate = true; if (c.instanceColor) c.instanceColor.needsUpdate = true; } before.apply(this, a); }; }
+    if (far && k.state.leaves) { const u = Math.min(1, Math.max(0, (t - far.close[0]) / (far.close[1] - far.close[0])));
+      k.state.leaves.forEach((o, i) => { o.position.z = far.z + (i ? 1 : -1) * (far.half / 2 + (1 - u) * far.travel); }); }
+    const P = stop === null ? 7 : t < stop ? Math.max(0.4, 5 * (1 - Math.sqrt(Math.min(1, (6 * Math.pow(stop - t, 1.5)) / 46)))) : Math.min(8, 5 + (t - stop) * 1.6);
     if (f === -1) __qa.subway.goto(-6, 13);
+    if (more.lane != null && (f === -1 || f % 20 === 0)) __qa.subway.tap(more.lane); // the fare lane the lens goes through stands open
     __qa.subway.phase(P);
     if (k.state.dressed) return; k.state.dressed = true;
     const S = __qa.scene, st = S.getObjectByName("subway-station"), tr = S.getObjectByName("subway-train-baked");
@@ -36,17 +118,48 @@ export function dress(stop) { return new Function("t", "f", "fps", "k", `const s
     S.traverse((o) => { if (o.type === "Mesh" && !o.isInstancedMesh && !o.isSkinnedMesh && !Mesh) Mesh = o.constructor; if (o.geometry && o.geometry.type === "BoxGeometry" && !Box) Box = o.geometry.constructor; });
     st.traverse((o) => { if (!wall && o.type === "Mesh" && o.material && o.material.color && o.material.emissive) wall = o.material; });
     const mat = (hex, glow) => { const m = wall.clone(); m.map = null; m.transparent = false; m.opacity = 1; m.depthWrite = true; m.depthTest = true; m.alphaTest = 0; m.vertexColors = false; m.visible = true; m.colorWrite = true; m.needsUpdate = true; m.color.set(hex); m.emissive.set(hex); m.emissiveIntensity = glow; m.side = 2; return m; };
-    const slab = mat("#cfcac0", 0.55), dark = mat("#3a3a3c", 0.25), lamp = mat("#fff6e0", 1.6);
+    const slab = mat(more.grade ? "#8a8780" : "#cfcac0", more.grade ? 0.3 : 0.55), dark = mat("#3a3a3c", 0.25), lamp = mat("#fff6e0", 1.6);
     const box = (parent, m, x0, x1, y0, y1, z0, z1) => { const o = new Mesh(new Box(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.name = "film-set"; o.frustumCulled = false; parent.add(o); return o; };
     const root = st.children[0];
     tr.geometry.computeBoundingBox(); const b = tr.geometry.boundingBox;
     box(root, slab, -8.8, 8.8, 4.3, 4.5, -26.2, -4.25);          // platform ceiling, above the wall tops
-    box(root, slab, -8.8, 8.8, 4.5, 6.6, -4.45, -4.25);          // bulkhead up to the concourse ceiling
-    box(root, slab, -8.8, 8.8, 6.6, 6.8, -4.45, 12);             // concourse ceiling
+    if (!more.grade) { box(root, slab, -8.8, 8.8, 4.5, 6.6, -4.45, -4.25); box(root, slab, -8.8, 8.8, 6.6, 6.8, -4.45, 12); } // bulkhead, concourse ceiling
+    else { const pave = mat("#2c2f36", 0.12);
+      box(root, slab, -8.8, 8.8, 4.5, 6.2, -4.45, -4.25);
+      for (const [x0, x1, z0, z1] of [[-8.8, 8.8, -4.45, 15.5], [-8.8, -1.92, 15.5, 23.2], [1.92, 8.8, 15.5, 23.2]]) { box(root, slab, x0, x1, 6.2, 6.36, z0, z1); box(root, pave, x0, x1, 6.36, 6.4, z0, z1); }
+      // concourse ceiling: beams and light strips; the bulkhead carries the line's band
+      for (let z = -3; z < 15; z += 3.2) { box(root, dark, -8.8, 8.8, 6.06, 6.2, z - 0.14, z + 0.14); for (const x of [-5.6, -2.2, 2.2, 5.6]) box(root, lamp, x - 0.1, x + 0.1, 6.17, 6.2, z + 0.5, Math.min(15.3, z + 2.7)); }
+      box(root, mat("#7d5bbe", 0.5), -8.8, 8.8, 4.95, 5.1, -4.25, -4.23);
+      // the line map, on the blank wall beside the platform stair (film-only art; the stations are the site's)
+      { const T = window.__T, c = document.createElement("canvas"); c.width = 1536; c.height = 640; const g = c.getContext("2d");
+        g.fillStyle = "#162143"; g.fillRect(0, 0, 1536, 640); g.fillStyle = "#7d5bbe"; g.fillRect(0, 0, 1536, 26); g.fillRect(0, 614, 1536, 26);
+        g.beginPath(); g.arc(120, 150, 62, 0, 7); g.fill(); g.fillStyle = "#ffffff"; g.font = "bold 84px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("5", 120, 154);
+        g.textAlign = "left"; g.font = "bold 76px sans-serif"; g.fillText("5\uD638\uC120  Line 5", 220, 152);
+        g.strokeStyle = "#7d5bbe"; g.lineWidth = 22; g.beginPath(); g.moveTo(170, 400); g.lineTo(1366, 400); g.stroke();
+        [["\uAD11\uC7A5", "Plaza", 170], ["\uD55C\uAC15\uB098\uB8E8", "Hangang Pier", 768], ["\uACF5\uD56D", "Airport", 1366]].forEach(([ko, en, x], i) => {
+          g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x, 400, 30, 0, 7); g.fill(); g.strokeStyle = i === 0 ? "#ffcf3a" : "#7d5bbe"; g.lineWidth = 10; g.stroke();
+          g.fillStyle = "#ffffff"; g.textAlign = i === 0 ? "left" : i === 2 ? "right" : "center"; const tx = i === 0 ? x - 30 : i === 2 ? x + 30 : x;
+          g.font = "bold 64px sans-serif"; g.fillText(ko, tx, 490); g.font = "40px sans-serif"; g.fillStyle = "#b9c2e6"; g.fillText(en, tx, 556); });
+        const tex = new T.CanvasTexture(c); tex.colorSpace = "srgb"; tex.anisotropy = 8;
+        const o = new T.Mesh(new T.PlaneGeometry(3.1, 1.29), new T.MeshBasicMaterial({ map: tex, toneMapped: false })); o.rotation.y = -Math.PI / 2; o.position.set(4.5, 2.42, -2.35); o.name = "film-set"; root.add(o);
+        const fr = box(root, dark, 4.51, 4.535, 1.74, 3.1, -3.95, -0.75); }
+    }
     box(root, dark, 8.75, 8.9, -1.4, 4.3, -26.2, -4.25);         // wall behind the track
     box(root, dark, -8.8, 8.9, -1.4, 4.3, -26.4, -26.2);         // end wall
     for (const x of [-2.6, 2.6]) for (let z = -24; z < -5; z += 3.2) box(root, lamp, x - 0.12, x + 0.12, 4.26, 4.3, z, z + 2.2);
     for (let z = -24; z < -5; z += 3.2) box(root, lamp, 5.3, 5.5, 4.26, 4.3, z, z + 2.2);
     box(tr, slab, b.min.x, b.max.x, b.max.y, b.max.y + 0.08, b.min.z, b.max.z);
+    k.state.bbox = [b.min.toArray(), b.max.toArray(), tr.position.toArray()];
+    if (far) { ${LEAF_SRC} const T = window.__T, wallM = new T.MeshBasicMaterial({ color: far.wall, toneMapped: false }), y0 = far.y - far.h / 2, y1 = far.y + far.h / 2;
+      // the car's far wall, with the doorway: the track wall and one tunnel lamp show through it
+      box(tr, wallM, far.x + 0.1, far.x + 0.16, b.min.y, b.max.y, b.min.z, far.z - far.half); box(tr, wallM, far.x + 0.1, far.x + 0.16, b.min.y, b.max.y, far.z + far.half, b.max.z);
+      box(tr, wallM, far.x + 0.1, far.x + 0.16, y1, b.max.y, far.z - far.half, far.z + far.half); box(tr, wallM, far.x + 0.1, far.x + 0.16, b.min.y, y0, far.z - far.half, far.z + far.half);
+      box(root, new T.MeshBasicMaterial({ color: "#ffb45e", toneMapped: false }), 8.7, 8.74, 1.46, 1.56, far.z - 0.4, far.z + 0.4);
+      k.state.leaves = [-1, 1].map((sd) => { const o = filmLeaf(T, far, sd); o.rotation.y = -Math.PI / 2; o.position.set(far.x, far.y, far.z + sd * (far.half / 2 + far.travel)); tr.add(o); return o; }); }
+    if (more.grade) { const seen = new Set();
+      st.traverse((o) => { if (!o.isMesh || (o.isInstancedMesh && o.instanceMatrix.usage === 35048)) return;
+        for (const m of [].concat(o.material)) { if (!m || seen.has(m) || m === lamp || m.type === "MeshBasicMaterial" || !m.color || m.toneMapped === false) continue; seen.add(m);
+          if (m.emissive && m.emissiveIntensity >= 1 && m.emissive.getHex() !== 0) continue; // a lamp of the site's
+          m.color.multiplyScalar(more.grade); if (m.emissive) m.emissiveIntensity *= more.grade; } }); k.state.graded = seen.size; }
     for (let z = b.min.z + 1; z < b.max.z - 1; z += 2.4) box(tr, lamp, (b.min.x + b.max.x) / 2 - 0.1, (b.min.x + b.max.x) / 2 + 0.1, b.max.y - 0.03, b.max.y, z, z + 1.4);
   `); }
