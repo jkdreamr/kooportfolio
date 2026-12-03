@@ -2,11 +2,12 @@
 // through a door as it opens. [Giga Berlin 43-45]
 import { koreaFlight } from "./_korea_night.mjs";
 
-const STOP = Number(process.env.J5_STOP ?? 2.45);   // seconds into the shot at which the train stops and the doors start
+const WINDOW = (process.env.J5_WIN ?? "9.3,1.9,-13.6").split(",").map(Number); // past the car's low far side: the dark track wall fills the lens on the out frame
+const STOP = Number(process.env.J5_STOP ?? 2.1);   // seconds into the shot at which the train stops and the doors start
 const shot = koreaFlight({
   id: "j5",
   frames: 200,
-  points: [[3.3, 4.75, 3.2], [3.3, 1.55, -5.2], [3.3, 1.5, -10.05], [7.0, 1.4, -12.6]],
+  points: [[3.3, 4.75, 3.2], [3.3, 1.55, -5.2], [3.3, 1.5, -10.05], [7.0, 1.4, -12.6], WINDOW],
   flight: { fov: 70, ahead: 3, posSmooth: 0.14, dirSmooth: Number(process.env.J5_DS ?? 0.7) },
   async prep(page) {
     await page.evaluate(() => __film.go("subway"));
