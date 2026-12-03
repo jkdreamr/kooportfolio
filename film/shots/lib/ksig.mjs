@@ -303,5 +303,14 @@ export const JET = `
     for (const side of [-1, 1]) { for (const z of [-1.8, -1.1, -0.4, 0.3, 1, 1.7]) put(box, [side * 0.61, 0.15, z], [0.08, 0.2, 0.26], "#476673");
       put(cyl, [side * 2.25, -0.45, 0.05], [0.36, 1.6, 0.36], "#657d7b", [Math.PI / 2, 0, 0]);
       put(cyl, [side * 2.25, -0.45, 0.86], [0.32, 0.02, 0.32], "#476673", [Math.PI / 2, 0, 0]); put(cyl, [side * 2.25, -0.45, -0.53], [0.26, 0.85, 0.26], "#476673", [Math.PI / 2, 0, 0]); }
-    put(box, [0, -0.02, -0.2], [8.5, 0.15, 1.6], "#d6d4c5", [0, -0.12, 0]); }
+    put(box, [0, -0.02, -0.2], [8.5, 0.15, 1.6], "#d6d4c5", [0, -0.12, 0]);
+    // the underside, seen only as it passes over the lens: panel lines across the belly and along the wing, two gear doors, a red beacon and the campus's warm light from below
+    for (let z = -3.4; z <= 3.4; z += 0.4) { const r = 0.65 * Math.sqrt(1 - (z / 4) ** 2); put(box, [0, -r * 0.93, z], [r * 0.9, 0.03, 0.025], "#4a4a48"); }
+    for (const x of [-0.42, -0.14, 0.14, 0.42]) put(box, [x, -Math.sqrt(0.65 * 0.65 - x * x) - 0.004, 0], [0.035, 0.02, 5.6], "#4a4a48");
+    for (const x of [-0.28, 0.28]) put(box, [x, -Math.sqrt(0.65 * 0.65 - x * x) - 0.008, -0.4], [0.2, 0.02, 1.3], "#8a8676");
+    for (let x = -4; x <= 4.01; x += 0.5) if (Math.abs(x) > 0.7) put(box, [x, -0.1, -0.2 + 0.12 * x], [0.02, 0.012, 1.56], "#55554f", [0, -0.12, 0]);
+    for (const zz of [-0.55, 0.15]) put(box, [0, -0.1, -0.2 + zz], [8.4, 0.012, 0.02], "#55554f", [0, -0.12, 0]);
+    for (const side of [-1, 1]) put(box, [side * 0.95, -0.105, -0.15 + 0.12 * side * 0.95], [0.5, 0.02, 1.1], "#6e6c62", [0, -0.12, 0]);
+    const bc = new THREE.Mesh(sph, new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false, fog: false })); bc.name = "film-ksig-beacon"; bc.position.set(0, -0.66, 0.6); bc.scale.setScalar(0.06); bc.userData.noPop = true; bc.frustumCulled = false; g.add(bc);
+    const wl = new THREE.PointLight(0xffa25a, 0, 7, 1.6); wl.name = "film-ksig-warm"; wl.position.set(0, -2.4, 0.4); g.add(wl); }
 `;
