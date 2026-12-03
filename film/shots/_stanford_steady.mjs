@@ -73,6 +73,11 @@ export const metrics = {
 const hide = `__qa.scene.traverse((o) => { if (/village-player|player-location-arrow/.test(o.name)) o.visible = false; })`;
 // Frame function for render.mjs: the table is baked into page source; t is seconds, tables are 60 fps.
 export const tableFrame = (table, { hour = "17.6", f0 = 0, fx = null } = {}) => ({
-  toString: () => `(() => { const FX = ${fx || "null"}; const T = ${JSON.stringify(table.map((c) => ({ pos: c.pos, target: c.target, roll: c.roll, fov: c.fov, near: 0.06 })))}; return (t) => { __film.hour(${typeof hour === "string" ? hour : `(${hour.toString()})(t)`}); ${hide}; __film.cam = T[Math.max(0, Math.min(T.length - 1, Math.round(t * 60) - ${f0}))]; if (FX) FX(Math.round(t * 60)); }; })()`,
+  // t may be a sub-frame time (render.mjs --subframes): the camera is interpolated between table frames and FX gets
+  // (table frame of the output frame, fractional table frame); hour and hides follow the whole output frame.
+  toString: () => `(() => { const FX = ${fx || "null"}; const T = ${JSON.stringify(table.map((c) => ({ pos: c.pos, target: c.target, roll: c.roll, fov: c.fov, near: 0.06 })))};
+    const L = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u), at = (x) => { const i = Math.max(0, Math.min(T.length - 1, Math.floor(x + 1e-6))), j = Math.min(T.length - 1, i + 1), u = Math.max(0, Math.min(1, x - i)), a = T[i], b = T[j];
+      return u < 1e-4 ? a : { pos: L(a.pos, b.pos, u), target: L(a.target, b.target, u), roll: a.roll + (b.roll - a.roll) * u, fov: a.fov + (b.fov - a.fov) * u, near: 0.06 }; };
+    return (t, f, fps) => { const whole = Math.round((f / fps) * 60); __film.hour(${typeof hour === "string" ? hour : `(${hour.toString()})(whole / 60)`}); ${hide}; __film.cam = at(t * 60 - ${f0}); if (FX) FX(whole, t * 60); }; })()`,
 });
 if (process.argv[1]?.endsWith("_stanford_steady.mjs")) console.log(JSON.stringify(metrics), [0,30,56,80,100,120,140,160,180,200,223,260,300,334].map((f)=>f+":"+flight[f].pos.map((v)=>v.toFixed(1))).join(" | "));

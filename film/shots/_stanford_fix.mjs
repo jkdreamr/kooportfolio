@@ -73,7 +73,7 @@ export const alleyFix = `(() => { let recs = null, inst0 = [], runs = 0; const S
   for (const [o, p0] of touched) { const g = o.geometry, q = g.attributes.position; q.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox(); recs.push({ o, g, q, p0 }); }
 }; return fx; })()`;
 
-export const both = (...fs) => `((F) => (f) => { for (const g of F) g(f); })([${fs.join(", ")}])`;
+export const both = (...fs) => `((F) => (f, x) => { for (const g of F) g(f, x); })([${fs.join(", ")}])`;
 
 // IN half of transition #4 (film/POPUP.md): Home ends riding the train into a tunnel going dark; this sequence opens
 // inside a tunnel, its far mouth small and bright at the vanishing point, growing until we burst out into the fall
@@ -106,7 +106,7 @@ export const CAR = { d: 1.5, y: 1.8, half: 1.175, squash: 0.15, tail: -2.2, px: 
 export const carSetup = `${three} let src = null; __qa.scene.traverse((o) => { if (!src && o.name === "rail-coach-baked") src = o; });
   src.geometry.computeBoundingBox(); window.__carLog = [src.geometry.boundingBox.min.toArray(), src.geometry.boundingBox.max.toArray()];
   const car = src.clone(); car.name = "film-car"; car.matrixAutoUpdate = false; car.frustumCulled = false; car.visible = false; __qa.scene.add(car); window.__car = car;`;
-export const carFx = `(f) => { const car = window.__car, C = ${JSON.stringify(CAR)}; if (!car) return; if (f >= C.until || ${process.env.FILM_CAR === "0"}) { car.visible = false; return; }
+export const carFx = `(whole, x) => { const f = x ?? whole; const car = window.__car, C = ${JSON.stringify(CAR)}; if (!car) return; if (f >= C.until || ${process.env.FILM_CAR === "0"}) { car.visible = false; return; }
   const T = __T, c = __film.cam, p = new T.Vector3(...c.pos), fw = new T.Vector3(...c.target).sub(p).normalize(), rt = new T.Vector3().crossVectors(fw, new T.Vector3(0, 1, 0)).normalize(), up = new T.Vector3().crossVectors(rt, fw);
   const w = C.d * Math.tan(35 * Math.PI / 180) * 16 / 9, lat = ((C.px * f + C.lead - 480) / 480) * w;
   const o = p.clone().addScaledVector(fw, C.d + C.half * C.squash).addScaledVector(up, -C.y).addScaledVector(rt, lat - C.tail);
