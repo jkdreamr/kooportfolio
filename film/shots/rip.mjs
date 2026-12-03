@@ -9,17 +9,18 @@ const KEY = process.env.FILM_KEY, N = +(process.env.FILM_N || 446), RATE = +(pro
 // tear on a slower clock so the pop behind it is seen through a wide opening by frame 100 and the paper is gone near frame 180.
 const rate = OPEN ? "(f < 22 ? 1 : f < 150 ? 14 / 128 : 1 / 3)" : String(RATE);
 // FILM_CARD (paper_close end card): the nav is hidden and a film-only typewriter line plus the site's domain (from
-// src/content/profile.ts) are added to the real page under the nav, in the page's own font; "hide" keeps them invisible
-// (the page the rip heals to), "show" draws everything (the compositor reveals it in hard steps, boxes in meta.card).
+// src/content/profile.ts) are added to the real page under the nav, in the page's own font; the nav and the heading's full stop are hidden
+// (the golf ball becomes the full stop). "hide" keeps the added lines invisible (the page the rip heals to), "show" draws
+// them, "dot" is "hide" with the typeset full stop (reference for the ball's place). Boxes in meta.card.
 const CARD = process.env.FILM_CARD;
-const cardSetup = `async () => { const root = __qa.peephole.root, nav = root.querySelector("nav"), h = root.querySelector("h1"), r = nav.getBoundingClientRect(), cs = getComputedStyle(nav), hs = getComputedStyle(h);
-  const d = document.createElement("div"); d.style.cssText = "position:fixed;margin:0;white-space:pre;text-align:center;left:" + r.left + "px;width:" + r.width + "px;top:" + (r.bottom + 26) + "px;font-family:" + hs.fontFamily + ";color:" + hs.color + ";font-size:34px;line-height:1.2;letter-spacing:0";
+const cardSetup = `async () => { const root = __qa.peephole.root, nav = root.querySelector("nav"), h = root.querySelector("h1"), r = h.getBoundingClientRect(), cs = getComputedStyle(nav), hs = getComputedStyle(h);
+  const dot = h.querySelector(".name-period"), box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+  const d = document.createElement("div"); d.style.cssText = "position:fixed;margin:0;white-space:pre;text-align:center;left:0;width:100vw;top:" + (r.bottom + 34) + "px;font-family:" + hs.fontFamily + ";color:" + hs.color + ";font-size:34px;line-height:1.2;letter-spacing:0";
   const l1 = document.createElement("div"); for (const ch of "This whole world is my portfolio.") { const sp = document.createElement("span"); sp.textContent = ch; l1.appendChild(sp); }
-  const l2 = document.createElement("div"); l2.textContent = "joshuakoo.xyz"; l2.style.cssText = "margin-top:14px;font-size:" + cs.fontSize + ";font-family:" + cs.fontFamily + ";color:" + cs.color + ";letter-spacing:" + cs.letterSpacing;
+  const l2 = document.createElement("div"); l2.textContent = "joshuakoo.xyz"; l2.style.cssText = "margin-top:12px;font-size:24px;font-family:" + cs.fontFamily + ";color:" + cs.color + ";letter-spacing:" + cs.letterSpacing;
   d.appendChild(l1); d.appendChild(l2); nav.parentElement.appendChild(d);
-  const box = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
-  window.__card = { nav: [...nav.children].map(box), chars: [...l1.children].map(box), domain: box(l2), vw: innerWidth, vh: innerHeight };
-  if (${JSON.stringify(CARD)} === "hide") { nav.style.visibility = "hidden"; d.style.visibility = "hidden"; }
+  window.__card = { h1: box(h), dot: box(dot), chars: [...l1.children].map(box), line: box(l1), domain: box(l2), vw: innerWidth, vh: innerHeight };
+  nav.style.visibility = "hidden"; dot.style.visibility = "hidden"; if (${JSON.stringify(CARD)} !== "show") d.style.visibility = "hidden"; if (${JSON.stringify(CARD)} === "dot") dot.style.visibility = "visible";
   __paper.wait = __paper.sharpen(__paper.rdpr); await __paper.wait; __paper.wait = null; }`;
 export default {
   ...(CARD ? { pageSetup: { toString: () => cardSetup } } : {}),
