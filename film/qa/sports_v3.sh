@@ -21,7 +21,7 @@ seg w8M 0 56
 seg s7M 12 56
 seg g8L 0 28
 seg r7M 2 56   # in from the take's third frame: the ball under the rim is in picture on the first frame after the cup
-python3 ../qa/cover.py v3/fr 83 139 195 363 391 # spray, and the pass-throughs made of the two renders themselves
+python3 ../qa/cover.py v3/fr 83 139 195 251 307 363 391 # spray, and the pass-throughs made of the two renders themselves
 echo frames $n
 ffmpeg -y -loglevel error -framerate 30 -i v3/fr/f%06d.png -an -c:v libx264 -crf 12 -pix_fmt yuv420p -r 30 v3/sports.mp4
 ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt -of csv=p=0 v3/sports.mp4

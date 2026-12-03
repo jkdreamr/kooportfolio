@@ -203,10 +203,12 @@ def xball(c=307, n=2):
     print(f"xball {c - n}-{c + n - 1}")
 
 if __name__ == "__main__":
-    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 363, 391}
+    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 251, 307, 363, 391}
     if 83 in which: spray()
     if 139 in which: through(135, 142, (0.55, 0.5), (0.48, 0.5), spin=0.12)  # wheel -> cork, turning the same way throughout
     if 195 in which: through(191, 198, (0.42, 0.5), (0.5, 0.5))              # the cork's brown band -> the football's leather
     if 239 in which: xsky(239)                                               # (391-frame cut only: the football under the course's sky)
+    if 251 in which: through(248, 253, (0.471, 0.453), (0.475, 0.65), spin=0.08) # the football's dark leather -> the plate's black rubber face, turning the same way
+    if 307 in which: through(305, 310, (0.5, 0.46), (0.491, 0.478))              # the sleeve's steel end -> the golf ball, the sky coming in round it as it shrinks
     if 363 in which: settle(363); xball(363)                                 # the driven ball -> the same ball on the green
     if 391 in which: through(385, 390, (0.5, 0.8), (0.5, 0.5))               # down into the cup's dark red wall -> the ball's underside
