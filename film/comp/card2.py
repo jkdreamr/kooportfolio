@@ -112,10 +112,16 @@ def draw(t, f):
             t0 = T_IN + 5 * j + 0.0
             if t >= t0:
                 age = t - t0; x0 = -30 + (t0 - T_IN) / (T_OUT - T_IN) * (960 + TL + 60) - TL * 0.12
-                big = 1.6 if (round(t0) - H0) % 14 == 0 else 1.0; op = 0.5 * max(0.0, 1 - age / 34)
-                if op > 0: blob(img, x0 - 0.5 * age, BASE - 31 - 1.5 * age ** 0.8, big * (3 + 0.32 * age), paper * 0.74, op, 0.9); blob(img, x0 - 0.5 * age - 1, BASE - 32 - 1.5 * age ** 0.8, big * (2.2 + 0.26 * age), [1, 1, 1], op * 0.9, 0.9)
+                big = 1.6 if (round(t0) - H0) % 14 == 0 else 1.0; op = 0.5 * max(0.0, 1 - age / 24)
+                if op > 0:
+                    px_, py_, r_ = x0 - 0.5 * age, BASE - 31 - 1.5 * age ** 0.8, big * (3 + 0.22 * age)
+                    blob(img, px_ + 0.5 * (BASE - py_), BASE + 2 + 0.1 * age, r_ * 1.1, [0, 0, 0], op * 0.12, 1.0)  # the puff's shadow on the paper
+                    blob(img, px_, py_, r_, paper * 0.7, op * 1.3, 0.6); blob(img, px_ - 0.22 * r_, py_ - 0.28 * r_, r_ * 0.8, [1, 1, 1], op * 1.9, 0.6)
     for s, x, b in pops:
         if f >= b: sy = spring(t - b); over(img, s, x - s.shape[1] / K / 2, BASE, sy)
+    if H0 < f < H0 + 14:  # the plane's first pass, high overhead: only its wide soft shadow crosses the page, right to left
+        pw, ph = plane.shape[1] / K, plane.shape[0] / K; sh = cv2.resize(plane, None, fx=1.7, fy=1.7); sh[..., :3] = 0; sh = cv2.GaussianBlur(sh, (0, 0), 5 * K)
+        over(img, sh, 1040 - (t - H0 - 1) * 100 - pw * 0.85, 300 - (t - H0 - 1) * 9 + ph * 0.85, 1, 0.2)
     if P_IN <= f < P_SWAP:  # the real plane and its shadow sliding over the paper
         pw, ph = plane.shape[1] / K, plane.shape[0] / K
         sh = plane.copy(); sh[..., :3] = 0; sh = cv2.GaussianBlur(sh, (0, 0), 2.2 * K); over(img, sh, plx - pw / 2, dcy + ph / 2, 1, 0.3)
@@ -143,7 +149,7 @@ def draw(t, f):
                 e = [0, 0.16, 0.08][st]  # only the middle crease stays
                 for a_, b_ in (((-19, 0), (19, 0)),): seg(img, np.float32(a_) + np.float32([x, y]), np.float32(b_) + np.float32([x, y]), ink * 3, e)
     if f >= B_IN:  # the golf ball rolls in along the heading's baseline and stops as its full stop
-        k = t - B_IN; u = min(1.0, k / 10.5); x = dx + 250 * (1 - u) ** 2.4; hop = 2.2 * abs(math.sin(u * math.pi * 2.0)) * (1 - u); y = ball_y - hop
+        k = t - B_IN; u = min(1.0, k / 13.6); x = dx + 250 * (1 - u) ** 2.4; hop = 2.2 * abs(math.sin(u * math.pi * 2.0)) * (1 - u); y = ball_y - hop
         blob(img, x + 1.4, dot[3] + 0.8, br * 1.0, [0, 0, 0], 0.4, 0.8); over(img, ballspr, x - br, y + br)
     M, z, u = cam(tau)
     out = cv2.warpAffine(img, M, (960, 540), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
