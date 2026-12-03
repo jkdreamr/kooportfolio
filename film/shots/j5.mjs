@@ -158,7 +158,8 @@ export function dress(stop, far = null, more = {}) { return new Function("t", "f
       k.state.leaves = [-1, 1].map((sd) => { const o = filmLeaf(T, far, sd); o.rotation.y = -Math.PI / 2; o.position.set(far.x, far.y, far.z + sd * (far.half / 2 + far.travel)); tr.add(o); return o; }); }
     if (more.grade) { const seen = new Set();
       st.traverse((o) => { if (!o.isMesh || (o.isInstancedMesh && o.instanceMatrix.usage === 35048)) return;
-        for (const m of [].concat(o.material)) { if (!m || seen.has(m) || m === lamp || m.type === "MeshBasicMaterial" || !m.color || m.toneMapped === false) continue; seen.add(m);
+        for (const m of [].concat(o.material)) { const glass = m && m.transparent && m.opacity < 1 && m.color && o.name !== "film-set"; // the screen doors' and the train's glass is graded too
+          if (!m || seen.has(m) || m === lamp || !m.color || (!glass && (m.type === "MeshBasicMaterial" || m.toneMapped === false))) continue; seen.add(m);
           if (m.emissive && m.emissiveIntensity >= 1 && m.emissive.getHex() !== 0) continue; // a lamp of the site's
           m.color.multiplyScalar(more.grade); if (m.emissive) m.emissiveIntensity *= more.grade; } }); k.state.graded = seen.size; }
     for (let z = b.min.z + 1; z < b.max.z - 1; z += 2.4) box(tr, lamp, (b.min.x + b.max.x) / 2 - 0.1, (b.min.x + b.max.x) / 2 + 0.1, b.max.y - 0.03, b.max.y, z, z + 1.4);
