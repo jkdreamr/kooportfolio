@@ -34,7 +34,14 @@ const RUN = (() => { const A = TA_OLD[R0].pos, B = TA_OLD[R1].pos, vel = (i) => 
   const tot = (nb) => { let d = 0; const f = spd(2, nb); for (let j = 0; j < n; j++) d += f(j) / 60; return d; }; let lo = 10, hi = n - ND; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (tot(m) < S) lo = m; else hi = m; }
   const f = spd(2, lo), out = [A]; let d = 0; for (let j = 0; j < n; j++) { d += f(j) / 60; out.push(at(Math.min(S, d))); } out[n] = B; return { out, NB: lo, S, LH }; })();
 export const RUN_INFO = { NB: RUN.NB, S: RUN.S, LH: RUN.LH };
-export const TA_TAB = TA_OLD.map((c, x) => { if (x <= R0 || x >= R1) return c; const pos = RUN.out[x - R0]; return { ...c, pos, target: c.target.map((v, k) => v - c.pos[k] + pos[k]) }; });
+const TA_RUN = TA_OLD.map((c, x) => { if (x <= R0 || x >= R1) return c; const pos = RUN.out[x - R0]; return { ...c, pos, target: c.target.map((v, k) => v - c.pos[k] + pos[k]) }; });
+// Re-time only (same path, same headings along it): one gradual speed change per window instead of a surge and a stall.
+// Speed over [A, B] = ease(va -> vb) + D * sin^2(pi * u^p), D solved so the window still covers the same path length.
+const retime = (T, A, B, p) => { const d = (i) => len(T[i], T[i + 1]) , cum = [0]; for (let i = A; i < B; i++) cum.push(cum[cum.length - 1] + len(T[i].pos, T[i + 1].pos)); const L = cum[B - A], n = B - A, va = len(T[A - 1].pos, T[A].pos), vb = len(T[B].pos, T[B + 1].pos);
+  const base = (j) => va + (vb - va) * sm((j + 0.5) / n), bump = (j) => Math.sin(Math.PI * Math.pow((j + 0.5) / n, p)) ** 2; let sb = 0, sk = 0; for (let j = 0; j < n; j++) { sb += base(j); sk += bump(j); } const D = (L - sb) / sk;
+  const out = T.slice(); let s = 0, lo = 0; for (let j = 1; j < n; j++) { s += base(j - 1) + D * bump(j - 1); while (lo < n - 1 && cum[lo + 1] < s) lo++; const k = Math.min(1, Math.max(0, (s - cum[lo]) / (cum[lo + 1] - cum[lo] || 1))), P = T[A + lo], Q = T[A + lo + 1];
+    out[A + j] = { ...P, pos: P.pos.map((v, i) => v + (Q.pos[i] - v) * k), target: P.target.map((v, i) => v + (Q.target[i] - v) * k) }; } return out; };
+export const TA_TAB = retime(retime(TA_RUN, 100, 700, 1.5), 700, 949, 1);
 export const LINT_A = check(TA_TAB, 60, {}, "pa");
 export const N = NA + NB, EXTRA = 17.5;
 export const TITLE = { id: "home", text: "HOME", at: [PASS, 0, -30.5], heading: 0, height: 2.1, gap: 1.7, gapAfter: 1 };
