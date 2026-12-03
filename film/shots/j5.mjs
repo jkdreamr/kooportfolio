@@ -82,7 +82,7 @@ export const LEAF_SRC = `const filmLeaf = (T, L, sd) => { const g = new T.Group(
 const DARK = `{ const T = window.__T; let q = k.state.dark;
   if (!q) { q = k.state.dark = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: { c: { value: new T.Vector3(1, 1, 1) } }, vertexShader: "void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform vec3 c; void main(){ gl_FragColor = vec4(c, 1.0); }", transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.ZeroFactor }));
     q.frustumCulled = false; q.renderOrder = 100000; q.name = "film-dark"; __qa.scene.add(q); }
-  const film = ${X2F} + Math.floor((f * 30) / fps + 1e-6), s = film < 67 ? [0.3, 0.36, 0.62] : film < 70 ? [0.5, 0.56, 0.76] : film < 74 ? [0.74, 0.78, 0.9] : null;
+  const film = ${X2F} + Math.floor((f * 30) / fps + 1e-6), s = film < 67 ? [0.14, 0.17, 0.32] : film < 70 ? [0.3, 0.35, 0.56] : film < 74 ? [0.5, 0.56, 0.76] : film < 77 ? [0.74, 0.78, 0.9] : null;
   q.visible = !!s; if (s) q.material.uniforms.c.value.set(...s); }`;
 const shot = koreaFlight({
   id: "j5",
