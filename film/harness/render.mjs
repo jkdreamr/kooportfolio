@@ -25,7 +25,7 @@ fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...(process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl"]), "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
 const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
-page.on("pageerror", (e) => console.log("[pageerror]", e.message));
+page.on("pageerror", (e) => console.log("[pageerror]", e.message, process.env.FILM_STACK ? e.stack : ""));
 await page.addInitScript({ path: path.join(here, "clock.js") });
 await page.addInitScript({ path: path.join(here, "runtime.js") });
 await page.goto(opt.url + (shot.route ?? "/play") + `?tier=${opt.tier ?? "high"}`, { waitUntil: "domcontentloaded" });
@@ -45,14 +45,16 @@ const start = Math.max(0, from - pre);
 let t0 = Date.now();
 for (let f = start; f < to; f++) {
   const t = f / opt.fps, file = path.join(out, `f${String(f).padStart(6, "0")}.png`);
-  const cam = !camAt ? null : sub > 1 ? Array.from({ length: sub }, (_, k) => camAt(t + (shutter * k) / sub / opt.fps)) : camAt(t);
   const want = f >= from && !(fs.existsSync(file) && !opt.force);
+  // Frames that are only replayed (pre-roll, or already on disk) take one step, unless the shot needs their sub-frames.
+  const n = want || shot.fullPre?.(f) ? sub : 1;
+  const cam = !camAt ? null : n > 1 ? Array.from({ length: n }, (_, k) => camAt(t + (shutter * k) / n / opt.fps)) : camAt(t);
   const b64 = await page.evaluate(async ([t, f, fps, dt, cam, want, N, sh]) => {
     if (N <= 1) { if (cam) __film.cam = cam; if (__film.shotFrame) __film.shotFrame(t, f, fps); __film.frame(t, f, dt); return want ? __film.grab() : null; }
     for (let s = 0; s < N; s++) { const ts = t + (sh * s) / N / fps; if (cam) __film.cam = cam[s]; if (__film.shotFrame) __film.shotFrame(ts, f, fps);
-      __film.frame(ts, f, s ? (dt * sh) / N : dt * (1 - (sh * (N - 1)) / N)); if (want) __film.accumulate(); }
-    return want ? __film.resolve() : null;
-  }, [t, f, opt.fps, dt, cam, want, sub, shutter]);
+      __film.frame(ts, f, s ? (dt * sh) / N : dt * (1 - (sh * (N - 1)) / N)); __film.accumulate(); } // also on replayed frames: a shot may read the finished picture
+    const png = __film.resolve(); return want ? png : null;
+  }, [t, f, opt.fps, dt, cam, want, n, shutter]);
   if (b64) fs.writeFileSync(file, Buffer.from(b64, "base64"));
   if (!want) continue;
   if ((f - from) % 30 === 0) console.log(`${shot.id} f${f}/${to} ${(((Date.now() - t0) / 1000) / (f - start + 1)).toFixed(2)} s/frame`);
