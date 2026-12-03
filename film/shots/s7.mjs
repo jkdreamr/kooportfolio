@@ -46,12 +46,12 @@ export default {
     { const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 2048, 1024);
       // About 340 dimples at real scale: 15 rows of latitude, each with a count proportional to its circumference.
       for (let j = 0; j < 15; j++) { const lat = ((j + 0.5) / 15 - 0.5) * Math.PI, n = Math.max(3, Math.round(36 * Math.cos(lat))), y = (j + 0.5) / 15 * 1024, rx = 15 / Math.cos(lat);
-        for (let i = 0; i < n; i++) for (const w of [-2048, 0, 2048]) { const cx = ((i + (j % 2) / 2) / n) * 2048 + w; const g = x.createRadialGradient(cx, y - 5, 2, cx, y, 17); g.addColorStop(0, "#a9a9a9"); g.addColorStop(0.75, "#d2d2d2"); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.beginPath(); x.ellipse(cx, y, rx, 15, 0, 0, 7); x.fill(); } }
+        for (let i = 0; i < n; i++) for (const w of [-2048, 0, 2048]) { const cx = ((i + (j % 2) / 2) / n) * 2048 + w; const g = x.createRadialGradient(cx, y - 5, 2, cx, y, 17); g.addColorStop(0, "#c4c4c4"); g.addColorStop(0.75, "#e2e2e2"); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.beginPath(); x.ellipse(cx, y, rx, 15, 0, 0, 7); x.fill(); } }
       const T3 = await import("/node_modules/.vite/deps/three.js").catch(() => import("/node_modules/three/build/three.module.js")); const tex = new T3.CanvasTexture(c); tex.anisotropy = 8;
       tex.colorSpace = T3.SRGBColorSpace; ball.geometry.computeBoundingSphere();
       const W = Math.abs(ball.geometry.boundingSphere.radius * 1.3 * ball.getWorldScale(new T3.Vector3()).x);
       // Drawn in the scene at the ball's place, over the game's own ball (which becomes a 6-sided blob in flight).
-      const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#b9b0ae", fog: false, depthTest: true }));
+      const skin = new T3.Mesh(new T3.SphereGeometry(W, 40, 28), (await __fx.T3(), __fx.lit({ map: tex, bumpMap: tex, bumpScale: 5, color: "#f1efe9", depthTest: true })));
       skin.renderOrder = 999; skin.frustumCulled = false; __qa.scene.add(skin);
       __fix.pre(() => { ball.getWorldPosition(skin.position); const hide = !!window.__s7?.hide; ball.visible = false; for (const m of window.__s7?.twins ?? []) m.visible = false; skin.visible = !hide; skin.rotation.x = -6 * (window.__s7?.tt ?? 0); }); // backspin from the film time (sub-frames blur it)
       ball.material.visible = false; window.__s7R = W; window.__s7skin = skin; }
@@ -60,7 +60,7 @@ export default {
     { let py = B.y, up = 0, i = 0; for (; i < +(window.__s7pre ?? 181); i++) { __film.run(1, 1000 / 60); if (i % 8 === 0) await tick(4); if (q.state().phase === "flight") { if (B.y > py + 1e-4) up = 1; else if (up && B.y < py) break; } py = B.y; } console.log("[film] s7 apex after " + i + " steps y " + B.y.toFixed(1) + " " + q.state().phase); }
     // Film-only: the football that ends the stadium take, flown here for the take's first 12 frames against the course's
     // own sky and clouds, so that at the swap (take frame 12, the top of the arc) only the ball changes.
-    await __fx.T3(); const fb = __fx.football([0.13, 0.24, 0.135], __s7R / 0.135), fg = new (__fx.st3().Group)(), fy = new (__fx.st3().Group)(); fg.add(fb); fy.add(fg); fy.rotation.y = Math.atan2(1.2, 8.7); __qa.scene.add(fy); fb.material.fog = false; fb.material.emissive = new (__fx.st3().Color)(0xffffff); fb.material.emissiveMap = fb.material.map; fb.material.emissiveIntensity = 0.5; /* lit as the stadium lit it: leather and laces read against the dusk sky */
+    await __fx.T3(); const fb = __fx.football([0.13, 0.24, 0.135], __s7R / 0.135), fg = new (__fx.st3().Group)(), fy = new (__fx.st3().Group)(); fg.add(fb); fy.add(fg); fy.rotation.y = Math.atan2(1.2, 8.7); __qa.scene.add(fy); fb.material.fog = false; /* lit as the stadium lit it: leather and laces read against the dusk sky */
     window.__s7 = { q, ball, B, trail, G, meterValue, V: ball.position.constructor, t0: -9, fy, fg };
     console.log("[film] s7 ready", tries, n, !!ball, JSON.stringify(q.state().meter), q.state().club);
   },

@@ -144,14 +144,37 @@ export function installFx() {
         for (let i = 0; i < 6; i++) { x.fillStyle = "rgba(96,70,44,0.55)"; x.fillRect((i / 6) * w, h * 0.3, 5, h * 0.7); }
         x.fillStyle = "#4a2f1c"; x.fillRect(0, h * 0.2, w, h * 0.1); x.fillStyle = "#f4ecd6"; for (let i = 0; i < 48; i++) x.fillRect((i / 48) * w, h * 0.235, w / 110, h * 0.03);
         x.fillStyle = "#b8a37c"; x.fillRect(0, 0, w, h * 0.2); for (let i = 0; i < 16; i++) { x.fillStyle = "#6d5a3c"; x.fillRect((i / 16) * w, 0, w / 60, h * 0.2); } x.fillStyle = "#b3402c"; x.fillRect(w * 0.3, h * 0.5, w * 0.07, h * 0.12); },
-      // Football: pebbled brown leather, white stripe near each point, white laces along one seam.
-      leather(x, w, h, r) { x.fillStyle = "#6a3a1f"; x.fillRect(0, 0, w, h); for (let i = 0; i < 9000; i++) { const d = r() < 0.5; x.fillStyle = d ? `rgba(30,14,6,${0.15 + 0.25 * r()})` : `rgba(170,110,70,${0.1 + 0.2 * r()})`; x.beginPath(); x.arc(r() * w, r() * h, 2 + 2.5 * r(), 0, 7); x.fill(); }
-        x.fillStyle = "rgba(25,10,4,0.7)"; for (let i = 0; i < 4; i++) x.fillRect((i / 4) * w + w / 8, 0, 4, h);
-        x.fillStyle = "#efe9dc"; x.fillRect(0, h * 0.13, w, h * 0.05); x.fillRect(0, h * 0.82, w, h * 0.05);
-        x.fillRect(w * 0.5 - 5, h * 0.33, 10, h * 0.34); for (let i = 0; i < 8; i++) x.fillRect(w * 0.5 - w * 0.035, h * (0.345 + i * 0.044), w * 0.07, h * 0.014); },
+      // Football: pebbled brown leather, white stripe near each point, white laces along one seam. (LatheGeometry: u along the length, v round the ball.)
+      leather(x, w, h, r) { x.fillStyle = "#8a4f2b"; x.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { const d = r() < 0.5; x.fillStyle = d ? `rgba(40,18,8,${0.1 + 0.2 * r()})` : `rgba(190,125,80,${0.08 + 0.14 * r()})`; x.beginPath(); x.arc(r() * w, r() * h, 1.5 + 2 * r(), 0, 7); x.fill(); }
+        x.fillStyle = "rgba(28,12,5,0.8)"; for (let i = 0; i < 4; i++) x.fillRect(0, ((i + 0.5) / 4) * h - 2, w, 4);
+        x.fillStyle = "#f1ece0"; x.fillRect(w * 0.13, 0, w * 0.035, h); x.fillRect(w * 0.835, 0, w * 0.035, h);
+        x.fillRect(w * 0.36, h * 0.125 - 5, w * 0.28, 10); for (let i = 0; i < 8; i++) x.fillRect(w * (0.375 + i * 0.0355), h * 0.125 - h * 0.035, w * 0.011, h * 0.07); },
+      leatherBump(x, w, h, r) { x.fillStyle = "#808080"; x.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { x.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.25)"; x.beginPath(); x.arc(r() * w, r() * h, 1.5 + 2 * r(), 0, 7); x.fill(); }
+        x.fillStyle = "#202020"; for (let i = 0; i < 4; i++) x.fillRect(0, ((i + 0.5) / 4) * h - 3, w, 6);
+        x.fillStyle = "#ffffff"; x.fillRect(w * 0.36, h * 0.125 - 5, w * 0.28, 10); for (let i = 0; i < 8; i++) x.fillRect(w * (0.375 + i * 0.0355), h * 0.125 - h * 0.035, w * 0.011, h * 0.07); },
+      // Basketball (SphereGeometry: u round, v pole to pole): seams = the equator, two meridians, and the two side loops.
+      hoopSeams(x, w, h, lw) { x.lineWidth = lw; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); for (const u of [0, 0.5, 1]) { x.moveTo(u * w, 0); x.lineTo(u * w, h); }
+        for (const u0 of [0.25, 0.75]) for (const sg of [-1, 1]) { for (let k = 0; k <= 60; k++) { const v = k / 60, u = u0 + sg * (0.2 - 0.11 * Math.sin(v * Math.PI) ** 1.5); k ? x.lineTo(u * w, v * h) : x.moveTo(u * w, v * h); } } x.stroke(); },
+      hoopball(x, w, h, r) { x.fillStyle = "#cf6a2a"; x.fillRect(0, 0, w, h); for (let i = 0; i < 30000; i++) { x.fillStyle = r() < 0.5 ? `rgba(90,35,10,${0.1 + 0.2 * r()})` : `rgba(240,150,90,${0.08 + 0.14 * r()})`; x.beginPath(); x.arc(r() * w, r() * h, 1.5 + 1.5 * r(), 0, 7); x.fill(); }
+        x.strokeStyle = "#17110d"; __fx.paint.hoopSeams(x, w, h, 9); },
+      hoopBump(x, w, h, r) { x.fillStyle = "#808080"; x.fillRect(0, 0, w, h); for (let i = 0; i < 30000; i++) { x.fillStyle = r() < 0.5 ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.25)"; x.beginPath(); x.arc(r() * w, r() * h, 1.5 + 1.5 * r(), 0, 7); x.fill(); }
+        x.strokeStyle = "#000000"; __fx.paint.hoopSeams(x, w, h, 11); },
     },
-    // The game's football, re-skinned: an ellipsoid with the leather texture at the ball's own semi-axes (long axis y).
-    football(ax, k = 1) { const T = st.T3, m = new T.Mesh(new T.SphereGeometry(1, 40, 24), new T.MeshLambertMaterial({ map: __fx.canvas(1024, 512, __fx.paint.leather, 11) })); m.scale.set(ax[0] * k, ax[1] * k, ax[2] * k); m.frustumCulled = false; return m; },
+    // Film-only studio light for the three balls: a matcap (key from upper left, soft fill, a small highlight, darker rim), so each
+    // reads as a lit solid whatever the venue's own lights do; the surface relief comes from a bump map.
+    matcap() { if (st.mc) return st.mc; const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), im = x.createImageData(256, 256), L = norm([-0.45, 0.6, 0.66]), Hh = norm([-0.45, 0.6, 1.66]);
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const nx = (i - 127.5) / 127.5, ny = -(j - 127.5) / 127.5, r2 = Math.min(1, nx * nx + ny * ny), nz = Math.sqrt(1 - r2);
+        const d = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]), sp = Math.max(0, nx * Hh[0] + ny * Hh[1] + nz * Hh[2]) ** 40, v = 0.3 + 0.62 * d + 0.1 * (1 - nz) ** 3 + 0.35 * sp, o = (j * 256 + i) * 4;
+        im.data[o] = Math.min(255, 255 * v); im.data[o + 1] = Math.min(255, 255 * v * 0.985); im.data[o + 2] = Math.min(255, 255 * (v * 0.95 + 0.03 * (1 - d))); im.data[o + 3] = 255; }
+      x.putImageData(im, 0, 0); const t = new st.T3.CanvasTexture(c); t.colorSpace = st.T3.SRGBColorSpace; return (st.mc = t); },
+    lit(o = {}) { const m = new st.T3.MeshMatcapMaterial({ matcap: __fx.matcap(), fog: false, ...o }); return m; },
+    // The game's football, re-skinned: a pointed prolate ball (lathe; long axis y, unit half-length and radius, scaled to the ball's
+    // own semi-axes), pebbled leather, four seams, laces standing proud along one seam, a white stripe near each point.
+    football(ax, k = 1) { const T = st.T3, pts = []; for (let i = 0; i <= 40; i++) { const y = -1 + (2 * i) / 40; pts.push(new T.Vector2(Math.max(0.001, Math.cos((y * Math.PI) / 2) ** 0.8), y)); }
+      const lg = new T.LatheGeometry(pts, 48), uv = lg.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i)); /* the paint runs along the ball: stripes ring the ends, laces lie along one seam */
+      const m = new T.Mesh(lg, __fx.lit({ map: __fx.canvas(2048, 1024, __fx.paint.leather, 11), bumpMap: __fx.canvas(2048, 1024, __fx.paint.leatherBump, 12), bumpScale: 3 })); m.scale.set(ax[0] * k, ax[1] * k, ax[2] * k); m.frustumCulled = false; return m; },
+    // The basketball, re-skinned: orange pebbled composite, thin black channel seams in the real eight-panel layout.
+    basketball(r) { const T = st.T3, m = new T.Mesh(new T.SphereGeometry(r, 48, 32), __fx.lit({ map: __fx.canvas(2048, 1024, __fx.paint.hoopball, 13), bumpMap: __fx.canvas(2048, 1024, __fx.paint.hoopBump, 14), bumpScale: 3 })); m.frustumCulled = false; return m; },
     // One dusk sky family across the six sports: every sky shader in the scene (zenith / mid / horizon uniforms) takes
     // the course's dusk colours, scaled by k (one step darker on each cut).
     sky(k = 1) { const T = st.T3, c = (h) => new T.Color(h).multiplyScalar(k); let n = 0; __qa.scene.traverse((o) => { const u = o.material?.uniforms; if (u?.topColor && u?.horizonColor) { const g = (h) => { const q = c(h), l = 0.2126 * q.r + 0.7152 * q.g + 0.0722 * q.b, w = +(window.__sksat ?? 0.35); return q.lerp(new T.Color(l, l, l), 1 - w); }; u.topColor.value = g("#1c2a6e"); u.midColor.value = g("#2e3072"); u.horizonColor.value = g("#4a3a78"); u.veilColor.value = g("#3f3676"); n++; return; } if (!u?.zenith || !u?.horizon) return; u.zenith.value.copy(c("#1c2a6e")); u.horizon.value.copy(c("#4a3a78")); u.mid?.value.copy(c("#2e3072")); n++; }); if (__qa.scene.background?.isColor) __qa.scene.background.copy(c("#4a3a78")); return n; },

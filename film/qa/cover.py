@@ -10,6 +10,7 @@ frame after it (monotonic).
 Join 83 is the oar's spray: a sheet of water thrown up-right from the blade over 77-80, covering the lens 81-83,
 running off up-right over 84-88, and seven drops left on the glass that slide off by 95.
 """
+import os
 import sys
 import numpy as np
 from PIL import Image, ImageFilter
@@ -119,19 +120,19 @@ def spray(c=82, x0=0.22, y0=0.93, ang=-38):
     """the oar's sheet of spray: thrown from the blade (x0, y0 of the frame) up-right, covers the lens on c-2..c, runs off the same way"""
     ux, uy = np.cos(np.radians(ang)), np.sin(np.radians(ang))
     s = (xx - x0 * W) * ux + (yy - y0 * H) * uy; p = -(xx - x0 * W) * uy + (yy - y0 * H) * ux  # along / across the throw
-    S = 2048; body = noise(512, S, 24, 1) * 0.6 + noise(512, S, 6, 2) * 0.4; body = blur1(body, 120, 1)  # streaked along the throw (half a frame of travel)
-    foam = np.clip((blur1(noise(512, S, 5, 3), 90, 1) - 0.52) * 9, 0, 1); drops = np.clip((noise(512, S, 7, 4) * 0.6 + noise(512, S, 3, 5) * 0.4 - 0.66) * 14, 0, 1) * (noise(512, S, 60, 8) > 0.5); drops = blur1(drops, 9, 1)  # thrown drops in clumps: short fat blobs, not parallel dashes
+    S = 2048; body = noise(512, S, 24, 1) * 0.6 + noise(512, S, 6, 2) * 0.4; body = blur1(body, 55, 1) * (0.55 + 0.9 * noise(512, S, 3, 13))  # streaked along the throw (half a frame of travel)
+    foam = np.clip((blur1(noise(512, S, 5, 3), 40, 1) - 0.52) * 9, 0, 1); drops = np.clip((noise(512, S, 7, 4) * 0.6 + noise(512, S, 3, 5) * 0.4 - 0.66) * 14, 0, 1) * (noise(512, S, 60, 8) > 0.5); drops = blur1(drops, 9, 1)  # thrown drops in clumps: short fat blobs, not parallel dashes
     edge = noise(1, 2048, 40, 6)[0] * 420 - 210 + noise(1, 2048, 9, 7)[0] * 120 - 60  # a ragged front: tongues and gaps, not a straight line
     look = lambda t, off: t[np.clip((p * 0.45 + 256).astype(int), 0, 511), ((s - off) * 0.9).astype(int) % S]
     e = edge[np.clip((p + 1024).astype(int), 0, 2047)]
     lead = {c - 6: 50, c - 5: 130, c - 4: 220, c - 3: 320}; trail = {c + 1: 600, c + 2: 1000}  # under half the frame while it is thrown (76-79), the lens covered on 80-82, off the lens by 85
-    water = np.array([16, 62, 78], np.float32); white = np.array([196, 216, 226], np.float32)
+    water = np.array([16, 62, 78], np.float32); white = np.array([172, 216, 222], np.float32)
     fr = {f: ld(f) for f in range(c - 6, c + 14)}
     la, lb = Y(fr[c - 3]), Y(fr[c + 1])
     for f in range(c - 6, c + 6):
         off = 250.0 * (f - c)
         A = np.ones((H, W), np.float32)
-        if f in lead: A = np.clip((lead[f] + e - s) / 40, 0, 1) * np.clip((look(noise(512, S, 30, 9), off) - 0.38) * 7, 0.15, 1)  # holes in the thrown sheet: the crew shows through it
+        if f in lead: A = np.clip((lead[f] + e - s) / 40, 0, 1) * np.clip((look(noise(512, S, 30, 9), off) - 0.38) * 14, 0, 1)  # holes in the thrown sheet: the crew shows through it
         if f in trail: A = np.clip((s - trail[f] - e) / 40, 0, 1)
         if f > c and f not in trail: A = A * 0
         b, fo = look(body, off), look(foam, off)
@@ -169,9 +170,9 @@ def through(c0, c1, ca, cb, spin=0.0):
     """pass-through made of the two renders themselves: frames c0..c1 are the last frame before (c0-1) carried on toward the lens about
     its object's centre ca, and the first frame after (c1+1) coming off the lens about cb, at one constant rate (x r per frame) both
     sides; in the middle frames, where both are far inside their object's surface, one surface becomes the other."""
-    n = c1 - c0 + 1; a, b = ld(c0 - 1), ld(c1 + 1); r = 1.5 if n <= 4 else 1.38; la, lb = Y(a), Y(b); res = []
+    n = c1 - c0 + 1; a, b = ld(c0 - 1), ld(c1 + 1); r = 1.5 if n <= 4 else (1.38 if n <= 6 else 1.3); la, lb = Y(a), Y(b); res = []
     for k in range(n):
-        u = (k + 1) / (n + 1); w = np.clip((u - 0.3) / 0.4, 0, 1); w = w * w * (3 - 2 * w)
+        u = (k + 1) / (n + 1); w = np.clip((u - 0.25) / 0.5, 0, 1); w = w * w * (3 - 2 * w)
         A = push(a, r ** (k + 1), ca[0] * W, ca[1] * H, spin * (k + 1), spin)
         B = push(b, r ** (n - k), cb[0] * W, cb[1] * H, -spin * (n - k), spin)
         img = A * (1 - w) + B * w
@@ -184,10 +185,28 @@ def settle(c=307, n=8):
     for i in range(n): sv(c + i, warp(ld(c + i), 1 + (k - 1) * (1 - (i + 1) / (n + 1)) ** 2, W / 2, H / 2))
     print(f"settle {c}: x{k:.3f}")
 
+def xsky(c=239, n=5, take="takes/s9M", t0=44):
+    """the stadium's sky becomes the course's over n frames instead of in one: the football is at the same place, size and tumble in
+    both takes over these frames, so only what is behind it changes (levels are equal either side: no ramp)"""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[1])))
+    for k in range(n):
+        a = np.asarray(Image.open(f"{root}/{take}/f{t0 + k:06d}.png").convert("RGB")).astype(np.float32); w = (k + 1) / (n + 1); w = w * w * (3 - 2 * w)
+        sv(c + k, a * (1 - w) + ld(c + k) * w)
+    print(f"xsky {c}-{c + n - 1}")
+def xball(c=307, n=2):
+    """the same white ball, centred and (after settle) the same size either side of the cut: the ground behind it changes over
+    2n frames instead of one. The first frame after the cut is laid under the frames before it, the last frame before it over the frames after."""
+    A, B = ld(c - 1), ld(c)
+    for i, f in enumerate(range(c - n, c + n)):
+        w = (i + 1) / (2 * n + 1)
+        sv(f, (ld(f) * (1 - w) + B * w) if f < c else (A * (1 - w) + ld(f) * w))
+    print(f"xball {c - n}-{c + n - 1}")
+
 if __name__ == "__main__":
-    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 307, 335}
+    which = set(map(int, sys.argv[2:])) or {83, 139, 195, 363, 391}
     if 83 in which: spray()
-    if 139 in which: through(137, 140, (0.55, 0.5), (0.48, 0.5), spin=0.2)   # wheel -> cork, turning the same way throughout
-    if 195 in which: through(193, 196, (0.42, 0.5), (0.5, 0.5))              # the cork's brown band -> the football's leather
-    if 307 in which: settle(307)
-    if 335 in which: through(329, 334, (0.5, 0.8), (0.5, 0.5))               # down into the cup's dark red wall -> the ball's underside, the same red
+    if 139 in which: through(135, 142, (0.55, 0.5), (0.48, 0.5), spin=0.12)  # wheel -> cork, turning the same way throughout
+    if 195 in which: through(191, 198, (0.42, 0.5), (0.5, 0.5))              # the cork's brown band -> the football's leather
+    if 239 in which: xsky(239)                                               # (391-frame cut only: the football under the course's sky)
+    if 363 in which: settle(363); xball(363)                                 # the driven ball -> the same ball on the green
+    if 391 in which: through(385, 390, (0.5, 0.8), (0.5, 0.5))               # down into the cup's dark red wall -> the ball's underside

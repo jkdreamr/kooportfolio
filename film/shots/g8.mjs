@@ -25,6 +25,7 @@ export default {
     for (; n < 9000; n++) {
       const r = G.getState().round;
       if (!r || r.phase === "done") { await start(); continue; }
+      if (n % 300 === 0) console.log("[film] g8 search " + n + " " + r.phase + " " + r.players[r.turn]?.lie?.surface);
       const pl = r.players[r.turn], green = pl?.lie?.surface === "green";
       q.act("speed", r.phase === "address" && green ? 1 : r.phase === "flight" && r.last?.record.input.club === "P" ? 1 : 8);
       if (r.phase === "flight" && r.last?.record.input.club === "P" && r.last.result.outcome === "holed" && r.last.result.duration > 0.8) { res = r.last.result; from = r.last.record.from; break; }
@@ -93,9 +94,9 @@ export default {
     const c = document.createElement("canvas"); c.width = 2048; c.height = 1024; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 2048, 1024);
       // About 340 dimples at real scale: 15 rows of latitude, each with a count proportional to its circumference.
       for (let j = 0; j < 15; j++) { const lat = ((j + 0.5) / 15 - 0.5) * Math.PI, n = Math.max(3, Math.round(36 * Math.cos(lat))), y = (j + 0.5) / 15 * 1024, rx = 15 / Math.cos(lat);
-        for (let i = 0; i < n; i++) for (const w of [-2048, 0, 2048]) { const cx = ((i + (j % 2) / 2) / n) * 2048 + w; const g = x.createRadialGradient(cx, y - 5, 2, cx, y, 17); g.addColorStop(0, "#a9a9a9"); g.addColorStop(0.75, "#d2d2d2"); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.beginPath(); x.ellipse(cx, y, rx, 15, 0, 0, 7); x.fill(); } }
+        for (let i = 0; i < n; i++) for (const w of [-2048, 0, 2048]) { const cx = ((i + (j % 2) / 2) / n) * 2048 + w; const g = x.createRadialGradient(cx, y - 5, 2, cx, y, 17); g.addColorStop(0, "#c4c4c4"); g.addColorStop(0.75, "#e2e2e2"); g.addColorStop(1, "#ffffff"); x.fillStyle = g; x.beginPath(); x.ellipse(cx, y, rx, 15, 0, 0, 7); x.fill(); } }
     const tex = new T3.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = T3.SRGBColorSpace;
-    const BR = 0.02135 * 1.3, skin = new T3.Mesh(new T3.SphereGeometry(BR, 40, 28), new T3.MeshBasicMaterial({ map: tex, color: "#b9b0ae", fog: false, transparent: true, depthTest: false, depthWrite: false }));
+    const BR = 0.02135 * 1.3, skin = new T3.Mesh(new T3.SphereGeometry(BR, 40, 28), (await __fx.T3(), __fx.lit({ map: tex, bumpMap: tex, bumpScale: 5, color: "#f1efe9", transparent: true, depthTest: false, depthWrite: false })));
     clip(skin.material); skin.renderOrder = 1020; skin.frustumCulled = false; __qa.scene.add(skin);
     const S = (window.__g8 = { q, B, pin, h, dur: res.duration, k, BR, R, DEPTH, skin, bp: [B.x, B.y + BR, B.z], drop: null, f: 0 });
     __fix.pre(() => {
