@@ -44,6 +44,7 @@ export default {
     inner.getWorldScale(ws); ax.multiply(ws);
     const radius = (D) => { inner.getWorldQuaternion(q4).invert(); d.set(-D[0], -D[1], -D[2]).applyQuaternion(q4); return 1 / Math.hypot(d.x / ax.x, d.y / ax.y, d.z / ax.z); };
     console.log("[film] s9 ball semi-axes", ax.toArray().map((x) => +x.toFixed(3)));
+    inner.traverse((o) => { if (o.isMesh) { o.receiveShadow = false; o.material.needsUpdate = true; } }); // shadow acne on the spinning ball strobes
     const skin = [];
     inner.traverse((o) => { if (!o.isMesh) return; const flat = o.material.clone(); flat.map = null; flat.vertexColors = false; flat.color.set("#000000"); flat.emissive.set(COVER); flat.emissiveIntensity = 1; flat.envMapIntensity = 0; flat.fog = false; flat.side = 2; skin.push({ mesh: o, lit: o.material, flat }); });
     window.__s9 = { q, ball, radius, acc, v0, skin };

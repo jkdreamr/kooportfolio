@@ -10,7 +10,7 @@ fr = [np.asarray(Image.open(p).convert("RGB"), dtype=np.int16) for p in sorted(g
 n = len(fr); print("frames", n)
 mad = np.array([0.0] + [np.abs(fr[i] - fr[i - 1]).mean() for i in range(1, n)])
 luma = [float((f * [0.299, 0.587, 0.114]).sum(axis=2).mean()) for f in fr]
-JOINS = [111, 139, 195, 251, 307, 363]; SLAMS = [28, 42, 56, 84]
+JOINS = [111, 139, 195, 251, 307, 335]; SLAMS = [28, 42, 56, 84]
 print("spikes (frame, diff, x local median; * = join or slam frame):")
 for i in range(1, n):
     w = np.concatenate([mad[max(1, i - 7):i], mad[i + 1:i + 8]]); m = np.median(w)
