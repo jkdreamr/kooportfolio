@@ -85,14 +85,15 @@ ease = lambda u: (lambda v: v * v * (3 - 2 * v))(min(1.0, max(0.0, u)))
 def cam(tau):  # base -> output: zoom about a centre that sinks from the frame centre to the card's middle, ~1 degree settle
     g = lambda x: x - 14 * (1 - math.exp(-x / 14)); u = g(tau) / g(N - 1 - H0 + 0.5); z = 1 + 0.34 * u; th = math.radians(-0.8) * ease(tau / 150)
     cx, cy = 480, 270 - 22 * u; co, si = math.cos(th) * z, math.sin(th) * z
-    return np.float32([[co / K, -si / K, 480 - co * cx + si * cy], [si / K, co / K, 270 - si * cx - co * cy]]), z, u
+    return OS * np.float32([[co / K, -si / K, 480 - co * cx + si * cy], [si / K, co / K, 270 - si * cx - co * cy]]), z, u
 spring = lambda k: 1 - 0.85 * math.exp(-k / 4.5) * math.cos(0.8 * k)
 T_IN, T_OUT = H0 + 56, H0 + 126; P_IN, P_SWAP = H0 + 126, H0 + 140; B_IN = H0 + 154
 dx, dy = (dot[0] + dot[2]) / 2, (dot[1] + dot[3]) / 2; br = (dot[2] - dot[0]) / 2 * 1.5; ball_y = dot[3] - br
 ballspr = fit(sprite(0, sd=E["BALLDIR"], water=False), w=2 * br)  # the real golf ball (GolfPavilion's Ball), keyed like the others
 dcx, dcy = (dom[0] + dom[2]) / 2, (dom[1] + dom[3]) / 2; LAND = (300.0, dcy + 46)
 ink = np.float32([0.13, 0.13, 0.13])
-yyv, xxv = np.mgrid[0:540, 0:960]; vig = (((xxv - 480) / 480) ** 2 + ((yyv - 270) / 270) ** 2).astype(np.float32)
+OW = int(E.get("OUTW", 960)); OH = OW * 9 // 16; OS = OW / 960  # output size: 960x540, or OUTW=3840 for the master (page rasters then want >= 5760 wide)
+yyv, xxv = (np.mgrid[0:OH, 0:OW] / OS).astype(np.float32); vig = (((xxv - 480) / 480) ** 2 + ((yyv - 270) / 270) ** 2).astype(np.float32)
 
 def draw(t, f):
     tau = t - H0; img = A.copy(); drift = 0.25 * tau / (N - H0)
@@ -152,7 +153,7 @@ def draw(t, f):
         k = t - B_IN; u = min(1.0, k / 13.6); x = dx + 250 * (1 - u) ** 2.4; hop = 2.2 * abs(math.sin(u * math.pi * 2.0)) * (1 - u); y = ball_y - hop
         blob(img, x + 1.4, dot[3] + 0.8, br * 1.0, [0, 0, 0], 0.4, 0.8); over(img, ballspr, x - br, y + br)
     M, z, u = cam(tau)
-    out = cv2.warpAffine(img, M, (960, 540), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+    out = cv2.warpAffine(img, M, (OW, OH), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
     e = min(1.0, tau / 28)
     out *= (1 - 0.05 * u * vig)[..., None]
     out *= (1 - 0.03 * e * (0.5 + 0.5 * np.sin(2 * np.pi * (xxv + 0.35 * yyv - tau / (N - H0) * 1.6 * 960) / (1.3 * 960))))[..., None].astype(np.float32)
@@ -160,7 +161,7 @@ def draw(t, f):
 
 if __name__ == "__main__":
     for f in range(F0, F1):
-        acc = np.zeros((540, 960, 3), np.float32)
+        acc = np.zeros((OH, OW, 3), np.float32)
         for s in range(SUB): acc += lin(np.clip(draw(f + SH * s / SUB, f), 0, 1))
         o = (np.clip(enc(acc / SUB), 0, 1) * 255 + 0.5).astype(np.uint8); cv2.imwrite(f"{cd}/f{f:06d}.png", cv2.cvtColor(o, cv2.COLOR_RGB2BGR))
     print("card2 frames", F0, F1 - 1, "sub", SUB)
