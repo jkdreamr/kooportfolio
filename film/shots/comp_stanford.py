@@ -8,8 +8,11 @@ out 182-278  s11n (the run, at night: the one lighting change of the sequence is
 out 275-278  the lens goes under (surface line in 275-277) the pond: s11u (film-only underwater pass) below the surface line; 278 is all under
 """
 import sys, os, numpy as np
-from PIL import Image, ImageFilter
-out = sys.argv[1]; D = "film/out/%s_960x540_30_mb/f%06d.png"
+from PIL import Image
+# FILM_W / FILM_H (default 960x540) pick the pass size; every pixel measure below is scaled by S = width / 960.
+# FILM_PASSES overrides the pass folder pattern (two %-fields: pass name, frame number).
+WD, HT = int(os.environ.get("FILM_W", 960)), int(os.environ.get("FILM_H", 540)); S = WD // 960
+out = sys.argv[1]; D = os.environ.get("FILM_PASSES", "film/out/%%s_%dx%d_30_mb/f%%06d.png" % (WD, HT))
 A, B = 76, 178
 SUB = 8   # sub-frames per output frame over a 180-degree shutter, as in the render (render_stanford.sh)
 ld8 = lambda s, i: np.asarray(Image.open(D % (s, i)).convert("RGB")).astype(np.float32)
@@ -17,6 +20,15 @@ lin = lambda v: np.where(v <= 10.31, v / 3294.6, ((v / 255 + 0.055) / 1.055) ** 
 enc = lambda v: 255 * np.where(v <= 0.0031308, v * 12.92, 1.055 * np.clip(v, 0, None) ** (1 / 2.4) - 0.055)
 ld = lambda s, i: lin(ld8(s, i))   # every pass is composited in linear light, like the sub-frame average
 KG = lin(np.array([140, 228, 68], np.float32))   # the sheet in the O's counter as it renders (flat, unlit)
+def grow(m, r):
+    # square dilation by r pixels (a max filter of 2r+1), done as two 1-D passes so it stays fast at 4K
+    for ax in (0, 1):
+        o = m.copy(); idx = [slice(None), slice(None)]
+        for k in range(1, r + 1):
+            a, b = list(idx), list(idx); a[ax] = slice(k, None); b[ax] = slice(None, -k)
+            o[tuple(a)] |= m[tuple(b)]; o[tuple(b)] |= m[tuple(a)]
+        m = o
+    return m
 def key(top, under, i):
     # The counter of the O is a key-green sheet. With motion blur its edge is a mix of green and whatever crosses it, so
     # the green part a of each pixel is taken out and replaced by the same part of the Quad pass. Only next to the sheet
@@ -25,10 +37,10 @@ def key(top, under, i):
     a = np.clip((g - np.maximum(r, b)) / (KG[1] - KG[0]), 0, 1); core = a > 0.6
     if not core.any(): return top
     n = 5 if i < 90 else 15 if i < 100 else 41 if i < 103 else 101
-    a = np.where(a > 0.97, 1, a * (np.asarray(Image.fromarray((core * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0))[..., None]
+    a = np.where(a > 0.97, 1, a * (grow(core, (n - 1) * S // 2)))[..., None]
     return np.clip(top - a * KG, 0, None) + under * a
 import json, subprocess
-yy, xx = np.mgrid[0:540, 0:960].astype(np.float32)
+yy, xx = np.mgrid[0:HT, 0:WD].astype(np.float32)
 # Night: ONE switch. The Quad push ends with the church door covering the lens on out frame C (the beat at 181.4);
 # the run is the night pass from C + 1 on. No bands, no ramp.
 C = 181
@@ -47,14 +59,14 @@ def under(f, i):
     if ks[-1] <= 0: return f
     w = ld("s11u", j)
     if ks[0] >= 1: return w
-    x = xx[0]; a = 0; men = 0
+    x = xx[0] / S; a = 0; men = 0
     for s, k in enumerate(ks):
         ph = (i + s / NL / 2) * 1.9
-        line = 540 * (1 - k) + 7 * np.sin(x / 151 + ph) + 4 * np.sin(x / 47 - 1.7 * ph) + 2 * np.sin(x / 19 + 2.3 * ph)
-        d = yy - line[None]; a = a + np.clip(d + 0.5, 0, 1)[..., None] / NL; men = men + np.clip(1 - np.abs(d - 2) / 3, 0, 1)[..., None] * 0.55 / NL
+        line = S * (540 * (1 - k) + 7 * np.sin(x / 151 + ph) + 4 * np.sin(x / 47 - 1.7 * ph) + 2 * np.sin(x / 19 + 2.3 * ph))
+        d = (yy - line[None]) / S; a = a + np.clip(d + 0.5, 0, 1)[..., None] / NL; men = men + np.clip(1 - np.abs(d - 2) / 3, 0, 1)[..., None] * 0.55 / NL
     o = f * (1 - a) + w * a
     return o * (1 - men) + MEN * men
-for i in range(279):
+for i in (range(279) if "FILM_ONLY" not in os.environ else map(int, os.environ["FILM_ONLY"].split(","))):
     if i < A: f = ld("s12", i)
     elif i < 112: f = key(ld("s12", i), ld("s13", i - A), i)   # to the end of the pass: the O's counter carries the Quad until it is past the lens
     elif i <= C: f = ld("s13", i - A)
