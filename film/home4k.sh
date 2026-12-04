@@ -1,7 +1,7 @@
 #!/bin/bash
 # Home 4K master render: six chunks of film/shots/ja.mjs at the split points and sub-frame counts of the approved
 # 960x540 delivery (film/homefinal.py CH). Needs the dev server on :5199 (see film/README.md). All chunks start together.
-# W/H/OUT override size and output dir, e.g. W=2560 H=1440 OUT=qhd film/home4k.sh
+# K/OUT override the buffer scale and output dir, e.g. K=2 OUT=hd film/home4k.sh (1920x1080)
 cd "$(dirname "$0")/.."
 # The page is laid out at the approved cut's 960x540 and only the drawing buffer is scaled (see film/4K_home.md).
 K=${K:-4}; O=film/out/${OUT:-4ks}; mkdir -p $O; : > $O/pids

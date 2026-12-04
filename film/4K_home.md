@@ -14,7 +14,7 @@ film/home4k.sh                         # six chunks in parallel -> film/out/4ks/
 python3 film/home4k.py 4ks                # assemble, encode, compare with approved cut, scan
 ```
 
-`K=8/3 OUT=qhd film/home4k.sh` is not supported; `K` must give whole pixels (K=2 is 1920x1080, K=4 is 3840x2160).
+`K=2 OUT=hd film/home4k.sh` then `python3 film/home4k.py hd` gives 1920x1080. 2560x1440 is not available this way (K must be a whole number).
 `home4k.py` needs Python 3 with numpy and Pillow, and ffmpeg/ffprobe with libx264.
 
 Outputs (all under `film/out/`, git-ignored): `4ks/deliver/home_4k.mp4`, `4ks/deliver/scan_4k.json`, `4ks/deliver/diff_vs_approved.json`.
