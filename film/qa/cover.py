@@ -14,12 +14,13 @@ import os
 import sys
 import numpy as np
 from PIL import Image, ImageFilter
-d = sys.argv[1]; W, H = 960, 540
+d = sys.argv[1]; W, H = Image.open(f"{d}/f000000.png").size; SC = W // 960  # drawn in 960x540 units, at SC times the detail (the 4K master: SC = 4)
 ld = lambda i: np.asarray(Image.open(f"{d}/f{i:06d}.png").convert("RGB")).astype(np.float32)
 sv = lambda i, a: Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8)).save(f"{d}/f{i:06d}.png")
 LW = np.array([0.299, 0.587, 0.114], np.float32)
 Y = lambda a: float((a @ LW).mean())
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+xs, ys, W0, H0 = (xx + 0.5) / SC - 0.5, (yy + 0.5) / SC - 0.5, 960, 540
 rng = np.random.default_rng(5)
 
 def blur1(a, n, axis, wrap=True):
@@ -112,19 +113,19 @@ def cover(c, out, inn, col=centre):
         img *= tgt / max(1e-3, Y(img)); img = np.asarray(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))).astype(np.float32); sv(c - 2 + k, img); res.append(round(Y(np.clip(img, 0, 255))))
     print(f"join {c}: luma {la:.0f} -> {res} -> {lb:.0f}; texture std {[round(float((ld(c - 2 + k) @ LW).std()), 1) for k in range(4)]}")
 
-def noise(h, w, cell, seed):
+def noise0(h, w, cell, seed):
     r = np.random.default_rng(seed); a = r.random((h // cell + 2, w // cell + 2)).astype(np.float32)
     return np.asarray(Image.fromarray((a * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(np.float32) / 255
 
 def spray(c=82, x0=0.22, y0=0.93, ang=-38):
     """the oar's sheet of spray: thrown from the blade (x0, y0 of the frame) up-right, covers the lens on c-2..c, runs off the same way"""
     ux, uy = np.cos(np.radians(ang)), np.sin(np.radians(ang))
-    s = (xx - x0 * W) * ux + (yy - y0 * H) * uy; p = -(xx - x0 * W) * uy + (yy - y0 * H) * ux  # along / across the throw
-    S = 2048; body = noise(512, S, 24, 1) * 0.6 + noise(512, S, 6, 2) * 0.4; body = blur1(body, 55, 1) * (0.55 + 0.9 * noise(512, S, 3, 13))  # streaked along the throw (half a frame of travel)
-    foam = np.clip((blur1(noise(512, S, 5, 3), 40, 1) - 0.52) * 9, 0, 1); drops = np.clip((noise(512, S, 7, 4) * 0.6 + noise(512, S, 3, 5) * 0.4 - 0.66) * 14, 0, 1) * (noise(512, S, 60, 8) > 0.5); drops = blur1(drops, 9, 1)  # thrown drops in clumps: short fat blobs, not parallel dashes
+    s = (xs - x0 * W0) * ux + (ys - y0 * H0) * uy; p = -(xs - x0 * W0) * uy + (ys - y0 * H0) * ux  # along / across the throw
+    S = 2048; noise = lambda h, w, cell, seed: noise0(h * SC if h > 1 else 1, w * SC, cell * SC, seed); body = noise(512, S, 24, 1) * 0.6 + noise(512, S, 6, 2) * 0.4; body = blur1(body, 55 * SC, 1) * (0.55 + 0.9 * noise(512, S, 3, 13))  # streaked along the throw (half a frame of travel)
+    foam = np.clip((blur1(noise(512, S, 5, 3), 40 * SC, 1) - 0.52) * 9, 0, 1); drops = np.clip((noise(512, S, 7, 4) * 0.6 + noise(512, S, 3, 5) * 0.4 - 0.66) * 14, 0, 1) * (noise(512, S, 60, 8) > 0.5); drops = blur1(drops, 9 * SC, 1)  # thrown drops in clumps: short fat blobs, not parallel dashes
     edge = noise(1, 2048, 40, 6)[0] * 420 - 210 + noise(1, 2048, 9, 7)[0] * 120 - 60  # a ragged front: tongues and gaps, not a straight line
-    look = lambda t, off: t[np.clip((p * 0.45 + 256).astype(int), 0, 511), ((s - off) * 0.9).astype(int) % S]
-    e = edge[np.clip((p + 1024).astype(int), 0, 2047)]
+    look = lambda t, off: t[np.clip(((p * 0.45 + 256) * SC).astype(int), 0, 512 * SC - 1), ((s - off) * 0.9 * SC).astype(int) % (S * SC)]
+    e = edge[np.clip(((p + 1024) * SC).astype(int), 0, 2048 * SC - 1)]
     lead = {c - 6: 50, c - 5: 130, c - 4: 220, c - 3: 320}; trail = {c + 1: 600, c + 2: 1000}  # under half the frame while it is thrown (76-79), the lens covered on 80-82, off the lens by 85
     water = np.array([16, 62, 78], np.float32); white = np.array([172, 216, 222], np.float32)
     fr = {f: ld(f) for f in range(c - 6, c + 14)}
@@ -143,16 +144,16 @@ def spray(c=82, x0=0.22, y0=0.93, ang=-38):
             dr = look(drops, off) * np.clip((lead[f] + 320 + e - s) / 60, 0, 1) * (1 - A); img = img * (1 - dr[..., None]) + white * dr[..., None]
         fr[f] = img
     # seven drops left on the glass: each a small lens (the picture behind it upside down), sliding off down the frame
-    r = np.random.default_rng(12); D = [(r.uniform(0.12, 0.88) * W, r.uniform(0.3, 0.72) * H, r.uniform(15, 30)) for _ in range(7)]
+    r = np.random.default_rng(12); D = [(r.uniform(0.12, 0.88) * W0, r.uniform(0.3, 0.72) * H0, r.uniform(15, 30)) for _ in range(7)]
     for f in range(c + 1, c + 13):
         img = fr[f]; src = img.copy(); k = f - (c + 1)
         for i, (dx, dy0, R) in enumerate(D):
             v = 0.9 * (k + 0.3 * i) ** 2 * 2; dy = dy0 + 0.9 * (k + 0.3 * i) ** 3 / 2.2; st = min(1.7, 1 + v / 60)  # stretched down by its own speed (the shutter)
-            if dy - R * st > H: continue
-            q = np.hypot((xx - dx) / R, (yy - dy) / (R * st)); m = q < 1
-            if (dx - x0 * W) * ux + (dy - y0 * H) * uy > trail.get(f, 1e9): continue  # still under the sheet
-            sx = np.clip(dx - (xx - dx) * 2.2, 0, W - 1).astype(int); sy = np.clip(dy - (yy - dy) * 2.2 / st, 0, H - 1).astype(int)
-            lens = src[sy, sx] * (1.15 - 0.55 * q[..., None] ** 4); hl = np.exp(-(((xx - dx + R * 0.35) / (R * 0.22)) ** 2 + ((yy - dy + R * 0.4 * st) / (R * 0.22 * st)) ** 2))
+            if dy - R * st > H0: continue
+            q = np.hypot((xs - dx) / R, (ys - dy) / (R * st)); m = q < 1
+            if (dx - x0 * W0) * ux + (dy - y0 * H0) * uy > trail.get(f, 1e9): continue  # still under the sheet
+            sx = np.clip(((dx - (xs - dx) * 2.2) + 0.5) * SC - 0.5, 0, W - 1).astype(int); sy = np.clip(((dy - (ys - dy) * 2.2 / st) + 0.5) * SC - 0.5, 0, H - 1).astype(int)
+            lens = src[sy, sx] * (1.15 - 0.55 * q[..., None] ** 4); hl = np.exp(-(((xs - dx + R * 0.35) / (R * 0.22)) ** 2 + ((ys - dy + R * 0.4 * st) / (R * 0.22 * st)) ** 2))
             img = np.where(m[..., None], lens + 150 * hl[..., None], img)
         fr[f] = img
     for f in range(c - 6, c + 13): sv(f, fr[f])

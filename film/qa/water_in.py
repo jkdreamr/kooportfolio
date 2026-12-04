@@ -7,14 +7,15 @@ slightly wavy and travelling, and drops down the lens over 5 frames. Motion blur
 0.5 shutter, averaged in linear light."""
 import sys, numpy as np
 from PIL import Image
-W, H, UNDER, SUB, SHUTTER = 960, 540, (11, 56, 64), 8, 0.5
+UNDER, SUB, SHUTTER = (11, 56, 64), 8, 0.5
+W, H = Image.open("%s/f000000.png" % sys.argv[1]).size; SC = W / 960  # drawn in 960x540 units (the 4K master: SC = 4)
 LINE = [0.50, 0.62, 0.74, 0.86, 0.98, 1.10]   # surface line per frame (fraction of frame height from the top): mid-frame on frame 0, gone by frame 5
 lin = lambda a: np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
 srgb = lambda a: np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
 
 def under(t, w):
-    xs = np.arange(W)
-    line = w * H + 5 * np.sin(xs / 70 + t * 0.9) + 3 * np.sin(xs / 23 - t * 1.4)
+    xs = (np.arange(W) + 0.5) / SC - 0.5
+    line = w * H + SC * (5 * np.sin(xs / 70 + t * 0.9) + 3 * np.sin(xs / 23 - t * 1.4))
     d = (np.arange(H)[:, None] - line[None, :]) / H
     yy = np.arange(H)[:, None] / H
     k = 1.15 - 0.30 * yy + 0.55 * np.clip(1 - d / 0.35, 0, 1) ** 2 + 0.30 * max(0.0, 0.60 + min(w, 0.0))

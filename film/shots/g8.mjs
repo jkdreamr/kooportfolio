@@ -15,11 +15,16 @@ export default {
   id: "g8",
   frames: +process.env.FILM_FRAMES || 56,
   preroll: 0,
-  setup: (page) => enterScene(page, { scene: "golf", gameId: "golf" }),
+  // FILM_G8_REPLAY=film/shots/g8_approved.json: the bot holes a different putt every run, so the approved take cannot be
+  // rendered again by playing the game. With this set, the take is still the real course, hole and cup after a real
+  // holed putt, but the putt line, the ball's roll and drop, and the camera are the approved take's own, read back from
+  // the camera it logged on every sub-frame (16 per frame). Used for the 4K master only.
+  setup: async (page) => { await enterScene(page, { scene: "golf", gameId: "golf" }); if (process.env.FILM_G8_REPLAY) { const rp = JSON.parse((await import("node:fs")).readFileSync(process.env.FILM_G8_REPLAY, "utf8")); await page.evaluate((r) => { window.__g8rp = r; }, rp); } },
   pageSetup: async () => {
     const q = __qa.games.golf, tick = (ms = 16) => new Promise((r) => setTimeout(r, ms));
     const G = (await import("/src/game/scenes/golf/store.ts")).useGolf;
-    const start = async () => { q.act("start", { course: "stanford", mode: "practice", hole: 0 }); await tick(300); __film.run(60, 1000 / 60); await tick(300); q.act("auto", "sensible"); };
+    // Replay: the approved take drew pin 1 of 3 (the round picks one from the clock).
+    const start = async () => { q.act("start", { course: "stanford", mode: "practice", hole: 0, ...(window.__g8rp ? { pin: 1 } : {}) }); await tick(300); __film.run(60, 1000 / 60); await tick(300); q.act("auto", "sensible"); };
     await start();
     let n = 0, res = null, from = null;
     for (; n < 9000; n++) {
@@ -52,7 +57,8 @@ export default {
     ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
     console.log("[film] g8 dusk " + JSON.stringify(await __fix.golfDusk(17.5, 0.62)));
     trail.parent.children.forEach((o) => { if (o.type === "Group") o.children.forEach((c) => { if (c.geometry?.type === "CylinderGeometry") hidden.push(c); }); });
-    const h = __fx.norm([pin[0] - from.x, 0, pin[2] - from.z]);
+    const RP = window.__g8rp ?? null;
+    const h = RP ? __fx.norm([RP.cam[0][1][0] - RP.cam[0][0][0], 0, RP.cam[0][1][2] - RP.cam[0][0][2]]) : __fx.norm([pin[0] - from.x, 0, pin[2] - from.z]);
     // The cup: mouth, shaded wall and bottom, thin liner, grass at the lip.
     const EARTH = (window.__g8earth ?? [0.075, 0.008, 0.006]);
     const R = 0.073, DEPTH = +(window.__g8depth ?? 1.6), grp = new T3.Group(); grp.position.set(pin[0], pin[1] + 0.004, pin[2]);
@@ -103,6 +109,14 @@ export default {
       for (const o of hidden) o.visible = false; ball.visible = false;
       if (S.lastT === S.tt) { skin.position.set(...S.bp); skin.updateMatrixWorld(true); __film.cam = { ...S.cam, roll: 0 }; return; } // the game may draw more than once per film frame
       const dtf = S.lastT == null ? 1 : Math.max(1e-3, (S.tt - S.lastT) * 30); S.lastT = S.tt; // film frames since the last draw (sub-frames when motion-blurred)
+      if (RP) { // the approved take, sub-frame by sub-frame
+        const fov = 55, pt = -40 * (Math.PI / 180), d0 = BR / (+(window.__g8frac ?? 0.693) * Math.tan((fov * Math.PI) / 360)), c = Math.cos(pt) * d0;
+        const j = Math.round(S.tt * 960), fr = Math.floor(j / 32), i = Math.min(RP.cam.length - 1, fr * RP.sub + Math.min(RP.sub - 1, j - fr * 32)), at = (n) => [RP.cam[n][0][0] + h[0] * c, pin[1] + BR, RP.cam[n][0][2] + h[2] * c];
+        if (i <= RP.drop * RP.sub) S.bp = at(i); // rolling: the lens rides a fixed offset behind the ball
+        else { const dr = at(RP.drop * RP.sub), tt = S.tt - RP.drop / 30, u = Math.min(1, tt / 0.12), g = 1 - 0.1 * u; S.drop = { t: RP.drop / 30, x: dr[0], z: dr[2] }; S.bp = [pin[0] + (dr[0] - pin[0]) * g, Math.max(pin[1] - DEPTH + BR, pin[1] + BR - 4.9 * tt * tt - 0.6 * tt), pin[2] + (dr[2] - pin[2]) * g]; }
+        skin.position.set(...S.bp); S.cam = { pos: RP.cam[i][0], target: RP.cam[i][1], fov, near: 0.004 }; __film.cam = { ...S.cam, roll: 0 }; S.log = [i, 0];
+        skin.rotation.x -= (i >= RP.drop * RP.sub ? 0.05 : 0.2) * dtf; skin.updateMatrixWorld(true); return;
+      }
       const d = Math.hypot(B.x - pin[0], B.z - pin[2]);
       if (!S.gone && B.visible && d > 0.045) { const nb = [B.x, pin[1] + BR, B.z]; S.bv = S.rolled ? Math.hypot(nb[0] - S.bp[0], nb[2] - S.bp[2]) / dtf : 0.028; S.rolled = 1; S.bp = nb; }
       else if (S.drop == null) { // the game stops drawing its ball short of the hole: it rolls on at the speed it had, to the lip

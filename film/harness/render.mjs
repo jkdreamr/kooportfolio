@@ -24,8 +24,17 @@ const out = path.resolve(opt.out ?? `film/out/${shot.id}_${opt.w}x${opt.h}_${opt
 fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...(process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl"]), "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
-const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
+// --setupw/--setuph: load the world and run the shot's setup in a viewport of that size, and only then resize to
+// --w x --h. A shot's setup runs in real time (bots, React state); with the same setup viewport it runs the same at
+// any output size, so a 4K master starts from the same world state as the 960x540 take it reproduces.
+const sw = opt.setupw ?? opt.w, sh0 = opt.setuph ?? opt.h;
+const page = await browser.newPage({ viewport: { width: sw, height: sh0 }, deviceScaleFactor: 1 });
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
+// --expect "text": a setup that plays the game until something happens (a holed putt) does not always land on the same
+// event. Exit with code 3, before rendering, unless the page logged a line containing this text during setup, so a
+// wrapper can retry until the setup is the one the approved take was rendered from.
+let expected = !opt.expect;
+page.on("console", (m) => { if (opt.expect && m.text().includes(String(opt.expect))) expected = true; });
 await page.addInitScript({ path: path.join(here, "clock.js") });
 await page.addInitScript({ path: path.join(here, "runtime.js") });
 await page.goto(opt.url + (shot.route ?? "/play") + `?tier=${opt.tier ?? "high"}`, { waitUntil: "domcontentloaded" });
@@ -36,6 +45,20 @@ await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up
 await page.evaluate(() => { __film.hideUi(); __film.install(); __film.freeze(); });
 if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 if (shot.frame) await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()})`);
+if (!expected) { console.log("setup did not log: " + opt.expect); await browser.close(); process.exit(3); }
+if (sw !== opt.w || sh0 !== opt.h) {
+  await page.setViewportSize({ width: opt.w, height: opt.h });
+  // The canvas follows the window on an animation frame, and those only run when the film steps: step with dt = 0
+  // (no time passes in the world) until the canvas has the output size.
+  let k = 0;
+  for (; k < 200; k++) {
+    if (await page.evaluate(([w, h]) => window.__qa.gl.domElement.width === w && window.__qa.gl.domElement.height === h, [opt.w, opt.h])) break;
+    await page.evaluate(() => __film.run(1, 0)); await page.waitForTimeout(250);
+  }
+  if (k === 200) throw new Error("canvas did not resize");
+  console.log("resized after " + k + " zero-time step(s)");
+}
+if (opt.nudge) { for (let k = 0; k < opt.nudge; k++) { await page.evaluate(() => __film.run(1, 0)); await page.waitForTimeout(250); } } // test only: the zero-time steps of a resize, without the resize
 console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), shadows: __qa.gl.shadowMap.enabled }))));
 const camAt = shot.path ? cameraPath(shot.path) : null;
 const sub = Math.max(1, Math.round(opt.subframes ?? 1)), shutter = opt.shutter ?? 0.5;

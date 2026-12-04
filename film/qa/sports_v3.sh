@@ -10,10 +10,12 @@
 #   307-362 golf drive: the white ball in the night sky where the bar's steel end was, flying with it down to the fairway
 #   363-390 the hole on the same course: the ball rolls in and drops, the lens follows into the dark of the cup
 #   391-446 basketball: out of that dark under the ball coming through the rim and net; the ball covers the lens (OUT)
-cd "$(dirname "$0")/../out"; rm -rf v3/fr; mkdir -p v3/fr; n=0
-put() { cp "$1" v3/fr/f$(printf %06d $n).png; n=$((n+1)); }
-seg() { for i in $(seq $2 $(($2+$3-1))); do put takes/$1/f$(printf %06d $i).png; done; }
-n=$(python3 ../qa/water_in.py takes/s3M v3/fr 83)
+# TK=takes4k V=v3_4k sports_v3.sh : the 4K master, from the same takes rendered at 3840x2160 into out/takes4k (same post, drawn at 4K)
+TK=${TK:-takes}; V=${V:-v3}
+cd "$(dirname "$0")/../out"; rm -rf $V/fr; mkdir -p $V/fr; n=0
+put() { cp "$1" $V/fr/f$(printf %06d $n).png; n=$((n+1)); }
+seg() { for i in $(seq $2 $(($2+$3-1))); do put $TK/$1/f$(printf %06d $i).png; done; }
+n=$(python3 ../qa/water_in.py $TK/s3M $V/fr 83)
 seg s5M 0 56
 seg s6M 0 56
 seg s9M 0 56
@@ -21,7 +23,7 @@ seg w8M 0 56
 seg s7M 12 56
 seg g8L 0 28
 seg r7M 2 56   # in from the take's third frame: the ball under the rim is in picture on the first frame after the cup
-python3 ../qa/cover.py v3/fr 83 139 195 251 307 363 391 # spray, and the pass-throughs made of the two renders themselves
+python3 ../qa/cover.py $V/fr 83 139 195 251 307 363 391 # spray, and the pass-throughs made of the two renders themselves
 echo frames $n
-ffmpeg -y -loglevel error -framerate 30 -i v3/fr/f%06d.png -an -c:v libx264 -crf 12 -pix_fmt yuv420p -r 30 v3/sports.mp4
-ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt -of csv=p=0 v3/sports.mp4
+ffmpeg -y -loglevel error -framerate 30 -i $V/fr/f%06d.png -an -c:v libx264 -profile:v high -preset ${PRESET:-medium} -crf 12 -pix_fmt yuv420p -vf scale=out_color_matrix=bt709:out_range=tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -r 30 $V/sports.mp4
+ffprobe -v error -select_streams v -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,pix_fmt -of csv=p=0 $V/sports.mp4
