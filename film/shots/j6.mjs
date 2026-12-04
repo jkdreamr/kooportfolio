@@ -70,9 +70,12 @@ const doorSrc = `{ const D = ${JSON.stringify(D0)}, T = window.__T, st = k.state
     st.pair.forEach((o, i) => { o.position.x = (i ? 1 : -1) * (D.half / 2 + u * D.travel); }); } }
 `;
 // The site's clock (ferry timetable, fountain show) is set from the film's time: the ferry is sailing east along its
-// lane as the lens comes down the river, and the bridge's evening fountain show is running.
+// lane as the lens comes down the river, and the bridge's evening fountain show is running. The clock's last reading is
+// reset with it: otherwise the first step adds the real time since the page's last own frame, which grows with resolution.
+// J6_GAP (seconds) is that real time as it was in the approved 960x540 render, measured per render run from its frames:
+// 0-42: 0.45, 42-84: see film/shots/_korea_night_4k.sh, 84-125: 0.6, 125-166: any (nothing there reads the clock).
 const clockSrc = `{ const st = k.state, rs = __qa.scene.__r3f && __qa.scene.__r3f.root && __qa.scene.__r3f.root.getState && __qa.scene.__r3f.root.getState();
-  if (rs && rs.clock && (!st.clock0 || f < 0)) { st.clock0 = true; rs.clock.elapsedTime = ${Number(process.env.J6_CLOCK ?? 13)} + Math.max(0, t); } ${process.env.J6_PROBE ? `if (f >= 0 && !st.probed) { st.probed = true; const q = __qa.ferry(), e = rs && rs.clock ? rs.clock.elapsedTime : -1; setTimeout(() => { throw new Error("PROBE " + JSON.stringify([q, e, t])); }, 0); }` : ""} }
+  if (rs && rs.clock && (!st.clock0 || f < 0)) { st.clock0 = true; rs.clock.elapsedTime = ${Number(process.env.J6_CLOCK ?? 13) + Number(process.env.J6_GAP ?? 0)} + Math.max(0, t); rs.clock.oldTime = performance.now(); } ${process.env.J6_PROBE ? `if (f >= 0 && !st.probed) { st.probed = true; const q = __qa.ferry(), e = rs && rs.clock ? rs.clock.elapsedTime : -1; setTimeout(() => { throw new Error("PROBE " + JSON.stringify([q, e, t])); }, 0); }` : ""} }
 `;
 const shot = koreaFlight({ id: "j6", frames: FRAMES, table, prep: lapsePrep, tick: new Function("t", "f", "fps", "k", clockSrc + moonSrc + doorSrc) });
 shot.preroll = Number(process.env.KN_PRE ?? 2); // nothing in the shot depends on what came before
