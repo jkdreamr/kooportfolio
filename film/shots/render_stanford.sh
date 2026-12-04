@@ -2,7 +2,7 @@
 # Renders the stanford shots serially (one browser at a time; software GL). Usage: render_stanford.sh <w> <h> <fps> [s12 s12nc s13 s11 s11n s11u]
 # 60 fps renders include the 8 handle frames after each out point. s1 and s2 are one flight rendered in one pass (s12)
 # and split at the cut frame.
-cd "$(dirname "$0")/../.." && export FILM_GL=swiftshader
+cd "$(dirname "$0")/../.." && export FILM_GL=${FILM_GL:-swiftshader}
 # Motion blur: every pass is rendered with SUB sub-frames (default 8) over a 180-degree shutter into film/out/<pass>_WxH_FPS_mb;
 # the coach frames of s12 (the first quarter second) get 32, because the coach crosses the lens at 240 px per 30 fps frame;
 # the 9 underwater frames get 32 too (thin streaks rising past the lens).

@@ -73,6 +73,8 @@
   film.resolve = () => {
     const img = ctx.createImageData(cv.width, cv.height), d = img.data, enc = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
     for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { d[i] = enc(acc[j] / accN); d[i + 1] = enc(acc[j + 1] / accN); d[i + 2] = enc(acc[j + 2] / accN); d[i + 3] = 255; }
+    let peak = 0; for (let j = 0; j < acc.length; j += 97) if (acc[j] > peak) peak = acc[j];
+    film.blank = peak === 0;   // every sampled value exactly 0: the canvas read back empty (seen on the first frame under a hardware GPU)
     ctx.putImageData(img, 0, 0); acc = null;
     return new Promise((res) => cv.toBlob((b) => { const r = new FileReader(); r.onload = () => res(r.result.slice(r.result.indexOf(",") + 1)); r.readAsDataURL(b); }, "image/png"));
   };

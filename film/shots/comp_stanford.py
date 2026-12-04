@@ -9,7 +9,11 @@ out 275-278  the lens goes under (surface line in 275-277) the pond: s11u (film-
 """
 import sys, os, numpy as np
 from PIL import Image, ImageFilter
-out = sys.argv[1]; D = "film/out/%s_960x540_30_mb/f%06d.png"
+out = sys.argv[1]
+# Size: comp_stanford.py <out> [W H] (default 960 540). Every pixel constant below is authored at 540 lines and scaled by K.
+W_, H_ = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (960, 540); K = H_ / 540
+D = "film/out/%s_" + "%dx%d" % (W_, H_) + "_30_mb/f%06d.png"
+ONLY = [int(x) for x in os.environ["COMP_ONLY"].split(",")] if os.environ.get("COMP_ONLY") else None   # re-composite just these frames
 A, B = 76, 178
 SUB = 8   # sub-frames per output frame over a 180-degree shutter, as in the render (render_stanford.sh)
 ld8 = lambda s, i: np.asarray(Image.open(D % (s, i)).convert("RGB")).astype(np.float32)
@@ -17,6 +21,11 @@ lin = lambda v: np.where(v <= 10.31, v / 3294.6, ((v / 255 + 0.055) / 1.055) ** 
 enc = lambda v: 255 * np.where(v <= 0.0031308, v * 12.92, 1.055 * np.clip(v, 0, None) ** (1 / 2.4) - 0.055)
 ld = lambda s, i: lin(ld8(s, i))   # every pass is composited in linear light, like the sub-frame average
 KG = lin(np.array([140, 228, 68], np.float32))   # the sheet in the O's counter as it renders (flat, unlit)
+def grow(core, n):
+    # Square dilation of the mask by the 540-line window n, scaled to the frame (separable, so 4K stays fast).
+    if K == 1: return np.asarray(Image.fromarray((core * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0
+    from scipy.ndimage import maximum_filter
+    return maximum_filter(core, size=int(round((n - 1) * K)) + 1, mode="constant")
 def key(top, under, i):
     # The counter of the O is a key-green sheet. With motion blur its edge is a mix of green and whatever crosses it, so
     # the green part a of each pixel is taken out and replaced by the same part of the Quad pass. Only next to the sheet
@@ -25,10 +34,10 @@ def key(top, under, i):
     a = np.clip((g - np.maximum(r, b)) / (KG[1] - KG[0]), 0, 1); core = a > 0.6
     if not core.any(): return top
     n = 5 if i < 90 else 15 if i < 100 else 41 if i < 103 else 101
-    a = np.where(a > 0.97, 1, a * (np.asarray(Image.fromarray((core * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(n))) > 0))[..., None]
+    a = np.where(a > 0.97, 1, a * grow(core, n))[..., None]
     return np.clip(top - a * KG, 0, None) + under * a
 import json, subprocess
-yy, xx = np.mgrid[0:540, 0:960].astype(np.float32)
+yy, xx = np.mgrid[0:H_, 0:W_].astype(np.float32)
 # Night: ONE switch. The Quad push ends with the church door covering the lens on out frame C (the beat at 181.4);
 # the run is the night pass from C + 1 on. No bands, no ramp.
 C = 181
@@ -50,11 +59,13 @@ def under(f, i):
     x = xx[0]; a = 0; men = 0
     for s, k in enumerate(ks):
         ph = (i + s / NL / 2) * 1.9
-        line = 540 * (1 - k) + 7 * np.sin(x / 151 + ph) + 4 * np.sin(x / 47 - 1.7 * ph) + 2 * np.sin(x / 19 + 2.3 * ph)
-        d = yy - line[None]; a = a + np.clip(d + 0.5, 0, 1)[..., None] / NL; men = men + np.clip(1 - np.abs(d - 2) / 3, 0, 1)[..., None] * 0.55 / NL
+        xs = x / K if K != 1 else x
+        line = 540 * (1 - k) + 7 * np.sin(xs / 151 + ph) + 4 * np.sin(xs / 47 - 1.7 * ph) + 2 * np.sin(xs / 19 + 2.3 * ph)
+        d = yy - line[None] * K if K != 1 else yy - line[None]   # d is in output pixels; the edge stays one output pixel soft, the meniscus scales
+        a = a + np.clip(d + 0.5, 0, 1)[..., None] / NL; men = men + np.clip(1 - np.abs(d / K - 2) / 3, 0, 1)[..., None] * 0.55 / NL
     o = f * (1 - a) + w * a
     return o * (1 - men) + MEN * men
-for i in range(279):
+for i in (ONLY or range(279)):
     if i < A: f = ld("s12", i)
     elif i < 112: f = key(ld("s12", i), ld("s13", i - A), i)   # to the end of the pass: the O's counter carries the Quad until it is past the lens
     elif i <= C: f = ld("s13", i - A)

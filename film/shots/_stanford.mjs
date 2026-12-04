@@ -30,7 +30,9 @@ export const enterVault = async (page) => {
 // Runs in the page after the freeze (serialised, so self-contained). Replaces the harness grab (canvas.toBlob on
 // the WebGL canvas, which intermittently spins the llvmpipe GPU process forever on this world) with a synchronous
 // readPixels of the frame just drawn, encoded through a 2D canvas. Same pixels, no GPU readback race.
-export const pageSetup = async () => {
+// Clock values at shot time 0, per pass (render.mjs sets __film.shotId). FILM_AMBIENT='{"s12":{"env":3}}' overrides for a scan.
+export const AMBIENT = { s12: { wild: 1.45 }, s13: { wild: 1.45 }, s11n: { wild: 1.45 }, s11u: { wild: 1.45 }, ...JSON.parse(process.env.FILM_AMBIENT ?? "{}") };
+const pageSetupFn = async () => {
   const gl = __qa.gl, ctx = gl.getContext();
   let c2 = null, g2 = null, buf = null, img = null;
   __film.grab = () => {
@@ -50,4 +52,16 @@ export const pageSetup = async () => {
   // About 19 stepped frames after the freeze the sunlit surfaces brighten in one frame (seen at frame 18 of a 60 fps render
   // and frame 20 of a 30 fps one, so it counts frames, not seconds). Spend those frames here, 1 ms each, before frame 0.
   for (let i = 0; i < 40; i++) __film.frame(0, 0, 1);
+  // Ambient clocks. Each is a counter the app advances by a capped delta per drawn frame, so its value at the freeze
+  // is however many frames the load happened to draw, and everything driven by it differs run to run:
+  //   wild = wildlifeClock.seconds (birds, ducks, pond life, the plane), env = envUniforms.uEnvTime (leaf sway, ripples),
+  //   life = lifeSignals.clock (life sprites).
+  // Pinned per pass: tableFrame sets each to s0 + shot time on every sub-frame, so re-renders, chunked renders and other
+  // machines repeat the same ambient state. The values are the ones the approved 960x540 passes were rendered at,
+  // found by film/harness/ambient_scan.mjs against the approved frames (see AMBIENT above).
+  const A = __AMBIENT__[__film.shotId] ?? {};
+  const mods = { wild: ["/src/game/core/wildlife.ts", (m) => [m.wildlifeClock, "seconds"]], env: ["/src/game/world/env/uniforms.ts", (m) => [m.envUniforms.uEnvTime, "value"]], life: ["/src/game/core/life.ts", (m) => [m.lifeSignals, "clock"]] };
+  window.__amb = [];
+  for (const k in A) { const [o, key] = mods[k][1](await import(mods[k][0])); window.__amb.push({ o, k: key, s0: A[k] }); }
 };
+export const pageSetup = { toString: () => pageSetupFn.toString().replace("__AMBIENT__", JSON.stringify(AMBIENT)) };

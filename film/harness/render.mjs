@@ -45,6 +45,7 @@ if (shot.setup) await shot.setup(page, opt);
 await page.waitForFunction(() => { let el = window.__qa.gl.domElement; while (el && el !== document.body) { if (el.style.opacity !== "" && parseFloat(el.style.opacity) < 0.999) return false; el = el.parentElement; } return true; }, null, { timeout: 300000 });
 await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up finish in real time
 await page.evaluate(() => { __film.hideUi(); __film.install(); __film.freeze(); });
+await page.evaluate((id) => { __film.shotId = id; }, shot.id);
 if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 if (shot.frame) await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()})`);
 console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), shadows: __qa.gl.shadowMap.enabled }))));
@@ -53,6 +54,9 @@ const sub = Math.max(1, Math.round(opt.subframes ?? 1)), shutter = opt.shutter ?
 const dt = 1000 / opt.fps, pre = shot.preroll ?? 30;
 // Pre-roll: run the world up to the first requested frame so resumed renders match a straight-through render.
 const start = Math.max(0, from - pre);
+// The first read of the WebGL canvas into the accumulation canvas can come back empty on a hardware GPU: spend it here
+// (no world step), and stop rather than write a frame if one still reads back empty.
+if (sub > 1) for (let i = 0; i < 2; i++) await page.evaluate(async () => { __film.accumulate(); await __film.resolve(); });
 let t0 = Date.now();
 for (let f = start; f < to; f++) {
   const t = f / opt.fps, file = path.join(out, `f${String(f).padStart(6, "0")}.png`);
@@ -64,6 +68,7 @@ for (let f = start; f < to; f++) {
       __film.frame(ts, f, s ? (dt * sh) / N : dt * (1 - (sh * (N - 1)) / N)); if (want) __film.accumulate(); }
     return want ? __film.resolve() : null;
   }, [t, f, opt.fps, dt, cam, want, sub, shutter]);
+  if (b64 && sub > 1 && (await page.evaluate(() => __film.blank))) { console.error(`frame ${f} read back empty; not written. Re-run to resume.`); await browser.close(); process.exit(3); }
   if (b64) fs.writeFileSync(file, Buffer.from(b64, "base64"));
   if (!want) continue;
   if ((f - from) % 30 === 0) console.log(`${shot.id} f${f}/${to} ${(((Date.now() - t0) / 1000) / (f - start + 1)).toFixed(2)} s/frame`);
