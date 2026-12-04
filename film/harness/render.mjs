@@ -70,12 +70,17 @@ for (let f = start; f < to; f++) {
   const t = f / opt.fps, file = path.join(out, `f${String(f).padStart(6, "0")}.png`);
   const cam = !camAt ? null : sub > 1 ? Array.from({ length: sub }, (_, k) => camAt(t + (shutter * k) / sub / opt.fps)) : camAt(t);
   const want = f >= from && !(fs.existsSync(file) && !opt.force);
-  const b64 = await page.evaluate(async ([t, f, fps, dt, cam, want, N, sh]) => {
+  const b64 = await page.evaluate(async ([t, f, fps, dt, cam, want, N, sh, LK]) => {
+    // Screen-space line widths (drei <Line>, LineMaterial without worldUnits) are in pixels: scale them with the output so
+    // they cover the same share of the frame as in the set-up viewport. Plain 1 px GL lines cannot be widened.
+    if (LK !== 1) { const done = (window.__filmLW ??= new WeakSet()); let n = 0;
+      window.__qa.scene.traverse((o) => { const m = o.material; if (m && m.isLineMaterial && !m.worldUnits && !done.has(m)) { done.add(m); m.linewidth *= LK; n++; } });
+      if (n) console.log("[film] line widths x" + LK + " on " + n + " material(s) at f" + f); }
     if (N <= 1) { if (cam) __film.cam = cam; if (__film.shotFrame) __film.shotFrame(t, f, fps); __film.frame(t, f, dt); return want ? __film.grab() : null; }
     for (let s = 0; s < N; s++) { const ts = t + (sh * s) / N / fps; if (cam) __film.cam = cam[s]; if (__film.shotFrame) __film.shotFrame(ts, f, fps);
       __film.frame(ts, f, s ? (dt * sh) / N : dt * (1 - (sh * (N - 1)) / N)); if (want) __film.accumulate(); }
     return want ? __film.resolve() : null;
-  }, [t, f, opt.fps, dt, cam, want, sub, shutter]);
+  }, [t, f, opt.fps, dt, cam, want, sub, shutter, opt.w / (opt.setupw ?? opt.w)]);
   if (b64) fs.writeFileSync(file, Buffer.from(b64, "base64"));
   if (!want) continue;
   if ((f - from) % 30 === 0) console.log(`${shot.id} f${f}/${to} ${(((Date.now() - t0) / 1000) / (f - start + 1)).toFixed(2)} s/frame`);

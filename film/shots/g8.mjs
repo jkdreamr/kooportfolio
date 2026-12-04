@@ -54,7 +54,7 @@ export default {
     trail.parent.children.forEach((o) => { if (o.isInstancedMesh || (o.isMesh && o.geometry?.type === "CylinderGeometry" && o.parent !== trail.parent && false) || (o.isMesh && o.geometry?.type === "CircleGeometry" && o.material.transparent)) hidden.push(o); });
     // The game sizes the ball by distance from its own camera; measure from ours.
     const B = (await import("/src/game/scenes/golf/GolfBall.tsx")).ballView;
-    ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos[i] ?? 0, set() {} }));
+    ["camX", "camY", "camZ"].forEach((key, i) => Object.defineProperty(B, key, { get: () => __film.cam?.pos?.[i] ?? 0, set() {} }));
     console.log("[film] g8 dusk " + JSON.stringify(await __fix.golfDusk(17.5, 0.62)));
     trail.parent.children.forEach((o) => { if (o.type === "Group") o.children.forEach((c) => { if (c.geometry?.type === "CylinderGeometry") hidden.push(c); }); });
     const RP = window.__g8rp ?? null;
