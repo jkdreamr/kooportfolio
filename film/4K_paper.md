@@ -83,3 +83,16 @@ frames); `film/comp/rip_layer.py` turns them into the RGBA layer; frames after t
   plane's crossing, so the plane appears over Home's airstrip from frame 56. The 4K plate is ONE run, 0-111, with the pins
   above: no plane on any frame, and nothing else changes at 56 because of two runs. Frames 56-111 therefore differ from the
   approved cut by that plane (accepted).
+
+## As delivered
+
+The delivered `paper_close_4k.mp4` uses the GPU plate (branch `film/gpu`, rendered from 8f37473 with
+`WCLOCK0=21.40 WCLOCK=26.60 LSIZE=32 NOSH=1`, 8 sub-frames, shutter 0.5, received as an H.264 4:4:4 CRF 4 mp4 and
+unpacked to PNG with `scale=in_color_matrix=bt709:in_range=tv:out_range=pc`), not the CPU plate. The GPU run additionally
+hides the plane meshes before each far-island copy and the far-island copies' horizon cloud rings; that code is on
+`film/gpu`, not on this branch. The CPU plate with the pins above (stopped at 71 of 112 frames) had no plane over
+Stanford, but still showed a faint cloud band and a small white shape at Korea, lower right.
+
+Assembly from the GPU plate: `rip.py $RIP4/k0mc $RIP4/k1mc <gpu plate PNGs> <out> 111 --reverse --start -1`, end-card
+frames 111-278 from `card2.py` as above, then the ffmpeg line in `film/comp/paper4k.sh`. Check:
+`python3 film/qa/master_diff.py paper_close_4k.mp4 paper_close.mp4 4` reports no frame over 4/255 (max 3.68, frame 91).
