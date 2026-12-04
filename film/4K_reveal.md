@@ -84,3 +84,13 @@ them with the import paths changed. Running kh from `film/shots/local/` in this 
 
 Scan of the first 4K assembly (before fixes 1-2): no duplicate or flat frames; spikes 14, 136-139, 148, 329 (as approved);
 frames over 4/255: 185, 186, 187 only.
+
+## Local mismatches left in the 4K master (no frame is over 4/255 as a whole)
+
+- 182-189 (cinema picture on the Beat Lab board): the approved cut shows three blue glass arrows over the
+  cinema seats. They are the site's player-location arrow (`src/game/world/PlayerMarker.tsx`,
+  `player-location-arrow`), drawn while `viewRuntime.blend < 0.5`. The 4K render and two fresh 960x540
+  renders of `ci` frame 0 do not show them. Not reproduced in 4K.
+- 203 and 244: half-faded card / doubled text in the approved cut (capture race); 4K shows the settled card.
+- 243: troop one step ahead; 273: dust ring differs.
+- 345-347: a pale blurred shape in the whip after the keyhole sits in a different place (mover not identified).
