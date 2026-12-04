@@ -2,13 +2,13 @@
 """Home 4K master: assemble the 670 frames from the chunks film/home4k.sh rendered, encode home_4k.mp4, compare every
 frame (downscaled to 960x540) with the approved low-res frames, and scan the 4K frames (duplicates, neighbour-diff
 spikes, luma steps, scene score). No post step other than assembly: the approved cut is plain chunk concatenation.
-usage: home4k.py [chunk dir under film/out, default 4k] [approved 960x540 frame dir, default film/out/v7/final]"""
+usage: home4k.py [chunk dir under film/out, default 4ks] [approved 960x540 frame dir, default film/out/v7/final]"""
 import os, sys, shutil, subprocess, statistics, json
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
 R = os.path.dirname(os.path.abspath(__file__))
-V = R + "/out/" + (sys.argv[1] if len(sys.argv) > 1 else "4k"); S = V + "/final"; O = V + "/deliver"
+V = R + "/out/" + (sys.argv[1] if len(sys.argv) > 1 else "4ks"); S = V + "/final"; O = V + "/deliver"
 REF = sys.argv[2] if len(sys.argv) > 2 else R + "/out/v7/final"
 CH = [(0, 47, "b0"), (48, 128, "e1"), (129, 208, "e2"), (209, 287, "e3"), (288, 655, "h2"), (656, 669, "b16e")]  # inclusive
 N = 670; TH = 4.0

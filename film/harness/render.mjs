@@ -24,7 +24,11 @@ const out = path.resolve(opt.out ?? `film/out/${shot.id}_${opt.w}x${opt.h}_${opt
 fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...(process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl"]), "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
-const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
+// --scale K: the page keeps its --w x --h layout size and the drawing buffer is K times larger (K*w x K*h frames),
+// set once time is frozen. The site derives its own camera zoom, and from it haze, tuft selection and wildlife, from
+// the layout size in CSS pixels, so a 4K master of a 960x540 cut must be --w 960 --h 540 --scale 4, not --w 3840.
+const lw = opt.w, lh = opt.h, K = opt.scale ?? 1;
+const page = await browser.newPage({ viewport: { width: lw, height: lh }, deviceScaleFactor: 1 });
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 await page.addInitScript({ path: path.join(here, "clock.js") });
 await page.addInitScript({ path: path.join(here, "runtime.js") });
@@ -34,8 +38,16 @@ if (shot.setup) await shot.setup(page, opt);
 await page.waitForFunction(() => { let el = window.__qa.gl.domElement; while (el && el !== document.body) { if (el.style.opacity !== "" && parseFloat(el.style.opacity) < 0.999) return false; el = el.parentElement; } return true; }, null, { timeout: 300000 });
 await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up finish in real time
 await page.evaluate(() => { __film.hideUi(); __film.install(); __film.freeze(); });
+console.log("freeze", JSON.stringify(await page.evaluate(() => ({ t: performance.now(), frame: __qa.gl.info.render.frame }))));
 if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 if (shot.frame) await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()})`);
+if (K !== 1) await page.evaluate(async (K) => {
+  const u = (await (await fetch("/src/game/engine/Engine.tsx")).text()).match(/from "([^"]*@react-three_fiber[^"]*)"/)[1];
+  const store = (await import(u))._roots.get(__qa.gl.domElement).store;
+  // The site's <Canvas> puts its own dpr back whenever it re-renders, so this is re-asserted before every frame.
+  __film.scale = () => { if (__qa.gl.getPixelRatio() !== K) store.getState().setDpr(K); };
+  __film.scale();
+}, K);
 console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), shadows: __qa.gl.shadowMap.enabled }))));
 const camAt = shot.path ? cameraPath(shot.path) : null;
 const sub = Math.max(1, Math.round(opt.subframes ?? 1)), shutter = opt.shutter ?? 0.5;
@@ -49,6 +61,7 @@ for (let f = start; f < to; f++) {
   const want = f >= from && !(fs.existsSync(file) && !opt.force);
   const b64 = await page.evaluate(async ([t, f, fps, dt, cam, want, N, sh]) => {
     __film.blind = !want;
+    __film.scale?.();
     if (N <= 1) { if (cam) __film.cam = cam; if (__film.shotFrame) __film.shotFrame(t, f, fps); __film.frame(t, f, dt); return want ? __film.grab() : null; }
     for (let s = 0; s < N; s++) { const ts = t + (sh * s) / N / fps; if (cam) __film.cam = cam[s]; if (__film.shotFrame) __film.shotFrame(ts, f, fps);
       __film.frame(ts, f, s ? (dt * sh) / N : dt * (1 - (sh * (N - 1)) / N)); if (want) __film.accumulate(); }

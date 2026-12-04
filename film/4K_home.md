@@ -9,19 +9,19 @@ Code commit of the approved 960x540 cut: `334183f` on `film/s-home`. The 4K scri
 git checkout film/s-home
 npm ci
 npm run dev -- --port 5199 &          # renderer loads http://localhost:5199/play
-film/home4k.sh                         # six chunks in parallel -> film/out/4k/{b0,e1,e2,e3,h2,b16e}/fNNNNNN.png
-# wait until every film/out/4k/*.log ends with "done"
-python3 film/home4k.py                 # assemble, encode, compare with approved cut, scan
+film/home4k.sh                         # six chunks in parallel -> film/out/4ks/{b0,e1,e2,e3,h2,b16e}/fNNNNNN.png
+# wait until every film/out/4ks/*.log ends with "done"
+python3 film/home4k.py 4ks                # assemble, encode, compare with approved cut, scan
 ```
 
-`W=2560 H=1440 OUT=qhd film/home4k.sh` then `python3 film/home4k.py qhd` gives the 1440p variant.
+`K=8/3 OUT=qhd film/home4k.sh` is not supported; `K` must give whole pixels (K=2 is 1920x1080, K=4 is 3840x2160).
 `home4k.py` needs Python 3 with numpy and Pillow, and ffmpeg/ffprobe with libx264.
 
-Outputs (all under `film/out/`, git-ignored): `4k/deliver/home_4k.mp4`, `4k/deliver/scan_4k.json`, `4k/deliver/diff_vs_approved.json`.
+Outputs (all under `film/out/`, git-ignored): `4ks/deliver/home_4k.mp4`, `4ks/deliver/scan_4k.json`, `4ks/deliver/diff_vs_approved.json`.
 
 ## Frame ranges
 
-Each chunk is `node film/harness/render.mjs film/shots/ja.mjs --w 3840 --h 2160 --fps 30 --from A --to B --subframes S --shutter 0.5 --out film/out/4k/<name>` (`--to` exclusive). The harness steps the shot from frame 0 without drawing up to A, so every chunk has the full run-up.
+Each chunk is `node film/harness/render.mjs film/shots/ja.mjs --w 960 --h 540 --scale 4 --fps 30 --from A --to B --subframes S --shutter 0.5 --out film/out/4ks/<name>` (`--to` exclusive). The harness steps the shot from frame 0 without drawing up to A, so every chunk has the full run-up.
 
 | Chunk | Frames (inclusive) | Sub-frames | Shutter |
 |---|---|---|---|
@@ -54,11 +54,25 @@ There are no clock or seed pins in this section beyond what the harness already 
 
 So a 4K run should be expected to differ from the approved cut in those elements.
 
-## 4K against the approved cut, as known at the time of this commit
+## 4K-only mismatch found, and the fix: render with `--w 960 --h 540 --scale 4`, never `--w 3840 --h 2160`
 
-- Frames 0 and 5, 4K downscaled to 960x540: mean abs difference 1.75 and 1.70 of 255. No other frame had been compared when this file was written; the full per-frame list is produced by `home4k.py` in `diff_vs_approved.json`.
-- Known source difference, not yet looked at in 4K: in the approved cut, 0-287 and 656-669 were rendered at `126a488`, before the lawn-tuft hold (`334183f`) existed; only 288-655 was re-rendered with it. The 4K run renders everything at `334183f`, so 656-669 has the tuft hold in 4K and did not in the approved cut. Any lawn visible in 656-660 may therefore show tufts where the approved frames do not.
-- No 4K-only fix has been made.
+First 4K run used `--w 3840 --h 2160`. Downscaled to 960x540 against the approved frames: 154 of 670 frames over 4/255 (300-438, 478, 498-500, 523-536; worst 11.7 at 420); 0-299 and 537-669 under it. Seen on those frames: a warm haze over the whole picture from about 300 that ends in one frame at 333/334, the garden dog missing at 333-334, no birds at 300, different tufts.
+
+Cause: the site derives its own camera zoom from the canvas layout size in CSS pixels (`src/game/world/Hub.tsx`: `islandZoom(size.width, size.height, ...)`, `size.width / 23`, ...). The film overrides the camera at draw time, but the site still computes haze distance, tuft selection and other camera-driven state from its own camera, so a 3840x2160 page is a different world state from a 960x540 page.
+
+Fix (harness only, `film/harness/render.mjs --scale K`): the page stays 960x540 in layout, loads and runs its setup exactly as the approved render did, and the drawing buffer is set to K times that size just before the frame loop (re-asserted before every frame, because the site's `<Canvas>` restores its own pixel ratio when it re-renders). Test on frames 300-335:
+
+| Render | Mean abs difference vs approved, of 255 |
+|---|---|
+| `--w 3840 --h 2160` | 3.9 to 9.2 |
+| `--w 960 --h 540 --scale 4` | 1.9 to 2.2 |
+| plain 960x540 rerun (rerun-to-rerun floor) | 0.6 to 2.7 |
+
+Checked and ruled out as the cause: the ambient wildlife clock (44.25 s after setup in a 3840 run against 44.46 and 44.48 s in two 960 runs) and the page time at the freeze (15-26 s across 960 runs that all match the approved frames).
+
+On a GPU machine use the same flags; any load-time frame-rate cap applies unchanged since the page loads at 960x540.
+
+Other known source difference: in the approved cut, 0-287 and 656-669 were rendered at `126a488`, before the lawn-tuft hold (`334183f`); only 288-655 was re-rendered with it. A render of everything at `334183f` has the hold in 656-669 too.
 
 ## Sync frames (unchanged)
 
