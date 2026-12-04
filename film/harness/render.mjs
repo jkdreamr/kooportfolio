@@ -36,7 +36,7 @@ await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up
 await page.evaluate(() => { __film.hideUi(); __film.install(); __film.freeze(); });
 if (shot.pageSetup) await page.evaluate(`(${shot.pageSetup.toString()})()`);
 if (shot.frame) await page.evaluate(`window.__film.shotFrame = (${shot.frame.toString()})`);
-console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), shadows: __qa.gl.shadowMap.enabled, wclock: window.__wclock }))));
+console.log("state", JSON.stringify(await page.evaluate(() => ({ canvas: [__qa.gl.domElement.width, __qa.gl.domElement.height], dpr: __qa.gl.getPixelRatio(), shadows: __qa.gl.shadowMap.enabled, wclock0: window.__wclock0, wclock: window.__wclock }))));
 const camAt = shot.path ? cameraPath(shot.path) : null;
 const sub = Math.max(1, Math.round(opt.subframes ?? 1)), shutter = opt.shutter ?? 0.5;
 const dt = 1000 / opt.fps, pre = shot.preroll ?? 30;

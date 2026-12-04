@@ -35,7 +35,11 @@ const A = 16 / (66 * 66); // frames 0-65 cover site poses 95..45, starting at ab
 const FR = `{ const TAB = ${JSON.stringify(T.tab)}; const ti = t * 30, i = f, u = Math.max(0, 66 - ti), x = ti >= 66 ? Math.max(0, 111 - ti) : 45 + u - ${A} * u * u, k = Math.min(TAB.length - 2, Math.floor(x)), w = x - k, P = TAB[k], Q = TAB[k + 1], L = (a, b) => a + (b - a) * w; const q = P.quat.map((v, j) => L(v, Q.quat[j])), n = Math.hypot(...q); window.__film.cam = { pos: P.pos.map((v, j) => L(v, Q.pos[j])), quat: q.map((v) => v / n), fov: L(P.fov, Q.fov) };
   ${FLAT ? "window.__popup.set({ centres: window.__popc, radii: [0, 0, 0], grounds: window.__popg, soft: 0.5, ink: 1 });" : ""}
   for (const P of window.__lights) P.visible = ${process.env.LON ? "true" : "i < P.userData.off"}; }`;
-// WCLOCK (the 4K master): the game's ambient clock (birds, the fly-over plane, village loops) counts drawn frames, so a slow
-// load leaves it somewhere else. WCLOCK=<seconds> sets it when the film clock starts; WCLOCK=probe reports the value a run starts with (render.mjs prints it in its state line).
-const WC = process.env.WCLOCK, WCS = !WC ? "" : `{ const W = await import("/src/game/core/wildlife.ts"); ${WC === "probe" ? 'window.__wclock = W.wildlifeClock.seconds;' : `W.wildlifeClock.seconds = ${+WC};`} }`;
-export default homeShot({ id: "cls", frames: 498, preroll: 100000, hours: [HOUR, HOUR], warm: 20, near: 0.3, extraSetup: SET + LIGHTS + WCS, extraFrame: FR });
+// WCLOCK / WCLOCK0 (the 4K master): the game's ambient clock (birds, the fly-over plane, village loops) counts drawn frames, so a
+// slower or faster load leaves it somewhere else: the plane flies (or not), and the far-island copies, which are snapshots,
+// freeze it in mid-air. WCLOCK0=<s> sets the clock before the far islands are copied, WCLOCK=<s> when the film clock starts
+// (omit it to let the clock run on from WCLOCK0). WCLOCK=probe: render.mjs prints both values of a run in its state line.
+const WC = process.env.WCLOCK, WC0 = process.env.WCLOCK0, WI = 'const W = await import("/src/game/core/wildlife.ts");';
+const WCS0 = WC === "probe" ? `{ ${WI} window.__wclock0 = W.wildlifeClock.seconds; }` : WC0 ? `{ ${WI} window.__wclock0 = W.wildlifeClock.seconds; W.wildlifeClock.seconds = ${+WC0}; window.__film.step(1); window.__film.step(1); }` : "";
+const WCS = !WC ? "" : WC === "probe" ? `{ ${WI} window.__wclock = W.wildlifeClock.seconds; }` : `{ ${WI} window.__wclock = W.wildlifeClock.seconds; W.wildlifeClock.seconds = ${+WC}; }`;
+export default homeShot({ id: "cls", frames: 498, preroll: 100000, hours: [HOUR, HOUR], warm: 20, near: 0.3, extraSetup: WCS0 + SET + LIGHTS + WCS, extraFrame: FR });

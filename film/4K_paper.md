@@ -39,10 +39,10 @@ Scripts in `film/master4k/` are the ones that ran, verbatim (paths are this mach
    the page rasters at 5760x3240 (`cardA` nav+full stop hidden, `cardB` with tagline and domain, `cardD` with the full stop; + `meta.json`).
    The card's push-in reaches 1.34x, so 5760 wide keeps the page above output resolution.
 3. `film/master4k/plate.sh` (via `wd4k.sh`, which restarts from the next missing frame after a stall): the island plate,
-   `LSIZE=32 NOSH=1 FILM_GL=swiftshader WCLOCK=26.88 node film/harness/render.mjs film/shots/cls.mjs --w 3840 --h 2160 --fps 30 --subframes 8 --shutter 0.5 --from 0 --to 112 --out $RIP4/plate/f`
+   `LSIZE=32 NOSH=1 FILM_GL=swiftshader WCLOCK0=21.40 WCLOCK=26.60 node film/harness/render.mjs film/shots/cls.mjs --w 3840 --h 2160 --fps 30 --subframes 8 --shutter 0.5 --from 0 --to 112 --out $RIP4/plate/f`
    - `LSIZE=32`: the light glows are a fixed pixel size (8 px at 960 wide), so 4x at 3840.
    - `NOSH=1`: cast shadows off, as in the approved cut.
-   - `WCLOCK=26.88`: see mismatches below.
+   - `WCLOCK0=21.40 WCLOCK=26.60`: see mismatches below.
    - Low-res was rendered in two runs (0-55 and 56-111); the 4K plate is one run.
 4. `film/master4k/card.sh`: end card frames 111-278 at 3840x2160 into `$RIP4/out` (3 parallel slices of `card2.py` with `OUTW=3840`).
 5. `film/comp/paper4k.sh $RIP4/plate/f $RIP4/out $RIP4/send/paper_close_4k.mp4`: builds the blurred keys `k0mc/k1mc`
@@ -71,3 +71,15 @@ frames); `film/comp/rip_layer.py` turns them into the RGBA layer; frames after t
 - **Measured so far** (4K downscaled to 960x540 by area, against the approved frames): plate frames 0-64 sampled every 4th:
   1.6-2.3/255, on edges and fine detail; end card 111-278 every frame: max 1.04/255. Frames 65-110 not yet compared.
 - Load under the software renderer at 3840x2160 takes about 20 minutes before frame 0; then about 65-72 s per frame.
+- **Plane frozen over Stanford in the far-island copy (4K only; fix pushed, not yet verified at 4K).** The far islands are
+  snapshots taken during setup. In the first pinned 4K plate (`WCLOCK=26.88` only) the snapshot was taken while the
+  fly-over plane was visible, so a plane hangs over Stanford's fountain on the plate frames. Fix: `WCLOCK0=<s>` sets the
+  clock (and steps the world 2 ms so the plane mesh takes the new state) BEFORE the far islands are copied. A 960 probe run
+  reports 21.40 at that point and 26.60 when the film clock starts, so the plate now runs with
+  `WCLOCK0=21.40 WCLOCK=26.60`. The plane is visible when `(seconds + 14) % 110 <= 32`, i.e. 0-18 s and 96-128 s; the
+  plate covers 26.6-30.4 s. The state line of render.mjs prints `wclock0` / `wclock`: the values the run had before each pin.
+- **Plane pop-in on frame 56 of the approved low-res (director's decision: absent throughout).** The approved 960 cut is a
+  splice: frames 0-55 from the light-fix re-render (no plane), 56-111 from an older run whose ambient clock was inside the
+  plane's crossing, so the plane appears over Home's airstrip from frame 56. The 4K plate is ONE run, 0-111, with the pins
+  above: no plane on any frame, and nothing else changes at 56 because of two runs. Frames 56-111 therefore differ from the
+  approved cut by that plane (accepted).
