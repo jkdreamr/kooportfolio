@@ -88,9 +88,24 @@ The last sub-frame's camera was not in the log and is extrapolated from the two 
 
 **Measured, 4K take scaled to 960x540 against the approved take (mean abs /255), before post:**
 football max 2.81 (frames 2-13 over 1.5), skate max 1.97, badminton max 2.41 (take frame 52).
-**Rowing is over the limit and not fixed yet:** take frames 81 (10.71), 43 (6.11), 82 (5.03); cause not looked at yet.
-Gym, golf drive, hole and basketball: not rendered at 4K yet. A two-frame gym probe and the first golf-drive frames
-matched the approved frames after the setup fix.
+**Rowing and basketball (fixed in set-up, shot files changed after de211ef):** the games step at 60 Hz off a time
+remainder that differed run to run, so oar catches and the basketball landed a sub-frame off (rowing up to 16/255 on
+take frames 81, 53, 38; basketball up to 16/255 on 53, 9, 52). Rowing also started its race a variable number of real
+milliseconds after "start". `film/shots/s3.mjs` and `film/shots/r7.mjs` now pin the race start and the step remainder in
+set-up (comments there). At 960x540 both takes are pixel-identical to the approved takes (0.0 on all frames; catches on
+35, 43, 46, 55). At 3840x2160: rowing take frames 0-50 are within 1.22/255 of the approved take; frames 51-82 and the
+whole basketball take were still rendering when this was written and are not compared yet.
+
+**Hole replay crash (fixed):** during the page resize the replay camera could be set without a position and `gl.render`
+threw. `film/harness/runtime.js` ignores a camera without `pos`, and `render.mjs` clears it for the zero-time resize
+steps. Not yet confirmed by a finished 4K hole take.
+
+**Seen at 4K, not fixed:** the basketball net cords are 1-pixel lines, so they draw thinner and fainter at 3840x2160 than
+in the approved cut (seen on the earlier, mistimed 4K basketball take).
+
+Takes compared at 4K (downscaled to 960x540, against the approved takes, before post), maximum per-frame mean abs
+difference of 255: skate 1.97, badminton 2.41, football 2.81, gym 1.93, golf drive 3.60.
+Hole and basketball: no finished 4K take yet.
 
 **Not looked at yet:** walkers, ambient life, lights and particles frame by frame at 4K; line/point primitives that
 are 1 px wide at any resolution (thinner relative to the frame at 4K).

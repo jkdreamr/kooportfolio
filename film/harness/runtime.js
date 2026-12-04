@@ -23,7 +23,7 @@
     const tmp = new THREE_V3(), up = new THREE_V3(0, 1, 0);
     gl.render = (scene, camera) => {
       const c = film.cam;
-      if (c && camera === window.__qa.camera) {
+      if (c && c.pos && camera === window.__qa.camera) {
         camera.position.set(c.pos[0], c.pos[1], c.pos[2]);
         if (c.quat) camera.quaternion.set(c.quat[0], c.quat[1], c.quat[2], c.quat[3]);
         else {

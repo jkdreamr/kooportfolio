@@ -53,7 +53,7 @@ if (sw !== opt.w || sh0 !== opt.h) {
   let k = 0;
   for (; k < 200; k++) {
     if (await page.evaluate(([w, h]) => window.__qa.gl.domElement.width === w && window.__qa.gl.domElement.height === h, [opt.w, opt.h])) break;
-    await page.evaluate(() => __film.run(1, 0)); await page.waitForTimeout(250);
+    await page.evaluate(() => { const c = __film.cam; if (c && !c.pos) __film.cam = null; __film.run(1, 0); __film.cam = c; }); await page.waitForTimeout(250);
   }
   if (k === 200) throw new Error("canvas did not resize");
   console.log("resized after " + k + " zero-time step(s)");

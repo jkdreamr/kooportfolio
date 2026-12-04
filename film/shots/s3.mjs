@@ -16,9 +16,21 @@ export default {
     await tick();
     q.act("auto", "line");
     q.act("speed", 8);
-    // The race start follows React state: keep yielding until the crews are actually off the line.
-    for (let i = 0; i < 400 && (i < 8 || R.race.boats[0].s < 2); i++) { __film.run(5); await tick(); }
+    // Determinism pins (4K master). The game starts the race a variable number of real milliseconds after "start", and
+    // its 60 Hz step runs off a time remainder that then differs run to run, which moves every catch by a sub-frame.
+    // 1. Wait at 1x in 0.25 ms film steps until the race clock first moves (its first live frame is always the clamped 0.1 s).
+    // 2. Exactly 40 film frames at 8x, as the approved take had.
+    // 3. Find the step boundary (0.25 ms steps until the next step lands), then put the remainder 3.1 ms past it, where the
+    //    approved take's steps fall (sub-frames 0 and 6 of every frame).
+    q.act("speed", 1); __film.run(1, 200);
+    let w = 0; for (; w < 4000 && R.race.t <= -3; w++) { __film.run(1, 0.25); await tick(); }
+    console.log("[film] s3 live after " + w + " t " + R.race.t.toFixed(4));
+    q.act("speed", 8);
+    for (let i = 0; i < 8; i++) { __film.run(5); await tick(); }
     q.act("speed", 1);
+    const tA = R.race.t; let a = 0; for (; a < 400 && R.race.t === tA; a++) __film.run(1, 0.25);
+    __film.run(1, 3.1);
+    console.log("[film] s3 phase t " + tA.toFixed(4) + " -> " + R.race.t.toFixed(4) + " after " + a);
     let n = 0;
     while (R.race.boats[0].s < 199.4 && n++ < 3000) __film.run(1, 1000 / 60);
     if (R.race.boats[0].s < 199.4) throw new Error("s3: race did not reach the back straight");

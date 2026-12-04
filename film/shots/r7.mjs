@@ -16,9 +16,13 @@ export default {
     const B = await import("/src/game/scenes/Basketball.tsx");
     const q = __qa.games.basketball, tick = () => new Promise((r) => setTimeout(r, 30));
     const realNow = Date.now;
-    const round = async (seed, until) => {
+    const round = async (seed, until, align) => {
       Date.now = () => seed; q.act("start", { mode: "1v1", rival: "classmate" }); Date.now = realNow;
       await tick(); q.act("auto", "perfect");
+      // Determinism pin (4K master): the game's 60 Hz step runs off a time remainder that differs run to run. Find the step
+      // boundary (0.25 ms film steps until a step lands) and leave the remainder 14.4 ms past it, where the approved take's
+      // steps fall (sub-frame 0 of every even frame).
+      if (align) { const t0 = B.court.t; let a = 0; for (; a < 400 && B.court.t === t0; a++) __film.run(1, 0.25); __film.run(1, 14.4); console.log("[film] r7 phase after " + a + " t " + t0.toFixed(4) + " -> " + B.court.t.toFixed(4)); }
       let n = 0;
       while (!until(B.court) && n++ < 1500) { __film.run(1, 1000 / 60); if (n % 30 === 0) await tick(); }
       return B.court;
@@ -29,7 +33,7 @@ export default {
       if (g.ball.phase === "flight" && g.ball.made && g.ball.shooter === 0) { tRel = g.t; break; }
     }
     const tDead = (await round(seed, (g) => g.ball.phase === "dead")).t;
-    await round(seed, (g) => g.t >= tDead - 2.5 / 60);   // two steps before the ball meets the rim: the take ends before it lands
+    await round(seed, (g) => g.t >= tDead - 2.5 / 60, true);   // two steps before the ball meets the rim: the take ends before it lands
     const fix = await __fix.basketball(() => B.court, () => __r7.t ?? 0);
     const m = fix.ball.position.toArray(), back = __fx.norm([m[0], 0, m[2] + 5]);
     window.__r7 = { B, fix, back, t: 0 };
