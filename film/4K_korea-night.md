@@ -5,7 +5,7 @@ at 3840x2160, 30 fps. Three shots, no grade, no composite, no patch; the only po
 
 ## Commands, clean checkout to mp4
 
-    npm ci && npm run build                # as for any film render (see film/README)
+    npm ci && npm run dev -- --port 5199 & # the harness renders against the dev server (film/README.md)
     film/shots/_korea_night_4k_render.sh   # 11 render runs, JOBS=3 at a time, into film/out/m4k/{x2,j5,j6}
     film/shots/_korea_night_4k.sh          # joins 503 frames, encodes film/out/m4k/korea-night-4k.mp4, prints ffprobe
     python3 film/shots/_korea_night_4k_cmp.py -v   # needs the approved frames, see "Inputs"
