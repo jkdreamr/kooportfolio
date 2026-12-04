@@ -73,4 +73,20 @@ s12 7-55 1.41-3.38 (highest in 7-28, the tree close to the lens). All under 4/25
   same result. At 960x540 the compositor still reproduces approved frames 76, 80, 92, 95, 101, 104, 108, 111, 150 and
   275-278 byte for byte.
 
-The full per-frame comparison of the composite is not in this file yet.
+## Composite against the approved cut (all 279 frames)
+
+No frame over 4/255. Mean 2.02, highest 3.38 at frame 10, lowest 0.23 at frame 181. Scan of the mp4: no frame over 3.5x
+the local median (highest 2.3x at 182, the door cut), no duplicate frames.
+
+Local differences (48x48-block search, then looked at): the pond ducks in 256-272 are the same ducks but sit and face
+slightly differently (up to about 30 px at 960 wide); pale drifting flecks are in different places in 211, 245, 257,
+265 and 256-272. Run-to-run, not fixed. Coach, lamps, letters, O, door, walkers at 182-195 and waterline match on 24
+frames looked at side by side.
+
+## Stills (sharp, one sample at shutter open, not frames lifted from the mp4)
+
+```
+node film/harness/render.mjs film/shots/s13.mjs  --w 3840 --h 2160 --fps 30 --subframes 1 --from 38 --to 39 --out <dir>   # output frame 114
+node film/harness/render.mjs film/shots/s13.mjs  --w 3840 --h 2160 --fps 30 --subframes 1 --from 84 --to 85 --out <dir>   # output frame 160
+node film/harness/render.mjs film/shots/s11n.mjs --w 3840 --h 2160 --fps 30 --subframes 1 --from 72 --to 73 --out <dir>   # output frame 250
+```
