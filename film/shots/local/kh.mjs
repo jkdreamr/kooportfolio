@@ -20,7 +20,9 @@ const K = [-10.4255, 1.460625, -7.7625]; // the keyhole on the door's outer face
 const PLATE = `{ const T = await import("/node_modules/three/build/three.module.js"); const s = new T.Shape(); s.moveTo(-30, -30); s.lineTo(30, -30); s.lineTo(30, 30); s.lineTo(-30, 30); s.lineTo(-30, -30);
   const h = new T.Path(), r = 0.012, w = 0.0045, a = Math.asin(w / r); h.absarc(0, 0, r, -Math.PI / 2 + a, 1.5 * Math.PI - a, false); h.lineTo(-w * 1.5, -0.045); h.lineTo(w * 1.5, -0.045); h.closePath(); s.holes.push(h);
   const m = new T.Mesh(new T.ShapeGeometry(s, 64), new T.MeshBasicMaterial({ color: 0x000000, fog: false, side: T.DoubleSide, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.position.set(${K[0]}, ${K[1]}, ${K[2]}); m.frustumCulled = false; m.renderOrder = 100; m.name = "film-keyhole-plate"; window.__qa.scene.add(m); window.__plate = m; }`;
-const SET = `${far}${NOFOG}; window.__qa.scene.traverse((o) => { if (o.isLight) o.castShadow = false; }); ${LIGHTS}; ${PLATE}`;
+// the site's wildlife clock (plane, birds, flags) runs on real time while the page loads: pin it so every render matches
+const CLK = `{ const w = (await import("/src/game/core/wildlife.ts")).wildlifeClock; if (${process.env.KHCLK === "print"}) throw new Error("wildlifeClock " + w.seconds); w.seconds = ${+(process.env.KHCLK || 0) || "w.seconds"}; }`;
+const SET = `${far}${NOFOG}; window.__qa.scene.traverse((o) => { if (o.isLight) o.castShadow = false; }); ${LIGHTS}; ${PLATE}; ${CLK}`;
 const FR = `{ const TAB = ${JSON.stringify(T.tab)}, K = ${JSON.stringify(K)}, KA = ${KA}, N = ${N}, home = window.__home;
   if (!window.__khtab) { const nq = (q) => { const l = Math.hypot(...q); return q.map((v) => v / l); };
     const at = (x) => { const i = Math.max(0, Math.min(TAB.length - 2, Math.floor(x))), u = x - i, a = TAB[i], b = TAB[i + 1], sg = a.quat.reduce((s, v, n) => s + v * b.quat[n], 0) < 0 ? -1 : 1;

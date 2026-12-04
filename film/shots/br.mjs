@@ -29,7 +29,7 @@ const DRAGS = [                               // [from s, to s, card or null (sl
 let cur = null;
 export default {
   id: "br", frames: (PRE + LEN) * 2, preroll: 100000,
-  setup: async (page) => {
+  setup: async (page, opt) => {
     page.on("console", (m) => { const x = m.text(); if (x.startsWith("brstate")) console.log(x.slice(0, 900)); });
     await room(page);
     await page.evaluate(() => __qa.bannerRushLaunch());
@@ -40,6 +40,8 @@ export default {
     await page.evaluate(() => { __qa.bannerRush.speed(0); });
     await page.waitForTimeout(8000);
     await page.addStyleTag({ content: ".br-top,.br-emote-wrap,.br-pause,.br-info,.br-drag-chip{display:none!important} *{cursor:none!important} body .br-root .br-tray, body .br-root .br-tray *:not(canvas){visibility:visible!important}" });
+    // the tray is laid out in CSS px for a 960x540 page; on a larger page (4K master) it is zoomed by the same factor
+    if (opt && opt.w !== 960) await page.addStyleTag({ content: `body .br-root .br-tray{zoom:${opt.w / 960}}` });
     await page.evaluate(({ PRE, TOPPLE, GLSL, TILE }) => { window.__br = { PRE, TOPPLE, GLSL, TILE }; }, { PRE, TOPPLE, GLSL: STONE_GLSL, TILE: STONE_TILE });
     console.log('brstate sky ' + JSON.stringify(await page.evaluate(() => ({ bg: __qa.scene.background && (__qa.scene.background.getHexString ? __qa.scene.background.getHexString() : 'tex'), fog: !!__qa.scene.fog }))));
   },

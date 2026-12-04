@@ -24,7 +24,10 @@ const out = path.resolve(opt.out ?? `film/out/${shot.id}_${opt.w}x${opt.h}_${opt
 fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
 const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...(process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl"]), "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
-const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
+// --dsf k: lay the page out at (w / k) x (h / k) CSS px and draw it at k device px per CSS px, so DOM overlays and
+// pointer coordinates are those of the low-res render while the picture is w x h
+const dsf = opt.dsf ?? 1;
+const page = await browser.newPage({ viewport: { width: opt.w / dsf, height: opt.h / dsf }, deviceScaleFactor: dsf });
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 await page.addInitScript({ path: path.join(here, "clock.js") });
 await page.addInitScript({ path: path.join(here, "runtime.js") });

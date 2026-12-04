@@ -54,7 +54,8 @@ export default {
   frame: function (t0, f, fps) {
     const t = t0 - 124 / 60 + (5 * 335) / 12 / 60; // a ball landing on table frame P (124) and on every film beat either side
     const q = __qa.games.music, film = 335 / 12 / 60; // seconds per film beat
-    if (!window.__r3go) { window.__r3go = true; q.act("start"); if (q.state().phase !== "playing") throw new Error("Beat Lab did not start"); }
+    // The take's prompt words come from a Date.now() seed; 1897 gives the approved cut's board words (MIND, then FLUNK).
+    if (!window.__r3go) { window.__r3go = true; const now = Date.now; Date.now = () => 1897; try { q.act("start"); } finally { Date.now = now; } if (q.state().phase !== "playing") throw new Error("Beat Lab did not start"); }
     // The world steps 1 / fps after this and is then drawn, so put the take clock one step before this frame's beat time.
     const g = q.state().grid;
     q.act("seek", g.countIn + (t / film + 4) * g.beatS - 1 / fps); // 4 beats in, so the ball is already bouncing in the run-up

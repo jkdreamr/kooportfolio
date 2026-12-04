@@ -15,19 +15,20 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy import ndimage
 OUT = os.path.join(os.path.dirname(__file__), "..", "out")
 T = json.load(open(f"{OUT}/v5tables.json"))
-W, H, F = 960, 540, 270 / math.tan(math.radians(25))
-tmp = f"{OUT}/v5tmp"; os.makedirs(tmp, exist_ok=True); os.makedirs(f"{OUT}/v3", exist_ok=True)
+RES = os.environ.get("RES", "960x540")  # RES=3840x2160: the 4K master, from 3840x2160 renders; every pixel measure below scales with SC
+W, H = map(int, RES.split("x")); SC = H // 540; F = H / 2 / math.tan(math.radians(25)); SUF = "" if SC == 1 else f"_{H}"
+tmp = f"{OUT}/v5tmp{SUF}"; os.makedirs(tmp, exist_ok=True); os.makedirs(f"{OUT}/v3", exist_ok=True)
 for f in glob.glob(f"{tmp}/*.png"): os.remove(f)
 MB = os.environ.get("MB", "_mb8")  # motion-blurred renders (render.mjs --subframes 8)
-img = lambda sid, k: Image.open(f"{OUT}/{sid}_960x540_30{MB}/f{k:06d}.png").convert("RGB")
+img = lambda sid, k: Image.open(f"{OUT}/{sid}_{RES}_30{MB}/f{k:06d}.png").convert("RGB")
 arr = lambda im: np.asarray(im).astype(float)
 ss = lambda x: (lambda x: x * x * (3 - 2 * x))(max(0.0, min(1.0, x)))
 
 def project(cam, p):
     e, t = np.array(cam["pos"]), np.array(cam["target"]); fw = (t - e) / np.linalg.norm(t - e)
     r = np.cross(fw, [0, 1, 0]); r /= np.linalg.norm(r); u = np.cross(r, fw); d = np.array(p) - e
-    f = 270 / math.tan(math.radians(cam["fov"] / 2)); z = d @ fw
-    return 480 + f * (d @ r) / z, 270 - f * (d @ u) / z
+    f = H / 2 / math.tan(math.radians(cam["fov"] / 2)); z = d @ fw
+    return W / 2 + f * (d @ r) / z, H / 2 - f * (d @ u) / z
 
 def inset(base, src, cam, c, w, h):
     """lay src on the wall rectangle (centre c, w x h m, facing +z) seen by a level camera looking down -z"""
@@ -65,29 +66,38 @@ def put(im):
     (im if isinstance(im, Image.Image) else Image.fromarray(np.clip(im, 0, 255).round().astype(np.uint8))).save(f"{tmp}/{i:06d}.png"); i += 1
 def screen(sid, k):
     """a shot's frame k as the picture on a 2.39 x 0.99 m monitor: the shot itself full height, its 3x-wide pass at the sides"""
-    cw = 540 * CS["w"] / CS["h"]
-    scr = img(sid + "_w", k).crop((480 - cw / 6, 270 - 90, 480 + cw / 6, 270 + 90)).resize((round(cw), 540), Image.BICUBIC)
-    scr.paste(img(sid, k), ((scr.width - 960) // 2, 0)); return scr
+    cw = H * CS["w"] / CS["h"]
+    scr = img(sid + "_w", k).crop((W / 2 - cw / 6, H / 2 - H / 6, W / 2 + cw / 6, H / 2 + H / 6)).resize((SC * round(cw / SC), H), Image.BICUBIC)
+    scr.paste(img(sid, k), ((scr.width - W) // 2, 0)); return scr
 def on_screen(cam, sc, x, y):
     """where pixel (x, y) of a shot's frame lands when that frame is the picture on monitor sc"""
     x0, y0 = project(cam, [sc["c"][0] - sc["w"] / 2, sc["c"][1] + sc["h"] / 2, sc["c"][2]]); x1, y1 = project(cam, [sc["c"][0] + sc["w"] / 2, sc["c"][1] - sc["h"] / 2, sc["c"][2]])
-    cw = 540 * sc["w"] / sc["h"]; return x0 + (x + (cw - 960) / 2) / cw * (x1 - x0), y0 + y / 540 * (y1 - y0)
-K1 = os.environ.get("K1DIR", f"/home/ubuntu/wt-home/film/out/kh_960x540_30{MB}")  # kh.mjs renders in a film/s-home checkout (shots/local/README.md)
+    cw = H * sc["w"] / sc["h"]; return x0 + (x + (cw - W) / 2) / cw * (x1 - x0), y0 + y / H * (y1 - y0)
+K1 = os.environ.get("K1DIR", f"/home/ubuntu/wt-home/film/out/kh_{RES}_30{MB}")  # kh.mjs renders in a film/s-home checkout (shots/local/README.md)
 def moon(k):
     """the monitor's first picture: Korea night's moon (#F4F1EA; flat cap facing the lens, blue-grey maria, craters and a darker
     limb outside it, as in film/s-korea-night _rings.mjs) on its night sky. The shading is faint on frame 0 and full by frame 8."""
-    Wm, Hm = 2 * round(540 * CS["w"] / CS["h"]), 1080; R = 0.49 * Hm; yy, xx = np.mgrid[0:Hm, 0:Wm]; r = np.hypot(xx - Wm / 2, yy - Hm / 2) / R
-    rng = np.random.default_rng(7); shade = np.zeros((Hm, Wm))
+    shade, edge, stars = _moon()
+    cream, mare, sky = np.array([244, 241, 234.0], np.float32), np.array([120, 128, 150.0], np.float32), np.array([9, 13, 30.0], np.float32)
+    disc = cream + (mare - cream) * (shade * np.float32(0.3 + 0.7 * ss(k / 8)))[..., None]
+    return Image.fromarray(np.clip(disc * edge + (sky + stars) * (1 - edge), 0, 255).astype(np.uint8))
+_mc = []
+def _moon():
+    """the parts of the moon picture that do not change from frame to frame (computed once)"""
+    if _mc: return _mc[0]
+    Wb, Hb = 2 * round(540 * CS["w"] / CS["h"]), 1080; Wm, Hm = Wb * SC, Hb * SC; R = 0.49 * Hm; yy, xx = np.mgrid[0:Hm, 0:Wm].astype(np.float32); yy += 0.5 * (1 - SC); xx += 0.5 * (1 - SC); r = np.hypot(xx - Wm / 2, yy - Hm / 2) / R
+    rng = np.random.default_rng(7); shade = np.zeros((Hm, Wm), np.float32)
     for n in range(70):
         big = n < 12; cr = (0.10 + 0.13 * rng.random()) if big else (0.015 + 0.04 * rng.random()); a = rng.random() * 2 * math.pi; d = 0.42 + 0.5 * rng.random()
-        q = np.hypot(xx - Wm / 2 - R * d * math.cos(a), yy - Hm / 2 - R * d * math.sin(a)) / (R * cr)
-        shade = np.maximum(shade, (0.55 if big else 0.7) * np.clip((1 - q) / 0.35, 0, 1))
+        cx, cy, rr = Wm / 2 + R * d * math.cos(a), Hm / 2 + R * d * math.sin(a), R * cr
+        x0, x1, y0, y1 = max(0, int(cx - rr) - 1), min(Wm, int(cx + rr) + 2), max(0, int(cy - rr) - 1), min(Hm, int(cy + rr) + 2)  # a crater only shades inside its own radius
+        q = np.hypot(xx[y0:y1, x0:x1] - cx, yy[y0:y1, x0:x1] - cy) / rr
+        shade[y0:y1, x0:x1] = np.maximum(shade[y0:y1, x0:x1], (0.55 if big else 0.7) * np.clip((1 - q) / 0.35, 0, 1))
     shade = np.maximum(shade * np.clip((r - 0.3) / 0.25, 0, 1), 0.8 * np.clip((r - 0.55) / 0.45, 0, 1) ** 2)  # the cap stays flat; the limb darkens
-    shade *= 0.3 + 0.7 * ss(k / 8)
-    cream, mare, sky = np.array([244, 241, 234.0]), np.array([120, 128, 150.0]), np.array([9, 13, 30.0])
-    disc = cream + (mare - cream) * shade[..., None]; edge = np.clip((1 - r) * R / 2, 0, 1)[..., None]
-    st = rng.random((Hm, Wm)); stars = (st > 0.9992)[..., None] * 150.0
-    return Image.fromarray(np.clip(disc * edge + (sky + ndimage.maximum_filter(stars, (3, 3, 1))) * (1 - edge), 0, 255).astype(np.uint8))
+    edge = np.clip((1 - r) * R / (2 * SC), 0, 1)[..., None]
+    st = rng.random((Hb, Wb)); stars = ndimage.maximum_filter((st > 0.9992)[..., None] * 150.0, (3, 3, 1))  # the stars are placed on the base grid, so they are the same stars at any size
+    stars = np.kron(stars[..., 0], np.ones((SC, SC)))[..., None].astype(np.float32)
+    _mc.append((shade, edge, stars)); return _mc[0]
 def cam_at(tab, x):
     a, b, u = tab[int(x)], tab[int(x) + 1], x - int(x); return {**a, "pos": [p + (q - p) * u for p, q in zip(a["pos"], b["pos"])], "target": [p + (q - p) * u for p, q in zip(a["target"], b["target"])]}
 for k in range(70):
@@ -107,7 +117,7 @@ for k in range(56, 126):
     acc = np.zeros((H, W, 3)); page = arr(img("t1", k)); back = arr(b3f(44 + j)); prev = SWEEP[j - 1] if j else 0.0
     for s in range(48):  # half the frame's travel (shutter 0.5), sampled finely so the page edge smears instead of stepping
         e = SWEEP[j] + (SWEEP[j] - prev) * 0.5 * s / 48; x = min(W, round(e * W)); fr = back.copy()
-        fr[:, max(0, x - 14):x] *= np.linspace(1, 0.45, 14)[-(x - max(0, x - 14)):, None] if x else 1  # the page's shadow on what is behind it
+        fr[:, max(0, x - 14 * SC):x] *= np.linspace(1, 0.45, 14 * SC)[-(x - max(0, x - 14 * SC)):, None] if x else 1  # the page's shadow on what is behind it
         fr[:, x:] = page[:, :W - x]; acc += fr
     put(acc / 48)
 cuts.append(i)  # beat 10 (f140): a ball lands on a Beat Lab pad (f141, f155); level push over the pads into the display board, where the cinema is playing
@@ -115,14 +125,18 @@ for k in range(48, 98): put(b3f(k))
 cuts.append(i)  # f190: the board's picture is the frame: the Home cinema, up the aisle to the screen, where Banner Rush is playing
 for k in range(8, 50): put(img("ci", k))
 cuts.append(i)  # f232: the screen is the frame: Banner Rush itself (br.mjs s 49-104 with the game's card tray, _br_comp.py)
-for s_ in range(49, 105): put(Image.open(f"{OUT}/br_comp/s{s_ + 1:03d}.png").convert("RGB"))
+for s_ in range(49, 105): put(Image.open(f"{OUT}/br_comp{SUF}/s{s_ + 1:03d}.png").convert("RGB"))
 cuts.append(i)  # f288: the Go Stone has come up to the lens (about 75 % of the frame); the same stone, now over the Go board, falls away into the fingers, which set it on beat 22 (f308); then it covers the lens
 for k in range(78, 112): put(img("g1", k))
 cuts.append(i)  # f322: that black is the inside of the Home door's keyhole: forward, out through it, one rise to paper_close's first frame
 for k in range(14, 139): put(Image.open(f"{K1}/f{k:06d}.png").convert("RGB"))
 assert i == 447, i
 print("cuts at", cuts)
-subprocess.check_call(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", f"{tmp}/%06d.png", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-an", f"{OUT}/v3/reveal.mp4"])
+if SC == 1:
+    subprocess.check_call(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", f"{tmp}/%06d.png", "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", "-an", f"{OUT}/v3/reveal.mp4"])
+else:  # the master: h264 high, crf 12, preset slow, bt709 tags
+    subprocess.check_call(["ffmpeg", "-v", "error", "-y", "-framerate", "30", "-i", f"{tmp}/%06d.png", "-vf", "scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p", "-c:v", "libx264", "-profile:v", "high", "-preset", "slow", "-crf", "12",
+                           "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv", "-an", f"{OUT}/v3/reveal_{H}p.mp4"])
 # the joins: every frame from 6 before to 6 after each, one row per join (first row: the opening, frames 0-12)
 rows = [6] + cuts + [440]
 strip = Image.new("RGB", (13 * 240 + 12 * 3, len(rows) * 135 + (len(rows) - 1) * 4), (255, 255, 255))
@@ -130,4 +144,4 @@ for r, c in enumerate(rows):
     for j in range(13):
         t = Image.open(f"{tmp}/{c - 6 + j:06d}.png").resize((240, 135), Image.LANCZOS)
         ImageDraw.Draw(t).text((5, 3), str(c - 6 + j), fill=(255, 60, 60)); strip.paste(t, (j * 243, r * 139))
-strip.save(f"{OUT}/v3/reveal_joins.png")
+strip.save(f"{OUT}/v3/reveal_joins{SUF}.png")

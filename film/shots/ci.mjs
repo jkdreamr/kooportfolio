@@ -52,7 +52,8 @@ export default {
     console.log("cidbg mat " + JSON.stringify({ vis: basic.visible, cw: basic.colorWrite, op: basic.opacity, mesh: Mesh.name }));
     const scr = new Mesh(new Box(10.4, 5.85, 0.02), mat); scr.position.set(0, 3.65, -10.12); scr.name = "film-screen"; scr.frustumCulled = false; scr.renderOrder = 5; __qa.scene.add(scr);
     window.__scr = { cv, cx, tex };
-    window.__setScreen = (url) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { cx.drawImage(im, 0, 0, 960, 540); tex.needsUpdate = true; res(1); }; im.onerror = rej; im.src = url; });
+    // the canvas takes the frames' own size (960x540, or 3840x2160 for the 4K master)
+    window.__setScreen = (url) => new Promise((res, rej) => { const im = new Image(); im.onload = () => { if (cv.width !== im.naturalWidth) { cv.width = im.naturalWidth; cv.height = im.naturalHeight; tex.dispose(); } cx.drawImage(im, 0, 0, cv.width, cv.height); tex.needsUpdate = true; res(1); }; im.onerror = rej; im.src = url; });
     // projector beam: a four-sided cone from the booth to the screen's corners, and dust in it
     const add = basic.clone(); add.map = null; add.color.set("#fff1d0"); add.transparent = true; add.opacity = 0.045; add.blending = 2; add.depthWrite = false; add.side = 2; add.toneMapped = false; add.fog = false; add.visible = true; add.colorWrite = true; add.depthTest = true; add.needsUpdate = true;
     const P = [0, 6.3, 10.5], S = [0, 3.65, -10.12], V = __qa.camera.position.constructor, dir = new V(S[0] - P[0], S[1] - P[1], S[2] - P[2]), len = dir.length(); dir.normalize();

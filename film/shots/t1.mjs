@@ -13,7 +13,8 @@ export const TABLE = linted("t1", Array.from({ length: N + 11 }, (_, f) => {
   return { pos: S.map((v, i) => v + n[i] * d), target: S, fov, roll: 0 };
 }));
 export default {
-  id: WIDE > 1 ? "t1_w" : "t1", frames: N, setup: enter("home", "writing", TABLE), pageSetup: hideAvatar,
+  id: WIDE > 1 ? "t1_w" : "t1", frames: N, // FILM_TEX=k draws the typed sheet's texture k times finer (the same drawing; for the 4K master the sheet fills the frame)
+  setup: async (page) => { await enter("home", "writing", TABLE)(page); await page.evaluate((k) => { window.__ts = k; }, +(process.env.FILM_TEX || 1)); }, pageSetup: hideAvatar,
   frame: function (t) {
     const f = Math.min(window.__table.length - 1, Math.round(t * 60));
     const T_ = window.__table, X_ = Math.max(0, Math.min(T_.length - 1.001, t * 60)), i_ = Math.floor(X_), u_ = X_ - i_, a_ = T_[i_], b_ = T_[i_ + 1], L_ = (p, q) => p.map((v, n) => v + (q[n] - v) * u_);
@@ -29,14 +30,14 @@ export default {
         if (!Box && o.geometry.type === "BoxGeometry") Box = o.geometry.constructor;
       });
       if (!map || !std || !Box) throw new Error("t1: nothing to copy for the typed sheet");
-      const cv = document.createElement("canvas"); cv.width = 2048; cv.height = 1024;
+      const cv = document.createElement("canvas"); cv.width = 2048 * (window.__ts || 1); cv.height = 1024 * (window.__ts || 1);
       const tex = map.clone(); tex.source = new map.source.constructor(cv); tex.repeat.set(1, 1); tex.offset.set(0, 0); tex.rotation = 0;
       tex.flipY = true; tex.colorSpace = "srgb"; tex.generateMipmaps = true; tex.matrixAutoUpdate = true; tex.updateMatrix();
       const mat = std.material.clone(); mat.vertexColors = false; mat.color.set("#000000"); mat.emissive.set("#ffffff"); mat.emissiveMap = tex; mat.emissiveIntensity = 1; mat.metalness = 0; mat.roughness = 1;
       const m = new std.constructor(new Box(1.5, 0.76, 0.004), mat); m.position.set(0, 2.536, -4.38); m.rotation.x = -0.15; m.name = "film-typed-sheet";
       __qa.scene.add(m); window.__sheet = { cv, tex };
     }
-    const { cv, tex } = window.__sheet, g = cv.getContext("2d");
+    const { cv, tex } = window.__sheet, g = cv.getContext("2d"); g.setTransform(window.__ts || 1, 0, 0, window.__ts || 1, 0, 0);
     const lines = ["hi, i'm josh,", "welcome to my site :)"];
     // one letter every 2 table frames from table frame 100 (30-fps frame 50 of the shot, frame 64 of the cut; last key frame 97): the last key lands well before the lens leaves
     const typed = Math.floor((f - 98) / 2);
