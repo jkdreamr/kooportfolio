@@ -90,3 +90,10 @@ Measured as mean abs difference of the 4K frame box-downscaled to 960x540.
 111-112 centre of the tunnel; 114-115 out of the gate; 116, 130, 140, 151, 165, 186 lantern strings light;
 121, 129, 148-149, 162-163, 182-183, 202-203, 222-223 strings pass over the lens; 148 first paving cross band;
 206 crest begins; 266-272 top of the crest; 278 last frame.
+
+## Update after the first full assembly
+
+- Paving strips partly missing at 4K (seen at film frames 190 and 230): the strips' `polygonOffsetFactor` is a per-pixel slope bias, 4x weaker at 2160 lines. Fixed in `shots/j2.mjs` by scaling it with canvas height / 540 (factor unchanged at 540 lines). j2 is re-rendered from local frame 50 into `out/k4/f_j2b` and replaces `out/k4/f_j2` from the first frame where both runs agree.
+- Wing wipe: `lib/korea-day-4k.py` keeps the previous frame's take when it is within 0.1/255 of the best, so frames 56-57 come from one retake and 58-60 from another.
+- `qa/korea-day-scan.py` reads frame 0 scaled to 960x540 so the jet bbox check works at any size.
+- First assembly (before the strip fix): no frame over 4/255 against the approved cut, max 3.16 at frame 109.

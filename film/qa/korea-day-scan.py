@@ -16,7 +16,7 @@ print("frame-mean luma steps > 4 (frame, delta):", [(i + 1, round(v, 1)) for i, 
 C = Y.reshape(len(Y), 18, 10, 32, 10).mean((2, 4))
 aba = [(f, int(n)) for f in range(1, len(C) - 1) if (n := ((abs(C[f] - C[f - 1]) > 30) & (abs(C[f] - C[f + 1]) > 30) & (abs(C[f + 1] - C[f - 1]) < 8)).sum())]
 print("A-B-A cells (320x180, 10 px cells; |f - f-1| > 30, |f - f+1| > 30, |f+1 - f-1| < 8) (frame, cells):", aba or "none")
-full = subprocess.run(f"ffmpeg -v error -i {mp4} -frames:v 1 -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout
+full = subprocess.run(f"ffmpeg -v error -i {mp4} -frames:v 1 -vf scale=960:540:flags=area -f rawvideo -pix_fmt rgb24 -", shell=True, capture_output=True).stdout
 I = np.frombuffer(full, np.uint8).reshape(540, 960, 3).astype(float)
 print("frame 0: top row", I[0].mean(0).round(1), "bottom row", I[-1].mean(0).round(1), "luma", round(float((I @ [0.2126, 0.7152, 0.0722]).mean()), 1))
 dev = abs(I - np.median(I, 1, keepdims=True)).sum(2) > 40; ys, xs = np.nonzero(dev)

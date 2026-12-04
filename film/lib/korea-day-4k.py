@@ -17,7 +17,11 @@ takes = ["k4/f_j2"] + sorted(glob.glob("k4/rr_*[0-9]"), key=lambda d: int(d.spli
 picks = []
 for k in range(56, 61):
     ref = np.asarray(Image.open(f"{REF}/f{k:06d}.png").convert("RGB")).astype(float)
-    best = min((float(np.abs(small(f"{d}/f{k - 56:06d}.png") - ref).mean()), n, d) for n, d in enumerate(takes) if os.path.exists(f"{d}/f{k - 56:06d}.png"))
+    score = [(float(np.abs(small(f"{d}/f{k - 56:06d}.png") - ref).mean()), n, d) for n, d in enumerate(takes) if os.path.exists(f"{d}/f{k - 56:06d}.png")]
+    best = min(score)
+    stay = [s for s in score if picks and s[2] == last and s[0] < best[0] + 0.1]  # keep the previous frame's take when it is as close
+    best = stay[0] if stay else best
+    last = best[2]
     src[k] = f"{best[2]}/f{k - 56:06d}.png"
     picks.append(f"frame {k}: {best[2]} ({best[0]:.2f}/255 from approved)")
 shutil.rmtree("k4/seq", ignore_errors=True)
