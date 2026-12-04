@@ -67,10 +67,13 @@ textures use a fixed-seed generator. No wall-clock input is known; this is not p
 
 ## 4K-only mismatches found so far
 
-None found yet: the comparison has not been run, because chunk 0-182 is still rendering on the CPU box
-(183-222 are done). Things to look at first when it is run:
+None. `film/qa/ksig-compare.py` on the finished CPU render: no frame is over 4/255 against the approved cut; the largest
+is 2.43 (frame 52). Frames 47-76, 121-162 and 173-182 are between 1.5 and 2.5; frame 53 was checked side by side and
+differs only in finer floor-tile and ceiling-timber lines (same people, places, poses). So current code does reproduce
+the approved frames 0-182. mpdecimate keeps 223 of 223 and no scene-change score is over 0.25 in the 4K file.
 
-- sprite clouds (201-207) and wingtip lights are sized in world units, so they should scale;
-- canvas textures (title letters, cloud puffs) have fixed pixel sizes and will be softer relative to 4K geometry;
-- anything the engine sizes by device pixels (line widths, point sizes, post-processing radius) would differ;
-  none is known in this shot.
+## Stills
+
+Three poster stills are separate renders of single frames with one sub-frame (no motion blur), same code:
+`node film/harness/render.mjs film/shots/ksig.mjs --w 3840 --h 2160 --fps 30 --from F --to F+1 --out film/out/ksig_stills`
+for F = 124, 170, 208.
