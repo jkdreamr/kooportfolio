@@ -17,3 +17,8 @@ All renders use `FILM_GL=gpu` (ANGLE Vulkan), 3840x2160, 30 fps, 8 sub-frames, s
   unpinned frame-0 clock is within 0.012 of 45.05, which is the load state that matches the approved run.
 - The HOME letters need the Georgia font installed (fontconfig `Georgia:bold` must resolve to Georgia).
 - Run: `./run_nat.sh 45.050 <out> 3840 2160 288 656`, then `qa.py` (diff, duplicate and spike scan).
+
+## sports/ (basketball take r7M)
+- Base: film/s-sports 752f3c5; apply `gpu_on_752f3c5.patch` (GPU switch, load-time frame cap, empty-readback guard merged with `--setupw/--setuph`).
+- Run: `FILM_GL=gpu FILM_FRAMES=116 node film/harness/render.mjs film/shots/r7.mjs --w 3840 --h 2160 --setupw 960 --setuph 540 --fps 30 --subframes 16`
+- Same command with `--w 960 --h 540` gives the reference take; the per-sub-frame ball log is identical between the two.
