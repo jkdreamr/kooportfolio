@@ -10,9 +10,11 @@ r() { # name from to(exclusive) subframes
     --subframes $4 --shutter 0.5 --out $O/$1 > $O/$1.log 2>&1 &
   echo "$1 $!" >> $O/pids
 }
+# e1, e2 and e3 start one frame early, as the approved chunks did: the site places its cloud ring from the camera of the
+# previously drawn frame, so the first sub-frame a chunk draws carries a ghost cloud. home4k.py ignores that extra frame.
 r b0 0 48 8
-r e1 48 129 8
-r e2 129 209 8
-r e3 209 288 8
+r e1 47 129 8
+r e2 128 209 8
+r e3 208 288 8
 r h2 288 656 8
 r b16e 656 670 16
