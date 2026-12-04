@@ -15,13 +15,26 @@
   performance.now = () => (film.virtual ? film.t : realNow());
   Date.now = () => (film.virtual ? film.epoch + film.t : origDateNow());
   window.requestAnimationFrame = (cb) => {
+    if (!film.virtual && film.rafMs > 0) {
+      // Opt-in (FILM_LOAD_FPS): cap the real-time frame rate while the world loads. On a hardware GPU the app runs so
+      // many frames per second that StaticBatch's "more than 8 rebakes in 12 s" valve trips and the campus is drawn unbaked.
+      const id = -(1e9 + film.id++), slot = { raf: 0 };
+      slot.timer = setTimeout(() => { slot.raf = realRaf((t) => { film.slow.delete(id); film.last = realNow(); cb(t); }); }, Math.max(0, (film.last ?? 0) + film.rafMs - realNow()));
+      film.slow.set(id, slot);
+      return id;
+    }
     if (!film.virtual) return realRaf(cb);
     const id = film.id++;
     film.rafs.set(id, cb);
     return -id;
   };
   const realCancel = window.cancelAnimationFrame.bind(window);
-  window.cancelAnimationFrame = (id) => (id < 0 ? film.rafs.delete(-id) : realCancel(id));
+  film.slow = new Map();
+  window.cancelAnimationFrame = (id) => {
+    const slot = film.slow.get(id);
+    if (slot) { clearTimeout(slot.timer); realCancel(slot.raf); film.slow.delete(id); return; }
+    return id < 0 ? film.rafs.delete(-id) : realCancel(id);
+  };
   // Freeze: switch to virtual time starting at the current real time.
   film.freeze = () => {
     if (film.virtual) return;

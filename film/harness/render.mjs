@@ -23,13 +23,24 @@ const total = shot.frames ? Math.round((shot.frames * opt.fps) / 60) : Math.roun
 const out = path.resolve(opt.out ?? `film/out/${shot.id}_${opt.w}x${opt.h}_${opt.fps}${opt.subframes > 1 ? `_mb${opt.subframes}` : ""}`);
 fs.mkdirSync(out, { recursive: true });
 const exe = process.env.CHROME ?? fs.readdirSync("/opt/.devin/chrome/chrome").map((d) => `/opt/.devin/chrome/chrome/${d}/chrome-linux64/chrome`)[0];
-const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...(process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=gl-egl"]), "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
+// GL backend. Default: Mesa llvmpipe through ANGLE (CPU). FILM_GL=swiftshader: SwiftShader (CPU). FILM_GL=gpu: a hardware
+// GPU (NVIDIA EGL/Vulkan); FILM_ANGLE picks the ANGLE backend for it (default vulkan) and the render aborts if WebGL still
+// reports a software renderer, so a GPU job can never silently fall back to CPU.
+const gpu = process.env.FILM_GL === "gpu", angle = process.env.FILM_ANGLE ?? "vulkan";
+const glArgs = process.env.FILM_GL === "swiftshader" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : gpu ? [`--use-angle=${angle}`, ...(angle === "vulkan" ? ["--enable-features=Vulkan"] : []), "--enable-gpu", "--disable-gpu-driver-bug-workarounds"] : ["--use-angle=gl-egl"];
+const browser = await chromium.launch({ executablePath: exe, headless: true, args: ["--headless=new", "--use-gl=angle", ...glArgs, "--ignore-gpu-blocklist", "--hide-scrollbars", "--mute-audio", "--force-color-profile=srgb", "--force-device-scale-factor=1"] });
 const page = await browser.newPage({ viewport: { width: opt.w, height: opt.h }, deviceScaleFactor: 1 });
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
 await page.addInitScript({ path: path.join(here, "clock.js") });
 await page.addInitScript({ path: path.join(here, "runtime.js") });
+// FILM_LOAD_FPS caps the real-time frame rate while the world loads (default 2 with FILM_GL=gpu, off otherwise): see clock.js.
+const loadFps = +(process.env.FILM_LOAD_FPS ?? (gpu ? 2 : 0));
+if (loadFps > 0) await page.addInitScript(`window.__film.rafMs = ${1000 / loadFps}`);
 await page.goto(opt.url + (shot.route ?? "/play") + `?tier=${opt.tier ?? "high"}`, { waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => window.__qa?.gl && window.__qa?.scene && window.__qa?.game, null, { timeout: 900000 });
+const glName = await page.evaluate(() => { const g = __qa.gl.getContext(), e = g.getExtension("WEBGL_debug_renderer_info"); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER); });
+console.log("webgl renderer:", glName);
+if (gpu && /llvmpipe|swiftshader|softpipe/i.test(glName)) { console.error("FILM_GL=gpu but WebGL is on a software renderer; aborting"); await browser.close(); process.exit(2); }
 if (shot.setup) await shot.setup(page, opt);
 await page.waitForFunction(() => { let el = window.__qa.gl.domElement; while (el && el !== document.body) { if (el.style.opacity !== "" && parseFloat(el.style.opacity) < 0.999) return false; el = el.parentElement; } return true; }, null, { timeout: 300000 });
 await page.waitForTimeout(opt.settle * 1000); // let assets, shaders and warm-up finish in real time

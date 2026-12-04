@@ -11,6 +11,12 @@ export const enterStanford = (hour) => async (page) => {
   await parkPrewarm(page);
   await page.evaluate((h) => { __film.world("stanford"); __film.hour(h); }, hour);
   await page.waitForFunction(() => __qa.gl.info.render.calls > 260, null, { timeout: 900000 });
+  // On a hardware GPU the draw-call count passes 260 before the campus is built, and the film-only fixes that measure
+  // the baked mesh (lamp tops, moved props) then find nothing. Wait for the baked Oval lamp post itself.
+  await page.waitForFunction(() => { const S = __qa.scene, v = new __qa.camera.position.constructor(); let hit = false; S.updateMatrixWorld(true);
+    S.traverse((o) => { const p = o.isMesh && !o.isInstancedMesh && o.visible && o.geometry?.attributes.position; if (hit || !p || p.count < 20000) return;
+      for (let i = 0; i < p.count && !hit; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); hit = v.y > 1 && v.y < 4 && Math.abs(v.x - 17.711) < 0.25 && Math.abs(v.z - 26.0087) < 0.25; } });
+    return hit; }, null, { timeout: 900000, polling: 1000 });
   await page.waitForTimeout(8000);
 };
 export const enterVault = async (page) => {
